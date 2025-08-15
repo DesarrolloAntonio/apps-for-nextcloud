@@ -48,6 +48,7 @@ kotlin {
 
         commonMain.dependencies {
             // Feature modules
+            implementation(projects.feature.auth)
             implementation(projects.feature.login)
             implementation(projects.feature.home)
             implementation(projects.feature.settings)
@@ -71,6 +72,8 @@ kotlin {
             // DI
             api(libs.koin.core)
             implementation(libs.koin.compose)
+            implementation(libs.koin.composeVM)
+
 
             // Network
             implementation(libs.ktor.client.core)
@@ -133,8 +136,5 @@ android {
 }
 
 composeCompiler {
-    featureFlags = setOf(
-        ComposeFeatureFlag.StrongSkipping,
-        ComposeFeatureFlag.OptimizeNonSkippingGroups
-    )
+    // Strong skipping is now enabled by default
 }

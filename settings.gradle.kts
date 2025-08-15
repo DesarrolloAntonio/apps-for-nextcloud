@@ -47,6 +47,7 @@ include(":core:network")
 include(":core:permissions")
 
 // Feature modules
+include(":feature:auth")
 include(":feature:login")
 include(":feature:home")
 include(":feature:settings")
