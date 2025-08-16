@@ -1,4 +1,4 @@
-package com.nextcloud.apps.data
+package com.nextcloud.apps.data.repository
 
 import com.nextcloud.apps.model.AuthResult
 import com.nextcloud.apps.model.NextcloudAccount

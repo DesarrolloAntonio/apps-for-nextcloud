@@ -1,4 +1,4 @@
-package com.nextcloud.apps.data
+package com.nextcloud.apps.data.repository
 
 import co.touchlab.kermit.Logger
 import com.nextcloud.apps.model.*
@@ -8,7 +8,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.builtins.ListSerializer
 

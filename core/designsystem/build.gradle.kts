@@ -6,6 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            api(projects.core.common)
             implementation(projects.core.model)
             implementation(libs.coil.compose)
         }

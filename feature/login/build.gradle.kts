@@ -6,10 +6,12 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(projects.core.common)
+            api(projects.core.common)
             implementation(projects.core.model)
-            implementation(projects.core.domain)
+            api(projects.core.domain)
             implementation(projects.core.designsystem)
+            implementation(projects.feature.ui)
+            implementation(projects.feature.home)
             
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)

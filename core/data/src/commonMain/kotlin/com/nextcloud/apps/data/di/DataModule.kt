@@ -1,15 +1,16 @@
 package com.nextcloud.apps.data.di
 
-import com.nextcloud.apps.core.common.di.CommonModule
+import com.nextcloud.apps.common.di.commonModule
 import com.nextcloud.apps.core.network.di.networkModule
-import com.nextcloud.apps.data.AuthRepository
-import com.nextcloud.apps.data.AuthRepositoryImpl
+import com.nextcloud.apps.network.di.deckNetworkModule
+import com.nextcloud.apps.data.repository.AuthRepository
+import com.nextcloud.apps.data.repository.AuthRepositoryImpl
 import com.russhwolf.settings.Settings
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val dataModule = module {
-    includes(CommonModule, networkModule)
+    includes(commonModule, networkModule, deckNetworkModule, deckDataModule)
     
     single<Settings> {
         Settings()

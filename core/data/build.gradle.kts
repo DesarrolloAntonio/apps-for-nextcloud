@@ -5,10 +5,14 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            api(projects.core.common)
             implementation(projects.core.model)
-            implementation(projects.core.network)
+            api(projects.core.network)
+            
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.datastore.preferences)
+            implementation(libs.multiplatform.settings.no.arg)
+            implementation(libs.koin.core)
         }
     }
 }

@@ -11,8 +11,11 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(projects.core.model)
+            
             implementation(libs.kotlinx.serialization.json)
             api(libs.bundles.ktor.common)
+            implementation(libs.koin.core)
+            implementation(libs.kermit)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

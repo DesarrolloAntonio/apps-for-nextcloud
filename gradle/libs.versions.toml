@@ -39,6 +39,7 @@ datastorePreferences = "1.1.6"
 uiTextGoogleFonts = "1.8.1"
 multiplatform-paging = "3.3.0-alpha02-0.5.1"
 kotlinx-datetime = "0.6.1"
+multiplatform-settings = "1.1.1"
 
 [libraries]
 androidx-emoji2-bundled = { module = "androidx.emoji2:emoji2-bundled", version.ref = "emoji2-emojipicker" }
@@ -98,6 +99,9 @@ androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref
 multiplatform-paging-common = { module = "app.cash.paging:paging-common", version.ref = "multiplatform-paging" }
 multiplatform-paging-compose = { module = "app.cash.paging:paging-compose-common", version.ref = "multiplatform-paging" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
+multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatform-settings" }
+multiplatform-settings-coroutines = { module = "com.russhwolf:multiplatform-settings-coroutines", version.ref = "multiplatform-settings" }
 
 [bundles]
 ktor-common = ["ktor-client-core", "ktor-client-json", "ktor-client-logging", "ktor-client-serialization", "ktor-client-content-negotiation", "ktor-serialization-kotlinx-json"]

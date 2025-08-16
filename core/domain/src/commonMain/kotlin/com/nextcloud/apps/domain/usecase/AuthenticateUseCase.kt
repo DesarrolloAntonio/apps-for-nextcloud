@@ -1,6 +1,6 @@
 package com.nextcloud.apps.domain.usecase
 
-import com.nextcloud.apps.data.AuthRepository
+import com.nextcloud.apps.data.repository.AuthRepository
 import com.nextcloud.apps.model.AuthResult
 import com.nextcloud.apps.model.NextcloudAccount
 import com.nextcloud.apps.model.PollResponse

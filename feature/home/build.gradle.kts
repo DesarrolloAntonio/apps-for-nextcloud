@@ -11,7 +11,9 @@ kotlin {
             api(projects.core.domain)
             implementation(projects.core.designsystem)
             implementation(projects.feature.settings)
-
+            implementation(projects.feature.ui)
+            implementation(projects.feature.deck)
+            
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
             implementation(libs.androidx.lifecycle.viewmodel)

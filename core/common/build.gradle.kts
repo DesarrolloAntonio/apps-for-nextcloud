@@ -3,6 +3,15 @@ plugins {
     alias(libs.plugins.nextcloudapps.composeMultiplatform)
 }
 
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.koin.core)
+            implementation(libs.kotlinx.coroutines.core)
+        }
+    }
+}
+
 compose.resources {
     publicResClass = true
     packageOfResClass = "com.nextcloud.apps.resources"
