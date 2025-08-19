@@ -136,28 +136,27 @@ private fun LoginFormContent(
             )
             
             ServerUrlTextField(
-                value = formState.serverUrl,
+                serverUrl = formState.serverUrl,
                 onValueChange = onServerUrlChange,
-                isError = formState.serverUrlError,
-                isChecking = formState.isCheckingServer,
+                serverErrorState = formState.serverUrlError,
                 modifier = Modifier.fillMaxWidth()
             )
             
             Spacer(modifier = Modifier.height(16.dp))
             
             UserTextField(
-                value = formState.userName,
-                onValueChange = onUsernameChange,
-                isError = formState.userNameError,
+                user = formState.userName,
+                onUserChange = onUsernameChange,
+                userError = formState.userNameError,
                 modifier = Modifier.fillMaxWidth()
             )
             
             Spacer(modifier = Modifier.height(16.dp))
             
             PasswordTextField(
-                value = formState.password,
-                onValueChange = onPasswordChange,
-                isError = formState.passwordError,
+                password = formState.password,
+                onPasswordChange = onPasswordChange,
+                passwordError = formState.passwordError,
                 modifier = Modifier.fillMaxWidth()
             )
             
@@ -181,8 +180,7 @@ private fun LoginFormContent(
             Spacer(modifier = Modifier.height(24.dp))
             
             LoginButton(
-                onClick = onLoginClick,
-                enabled = formState.isValid,
+                onClickLoginButton = onLoginClick,
                 modifier = Modifier.fillMaxWidth()
             )
             

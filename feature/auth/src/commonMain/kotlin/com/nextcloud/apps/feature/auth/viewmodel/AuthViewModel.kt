@@ -121,15 +121,15 @@ class AuthViewModel(
     }
     
     fun pollForLoginCompletion(pollEndpoint: String, token: String) {
-        viewModelScope.launch {
-            val result = authenticateUseCase.pollForLoginCompletion(
-                pollEndpoint = pollEndpoint,
-                token = token,
-                serverUrl = _formState.value.serverUrl
-            )
-            
-            handleAuthResult(result)
-        }
+//        viewModelScope.launch {
+//            val result = authenticateUseCase.pollForLoginCompletion(
+//                pollEndpoint = pollEndpoint,
+//                token = token,
+//                serverUrl = _formState.value.serverUrl
+//            )
+//
+//            handleAuthResult(result)
+//        }
     }
     
     fun selectAccount(account: NextcloudAccount) {

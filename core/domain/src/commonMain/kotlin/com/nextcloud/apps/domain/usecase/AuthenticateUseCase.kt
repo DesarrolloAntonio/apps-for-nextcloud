@@ -45,30 +45,30 @@ class AuthenticateUseCase(
         return authRepository.startLoginFlow(normalizedUrl)
     }
     
-    suspend fun pollForLoginCompletion(
-        pollEndpoint: String,
-        token: String,
-        serverUrl: String,
-        maxAttempts: Int = 60, // 2 minutes with 2 second intervals
-        intervalMs: Long = 2000
-    ): AuthResult {
-        repeat(maxAttempts) { attempt ->
-            logger.d { "Polling attempt ${attempt + 1}/$maxAttempts" }
-            
-            val response = authRepository.pollLoginFlow(pollEndpoint, token)
-            
-            if (response != null) {
-                // Login completed! Create account
-                val account = createAccountFromPollResponse(response, serverUrl)
-                authRepository.saveAccount(account)
-                return AuthResult.Success(account)
-            }
-            
-            delay(intervalMs)
-        }
-        
-        return AuthResult.Error("Login timeout - please try again")
-    }
+//    suspend fun pollForLoginCompletion(
+//        pollEndpoint: String,
+//        token: String,
+//        serverUrl: String,
+//        maxAttempts: Int = 60, // 2 minutes with 2 second intervals
+//        intervalMs: Long = 2000
+//    ): AuthResult {
+//        repeat(maxAttempts) { attempt ->
+//            logger.d { "Polling attempt ${attempt + 1}/$maxAttempts" }
+//
+//            val response = authRepository.pollLoginFlow(pollEndpoint, token)
+//
+//            if (response != null) {
+//                // Login completed! Create account
+//                val account = createAccountFromPollResponse(response, serverUrl)
+//                authRepository.saveAccount(account)
+//                return AuthResult.Success(account)
+//            }
+//
+//            delay(intervalMs)
+//        }
+//
+//        return AuthResult.Error("Login timeout - please try again")
+//    }
     
     suspend fun verifyServer(serverUrl: String): Boolean {
         val normalizedUrl = normalizeServerUrl(serverUrl)
@@ -105,31 +105,31 @@ class AuthenticateUseCase(
         return normalized
     }
     
-    private suspend fun createAccountFromPollResponse(
-        response: PollResponse,
-        originalServerUrl: String
-    ): NextcloudAccount {
-        // Try to get additional user info
-        val userInfo = try {
-            // Note: authApi is not directly accessible here, would need to be injected
-            // For now, we'll use basic info from poll response
-            null
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to get user info" }
-            null
-        }
-        
-        return NextcloudAccount(
-            id = "${response.server}_${response.loginName}".hashCode().toString(),
-            serverUrl = response.server.ifBlank { originalServerUrl },
-            username = response.loginName,
-            displayName = userInfo?.displayName ?: response.loginName,
-            email = userInfo?.email,
-            appPassword = response.appPassword,
-            avatarUrl = "${response.server}/index.php/avatar/${response.loginName}/128",
-            isActive = true
-        )
-    }
+//    private suspend fun createAccountFromPollResponse(
+//        response: PollResponse,
+//        originalServerUrl: String
+//    ): NextcloudAccount {
+//        // Try to get additional user info
+//        val userInfo = try {
+//            // Note: authApi is not directly accessible here, would need to be injected
+//            // For now, we'll use basic info from poll response
+//            null
+//        } catch (e: Exception) {
+//            logger.e(e) { "Failed to get user info" }
+//            null
+//        }
+//
+//        return NextcloudAccount(
+//            id = "${response.server}_${response.loginName}".hashCode().toString(),
+//            serverUrl = response.server.ifBlank { originalServerUrl },
+//            username = response.loginName,
+//            displayName =  response.loginName,
+//            email = " ",
+//            appPassword = response.appPassword,
+//            avatarUrl = "${response.server}/index.php/avatar/${response.loginName}/128",
+//            isActive = true
+//        )
+//    }
 }
 
 private data class UserInfo(

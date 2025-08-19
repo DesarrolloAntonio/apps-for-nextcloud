@@ -6,6 +6,8 @@ import co.touchlab.kermit.Logger
 import com.nextcloud.apps.domain.usecase.AuthenticateUseCase
 import com.nextcloud.apps.feature.login.model.LoginFormState
 import com.nextcloud.apps.feature.login.model.LoginUiState
+import com.nextcloud.apps.feature.login.model.LoginUiState.*
+import com.nextcloud.apps.model.*
 import com.nextcloud.apps.model.AuthResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -113,13 +115,13 @@ class LoginViewModel(
                 when (result) {
                     is AuthResult.Error -> {
                         logger.e { "Login failed: ${result.message}" }
-                        _uiState.update { LoginUiState.Error(result.message) }
+                        _uiState.update { Error(result.message) }
                     }
                     is AuthResult.Success -> {
                         logger.d { "Login successful for user: ${result.account.username}" }
                         
                         // Convert NextcloudAccount to User for UI state
-                        val user = com.nextcloud.apps.model.User(
+                        val user = User(
                             id = result.account.id,
                             username = result.account.username,
                             email = result.account.email ?: "",
@@ -131,13 +133,15 @@ class LoginViewModel(
                             logger.d { "Saved account for auto-login" }
                         }
                         
-                        _uiState.update { LoginUiState.Success(user) }
+                        _uiState.update { Success(user) }
                     }
-                    is AuthResult.LoginFlowStarted -> {
-                        // Handle login flow if needed in the future
-                        logger.d { "Login flow started - not implemented in this UI yet" }
-                        _uiState.update { LoginUiState.Error("2FA login not yet supported in this UI") }
-                    }
+//                    is AuthResult.LoginFlowStarted -> {
+//                        // Handle login flow if needed in the future
+//                        logger.d { "Login flow started - not implemented in this UI yet" }
+//                        _uiState.update { Error("2FA login not yet supported in this UI") }
+//                    }
+
+                    is AuthResult.Requires2FA -> TODO()
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error during login" }

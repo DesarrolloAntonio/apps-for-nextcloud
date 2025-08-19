@@ -1,19 +1,20 @@
 package com.nextcloud.apps.network.mapper
 
-import com.nextcloud.apps.network.dto.deck.*
-import com.nextcloud.apps.network.model.*
+import com.nextcloud.apps.model.deck.*
+import com.nextcloud.apps.network.model.response.*
 
-// Board Mappers
-fun BoardDto.toDomain(): Board = Board(
+// Mappers de DTO a modelos del dominio (model.deck)
+
+fun BoardDTO.toDomain(): Board = Board(
     id = id,
     title = title,
     owner = owner.toDomain(),
     color = color,
     archived = archived,
-    labels = labels.map { it.toDomain() },
-    acl = acl.map { it.toDomain() },
+    labels = labels?.map { it.toDomain() } ?: emptyList(),
+    acl = acl?.map { it.toDomain() } ?: emptyList(),
     permissions = permissions.toDomain(),
-    users = users.map { it.toDomain() },
+    users = users?.map { it.toDomain() } ?: emptyList(),
     shared = shared,
     deletedAt = deletedAt,
     lastModified = lastModified,
@@ -21,27 +22,27 @@ fun BoardDto.toDomain(): Board = Board(
     etag = etag
 )
 
-fun OwnerDto.toDomain(): Owner = Owner(
+fun OwnerDTO.toDomain(): Owner = Owner(
     primaryKey = primaryKey,
     uid = uid,
     displayname = displayname
 )
 
-fun PermissionsDto.toDomain(): Permissions = Permissions(
+fun PermissionsDTO.toDomain(): Permissions = Permissions(
     read = read,
     edit = edit,
     manage = manage,
     share = share
 )
 
-fun BoardSettingsDto.toDomain(): BoardSettings = BoardSettings(
+fun BoardSettingsDTO.toDomain(): BoardSettings = BoardSettings(
     notifyDue = notifyDue,
     calendar = calendar,
     cardDetailsInModal = cardDetailsInModal,
     cardIdBadge = cardIdBadge
 )
 
-fun AclRuleDto.toDomain(): AclRule = AclRule(
+fun AclRuleDTO.toDomain(): AclRule = AclRule(
     id = id,
     participant = participant.toDomain(),
     type = type,
@@ -52,20 +53,18 @@ fun AclRuleDto.toDomain(): AclRule = AclRule(
     owner = owner
 )
 
-// Stack Mappers
-fun StackDto.toDomain(): Stack = Stack(
+fun StackDTO.toDomain(): Stack = Stack(
     id = id,
     title = title,
     boardId = boardId,
     deletedAt = deletedAt,
     lastModified = lastModified,
-    cards = cards.map { it.toDomain() },
+    cards = cards?.map { it.toDomain() } ?: emptyList(),
     order = order,
     etag = etag
 )
 
-// Card Mappers
-fun CardDto.toDomain(): Card = Card(
+fun CardDTO.toDomain(): Card = Card(
     id = id,
     title = title,
     description = description,
@@ -88,14 +87,13 @@ fun CardDto.toDomain(): Card = Card(
     etag = etag
 )
 
-fun AssignedUserDto.toDomain(): AssignedUser = AssignedUser(
+fun AssignedUserDTO.toDomain(): AssignedUser = AssignedUser(
     id = id,
     participant = participant.toDomain(),
     cardId = cardId
 )
 
-// Label Mappers
-fun LabelDto.toDomain(): Label = Label(
+fun LabelDTO.toDomain(): Label = Label(
     id = id,
     title = title,
     color = color,
@@ -103,8 +101,7 @@ fun LabelDto.toDomain(): Label = Label(
     cardId = cardId
 )
 
-// Attachment Mappers
-fun AttachmentDto.toDomain(): Attachment = Attachment(
+fun AttachmentDTO.toDomain(): Attachment = Attachment(
     id = id,
     cardId = cardId,
     type = type,
@@ -116,21 +113,20 @@ fun AttachmentDto.toDomain(): Attachment = Attachment(
     extendedData = extendedData?.toDomain()
 )
 
-fun ExtendedDataDto.toDomain(): ExtendedData = ExtendedData(
+fun ExtendedDataDTO.toDomain(): ExtendedData = ExtendedData(
     filesize = filesize,
     mimetype = mimetype,
     info = info?.toDomain()
 )
 
-fun FileInfoDto.toDomain(): FileInfo = FileInfo(
+fun FileInfoDTO.toDomain(): FileInfo = FileInfo(
     dirname = dirname,
     basename = basename,
     extension = extension,
     filename = filename
 )
 
-// Comment Mappers
-fun CommentDto.toDomain(): Comment = Comment(
+fun CommentDTO.toDomain(): Comment = Comment(
     id = id,
     objectId = objectId,
     message = message,
@@ -138,47 +134,46 @@ fun CommentDto.toDomain(): Comment = Comment(
     actorType = actorType,
     actorDisplayName = actorDisplayName,
     creationDateTime = creationDateTime,
-    mentions = mentions.map { it.toDomain() },
+    mentions = mentions?.map { it.toDomain() } ?: emptyList(),
     replyTo = replyTo?.toDomain()
 )
 
-fun MentionDto.toDomain(): Mention = Mention(
+fun MentionDTO.toDomain(): Mention = Mention(
     mentionId = mentionId,
     mentionType = mentionType,
     mentionDisplayName = mentionDisplayName
 )
 
-// Config Mappers
-fun ConfigResponseDto.toDomain(): ConfigResponse = ConfigResponse(
+// Config mappers
+fun ConfigResponseDTO.toDomain(): ConfigResponse = ConfigResponse(
     calendar = calendar,
     cardDetailsInModal = cardDetailsInModal,
     cardIdBadge = cardIdBadge,
-    groupLimit = groupLimit.map { it.toDomain() }
+    groupLimit = groupLimit?.map { it.toDomain() } ?: emptyList()
 )
 
-fun GroupLimitDto.toDomain(): GroupLimit = GroupLimit(
+fun GroupLimitDTO.toDomain(): GroupLimit = GroupLimit(
     id = id,
     displayname = displayname
 )
 
-// Session Mappers
-fun SessionResponseDto.toDomain(): SessionResponse = SessionResponse(
+fun SessionResponseDTO.toDomain(): SessionResponse = SessionResponse(
     token = token
 )
 
-// Request Mappers (Domain to DTO)
-fun CreateBoardRequest.toDto(): CreateBoardRequestDto = CreateBoardRequestDto(
+// Request DTOs mappers
+fun CreateBoardRequest.toDTO(): CreateBoardRequestDTO = CreateBoardRequestDTO(
     title = title,
     color = color
 )
 
-fun UpdateBoardRequest.toDto(): UpdateBoardRequestDto = UpdateBoardRequestDto(
+fun UpdateBoardRequest.toDTO(): UpdateBoardRequestDTO = UpdateBoardRequestDTO(
     title = title,
     color = color,
     archived = archived
 )
 
-fun CloneBoardRequest.toDto(): CloneBoardRequestDto = CloneBoardRequestDto(
+fun CloneBoardRequest.toDTO(): CloneBoardRequestDTO = CloneBoardRequestDTO(
     withCards = withCards,
     withAssignments = withAssignments,
     withLabels = withLabels,
@@ -187,17 +182,17 @@ fun CloneBoardRequest.toDto(): CloneBoardRequestDto = CloneBoardRequestDto(
     restoreArchivedCards = restoreArchivedCards
 )
 
-fun CreateStackRequest.toDto(): CreateStackRequestDto = CreateStackRequestDto(
+fun CreateStackRequest.toDTO(): CreateStackRequestDTO = CreateStackRequestDTO(
     title = title,
     order = order
 )
 
-fun UpdateStackRequest.toDto(): UpdateStackRequestDto = UpdateStackRequestDto(
+fun UpdateStackRequest.toDTO(): UpdateStackRequestDTO = UpdateStackRequestDTO(
     title = title,
     order = order
 )
 
-fun CreateCardRequest.toDto(): CreateCardRequestDto = CreateCardRequestDto(
+fun CreateCardRequest.toDTO(): CreateCardRequestDTO = CreateCardRequestDTO(
     title = title,
     type = type,
     order = order,
@@ -205,7 +200,7 @@ fun CreateCardRequest.toDto(): CreateCardRequestDto = CreateCardRequestDto(
     duedate = duedate
 )
 
-fun UpdateCardRequest.toDto(): UpdateCardRequestDto = UpdateCardRequestDto(
+fun UpdateCardRequest.toDTO(): UpdateCardRequestDTO = UpdateCardRequestDTO(
     title = title,
     description = description,
     type = type,
@@ -216,44 +211,45 @@ fun UpdateCardRequest.toDto(): UpdateCardRequestDto = UpdateCardRequestDto(
     done = done
 )
 
-fun ReorderCardRequest.toDto(): ReorderCardRequestDto = ReorderCardRequestDto(
+fun ReorderCardRequest.toDTO(): ReorderCardRequestDTO = ReorderCardRequestDTO(
     order = order,
     stackId = stackId
 )
 
-fun CreateLabelRequest.toDto(): CreateLabelRequestDto = CreateLabelRequestDto(
-    title = title,
-    color = color
-)
-
-fun UpdateLabelRequest.toDto(): UpdateLabelRequestDto = UpdateLabelRequestDto(
-    title = title,
-    color = color
-)
-
-fun CreateCommentRequest.toDto(): CreateCommentRequestDto = CreateCommentRequestDto(
+fun CreateCommentRequest.toDTO(): CreateCommentRequestDTO = CreateCommentRequestDTO(
     message = message,
     parentId = parentId
 )
 
-fun UpdateCommentRequest.toDto(): UpdateCommentRequestDto = UpdateCommentRequestDto(
+fun UpdateCommentRequest.toDTO(): UpdateCommentRequestDTO = UpdateCommentRequestDTO(
     message = message
 )
 
-fun SetConfigRequest.toDto(): SetConfigRequestDto = SetConfigRequestDto(
+fun CreateLabelRequest.toDTO(): CreateLabelRequestDTO = CreateLabelRequestDTO(
+    title = title,
+    color = color
+)
+
+fun UpdateLabelRequest.toDTO(): UpdateLabelRequestDTO = UpdateLabelRequestDTO(
+    title = title,
+    color = color
+)
+
+// Session and Config request mappers
+fun SetConfigRequest.toDTO(): SetConfigRequestDTO = SetConfigRequestDTO(
     value = value
 )
 
-fun CreateSessionRequest.toDto(): CreateSessionRequestDto = CreateSessionRequestDto(
+fun CreateSessionRequest.toDTO(): CreateSessionRequestDTO = CreateSessionRequestDTO(
     boardId = boardId
 )
 
-fun SyncSessionRequest.toDto(): SyncSessionRequestDto = SyncSessionRequestDto(
+fun SyncSessionRequest.toDTO(): SyncSessionRequestDTO = SyncSessionRequestDTO(
     boardId = boardId,
     token = token
 )
 
-fun CloseSessionRequest.toDto(): CloseSessionRequestDto = CloseSessionRequestDto(
+fun CloseSessionRequest.toDTO(): CloseSessionRequestDTO = CloseSessionRequestDTO(
     boardId = boardId,
     token = token
 )

@@ -1,5 +1,6 @@
 package com.nextcloud.apps.model
 
+import kotlinx.datetime.Clock
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,7 +13,7 @@ data class NextcloudAccount(
     val appPassword: String,
     val avatarUrl: String? = null,
     val isActive: Boolean = false,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = Clock.System.now().toEpochMilliseconds()
 )
 
 @Serializable
