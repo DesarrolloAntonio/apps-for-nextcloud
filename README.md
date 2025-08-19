@@ -13,7 +13,7 @@ A comprehensive Android client for Nextcloud services built with Kotlin Multipla
 
 ## 🏗️ Architecture
 
-The project implements **Clean Architecture** combined with modular design principles, following the exact pattern from [AdventureLog-Client](https://github.com/DesarrolloAntonio/AdventureLog-Client).
+The project implements **Clean Architecture** combined with modular design principles
 
 ### Architecture Principles
 
@@ -198,7 +198,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- Architecture inspired by [AdventureLog-Client](https://github.com/DesarrolloAntonio/AdventureLog-Client)
 - Nextcloud team for the excellent server platform
 - Kotlin Multiplatform team at JetBrains
 

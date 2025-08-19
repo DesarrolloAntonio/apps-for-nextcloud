@@ -91,11 +91,11 @@ kotlin {
 }
 
 android {
-    namespace = "com.nextcloud.apps"
+    namespace = "com.desarrollodroide.nextcloudapps"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.nextcloud.apps"
+        applicationId = "com.desarrollodroide.nextcloudapps"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

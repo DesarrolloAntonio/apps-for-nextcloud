@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.nextcloud.apps.feature.auth.ui.AuthScreen
-import com.nextcloud.apps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.feature.auth.ui.AuthScreen
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.KoinContext
 

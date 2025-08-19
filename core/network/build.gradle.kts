@@ -24,7 +24,7 @@ kotlin {
 }
 
 buildConfig {
-    packageName = "com.nextcloud.apps"
+    packageName = "com.desarrollodroide.nextcloudapps"
     useKotlinOutput { internalVisibility = true }
     buildConfigField(
         "String",

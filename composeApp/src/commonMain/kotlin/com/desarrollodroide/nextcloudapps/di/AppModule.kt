@@ -1,17 +1,29 @@
 package com.desarrollodroide.nextcloudapps.di
 
-import com.nextcloud.apps.feature.auth.di.authModule
-import org.koin.core.context.startKoin
-import org.koin.dsl.KoinAppDeclaration
+import coil3.annotation.ExperimentalCoilApi
+import coil3.network.CacheStrategy
+import coil3.network.NetworkFetcher
+import coil3.network.ktor3.asNetworkClient
+import com.desarrollodroide.nextcloudapps.feature.login.di.loginModule
+import io.ktor.client.HttpClient
+
 import org.koin.dsl.module
 
-fun initKoin(appDeclaration: KoinAppDeclaration = {}) = 
-    startKoin {
-        appDeclaration()
-        modules(
-            authModule,
-            platformModule()
+/**
+ * Main application module that coordinates all feature modules
+ */
+@OptIn(ExperimentalCoilApi::class)
+val appModule = module {
+
+    includes(
+        loginModule
+    )
+
+    single {
+        NetworkFetcher.Factory(
+            networkClient = { get<HttpClient>().asNetworkClient() },
+            cacheStrategy = { CacheStrategy.DEFAULT },
         )
     }
 
-expect fun platformModule(): org.koin.core.module.Module
+}

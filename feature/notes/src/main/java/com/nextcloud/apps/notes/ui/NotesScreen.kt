@@ -1,4 +1,4 @@
-package com.nextcloud.apps.notes.ui
+package com.desarrollodroide.nextcloudapps.notes.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi

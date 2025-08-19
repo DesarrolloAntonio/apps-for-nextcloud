@@ -119,5 +119,5 @@ buildConfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildConfig
 composeHotReload = { id = "org.jetbrains.compose-hot-reload", version.ref = "compose-hot-reload" }
 
 # Plugins defined by this project
-nextcloudapps-composeMultiplatform = { id = "com.nextcloud.apps.composeMultiplatform", version = "unspecified" }
-nextcloudapps-kotlinMultiplatform = { id = "com.nextcloud.apps.kotlinMultiplatform", version = "unspecified" }
+nextcloudapps-composeMultiplatform = { id = "com.desarrollodroide.nextcloudapps.composeMultiplatform", version = "unspecified" }
+nextcloudapps-kotlinMultiplatform = { id = "com.desarrollodroide.nextcloudapps.kotlinMultiplatform", version = "unspecified" }

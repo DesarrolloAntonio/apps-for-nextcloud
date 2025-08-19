@@ -1,10 +1,10 @@
-package com.nextcloud.apps.notes.ui
+package com.desarrollodroide.nextcloudapps.notes.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nextcloud.apps.data.repository.NotesRepository
-import com.nextcloud.apps.model.core.NextcloudAccount
-import com.nextcloud.apps.model.notes.*
+import com.desarrollodroide.nextcloudapps.data.repository.NotesRepository
+import com.desarrollodroide.nextcloudapps.model.core.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.notes.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 

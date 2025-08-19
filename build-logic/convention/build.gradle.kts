@@ -3,7 +3,7 @@ plugins {
     kotlin("jvm") version libs.versions.kotlin.get()
 }
 
-group = "com.nextcloud.apps.buildlogic"
+group = "com.desarrollodroide.nextcloudapps.buildlogic"
 
 dependencies {
     compileOnly(libs.plugins.kotlin.serialization.toDep())
@@ -28,11 +28,11 @@ tasks {
 gradlePlugin {
     plugins {
         register("kotlinMultiplatform"){
-            id = "com.nextcloud.apps.kotlinMultiplatform"
+            id = "com.desarrollodroide.nextcloudapps.kotlinMultiplatform"
             implementationClass = "KotlinMultiplatformConventionPlugin"
         }
         register("composeMultiplatform"){
-            id = "com.nextcloud.apps.composeMultiplatform"
+            id = "com.desarrollodroide.nextcloudapps.composeMultiplatform"
             implementationClass = "ComposeMultiplatformConventionPlugin"
         }
     }

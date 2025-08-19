@@ -1,7 +1,7 @@
 import com.android.build.api.dsl.LibraryExtension
-import com.nextcloud.apps.configureKotlinAndroid
-import com.nextcloud.apps.configureKotlinMultiplatform
-import com.nextcloud.apps.libs
+import com.desarrollodroide.nextcloudapps.configureKotlinAndroid
+import com.desarrollodroide.nextcloudapps.configureKotlinMultiplatform
+import com.desarrollodroide.nextcloudapps.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure

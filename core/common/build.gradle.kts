@@ -14,6 +14,6 @@ kotlin {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "com.nextcloud.apps.resources"
+    packageOfResClass = "com.desarrollodroide.nextcloudapps.resources"
     generateResClass = always
 }
