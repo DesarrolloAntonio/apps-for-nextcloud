@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.desarrollodroide.nextcloudapps.feature.auth.ui.AuthScreen
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.KoinContext
@@ -21,32 +20,23 @@ fun App() {
         MaterialTheme {
             val navController = rememberNavController()
             var currentAccount by remember { mutableStateOf<NextcloudAccount?>(null) }
-            
+
             Scaffold(
                 modifier = Modifier.fillMaxSize()
             ) { paddingValues ->
                 NavHost(
                     navController = navController,
-                    startDestination = "auth",
+                    startDestination = "login",
                     modifier = Modifier.padding(paddingValues)
                 ) {
-                    composable("auth") {
-                        AuthScreen(
-                            onLoginSuccess = { account ->
-                                currentAccount = account
-                                navController.navigate("home") {
-                                    popUpTo("auth") { inclusive = true }
-                                }
-                            }
-                        )
-                    }
-                    
+
+
                     composable("home") {
                         HomeScreen(
                             account = currentAccount,
                             onLogout = {
                                 currentAccount = null
-                                navController.navigate("auth") {
+                                navController.navigate("login") {
                                     popUpTo("home") { inclusive = true }
                                 }
                             }

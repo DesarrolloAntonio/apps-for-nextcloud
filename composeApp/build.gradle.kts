@@ -48,7 +48,6 @@ kotlin {
 
         commonMain.dependencies {
             // Feature modules
-            implementation(projects.feature.auth)
             implementation(projects.feature.login)
             implementation(projects.feature.home)
             implementation(projects.feature.settings)
@@ -59,7 +58,6 @@ kotlin {
             implementation(projects.core.network)
             implementation(projects.core.data)
             implementation(projects.core.domain)
-            implementation(projects.core.designsystem)
 
             // Compose
             implementation(compose.material3)

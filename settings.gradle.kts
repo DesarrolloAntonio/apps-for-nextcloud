@@ -40,14 +40,12 @@ include(":composeApp")
 // Core modules
 include(":core:common")
 include(":core:data")
-include(":core:designsystem")
 include(":core:domain")
 include(":core:model")
 include(":core:network")
 include(":core:permissions")
 
 // Feature modules
-include(":feature:auth")
 include(":feature:login")
 include(":feature:home")
 include(":feature:settings")
