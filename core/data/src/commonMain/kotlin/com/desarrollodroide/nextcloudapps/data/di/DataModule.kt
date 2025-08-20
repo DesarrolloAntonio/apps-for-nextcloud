@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.data.di
 import com.desarrollodroide.nextcloudapps.common.di.commonModule
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepository
+import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.network.di.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.networkModule
@@ -24,6 +26,12 @@ val dataModule = module {
             authApi = get(),
             settings = get(),
             ioDispatcher = get(named("IO"))
+        )
+    }
+    
+    single<SettingsRepository> {
+        SettingsRepositoryImpl(
+            settings = get()
         )
     }
     
