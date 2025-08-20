@@ -175,7 +175,7 @@ fun MentionDTO.toDomain(): Mention = Mention(
 )
 
 // Config mappers
-fun ConfigResponseDTO.toDomain(): ConfigResponse = ConfigResponse(
+fun ConfigDTO.toDomain(): ConfigResponse = ConfigResponse(
     calendar = calendar,
     cardDetailsInModal = cardDetailsInModal,
     cardIdBadge = cardIdBadge,
@@ -187,7 +187,7 @@ fun GroupLimitDTO.toDomain(): GroupLimit = GroupLimit(
     displayname = displayname
 )
 
-fun SessionResponseDTO.toDomain(): SessionResponse = SessionResponse(
+fun SessionDTO.toDomain(): SessionResponse = SessionResponse(
     token = token
 )
 

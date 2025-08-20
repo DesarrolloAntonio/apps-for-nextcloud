@@ -4,9 +4,9 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.network.CacheStrategy
 import coil3.network.NetworkFetcher
 import coil3.network.ktor3.asNetworkClient
+import com.desarrollodroide.nextcloudapps.data.di.dataModule
 import com.desarrollodroide.nextcloudapps.feature.login.di.loginModule
 import io.ktor.client.HttpClient
-
 import org.koin.dsl.module
 
 /**
@@ -14,16 +14,19 @@ import org.koin.dsl.module
  */
 @OptIn(ExperimentalCoilApi::class)
 val appModule = module {
-
     includes(
+        // Data module includes all core modules
+        dataModule,
+        
+        // Feature modules
         loginModule
     )
 
+    // Coil network fetcher for loading images
     single {
         NetworkFetcher.Factory(
             networkClient = { get<HttpClient>().asNetworkClient() },
             cacheStrategy = { CacheStrategy.DEFAULT },
         )
     }
-
 }

@@ -6,75 +6,66 @@ import com.desarrollodroide.nextcloudapps.network.api.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.api.DeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.api.DeckImportApi
 import com.desarrollodroide.nextcloudapps.network.api.DeckSessionApi
-import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.MutableSessionProvider
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckImportApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckSessionApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorNextcloudAuthApi
-
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
+/**
+ * Network module for Deck app APIs
+ */
 val deckNetworkModule = module {
-    // Session provider - now mutable
-    single<() -> SessionInfo> {
-        MutableSessionProvider()
+    // Session provider function - will be provided by data layer
+    single<() -> SessionInfo>(named("deckSessionProvider")) {
+        // This will be overridden by the data module
+        { SessionInfo("", "", "") }
     }
-    
-    // Main Deck API
+
+    // Deck API implementations
     single<DeckApi> {
         KtorDeckApi(
-            httpClient = get(),
-            sessionProvider = get()
-        ) 
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
+        )
     }
-    
-    // Comments API
+
     single<DeckCommentsApi> {
         KtorDeckCommentsApi(
-            httpClient = get(),
-            sessionProvider = get()
-        ) 
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
+        )
     }
-    
-    // Attachments API
+
     single<DeckAttachmentsApi> {
         KtorDeckAttachmentsApi(
-            httpClient = get(),
-            sessionProvider = get()
-        ) 
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
+        )
     }
-    
-    // Import API
+
     single<DeckImportApi> {
         KtorDeckImportApi(
-            httpClient = get(),
-            sessionProvider = get()
-        ) 
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
+        )
     }
-    
-    // Auth API (no necesita sessionProvider)
-    single<NextcloudAuthApi> {
-        KtorNextcloudAuthApi(
-            httpClient = get()
-        ) 
-    }
-    
-    // Session API (no necesita sessionProvider)
+
     single<DeckSessionApi> {
         KtorDeckSessionApi(
-            httpClient = get()
-        ) 
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
+        )
     }
-    
-    // Config API (no necesita sessionProvider)
+
     single<DeckConfigApi> {
         KtorDeckConfigApi(
-            httpClient = get()
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = get(named("deckSessionProvider"))
         ) 
     }
 }

@@ -1,150 +1,137 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.model.deck.CloseSessionRequest
-import com.desarrollodroide.nextcloudapps.model.deck.CreateSessionRequest
-import com.desarrollodroide.nextcloudapps.model.deck.SessionResponse
-import com.desarrollodroide.nextcloudapps.model.deck.SyncSessionRequest
 import com.desarrollodroide.nextcloudapps.network.api.DeckSessionApi
-import com.desarrollodroide.nextcloudapps.network.api.OcsMeta
-import com.desarrollodroide.nextcloudapps.network.api.OcsResponse
-import com.desarrollodroide.nextcloudapps.network.api.OcsWrapper
-import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
-import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
+import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.model.response.OcsResponseDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.SessionResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.SessionDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.headers
-import io.ktor.client.request.post
-import io.ktor.client.request.put
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
+import io.ktor.client.request.*
+import io.ktor.http.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 internal class KtorDeckSessionApi(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val sessionProvider: () -> SessionInfo,
+    private val json: Json = defaultJson
 ) : DeckSessionApi {
     
-    private val logger = Logger.withTag("KtorNextcloudDeckSessionApi")
+    private val logger = Logger.withTag("KtorDeckSessionApi")
     
-    companion object Companion {
+    companion object {
         private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.0"
     }
     
     @OptIn(ExperimentalEncodingApi::class)
-    private fun io.ktor.client.request.HttpRequestBuilder.ocsHeaders(
-        username: String,
-        appPassword: String
-    ) {
+    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
+        val credentials = "${session.username}:${session.appPassword}"
+        val encodedCredentials = Base64.encode(credentials.encodeToByteArray())
         headers {
-            append(
-                HttpHeaders.Authorization, 
-                "Basic " + Base64.encode("$username:$appPassword".encodeToByteArray())
-            )
+            append(HttpHeaders.Authorization, "Basic $encodedCredentials")
             append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
             append(HttpHeaders.Accept, ContentType.Application.Json.toString())
             append("OCS-APIRequest", "true")
         }
+        contentType(ContentType.Application.Json)
     }
     
-    override suspend fun createSession(
-        serverUrl: String,
-        username: String,
-        appPassword: String,
-        boardId: Long
-    ): OcsResponse<SessionResponse> {
-        val url = "$serverUrl$OCS_API_PATH/session/create"
+    override suspend fun createSession(boardId: Long): SessionDTO {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}$OCS_API_PATH/session/create"
+        logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Creating session for board: $boardId" }
         
-        val request = CreateSessionRequest(boardId = boardId)
-        val dto: OcsResponseDTO<SessionResponseDTO> = httpClient.put(url) {
-            ocsHeaders(
-                username = username,
-                appPassword = appPassword
-            )
-            setBody(request.toDTO())
-        }.body()
+        val requestBody = buildJsonObject {
+            put("boardId", boardId)
+        }
         
-        return OcsResponse(
-            ocs = OcsWrapper(
-                meta = OcsMeta(
-                    status = dto.ocs.meta.status,
-                    statuscode = dto.ocs.meta.statuscode,
-                    message = dto.ocs.meta.message
-                ),
-                data = dto.ocs.data.toDomain()
+        val response = httpClient.put(url) {
+            ocsHeaders(session)
+            setBody(requestBody.toString())
+        }
+        
+        if (!response.status.isSuccess()) {
+            val errorBody = try {
+                response.body<String>()
+            } catch (_: Exception) {
+                "Unable to read error body"
+            }
+            logger.e { "Failed to create session. Status: ${response.status}, Error: $errorBody" }
+            throw HttpException(
+                response.status.value,
+                "Failed to create session with status: ${response.status}. Error: $errorBody"
             )
-        )
+        }
+        
+        val responseText = response.body<String>()
+        val ocsResponse = json.decodeFromString<OcsResponseDTO<SessionDTO>>(responseText)
+        return ocsResponse.ocs.data
     }
     
     override suspend fun syncSession(
-        serverUrl: String,
-        username: String,
-        appPassword: String,
         boardId: Long,
         token: String
-    ): OcsResponse<List<Any>> {
-        val url = "$serverUrl$OCS_API_PATH/session/sync"
+    ): List<Any> {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}$OCS_API_PATH/session/sync"
+        logger.d { "🌐 API Request - POST $url" }
         logger.d { "Syncing session for board: $boardId" }
         
-        val request = SyncSessionRequest(
-            boardId = boardId,
-            token = token
-        )
-        val dto: OcsResponseDTO<List<Any>> = httpClient.post(url) {
-            ocsHeaders(
-                username = username,
-                appPassword = appPassword
-            )
-            setBody(request.toDTO())
-        }.body()
+        val requestBody = buildJsonObject {
+            put("boardId", boardId)
+            put("token", token)
+        }
         
-        return OcsResponse(
-            ocs = OcsWrapper(
-                meta = OcsMeta(
-                    status = dto.ocs.meta.status,
-                    statuscode = dto.ocs.meta.statuscode,
-                    message = dto.ocs.meta.message
-                ),
-                data = dto.ocs.data
+        val response = httpClient.post(url) {
+            ocsHeaders(session)
+            setBody(requestBody.toString())
+        }
+        
+        if (!response.status.isSuccess()) {
+            throw HttpException(
+                response.status.value,
+                "Failed to sync session with status: ${response.status}"
             )
-        )
+        }
+        
+        val responseText = response.body<String>()
+        val ocsResponse = json.decodeFromString<OcsResponseDTO<List<Any>>>(responseText)
+        return ocsResponse.ocs.data
     }
     
     override suspend fun closeSession(
-        serverUrl: String,
-        username: String,
-        appPassword: String,
         boardId: Long,
         token: String
-    ): OcsResponse<List<Any>> {
-        val url = "$serverUrl$OCS_API_PATH/session/close"
+    ) {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}$OCS_API_PATH/session/close"
+        logger.d { "🌐 API Request - POST $url" }
         logger.d { "Closing session for board: $boardId" }
         
-        val request = CloseSessionRequest(
-            boardId = boardId,
-            token = token
-        )
-        val dto: OcsResponseDTO<List<Any>> = httpClient.post(url) {
-            ocsHeaders(
-                username = username,
-                appPassword = appPassword
-            )
-            setBody(request.toDTO())
-        }.body()
+        val requestBody = buildJsonObject {
+            put("boardId", boardId)
+            put("token", token)
+        }
         
-        return OcsResponse(
-            ocs = OcsWrapper(
-                meta = OcsMeta(
-                    status = dto.ocs.meta.status,
-                    statuscode = dto.ocs.meta.statuscode,
-                    message = dto.ocs.meta.message
-                ),
-                data = dto.ocs.data
+        val response = httpClient.post(url) {
+            ocsHeaders(session)
+            setBody(requestBody.toString())
+        }
+        
+        if (!response.status.isSuccess()) {
+            throw HttpException(
+                response.status.value,
+                "Failed to close session with status: ${response.status}"
             )
-        )
+        }
+        
+        logger.d { "✅ Session closed successfully" }
     }
 }

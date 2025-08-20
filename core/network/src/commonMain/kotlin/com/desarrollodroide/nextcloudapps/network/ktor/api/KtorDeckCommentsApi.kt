@@ -33,7 +33,7 @@ internal class KtorDeckCommentsApi(
     private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
         val credentials = "${session.username}:${session.appPassword}"
         val encodedCredentials = Base64.encode(credentials.encodeToByteArray())
-        // TODO import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders, comprobar si es mejor usar nextcloudHeaders
+        
         headers {
             append(HttpHeaders.Authorization, "Basic $encodedCredentials")
             append(HttpHeaders.ContentType, ContentType.Application.Json.toString())

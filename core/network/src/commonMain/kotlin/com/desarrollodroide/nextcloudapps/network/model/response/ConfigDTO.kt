@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.model.response
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ConfigResponseDTO(
+data class ConfigDTO(
     val calendar: Boolean = false,
     val cardDetailsInModal: Boolean = false,
     val cardIdBadge: Boolean = false,

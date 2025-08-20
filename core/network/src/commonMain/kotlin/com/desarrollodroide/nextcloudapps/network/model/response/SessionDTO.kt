@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.model.response
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SessionResponseDTO(
+data class SessionDTO(
     val token: String
 )
 

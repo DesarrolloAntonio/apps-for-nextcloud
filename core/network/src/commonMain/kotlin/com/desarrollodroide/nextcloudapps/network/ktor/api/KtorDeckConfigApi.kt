@@ -1,114 +1,107 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.model.deck.ConfigResponse
-import com.desarrollodroide.nextcloudapps.model.deck.SetConfigRequest
-import com.desarrollodroide.nextcloudapps.network.api.ConfigOcsMeta
-import com.desarrollodroide.nextcloudapps.network.api.ConfigOcsResponse
-import com.desarrollodroide.nextcloudapps.network.api.ConfigOcsWrapper
 import com.desarrollodroide.nextcloudapps.network.api.DeckConfigApi
-import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
-import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
-import com.desarrollodroide.nextcloudapps.network.model.response.ConfigResponseDTO
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
+import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
+import com.desarrollodroide.nextcloudapps.network.model.response.ConfigDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.OcsResponseDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.request.headers
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
+import io.ktor.client.request.*
+import io.ktor.http.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 internal class KtorDeckConfigApi(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val sessionProvider: () -> SessionInfo,
+    private val json: Json = defaultJson
 ) : DeckConfigApi {
     
-    private val logger = Logger.withTag("KtorNextcloudDeckConfigApi")
+    private val logger = Logger.withTag("KtorDeckConfigApi")
     
-    companion object Companion {
+    companion object {
         private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.0"
     }
     
     @OptIn(ExperimentalEncodingApi::class)
-    private fun io.ktor.client.request.HttpRequestBuilder.ocsHeaders(
-        username: String,
-        appPassword: String
-    ) {
+    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
+        val credentials = "${session.username}:${session.appPassword}"
+        val encodedCredentials = Base64.encode(credentials.encodeToByteArray())
         headers {
-            append(
-                HttpHeaders.Authorization, 
-                "Basic " + Base64.encode("$username:$appPassword".encodeToByteArray())
-            )
+            append(HttpHeaders.Authorization, "Basic $encodedCredentials")
             append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
             append(HttpHeaders.Accept, ContentType.Application.Json.toString())
             append("OCS-APIRequest", "true")
         }
+        contentType(ContentType.Application.Json)
     }
     
-    override suspend fun getConfig(
-        serverUrl: String,
-        username: String,
-        appPassword: String
-    ): ConfigOcsResponse<ConfigResponse> {
-        val url = "$serverUrl$OCS_API_PATH/config"
-        logger.d { "Getting config" }
+    override suspend fun getConfig(): ConfigDTO {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}$OCS_API_PATH/config"
+        logger.d { "🌐 API Request - GET $url" }
         
-        val dto: OcsResponseDTO<ConfigResponseDTO> = httpClient.get(url) {
-            ocsHeaders(
-                username = username,
-                appPassword = appPassword
-            )
-        }.body()
+        val response = httpClient.get(url) {
+            ocsHeaders(session)
+        }
         
-        return ConfigOcsResponse(
-            ocs = ConfigOcsWrapper(
-                meta = ConfigOcsMeta(
-                    status = dto.ocs.meta.status,
-                    statuscode = dto.ocs.meta.statuscode,
-                    message = dto.ocs.meta.message
-                ),
-                data = dto.ocs.data.toDomain()
+        if (!response.status.isSuccess()) {
+            throw HttpException(
+                response.status.value,
+                "Failed to fetch config with status: ${response.status}"
             )
-        )
+        }
+        
+        val responseText = response.body<String>()
+        val ocsResponse = json.decodeFromString<OcsResponseDTO<ConfigDTO>>(responseText)
+        return ocsResponse.ocs.data
     }
 
     override suspend fun setConfig(
-        serverUrl: String,
-        username: String,
-        appPassword: String,
         key: String,
         value: String,
         boardId: Long?
-    ): ConfigOcsResponse<String> {
+    ): String {
+        val session = sessionProvider()
         val url = if (boardId != null) {
-            "$serverUrl$OCS_API_PATH/config/$boardId/$key"
+            "${session.baseUrl}$OCS_API_PATH/config/$boardId/$key"
         } else {
-            "$serverUrl$OCS_API_PATH/config/$key"
+            "${session.baseUrl}$OCS_API_PATH/config/$key"
         }
-
+        
+        logger.d { "🌐 API Request - POST $url" }
         logger.d { "Setting config: $key = $value" + (boardId?.let { " for board $it" } ?: "") }
 
-        val request = SetConfigRequest(value = value)
-        val dto: OcsResponseDTO<String> = httpClient.post(url) {
-            ocsHeaders(
-                username = username,
-                appPassword = appPassword
+        val requestBody = buildJsonObject {
+            put("value", value)
+        }
+        
+        val response = httpClient.post(url) {
+            ocsHeaders(session)
+            setBody(requestBody.toString())
+        }
+        
+        if (!response.status.isSuccess()) {
+            val errorBody = try {
+                response.body<String>()
+            } catch (_: Exception) {
+                "Unable to read error body"
+            }
+            logger.e { "Failed to set config. Status: ${response.status}, Error: $errorBody" }
+            throw HttpException(
+                response.status.value,
+                "Failed to set config with status: ${response.status}. Error: $errorBody"
             )
-            setBody(request.toDTO())
-        }.body()
+        }
 
-        return ConfigOcsResponse(
-            ocs = ConfigOcsWrapper(
-                meta = ConfigOcsMeta(
-                    status = dto.ocs.meta.status,
-                    statuscode = dto.ocs.meta.statuscode,
-                    message = dto.ocs.meta.message
-                ),
-                data = dto.ocs.data
-            )
-        )
+        val responseText = response.body<String>()
+        val ocsResponse = json.decodeFromString<OcsResponseDTO<String>>(responseText)
+        return ocsResponse.ocs.data
     }
 }
