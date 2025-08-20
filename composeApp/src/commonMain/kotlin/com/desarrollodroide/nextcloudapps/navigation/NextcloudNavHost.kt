@@ -17,57 +17,41 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.desarrollodroide.nextcloudapps.home.ui.AppSwitcherBottomBar
 import com.desarrollodroide.nextcloudapps.home.ui.AppsGridScreen
 import com.desarrollodroide.nextcloudapps.home.model.NextcloudApp
+import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
+import com.desarrollodroide.nextcloudapps.feature.login.ui.screen.LoginScreenRoute
+import org.koin.compose.koinInject
 
 @Composable
 fun NextcloudNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-
-    // Determine which app is currently selected based on route
-    val currentApp = when {
-        currentRoute?.startsWith("deck") == true -> NextcloudApp.DECK
-        currentRoute?.startsWith("bookmarks") == true -> NextcloudApp.BOOKMARKS
-        else -> null
-    }
-
-    // Show bottom bar only for main app screens
-    val showBottomBar = currentApp != null && currentRoute in listOf(
-        "deck",
-        "bookmarks",
-        "notes",
-        "tasks"
-    )
-
-    Scaffold(
-        modifier = modifier,
-        bottomBar = {
-            if (showBottomBar && currentApp != null) {
-                AppSwitcherBottomBar(
-                    currentApp = currentApp,
-                    onAppClick = { app ->
-                        navController.navigate(app.route) {
-                            popUpTo("home") { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+    NavHost(
+        navController = navController,
+        startDestination = "login",
+        modifier = modifier
+    ) {
+            // Login
+            composable("login") {
+                val loginNavigator = object : LoginNavigator {
+                    override fun goToHome() {
+                        navController.navigate("home") {
+                            popUpTo("login") { inclusive = true }
                         }
                     }
+                    override fun goBack() {
+                        navController.popBackStack()
+                    }
+                }
+                LoginScreenRoute(
+                    viewModel = koinInject(),
+                    navigator = loginNavigator
                 )
             }
-        }
-    ) { paddingValues ->
-        NavHost(
-            navController = navController,
-            startDestination = "home",
-            modifier = Modifier.padding(paddingValues)
-        ) {
+            
             // Home - Apps Grid
             composable("home") {
                 AppsGridScreen(
@@ -147,7 +131,6 @@ fun NextcloudNavHost(
                     )
                 }
             }
-        }
     }
 }
 
