@@ -8,9 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.network.di.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.networkModule
-import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.russhwolf.settings.Settings
-import kotlinx.coroutines.runBlocking
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -25,6 +23,7 @@ val dataModule = module {
         AuthRepositoryImpl(
             authApi = get(),
             settings = get(),
+            networkSession = get(),
             ioDispatcher = get(named("IO"))
         )
     }
@@ -33,21 +32,5 @@ val dataModule = module {
         SettingsRepositoryImpl(
             settings = get()
         )
-    }
-    
-    // Override the session provider with real implementation
-    single<() -> SessionInfo>(named("deckSessionProvider")) {
-        val authRepository = get<AuthRepository>()
-        return@single {
-            runBlocking {
-                val account = authRepository.getActiveAccount()
-                requireNotNull(account) { "No active session" }
-                SessionInfo(
-                    baseUrl = account.serverUrl,
-                    username = account.username,
-                    appPassword = account.appPassword
-                )
-            }
-        }
     }
 }

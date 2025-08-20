@@ -4,7 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,11 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.*
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreenRoute(
     viewModel: LoginViewModel,
@@ -35,95 +41,138 @@ fun LoginScreenRoute(
 ) {
     val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
+    val manualLoginState by viewModel.manualLoginState.collectAsStateWithLifecycle()
 
     LoginScreen(
         loginUiState = loginUiState,
         loginFormState = loginFormState,
+        manualLoginState = manualLoginState,
         onNavigateToHome = { navigator.goToHome() },
-        onUserNameChange = viewModel::updateUserName,
-        onPasswordChange = viewModel::updatePassword,
         onServerUrlChange = viewModel::updateServerUrl,
-        onCheckedRememberSessionChange = viewModel::updateRememberSession,
-        onClickLoginButton = viewModel::login,
+        onStartLoginFlow = viewModel::startLoginFlow,
+        onToggleManualLogin = viewModel::toggleManualLogin,
+        onManualUsernameChange = viewModel::updateManualUsername,
+        onManualPasswordChange = viewModel::updateManualPassword,
+        onManualLogin = viewModel::performManualLogin,
+        onDismissWebView = viewModel::dismissWebView,
         clearErrors = viewModel::clearErrors
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LoginScreen(
     loginUiState: LoginUiState,
     loginFormState: LoginFormState,
+    manualLoginState: ManualLoginState,
     onNavigateToHome: () -> Unit,
-    onUserNameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
     onServerUrlChange: (String) -> Unit,
-    onCheckedRememberSessionChange: (Boolean) -> Unit,
-    onClickLoginButton: () -> Unit,
+    onStartLoginFlow: () -> Unit,
+    onToggleManualLogin: () -> Unit,
+    onManualUsernameChange: (String) -> Unit,
+    onManualPasswordChange: (String) -> Unit,
+    onManualLogin: () -> Unit,
+    onDismissWebView: () -> Unit,
     clearErrors: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val bottomSheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
+    )
 
     LaunchedEffect(loginUiState) {
-        if (loginUiState is LoginUiState.Success) {
-            onNavigateToHome.invoke()
-        } else if (loginUiState is LoginUiState.Error) {
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    message = loginUiState.message,
-                    duration = SnackbarDuration.Short
-                )
+        when (loginUiState) {
+            is LoginUiState.Success -> {
+                onNavigateToHome()
             }
-            clearErrors()
+            is LoginUiState.Error -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = loginUiState.message,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+                clearErrors()
+            }
+            is LoginUiState.WebViewLogin -> {
+                bottomSheetState.show()
+            }
+            else -> {
+                if (bottomSheetState.isVisible) {
+                    bottomSheetState.hide()
+                }
+            }
         }
     }
     
-    // Don't show login form while checking session or navigating
+    // Don't show login form after successful login
     if (loginUiState is LoginUiState.Success) {
         return
     }
 
-    KeyboardDismissible(
+    Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            ContentViews(
-                loginFormState = loginFormState,
-                onUserNameChange = onUserNameChange,
-                onPasswordChange = onPasswordChange,
-                onServerUrlChange = onServerUrlChange,
-                onCheckedRememberSessionChange = onCheckedRememberSessionChange,
-                onClickLoginButton = onClickLoginButton
-            )
+        LoginFormContent(
+            loginFormState = loginFormState,
+            manualLoginState = manualLoginState,
+            loginUiState = loginUiState,
+            onServerUrlChange = onServerUrlChange,
+            onStartLoginFlow = onStartLoginFlow,
+            onToggleManualLogin = onToggleManualLogin,
+            onManualUsernameChange = onManualUsernameChange,
+            onManualPasswordChange = onManualPasswordChange,
+            onManualLogin = onManualLogin
+        )
 
-            // Use the LoadingDialog component for login action
+        // Loading state when checking server
+        if (loginUiState is LoginUiState.CheckingServer) {
             LoadingDialog(
-                isLoading = loginUiState is LoginUiState.Loading,
-                message = "Logging in..."
+                isLoading = true,
+                message = "Connecting to server..."
             )
+        }
 
-            // SnackbarHost positioned at the bottom
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+        // SnackbarHost positioned at the bottom
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+    
+    // WebView Bottom Sheet
+    if (loginUiState is LoginUiState.WebViewLogin) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissWebView,
+            sheetState = bottomSheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = null // Remove default drag handle for full control
+        ) {
+            LoginWebViewSheet(
+                url = loginUiState.loginUrl,
+                onClose = onDismissWebView
             )
         }
     }
 }
 
 @Composable
-fun ContentViews(
+fun LoginFormContent(
     loginFormState: LoginFormState,
-    onUserNameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
+    manualLoginState: ManualLoginState,
+    loginUiState: LoginUiState,
     onServerUrlChange: (String) -> Unit,
-    onCheckedRememberSessionChange: (Boolean) -> Unit,
-    onClickLoginButton: () -> Unit
+    onStartLoginFlow: () -> Unit,
+    onToggleManualLogin: () -> Unit,
+    onManualUsernameChange: (String) -> Unit,
+    onManualPasswordChange: (String) -> Unit,
+    onManualLogin: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val backgroundPrimary = getAdjustedPrimary()
+    val scrollState = rememberScrollState()
 
     Box(
         modifier = Modifier
@@ -141,14 +190,14 @@ fun ContentViews(
             // Nextcloud branding
             Text(
                 modifier = Modifier.padding(horizontal = 30.dp),
-                text = "Welcome!",
+                text = "Welcome to Nextcloud",
                 style = MaterialTheme.typography.headlineMedium,
                 color = colorScheme.onPrimary,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                text = "Connect to your Nextcloud",
+                text = "Your data, your rules",
                 style = MaterialTheme.typography.titleMedium,
                 color = colorScheme.onPrimary,
                 modifier = Modifier
@@ -171,14 +220,22 @@ fun ContentViews(
                 Column(
                     modifier = Modifier
                         .padding(horizontal = 24.dp, vertical = 16.dp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState),
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     Text(
-                        text = "Login",
+                        text = "Connect to Server",
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                    
+                    Text(
+                        text = "Enter your Nextcloud server address",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     
@@ -189,38 +246,57 @@ fun ContentViews(
                         onClick = { }
                     )
                     
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     
-                    UserTextField(
-                        user = loginFormState.userName,
-                        userError = loginFormState.userNameError,
-                        onUserChange = onUserNameChange
-                    )
+                    Button(
+                        onClick = onStartLoginFlow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        enabled = loginFormState.serverUrl.isNotBlank() && 
+                                 !loginFormState.isPolling &&
+                                 loginUiState !is LoginUiState.CheckingServer,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Connect",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     
-                    PasswordTextField(
-                        password = loginFormState.password,
-                        passwordError = loginFormState.passwordError,
-                        onPasswordChange = onPasswordChange
-                    )
+                    // Manual Login Toggle
+                    TextButton(
+                        onClick = onToggleManualLogin,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (manualLoginState.isVisible) "Hide Manual Login" else "Login with App Password",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     
-                    Spacer(Modifier.size(10.dp))
+                    // Manual Login Form
+                    if (manualLoginState.isVisible) {
+                        ManualLoginForm(
+                            username = manualLoginState.username,
+                            password = manualLoginState.password,
+                            usernameError = manualLoginState.usernameError,
+                            passwordError = manualLoginState.passwordError,
+                            onUsernameChange = onManualUsernameChange,
+                            onPasswordChange = onManualPasswordChange,
+                            onLoginClick = onManualLogin
+                        )
+                    }
                     
-                    LoginButton(
-                        onClickLoginButton = onClickLoginButton
-                    )
-                    
-                    RememberSessionSection(
-                        checked = loginFormState.rememberSession,
-                        onCheckedChange = onCheckedRememberSessionChange
-                    )
+                    Spacer(modifier = Modifier.height(24.dp))
                     
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp)
-                            .padding(horizontal = 10.dp)
                             .padding(bottom = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -239,13 +315,65 @@ fun ContentViews(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginWebViewSheet(
+    url: String,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        // Custom Top Bar
+        TopAppBar(
+            title = { Text("Login to Nextcloud") },
+            navigationIcon = {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close"
+                    )
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                titleContentColor = MaterialTheme.colorScheme.onSurface
+            )
+        )
+        
+        // WebView Content
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 16.dp)
+        ) {
+            LoginWebView(
+                url = url,
+                modifier = Modifier.fillMaxSize(),
+                onError = { error ->
+                    // Handle WebView errors
+                }
+            )
+            
+            // Loading indicator overlay
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
 @Composable
 fun getAdjustedPrimary(): Color {
     val colorScheme = MaterialTheme.colorScheme
     val isDarkTheme = isSystemInDarkTheme()
 
     return if (isDarkTheme) {
-        // Darken the primary color slightly in dark mode
         colorScheme.primary.copy(
             red = colorScheme.primary.red * 0.6f,
             green = colorScheme.primary.green * 0.6f,

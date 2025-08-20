@@ -1,13 +1,16 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase
 
-import kotlinx.coroutines.flow.Flow
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.api.UserInfo
 
 class AuthenticateUseCase(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val authApi: NextcloudAuthApi
 ) {
     private val logger = Logger.withTag("AuthenticateUseCase")
     
@@ -16,7 +19,6 @@ class AuthenticateUseCase(
         username: String,
         password: String
     ): AuthResult {
-        // Normalize server URL
         val normalizedUrl = normalizeServerUrl(serverUrl)
         
         // Validate inputs
@@ -30,7 +32,14 @@ class AuthenticateUseCase(
             return AuthResult.Error("Password is required")
         }
         
-        return authRepository.loginDirect(normalizedUrl, username, password)
+        val result = authRepository.loginDirect(normalizedUrl, username, password)
+        
+        // If login successful, save session
+        if (result is AuthResult.Success) {
+            authRepository.saveSession(result.account)
+        }
+        
+        return result
     }
     
     suspend fun startLoginFlow(serverUrl: String): AuthResult {
@@ -43,30 +52,46 @@ class AuthenticateUseCase(
         return authRepository.startLoginFlow(normalizedUrl)
     }
     
-//    suspend fun pollForLoginCompletion(
-//        pollEndpoint: String,
-//        token: String,
-//        serverUrl: String,
-//        maxAttempts: Int = 60, // 2 minutes with 2 second intervals
-//        intervalMs: Long = 2000
-//    ): AuthResult {
-//        repeat(maxAttempts) { attempt ->
-//            logger.d { "Polling attempt ${attempt + 1}/$maxAttempts" }
-//
-//            val response = authRepository.pollLoginFlow(pollEndpoint, token)
-//
-//            if (response != null) {
-//                // Login completed! Create account
-//                val account = createAccountFromPollResponse(response, serverUrl)
-//                authRepository.saveAccount(account)
-//                return AuthResult.Success(account)
-//            }
-//
-//            delay(intervalMs)
-//        }
-//
-//        return AuthResult.Error("Login timeout - please try again")
-//    }
+    suspend fun pollLoginFlow(
+        pollEndpoint: String,
+        token: String
+    ): PollResponse? {
+        return authRepository.pollLoginFlow(pollEndpoint, token)
+    }
+    
+    suspend fun createAccountFromPollResponse(
+        response: PollResponse,
+        originalServerUrl: String
+    ): NextcloudAccount {
+        // Use the server URL from the response if available, otherwise use the original
+        val serverUrl = response.server.ifBlank { originalServerUrl }
+        
+        // Normalize server URL (ensure it doesn't end with /)
+        val normalizedServerUrl = serverUrl.removeSuffix("/")
+        
+        // Try to get user info with the new credentials
+        val userInfo = try {
+            authApi.getUserInfo(
+                serverUrl = normalizedServerUrl,
+                username = response.loginName,
+                appPassword = response.appPassword
+            )
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to get user info after login" }
+            null
+        }
+        
+        return NextcloudAccount(
+            id = "${normalizedServerUrl}_${response.loginName}".hashCode().toString(),
+            serverUrl = normalizedServerUrl,
+            username = response.loginName,
+            displayName = userInfo?.displayName ?: response.loginName,
+            email = userInfo?.email ?: "",
+            appPassword = response.appPassword,
+            avatarUrl = "$normalizedServerUrl/index.php/avatar/${response.loginName}/128",
+            isActive = true
+        )
+    }
     
     suspend fun verifyServer(serverUrl: String): Boolean {
         val normalizedUrl = normalizeServerUrl(serverUrl)
@@ -77,15 +102,13 @@ class AuthenticateUseCase(
         }
     }
     
-    fun getAccounts(): Flow<List<NextcloudAccount>> = authRepository.getAccounts()
+    suspend fun getCurrentSession(): NextcloudAccount? = authRepository.getCurrentSession()
     
-    suspend fun getActiveAccount(): NextcloudAccount? = authRepository.getActiveAccount()
+    suspend fun saveSession(account: NextcloudAccount) = authRepository.saveSession(account)
     
-    suspend fun setActiveAccount(accountId: String) = authRepository.setActiveAccount(accountId)
+    suspend fun logout() = authRepository.clearSession()
     
-    suspend fun removeAccount(accountId: String) = authRepository.removeAccount(accountId)
-    
-    suspend fun saveAccount(account: NextcloudAccount) = authRepository.saveAccount(account)
+    suspend fun validateSession(): Boolean = authRepository.validateSession()
     
     private fun normalizeServerUrl(url: String): String {
         var normalized = url.trim()
@@ -102,35 +125,4 @@ class AuthenticateUseCase(
         
         return normalized
     }
-    
-//    private suspend fun createAccountFromPollResponse(
-//        response: PollResponse,
-//        originalServerUrl: String
-//    ): NextcloudAccount {
-//        // Try to get additional user info
-//        val userInfo = try {
-//            // Note: authApi is not directly accessible here, would need to be injected
-//            // For now, we'll use basic info from poll response
-//            null
-//        } catch (e: Exception) {
-//            logger.e(e) { "Failed to get user info" }
-//            null
-//        }
-//
-//        return NextcloudAccount(
-//            id = "${response.server}_${response.loginName}".hashCode().toString(),
-//            serverUrl = response.server.ifBlank { originalServerUrl },
-//            username = response.loginName,
-//            displayName =  response.loginName,
-//            email = " ",
-//            appPassword = response.appPassword,
-//            avatarUrl = "${response.server}/index.php/avatar/${response.loginName}/128",
-//            isActive = true
-//        )
-//    }
 }
-
-private data class UserInfo(
-    val displayName: String? = null,
-    val email: String? = null
-)

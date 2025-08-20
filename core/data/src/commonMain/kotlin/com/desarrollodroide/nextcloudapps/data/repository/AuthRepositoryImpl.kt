@@ -3,17 +3,16 @@ package com.desarrollodroide.nextcloudapps.data.repository
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.builtins.ListSerializer
 
 class AuthRepositoryImpl(
     private val authApi: NextcloudAuthApi,
     private val settings: Settings,
+    private val networkSession: NextcloudNetworkSession,
     private val ioDispatcher: CoroutineDispatcher,
     private val json: Json = Json { 
         ignoreUnknownKeys = true
@@ -24,8 +23,29 @@ class AuthRepositoryImpl(
     private val logger = Logger.withTag("AuthRepositoryImpl")
     
     companion object {
-        private const val KEY_ACCOUNTS = "nextcloud_accounts"
-        private const val KEY_ACTIVE_ACCOUNT = "active_account_id"
+        private const val KEY_CURRENT_SESSION = "nextcloud_session"
+    }
+    
+    init {
+        loadSessionFromSettings()
+    }
+    
+    private fun loadSessionFromSettings() {
+        val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+        if (sessionJson != null) {
+            try {
+                val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
+                networkSession.initializeSession(
+                    serverUrl = account.serverUrl,
+                    username = account.username,
+                    appPassword = account.appPassword
+                )
+                logger.d { "Session loaded: ${account.username}@${account.serverUrl}" }
+            } catch (e: Exception) {
+                logger.e(e) { "Error loading session from settings" }
+                networkSession.clearSession()
+            }
+        }
     }
     
     override suspend fun loginDirect(
@@ -34,16 +54,13 @@ class AuthRepositoryImpl(
         password: String
     ): AuthResult = withContext(ioDispatcher) {
         try {
-            // First verify it's a valid Nextcloud server
             if (!authApi.verifyServer(serverUrl)) {
                 return@withContext AuthResult.Error("Not a valid Nextcloud server")
             }
             
-            // Try to get app password directly
             val appPasswordResponse = authApi.getAppPassword(serverUrl, username, password)
             
             if (appPasswordResponse != null) {
-                // Success! Get user info and create account
                 val userInfo = authApi.getUserInfo(
                     serverUrl, 
                     username, 
@@ -60,12 +77,13 @@ class AuthRepositoryImpl(
                     avatarUrl = "$serverUrl/index.php/avatar/${username}/128"
                 )
                 
+                saveSession(account)
+                
                 logger.d { "Direct login successful for: $username" }
                 AuthResult.Success(account)
             } else {
-                // 2FA is enabled, need to use Login Flow v2
-                logger.d { "Direct login failed, starting Login Flow v2" }
-                startLoginFlow(serverUrl)
+                logger.d { "Direct login failed (2FA enabled), user needs Login Flow v2" }
+                AuthResult.Error("This account requires 2FA. Please use the standard login flow.")
             }
         } catch (e: Exception) {
             logger.e(e) { "Login error" }
@@ -76,8 +94,14 @@ class AuthRepositoryImpl(
     override suspend fun startLoginFlow(serverUrl: String): AuthResult = 
         withContext(ioDispatcher) {
             try {
-                val flowResponse = authApi.startLoginFlow(serverUrl)
-                logger.d { "Login Flow started, user should open: ${flowResponse.login}" }
+                val normalizedUrl = serverUrl.removeSuffix("/")
+                
+                logger.d { "Starting login flow v2 with URL: $normalizedUrl" }
+                
+                val flowResponse = authApi.startLoginFlow(normalizedUrl)
+                logger.d { "Login Flow started successfully" }
+                logger.d { "Login URL: ${flowResponse.login}" }
+                logger.d { "Poll endpoint: ${flowResponse.poll.endpoint}" }
                 
                 AuthResult.Requires2FA(
                     loginFlowUrl = flowResponse.login,
@@ -94,7 +118,11 @@ class AuthRepositoryImpl(
         token: String
     ): PollResponse? = withContext(ioDispatcher) {
         try {
-            authApi.pollLoginFlow(pollEndpoint, token)
+            val response = authApi.pollLoginFlow(pollEndpoint, token)
+            if (response != null) {
+                logger.d { "Poll successful for user: ${response.loginName}" }
+            }
+            response
         } catch (e: Exception) {
             logger.e(e) { "Polling error" }
             null
@@ -103,96 +131,96 @@ class AuthRepositoryImpl(
     
     override suspend fun verifyServer(serverUrl: String): Boolean = 
         withContext(ioDispatcher) {
-            authApi.verifyServer(serverUrl)
-        }
-    
-    override suspend fun saveAccount(account: NextcloudAccount) {
-        val accounts = getAccountsList().toMutableList()
-        
-        // Remove existing account with same server/username if exists
-        accounts.removeAll { 
-            it.serverUrl == account.serverUrl && it.username == account.username 
-        }
-        
-        // Add new account
-        accounts.add(account)
-        
-        // Save to settings
-        val accountsJson = json.encodeToString(
-            ListSerializer(NextcloudAccount.serializer()), 
-            accounts
-        )
-        settings.putString(KEY_ACCOUNTS, accountsJson)
-        
-        // If this is the first account, make it active
-        if (accounts.size == 1) {
-            setActiveAccount(account.id)
-        }
-        
-        logger.d { "Account saved: ${account.username}@${account.serverUrl}" }
-    }
-    
-    override suspend fun removeAccount(accountId: String) {
-        val accounts = getAccountsList().toMutableList()
-        accounts.removeAll { it.id == accountId }
-        
-        val accountsJson = json.encodeToString(
-            ListSerializer(NextcloudAccount.serializer()), 
-            accounts
-        )
-        settings.putString(KEY_ACCOUNTS, accountsJson)
-        
-        // If removed account was active, clear active account
-        if (settings.getStringOrNull(KEY_ACTIVE_ACCOUNT) == accountId) {
-            settings.remove(KEY_ACTIVE_ACCOUNT)
-            
-            // Set first remaining account as active if any
-            if (accounts.isNotEmpty()) {
-                setActiveAccount(accounts.first().id)
-            }
-        }
-        
-        logger.d { "Account removed: $accountId" }
-    }
-    
-    override fun getAccounts(): Flow<List<NextcloudAccount>> = flow {
-        emit(getAccountsList())
-    }
-    
-    override suspend fun getActiveAccount(): NextcloudAccount? {
-        val activeId = settings.getStringOrNull(KEY_ACTIVE_ACCOUNT)
-        return if (activeId != null) {
-            getAccountsList().find { it.id == activeId }
-        } else {
-            getAccountsList().firstOrNull()
-        }
-    }
-    
-    override suspend fun setActiveAccount(accountId: String) {
-        settings.putString(KEY_ACTIVE_ACCOUNT, accountId)
-        logger.d { "Active account set to: $accountId" }
-    }
-    
-    override suspend fun clearAllAccounts() {
-        settings.remove(KEY_ACCOUNTS)
-        settings.remove(KEY_ACTIVE_ACCOUNT)
-        logger.d { "All accounts cleared" }
-    }
-    
-    private fun getAccountsList(): List<NextcloudAccount> {
-        val accountsJson = settings.getStringOrNull(KEY_ACCOUNTS)
-        return if (accountsJson != null) {
             try {
-                json.decodeFromString(
-                    ListSerializer(NextcloudAccount.serializer()),
-                    accountsJson
-                )
+                authApi.verifyServer(serverUrl)
             } catch (e: Exception) {
-                logger.e(e) { "Error parsing accounts" }
-                emptyList()
+                logger.e(e) { "Server verification failed" }
+                false
+            }
+        }
+    
+    override suspend fun getCurrentSession(): NextcloudAccount? = withContext(ioDispatcher) {
+        if (!networkSession.hasSession()) {
+            val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+            if (sessionJson != null) {
+                try {
+                    val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
+                    networkSession.initializeSession(
+                        serverUrl = account.serverUrl,
+                        username = account.username,
+                        appPassword = account.appPassword
+                    )
+                    return@withContext account
+                } catch (e: Exception) {
+                    logger.e(e) { "Error parsing saved session" }
+                    return@withContext null
+                }
+            }
+            return@withContext null
+        }
+        
+        val sessionInfo = networkSession.getSessionInfo()
+        val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+        return@withContext if (sessionJson != null) {
+            try {
+                json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
+            } catch (e: Exception) {
+                logger.e(e) { "Error parsing saved session" }
+                null
             }
         } else {
-            emptyList()
+            null
+        }
+    }
+    
+    override suspend fun saveSession(account: NextcloudAccount) = withContext(ioDispatcher) {
+        try {
+            val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
+            settings.putString(KEY_CURRENT_SESSION, sessionJson)
+            
+            networkSession.initializeSession(
+                serverUrl = account.serverUrl,
+                username = account.username,
+                appPassword = account.appPassword
+            )
+            
+            logger.d { "Session saved for: ${account.username}@${account.serverUrl}" }
+        } catch (e: Exception) {
+            logger.e(e) { "Error saving session" }
+        }
+    }
+    
+    override suspend fun clearSession() = withContext(ioDispatcher) {
+        settings.remove(KEY_CURRENT_SESSION)
+        networkSession.clearSession()
+        logger.d { "Session cleared" }
+    }
+    
+    override suspend fun validateSession(): Boolean = withContext(ioDispatcher) {
+        val session = getCurrentSession()
+        if (session == null) {
+            logger.d { "No session found" }
+            return@withContext false
+        }
+        
+        try {
+            val userInfo = authApi.getUserInfo(
+                session.serverUrl,
+                session.username,
+                session.appPassword
+            )
+            
+            val isValid = userInfo != null
+            logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
+            
+            if (!isValid) {
+                clearSession()
+            }
+            
+            isValid
+        } catch (e: Exception) {
+            logger.e(e) { "Error validating session" }
+            false
         }
     }
 }

@@ -1,11 +1,17 @@
 package com.desarrollodroide.nextcloudapps.domain.di
 
-import com.desarrollodroide.nextcloudapps.data.di.dataModule
+import com.desarrollodroide.nextcloudapps.domain.usecase.AuthenticateUseCase
 import org.koin.dsl.module
 
 val nextcloudDomainModule = module {
     includes(
-        dataModule,
         deckDomainModule
     )
+    
+    single {
+        AuthenticateUseCase(
+            authRepository = get(),
+            authApi = get()
+        )
+    }
 }

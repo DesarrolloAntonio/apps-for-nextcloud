@@ -3,9 +3,9 @@ package com.desarrollodroide.nextcloudapps.data.repository
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
-import kotlinx.coroutines.flow.Flow
 
 interface AuthRepository {
+    // Autenticación
     suspend fun loginDirect(
         serverUrl: String,
         username: String,
@@ -19,17 +19,16 @@ interface AuthRepository {
         token: String
     ): PollResponse?
     
+    // Verificación
     suspend fun verifyServer(serverUrl: String): Boolean
     
-    suspend fun saveAccount(account: NextcloudAccount)
+    // Sesión actual
+    suspend fun getCurrentSession(): NextcloudAccount?
     
-    suspend fun removeAccount(accountId: String)
+    suspend fun saveSession(account: NextcloudAccount)
     
-    fun getAccounts(): Flow<List<NextcloudAccount>>
+    suspend fun clearSession()
     
-    suspend fun getActiveAccount(): NextcloudAccount?
-    
-    suspend fun setActiveAccount(accountId: String)
-    
-    suspend fun clearAllAccounts()
+    // Opcional: Validar si la sesión sigue activa
+    suspend fun validateSession(): Boolean
 }

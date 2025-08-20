@@ -35,36 +35,77 @@ internal class KtorNextcloudAuthApi(
     private val logger = Logger.withTag("KtorNextcloudAuthApi")
     
     override suspend fun startLoginFlow(serverUrl: String): LoginFlowResponse {
-        val url = "$serverUrl/index.php/login/v2"
-        logger.d { "Starting login flow v2 at: $url" }
-        
-        val response: HttpResponse = httpClient.post(url) {
-            headers {
-                append(HttpHeaders.Accept, ContentType.Application.Json.toString())
-                append(HttpHeaders.UserAgent, "NextcloudApps/1.0")
+        // Build the login flow URL similar to Cookbook
+        val url = buildString {
+            append(serverUrl.removeSuffix("/"))
+            if (!serverUrl.contains("index.php")) {
+                append("/index.php")
             }
+            append("/login/v2")
         }
         
-        return response.body()
+        logger.d { "Starting login flow v2 at: $url" }
+        
+        return try {
+            val response: HttpResponse = httpClient.post(url) {
+                headers {
+                    append(HttpHeaders.Accept, ContentType.Application.Json.toString())
+                    append(HttpHeaders.UserAgent, "NextcloudApps/1.0")
+                    append("OCS-APIRequest", "true")
+                }
+            }
+            
+            logger.d { "Login flow response status: ${response.status}" }
+            
+            if (response.status == HttpStatusCode.OK) {
+                val loginFlowResponse = response.body<LoginFlowResponse>()
+                logger.d { "Login flow initiated successfully" }
+                loginFlowResponse
+            } else {
+                throw Exception("Failed to start login flow. Status: ${response.status}")
+            }
+        } catch (e: Exception) {
+            logger.e(e) { "Error starting login flow" }
+            throw e
+        }
     }
     
     override suspend fun pollLoginFlow(
         pollEndpoint: String,
         token: String
     ): PollResponse? {
-        logger.d { "Polling login flow at: $pollEndpoint" }
+        logger.d { "Polling login flow at: $pollEndpoint with token: $token" }
         
-        val response = httpClient.post(pollEndpoint) {
-            setBody("token=$token")
-            headers {
-                append(HttpHeaders.ContentType, ContentType.Application.FormUrlEncoded.toString())
+        return try {
+            val response = httpClient.post(pollEndpoint) {
+                setBody("token=$token")
+                headers {
+                    append(HttpHeaders.ContentType, ContentType.Application.FormUrlEncoded.toString())
+                    append(HttpHeaders.Accept, ContentType.Application.Json.toString())
+                    append(HttpHeaders.UserAgent, "NextcloudApps/1.0")
+                }
             }
-        }
-        
-        return when (response.status) {
-            HttpStatusCode.OK -> response.body<PollResponse>()
-            HttpStatusCode.NotFound -> null
-            else -> throw Exception("Poll failed with status: ${response.status}")
+            
+            logger.d { "Poll response status: ${response.status}" }
+            
+            when (response.status) {
+                HttpStatusCode.OK -> {
+                    val pollResponse = response.body<PollResponse>()
+                    logger.d { "Poll successful! Got response for user: ${pollResponse.loginName}" }
+                    pollResponse
+                }
+                HttpStatusCode.NotFound -> {
+                    logger.d { "Poll returned 404 - Login not completed yet" }
+                    null
+                }
+                else -> {
+                    logger.d { "Poll returned unexpected status: ${response.status}" }
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            logger.e(e) { "Error during polling" }
+            null
         }
     }
     
