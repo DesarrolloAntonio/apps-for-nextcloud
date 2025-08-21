@@ -19,6 +19,12 @@ interface AuthRepository {
         token: String
     ): PollResponse?
     
+    // Crear cuenta desde respuesta de polling
+    suspend fun createAccountFromPollResponse(
+        pollResponse: PollResponse,
+        originalServerUrl: String
+    ): NextcloudAccount
+    
     // Verificación
     suspend fun verifyServer(serverUrl: String): Boolean
     

@@ -6,7 +6,8 @@ import org.koin.dsl.module
 val loginModule = module {
     factory {
         LoginViewModel(
-            authenticateUseCase = get()
+            loginUseCase = get(),
+            sessionUseCase = get()
         )
     }
 }

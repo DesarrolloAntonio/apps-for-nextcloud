@@ -196,6 +196,36 @@ class AuthRepositoryImpl(
         logger.d { "Session cleared" }
     }
     
+    override suspend fun createAccountFromPollResponse(
+        pollResponse: PollResponse,
+        originalServerUrl: String
+    ): NextcloudAccount = withContext(ioDispatcher) {
+        // Use the server URL from the response if available, otherwise use the original
+        val serverUrl = pollResponse.server.ifBlank { originalServerUrl }
+        
+        // Try to get user info with the new credentials
+        val userInfo = try {
+            authApi.getUserInfo(
+                serverUrl = serverUrl,
+                username = pollResponse.loginName,
+                appPassword = pollResponse.appPassword
+            )
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to get user info after login" }
+            null
+        }
+        
+        NextcloudAccount(
+            id = "${serverUrl}_${pollResponse.loginName}".hashCode().toString(),
+            serverUrl = serverUrl,
+            username = pollResponse.loginName,
+            displayName = userInfo?.displayName ?: pollResponse.loginName,
+            email = userInfo?.email,
+            appPassword = pollResponse.appPassword,
+            avatarUrl = "$serverUrl/index.php/avatar/${pollResponse.loginName}/128"
+        )
+    }
+    
     override suspend fun validateSession(): Boolean = withContext(ioDispatcher) {
         val session = getCurrentSession()
         if (session == null) {

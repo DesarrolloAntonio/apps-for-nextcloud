@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.di
 
-import com.desarrollodroide.nextcloudapps.domain.usecase.AuthenticateUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.LoginUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.SessionUseCase
 import org.koin.dsl.module
 
 val nextcloudDomainModule = module {
@@ -8,10 +9,15 @@ val nextcloudDomainModule = module {
         deckDomainModule
     )
     
-    single {
-        AuthenticateUseCase(
-            authRepository = get(),
-            authApi = get()
+    factory {
+        LoginUseCase(
+            authRepository = get()
+        )
+    }
+    
+    factory {
+        SessionUseCase(
+            authRepository = get()
         )
     }
 }

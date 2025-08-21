@@ -103,7 +103,7 @@ internal fun LoginScreen(
                 }
                 clearErrors()
             }
-            is LoginUiState.WebViewLogin -> {
+            is LoginUiState.WaitingForBrowserLogin -> {
                 bottomSheetState.show()
             }
             else -> {
@@ -150,7 +150,7 @@ internal fun LoginScreen(
     }
     
     // WebView Bottom Sheet
-    if (loginUiState is LoginUiState.WebViewLogin) {
+    if (loginUiState is LoginUiState.WaitingForBrowserLogin) {
         ModalBottomSheet(
             onDismissRequest = onDismissWebView,
             sheetState = bottomSheetState,

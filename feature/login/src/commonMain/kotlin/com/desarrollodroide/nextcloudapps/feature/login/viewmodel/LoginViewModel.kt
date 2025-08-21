@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.domain.usecase.AuthenticateUseCase
+import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
+import com.desarrollodroide.nextcloudapps.domain.usecase.LoginUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
@@ -15,24 +17,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
-    private val authenticateUseCase: AuthenticateUseCase
+    private val loginUseCase: LoginUseCase,
+    private val sessionUseCase: SessionUseCase
 ) : ViewModel() {
 
     private val logger = Logger.withTag("LoginViewModel")
-    
+
+    companion object {
+        private const val POLL_DELAY = 1000L // 1 second
+    }
+
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Empty)
     val uiState: StateFlow<LoginUiState> = _uiState
 
     private val _loginFormState = MutableStateFlow(LoginFormState())
     val loginFormState: StateFlow<LoginFormState> = _loginFormState
-    
+
     private val _manualLoginState = MutableStateFlow(ManualLoginState())
     val manualLoginState: StateFlow<ManualLoginState> = _manualLoginState
-    
+
     private var pollingJob: Job? = null
 
     init {
@@ -42,27 +48,26 @@ class LoginViewModel(
     private fun checkExistingSession() {
         viewModelScope.launch {
             try {
-                val currentSession = authenticateUseCase.getCurrentSession()
+                val currentSession = sessionUseCase.getCurrentSession()
                 if (currentSession != null) {
                     logger.d { "Found existing session for: ${currentSession.username}" }
                     
-                    // Validate that the session is still active
-                    val isValid = authenticateUseCase.validateSession()
+                    val isValid = sessionUseCase.validateSession()
                     
                     if (isValid) {
                         val user = User(
                             id = currentSession.id,
                             username = currentSession.username,
-                            email = currentSession.email ?: "",
-                            displayName = currentSession.displayName ?: currentSession.username
+                            displayName = currentSession.displayName,
+                            email = currentSession.email,
+                            avatarUrl = currentSession.avatarUrl
                         )
                         _uiState.update { LoginUiState.Success(user) }
                     } else {
-                        logger.d { "Session is no longer valid" }
+                        logger.d { "Session invalid, clearing..." }
+                        sessionUseCase.logout()
                         _uiState.update { LoginUiState.Empty }
                     }
-                } else {
-                    _uiState.update { LoginUiState.Empty }
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Error checking existing session" }
@@ -74,58 +79,82 @@ class LoginViewModel(
     fun updateServerUrl(newUrl: String) {
         _loginFormState.value = _loginFormState.value.copy(
             serverUrl = newUrl,
-            urlError = !isValidUrl(newUrl)
+            urlError = newUrl.isNotBlank() && !newUrl.isValidServerUrl()
         )
     }
 
+    fun updateUsername(newUsername: String) {
+        _manualLoginState.update { 
+            it.copy(
+                username = newUsername,
+                usernameError = null
+            )
+        }
+    }
+
+    fun updatePassword(newPassword: String) {
+        _manualLoginState.update { 
+            it.copy(
+                password = newPassword,
+                passwordError = null
+            )
+        }
+    }
+    
+    fun updateManualUsername(newUsername: String) {
+        updateUsername(newUsername)
+    }
+    
+    fun updateManualPassword(newPassword: String) {
+        updatePassword(newPassword)
+    }
+    
     fun toggleManualLogin() {
         _manualLoginState.update { 
             it.copy(isVisible = !it.isVisible)
         }
     }
     
-    fun updateManualUsername(username: String) {
-        _manualLoginState.update { 
-            it.copy(
-                username = username,
-                usernameError = null
-            )
-        }
-    }
-    
-    fun updateManualPassword(password: String) {
-        _manualLoginState.update { 
-            it.copy(
-                password = password,
-                passwordError = null
-            )
-        }
+    fun dismissWebView() {
+        cancelPolling()
     }
 
     fun startLoginFlow() {
-        if (!validateServerUrl()) return
-
         val serverUrl = loginFormState.value.serverUrl
+        
+        if (serverUrl.isBlank()) {
+            _loginFormState.update { it.copy(urlError = true) }
+            return
+        }
+        
+        if (!serverUrl.isValidServerUrl()) {
+            _loginFormState.update { it.copy(urlError = true) }
+            return
+        }
+        
         logger.d { "Starting Login Flow v2 with URL: $serverUrl" }
         
         _uiState.update { LoginUiState.CheckingServer }
 
         viewModelScope.launch {
             try {
-                val isValidServer = authenticateUseCase.verifyServer(serverUrl)
+                val isValidServer = loginUseCase.verifyServer(serverUrl)
                 if (!isValidServer) {
                     _uiState.update { LoginUiState.Error("Cannot connect to server. Please check the URL.") }
                     return@launch
                 }
                 
-                val result = authenticateUseCase.startLoginFlow(serverUrl)
+                val result = loginUseCase.startLoginFlow(serverUrl)
                 
                 when (result) {
                     is AuthResult.Requires2FA -> {
-                        logger.d { "Login flow started, showing WebView" }
+                        logger.d { "Login Flow started successfully" }
+                        logger.d { "Login URL: ${result.loginFlowUrl}" }
+                        logger.d { "Poll endpoint: ${result.pollData.endpoint}" }
+                        logger.d { "Token: ${result.pollData.token}" }
                         
                         _uiState.update { 
-                            LoginUiState.WebViewLogin(
+                            LoginUiState.WaitingForBrowserLogin(
                                 loginUrl = result.loginFlowUrl,
                                 pollEndpoint = result.pollData.endpoint,
                                 token = result.pollData.token
@@ -138,56 +167,52 @@ class LoginViewModel(
                             serverUrl = serverUrl
                         )
                     }
-                    is AuthResult.Error -> {
-                        logger.e { "Failed to start login flow: ${result.message}" }
-                        _uiState.update { LoginUiState.Error(result.message) }
-                    }
                     is AuthResult.Success -> {
                         handleLoginSuccess(result.account)
                     }
+                    is AuthResult.Error -> {
+                        _uiState.update { LoginUiState.Error(result.message) }
+                    }
                 }
             } catch (e: Exception) {
-                logger.e(e) { "Unexpected error starting login flow" }
-                _uiState.update { LoginUiState.Error("Failed to connect to server: ${e.message}") }
+                logger.e(e) { "Error starting login flow: ${e.message}" }
+                _uiState.update { LoginUiState.Error(e.message ?: "Unknown error occurred") }
             }
         }
     }
-    
+
     fun performManualLogin() {
         val serverUrl = loginFormState.value.serverUrl
         val username = manualLoginState.value.username
         val password = manualLoginState.value.password
         
-        // Validate all fields
         var hasError = false
         
-        if (!isValidUrl(serverUrl)) {
+        if (serverUrl.isBlank() || !serverUrl.isValidServerUrl()) {
             _loginFormState.update { it.copy(urlError = true) }
             hasError = true
         }
         
         if (username.isBlank()) {
-            _manualLoginState.update { 
-                it.copy(usernameError = "Username is required")
-            }
+            _manualLoginState.update { it.copy(usernameError = "Username is required") }
             hasError = true
         }
         
         if (password.isBlank()) {
-            _manualLoginState.update { 
-                it.copy(passwordError = "Password is required")
-            }
+            _manualLoginState.update { it.copy(passwordError = "Password is required") }
             hasError = true
         }
         
-        if (hasError) return
+        if (hasError) {
+            return
+        }
         
-        logger.d { "Attempting manual login for user: $username" }
-        _uiState.update { LoginUiState.CheckingServer }
+        logger.d { "Performing manual login for user: $username" }
+        _uiState.update { LoginUiState.Loading }
         
         viewModelScope.launch {
             try {
-                val result = authenticateUseCase.loginDirect(
+                val result = loginUseCase.loginDirect(
                     serverUrl = serverUrl,
                     username = username,
                     password = password
@@ -198,120 +223,114 @@ class LoginViewModel(
                         handleLoginSuccess(result.account)
                     }
                     is AuthResult.Error -> {
-                        logger.e { "Manual login failed: ${result.message}" }
                         _uiState.update { LoginUiState.Error(result.message) }
                     }
                     is AuthResult.Requires2FA -> {
-                        // This shouldn't happen with loginDirect, but handle it just in case
                         _uiState.update { 
                             LoginUiState.Error("This account requires 2FA. Please use the standard login flow.")
                         }
                     }
                 }
             } catch (e: Exception) {
-                logger.e(e) { "Unexpected error during manual login" }
-                _uiState.update { LoginUiState.Error("Login failed: ${e.message}") }
+                logger.e(e) { "Manual login failed: ${e.message}" }
+                _uiState.update { 
+                    LoginUiState.Error(e.message ?: "Login failed. Please check your credentials.")
+                }
             }
         }
     }
-    
-    private fun startPolling(pollEndpoint: String, token: String, serverUrl: String) {
-        // Cancel any existing polling
-        pollingJob?.cancel()
-        
+
+    private fun startPolling(
+        pollEndpoint: String,
+        token: String,
+        serverUrl: String
+    ) {
         _loginFormState.update { it.copy(isPolling = true) }
         
-        // Launch polling in viewModelScope - same as Cookbook
         pollingJob = viewModelScope.launch {
             pollLoginServer(pollEndpoint, token, serverUrl)
         }
     }
-    
-    // Separate suspend function for polling - EXACTLY like Cookbook pattern
+
     private suspend fun pollLoginServer(
         pollEndpoint: String,
         token: String,
         serverUrl: String
     ) {
         try {
-            val response = authenticateUseCase.pollLoginFlow(pollEndpoint, token)
+            val response = loginUseCase.pollLoginFlow(pollEndpoint, token)
             
             if (response != null) {
                 logger.d { "Poll successful! Got credentials for: ${response.loginName}" }
                 
-                // Create account from poll response
-                val account = authenticateUseCase.createAccountFromPollResponse(response, serverUrl)
-                authenticateUseCase.saveSession(account)
+                val result = loginUseCase.completeLoginFlow(response, serverUrl)
                 
-                // Update UI state to success
-                handleLoginSuccess(account)
-                
-                // Clean up polling state
-                _loginFormState.update { it.copy(isPolling = false) }
+                when (result) {
+                    is AuthResult.Success -> {
+                        handleLoginSuccess(result.account)
+                        _loginFormState.update { it.copy(isPolling = false) }
+                    }
+                    is AuthResult.Error -> {
+                        logger.e { "Failed to complete login flow: ${result.message}" }
+                        _uiState.update { LoginUiState.Error(result.message) }
+                        _loginFormState.update { it.copy(isPolling = false) }
+                    }
+                    is AuthResult.Requires2FA -> {
+                        _loginFormState.update { it.copy(isPolling = false) }
+                    }
+                }
             } else {
-                // Poll returned null (404) - user hasn't completed login yet
                 logger.d { "Poll returned null, user hasn't completed login yet" }
                 
-                // Wait and retry - EXACTLY like Cookbook
                 delay(POLL_DELAY)
                 if (_loginFormState.value.isPolling) {
-                    pollLoginServer(pollEndpoint, token, serverUrl)  // Recursive call like Cookbook
+                    pollLoginServer(pollEndpoint, token, serverUrl)
                 }
             }
         } catch (e: Exception) {
             logger.e(e) { "Error during polling: ${e.message}" }
             
-            // On error, wait and retry - EXACTLY like Cookbook
             delay(POLL_DELAY)
             if (_loginFormState.value.isPolling) {
-                pollLoginServer(pollEndpoint, token, serverUrl)  // Recursive call like Cookbook
+                pollLoginServer(pollEndpoint, token, serverUrl)
             }
         }
     }
-    
-    companion object {
-        private const val POLL_DELAY = 5_000L  // 5 seconds like Cookbook
+
+    fun cancelPolling() {
+        logger.d { "Cancelling polling..." }
+        _loginFormState.update { it.copy(isPolling = false) }
+        pollingJob?.cancel()
+        pollingJob = null
+        _uiState.update { LoginUiState.Empty }
     }
-    
+
     private fun handleLoginSuccess(account: NextcloudAccount) {
         logger.d { "Login successful for user: ${account.username}" }
         
         val user = User(
             id = account.id,
             username = account.username,
-            email = account.email ?: "",
-            displayName = account.displayName ?: account.username
+            displayName = account.displayName,
+            email = account.email,
+            avatarUrl = account.avatarUrl
         )
         
-        // Clean up state
-        _loginFormState.update { LoginFormState() }
-        _manualLoginState.update { ManualLoginState() }
-        pollingJob?.cancel()
-        
         _uiState.update { LoginUiState.Success(user) }
+        
+        _manualLoginState.update { ManualLoginState() }
     }
-    
-    fun dismissWebView() {
-        logger.d { "Dismissing WebView and stopping polling" }
-        // Stop polling by setting flag to false - like Cookbook
-        _loginFormState.update { it.copy(isPolling = false) }
-        pollingJob = null
-        _uiState.update { LoginUiState.Empty }
-    }
-    
+
     fun logout() {
         viewModelScope.launch {
             try {
-                // Stop any ongoing polling
                 _loginFormState.update { it.copy(isPolling = false) }
                 pollingJob?.cancel()
                 pollingJob = null
                 
-                // Clear the session
-                authenticateUseCase.logout()
+                sessionUseCase.logout()
                 logger.d { "User logged out successfully" }
                 
-                // Reset all states
                 _uiState.update { LoginUiState.Empty }
                 _loginFormState.update { LoginFormState() }
                 _manualLoginState.update { ManualLoginState() }
@@ -319,28 +338,18 @@ class LoginViewModel(
                 logger.d { "All states cleared after logout" }
             } catch (e: Exception) {
                 logger.e(e) { "Error during logout: ${e.message}" }
-                // Even if logout fails, clear local state
                 _uiState.update { LoginUiState.Empty }
             }
         }
-    }
-
-    private fun validateServerUrl(): Boolean {
-        val currentState = _loginFormState.value
-        val isValid = isValidUrl(currentState.serverUrl)
-
-        _loginFormState.value = currentState.copy(
-            urlError = !isValid
-        )
-
-        return isValid
     }
 
     fun clearErrors() {
         if (_uiState.value is LoginUiState.Error) {
             _uiState.update { LoginUiState.Empty }
         }
-        _loginFormState.value = _loginFormState.value.copy(urlError = false)
+        _loginFormState.update { 
+            it.copy(urlError = false) 
+        }
         _manualLoginState.update { 
             it.copy(
                 usernameError = null,
@@ -348,26 +357,9 @@ class LoginViewModel(
             )
         }
     }
-    
+
     override fun onCleared() {
         super.onCleared()
         pollingJob?.cancel()
     }
-}
-
-private fun isValidUrl(url: String): Boolean {
-    if (url.isBlank()) return false
-    
-    val urlPattern = Regex(
-        "^(https?://)?" +
-        "((([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)\\.)*" +
-        "[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?|" +
-        "localhost|" +
-        "((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}" +
-        "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?))" +
-        "(:[0-9]{1,5})?" +
-        "(/.*)?$"
-    )
-    
-    return urlPattern.matches(url)
 }
