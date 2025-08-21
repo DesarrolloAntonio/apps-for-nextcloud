@@ -216,52 +216,61 @@ class LoginViewModel(
     }
     
     private fun startPolling(pollEndpoint: String, token: String, serverUrl: String) {
+        // Cancel any existing polling
         pollingJob?.cancel()
         
         _loginFormState.update { it.copy(isPolling = true) }
         
+        // Launch polling in viewModelScope - same as Cookbook
         pollingJob = viewModelScope.launch {
-            var attempts = 0
-            val maxAttempts = 60 // 5 minutes with 5 second intervals
-            val pollDelay = 5000L // 5 seconds between attempts (same as Cookbook)
+            pollLoginServer(pollEndpoint, token, serverUrl)
+        }
+    }
+    
+    // Separate suspend function for polling - EXACTLY like Cookbook pattern
+    private suspend fun pollLoginServer(
+        pollEndpoint: String,
+        token: String,
+        serverUrl: String
+    ) {
+        try {
+            val response = authenticateUseCase.pollLoginFlow(pollEndpoint, token)
             
-            logger.d { "Starting polling with endpoint: $pollEndpoint" }
-            
-            while (isActive && attempts < maxAttempts) {
-                attempts++
-                logger.d { "Polling attempt $attempts/$maxAttempts" }
+            if (response != null) {
+                logger.d { "Poll successful! Got credentials for: ${response.loginName}" }
                 
-                try {
-                    val response = authenticateUseCase.pollLoginFlow(pollEndpoint, token)
-                    
-                    if (response != null) {
-                        logger.d { "Poll successful! Got credentials for: ${response.loginName}" }
-                        
-                        // Stop polling immediately
-                        pollingJob?.cancel()
-                        
-                        val account = authenticateUseCase.createAccountFromPollResponse(response, serverUrl)
-                        authenticateUseCase.saveSession(account)
-                        
-                        handleLoginSuccess(account)
-                        return@launch
-                    } else {
-                        logger.d { "Poll returned null, user hasn't completed login yet" }
-                    }
-                } catch (e: Exception) {
-                    logger.e(e) { "Error during polling attempt $attempts" }
-                    // Continue polling even if there's an error
-                }
+                // Create account from poll response
+                val account = authenticateUseCase.createAccountFromPollResponse(response, serverUrl)
+                authenticateUseCase.saveSession(account)
                 
-                delay(pollDelay)
-            }
-            
-            if (attempts >= maxAttempts) {
-                logger.e { "Polling timeout after $maxAttempts attempts" }
-                _uiState.update { LoginUiState.Error("Login timeout. Please try again.") }
+                // Update UI state to success
+                handleLoginSuccess(account)
+                
+                // Clean up polling state
                 _loginFormState.update { it.copy(isPolling = false) }
+            } else {
+                // Poll returned null (404) - user hasn't completed login yet
+                logger.d { "Poll returned null, user hasn't completed login yet" }
+                
+                // Wait and retry - EXACTLY like Cookbook
+                delay(POLL_DELAY)
+                if (_loginFormState.value.isPolling) {
+                    pollLoginServer(pollEndpoint, token, serverUrl)  // Recursive call like Cookbook
+                }
+            }
+        } catch (e: Exception) {
+            logger.e(e) { "Error during polling: ${e.message}" }
+            
+            // On error, wait and retry - EXACTLY like Cookbook
+            delay(POLL_DELAY)
+            if (_loginFormState.value.isPolling) {
+                pollLoginServer(pollEndpoint, token, serverUrl)  // Recursive call like Cookbook
             }
         }
+    }
+    
+    companion object {
+        private const val POLL_DELAY = 5_000L  // 5 seconds like Cookbook
     }
     
     private fun handleLoginSuccess(account: NextcloudAccount) {
@@ -283,9 +292,10 @@ class LoginViewModel(
     }
     
     fun dismissWebView() {
-        logger.d { "Dismissing WebView" }
-        pollingJob?.cancel()
+        logger.d { "Dismissing WebView and stopping polling" }
+        // Stop polling by setting flag to false - like Cookbook
         _loginFormState.update { it.copy(isPolling = false) }
+        pollingJob = null
         _uiState.update { LoginUiState.Empty }
     }
     
