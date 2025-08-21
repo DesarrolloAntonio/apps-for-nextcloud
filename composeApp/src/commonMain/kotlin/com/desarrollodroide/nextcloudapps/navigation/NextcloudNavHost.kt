@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.desarrollodroide.nextcloudapps.home.ui.AppsGridScreen
+import com.desarrollodroide.nextcloudapps.home.ui.ProfileScreen
 import com.desarrollodroide.nextcloudapps.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.ui.screen.LoginScreenRoute
@@ -29,6 +30,9 @@ fun NextcloudNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+
+    var logoutAction: (() -> Unit)? by remember { mutableStateOf(null) }
+    
     NavHost(
         navController = navController,
         startDestination = "login",
@@ -46,9 +50,13 @@ fun NextcloudNavHost(
                         navController.popBackStack()
                     }
                 }
+                
                 LoginScreenRoute(
-                    viewModel = koinInject(),
-                    navigator = loginNavigator
+                    navigator = loginNavigator,
+                    onLogoutCallback = { callback ->
+                        // Guardamos la función de logout del LoginViewModel
+                        logoutAction = callback
+                    }
                 )
             }
             
@@ -63,6 +71,13 @@ fun NextcloudNavHost(
                     },
                     onProfileClick = {
                         navController.navigate("profile")
+                    },
+                    onLogoutRequest = {
+                        // Ejecutar logout y navegar a login
+                        logoutAction?.invoke()
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -117,7 +132,18 @@ fun NextcloudNavHost(
 
             // Profile
             composable("profile") {
-                // ProfileScreen()
+                ProfileScreen(
+                    onLogoutClick = {
+                        // Ejecutar logout y navegar a login
+                        logoutAction?.invoke()
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
             }
 
             // Coming Soon apps - show placeholder

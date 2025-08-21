@@ -32,13 +32,21 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.components.*
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreenRoute(
-    viewModel: LoginViewModel,
-    navigator: LoginNavigator
+    navigator: LoginNavigator,
+    onLogoutCallback: ((logout: () -> Unit) -> Unit)? = null,
+    viewModel: LoginViewModel = koinInject()
 ) {
+
+    DisposableEffect(viewModel) {
+        onLogoutCallback?.invoke(viewModel::logout)
+        onDispose { }
+    }
+    
     val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
     val manualLoginState by viewModel.manualLoginState.collectAsStateWithLifecycle()

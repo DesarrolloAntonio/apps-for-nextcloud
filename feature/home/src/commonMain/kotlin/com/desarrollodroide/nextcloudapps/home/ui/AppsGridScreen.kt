@@ -28,6 +28,7 @@ fun AppsGridScreen(
     onAppClick: (NextcloudApp) -> Unit,
     onSettingsClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onLogoutRequest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Scaffold(
