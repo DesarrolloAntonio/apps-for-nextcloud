@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 
 /**
  * Manages the network session state for Nextcloud APIs
- * Similar to how AdventureLog manages session state
  */
 class NextcloudNetworkSession {
     private val logger = Logger.withTag("NextcloudNetworkSession")
