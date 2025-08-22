@@ -54,6 +54,7 @@ fun LoginScreenRoute(
         onToggleManualLogin = viewModel::toggleManualLogin,
         onManualUsernameChange = viewModel::updateManualUsername,
         onManualPasswordChange = viewModel::updateManualPassword,
+        onRememberSessionChange = viewModel::updateRememberSession,
         onManualLogin = viewModel::performManualLogin,
         onDismissWebView = viewModel::dismissWebView,
         clearErrors = viewModel::clearErrors
@@ -72,6 +73,7 @@ internal fun LoginScreen(
     onToggleManualLogin: () -> Unit,
     onManualUsernameChange: (String) -> Unit,
     onManualPasswordChange: (String) -> Unit,
+    onRememberSessionChange: (Boolean) -> Unit,
     onManualLogin: () -> Unit,
     onDismissWebView: () -> Unit,
     clearErrors: () -> Unit
@@ -124,6 +126,7 @@ internal fun LoginScreen(
             onToggleManualLogin = onToggleManualLogin,
             onManualUsernameChange = onManualUsernameChange,
             onManualPasswordChange = onManualPasswordChange,
+            onRememberSessionChange = onRememberSessionChange,
             onManualLogin = onManualLogin
         )
 
@@ -169,6 +172,7 @@ fun LoginFormContent(
     onToggleManualLogin: () -> Unit,
     onManualUsernameChange: (String) -> Unit,
     onManualPasswordChange: (String) -> Unit,
+    onRememberSessionChange: (Boolean) -> Unit,
     onManualLogin: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -286,8 +290,10 @@ fun LoginFormContent(
                             password = manualLoginState.password,
                             usernameError = manualLoginState.usernameError,
                             passwordError = manualLoginState.passwordError,
+                            rememberSession = manualLoginState.rememberSession,
                             onUsernameChange = onManualUsernameChange,
                             onPasswordChange = onManualPasswordChange,
+                            onRememberSessionChange = onRememberSessionChange,
                             onLoginClick = onManualLogin
                         )
                     }

@@ -12,8 +12,10 @@ fun ManualLoginForm(
     password: String,
     usernameError: String?,
     passwordError: String?,
+    rememberSession: Boolean = false,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onRememberSessionChange: (Boolean) -> Unit = {},
     onLoginClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -22,13 +24,6 @@ fun ManualLoginForm(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         HorizontalDivider()
-        
-        Text(
-            text = "Manual Login",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(vertical = 8.dp)
-        )
         
         UserTextField(
             user = username,
@@ -44,23 +39,15 @@ fun ManualLoginForm(
             modifier = Modifier
         )
         
+        RememberSessionSection(
+            checked = rememberSession,
+            onCheckedChange = onRememberSessionChange,
+            modifier = Modifier
+        )
+        
         LoginButton(
             onClickLoginButton = onLoginClick,
             modifier = Modifier.padding(top = 8.dp)
         )
-        
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
-            )
-        ) {
-            Text(
-                text = "💡 Tip: You can create an app password in your Nextcloud settings under Security → Devices & sessions",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
     }
 }

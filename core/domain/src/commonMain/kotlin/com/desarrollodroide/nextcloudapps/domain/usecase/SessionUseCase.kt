@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 
 class SessionUseCase(
     private val authRepository: AuthRepository
@@ -22,5 +23,19 @@ class SessionUseCase(
     suspend fun logout() {
         logger.d { "Logging out user" }
         authRepository.clearSession()
+    }
+    
+    suspend fun clearPersistedSession() {
+        logger.d { "Clearing persisted session only" }
+        authRepository.clearPersistedSession()
+    }
+    
+    suspend fun getSavedCredentials(): SavedCredentials? {
+        return authRepository.getSavedCredentials()
+    }
+    
+    suspend fun clearSavedCredentials() {
+        logger.d { "Clearing saved credentials" }
+        authRepository.clearSavedCredentials()
     }
 }

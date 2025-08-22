@@ -23,6 +23,7 @@ data class ManualLoginState(
     val isVisible: Boolean = false,
     val username: String = "",
     val password: String = "",
+    val rememberSession: Boolean = false,
     val usernameError: String? = null,
     val passwordError: String? = null
 )

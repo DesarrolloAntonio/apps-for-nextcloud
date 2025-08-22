@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.User
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,7 +28,7 @@ class LoginViewModel(
     private val logger = Logger.withTag("LoginViewModel")
 
     companion object {
-        private const val POLL_DELAY = 1000L // 1 second
+        private const val POLL_DELAY = 1000L
     }
 
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Empty)
@@ -42,10 +43,10 @@ class LoginViewModel(
     private var pollingJob: Job? = null
 
     init {
-        checkExistingSession()
+        checkForSavedCredentialsAndSession()
     }
 
-    private fun checkExistingSession() {
+    private fun checkForSavedCredentialsAndSession() {
         viewModelScope.launch {
             try {
                 val currentSession = sessionUseCase.getCurrentSession()
@@ -63,18 +64,38 @@ class LoginViewModel(
                             avatarUrl = currentSession.avatarUrl
                         )
                         _uiState.update { LoginUiState.Success(user) }
+                        return@launch
                     } else {
                         logger.d { "Session invalid, clearing..." }
-                        sessionUseCase.logout()
-                        _uiState.update { LoginUiState.Empty }
+                        sessionUseCase.clearPersistedSession()
                     }
                 }
+                
+                val savedCredentials = sessionUseCase.getSavedCredentials()
+                if (savedCredentials != null) {
+                    logger.d { "Found saved credentials for: ${savedCredentials.username}" }
+                    
+                    _loginFormState.update { 
+                        it.copy(serverUrl = savedCredentials.serverUrl) 
+                    }
+                    _manualLoginState.update {
+                        it.copy(
+                            username = savedCredentials.username,
+                            password = savedCredentials.password,
+                            rememberSession = savedCredentials.rememberCredentials
+                        )
+                    }
+                }
+                
+                _uiState.update { LoginUiState.Empty }
+                
             } catch (e: Exception) {
                 logger.e(e) { "Error checking existing session" }
                 _uiState.update { LoginUiState.Empty }
             }
         }
     }
+
 
     fun updateServerUrl(newUrl: String) {
         _loginFormState.value = _loginFormState.value.copy(
@@ -107,6 +128,12 @@ class LoginViewModel(
     
     fun updateManualPassword(newPassword: String) {
         updatePassword(newPassword)
+    }
+    
+    fun updateRememberSession(remember: Boolean) {
+        _manualLoginState.update { 
+            it.copy(rememberSession = remember)
+        }
     }
     
     fun toggleManualLogin() {
@@ -185,6 +212,7 @@ class LoginViewModel(
         val serverUrl = loginFormState.value.serverUrl
         val username = manualLoginState.value.username
         val password = manualLoginState.value.password
+        val rememberSession = manualLoginState.value.rememberSession
         
         var hasError = false
         
@@ -207,7 +235,7 @@ class LoginViewModel(
             return
         }
         
-        logger.d { "Performing manual login for user: $username" }
+        logger.d { "Performing manual login for user: $username (remember: $rememberSession)" }
         _uiState.update { LoginUiState.Loading }
         
         viewModelScope.launch {
@@ -220,6 +248,19 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
+                        if (rememberSession) {
+                            val credentials = SavedCredentials(
+                                serverUrl = serverUrl,
+                                username = username,
+                                password = password,
+                                rememberCredentials = true
+                            )
+                            loginUseCase.saveCredentials(credentials)
+                            loginUseCase.saveSession(result.account)
+                        } else {
+                            loginUseCase.clearSavedCredentials()
+                        }
+                        
                         handleLoginSuccess(result.account)
                     }
                     is AuthResult.Error -> {
@@ -267,6 +308,19 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
+                        if (_manualLoginState.value.rememberSession) {
+                            val credentials = SavedCredentials(
+                                serverUrl = serverUrl,
+                                username = result.account.username,
+                                password = "",
+                                rememberCredentials = true
+                            )
+                            loginUseCase.saveCredentials(credentials)
+                            loginUseCase.saveSession(result.account)
+                        } else {
+                            loginUseCase.clearSavedCredentials()
+                        }
+                        
                         handleLoginSuccess(result.account)
                         _loginFormState.update { it.copy(isPolling = false) }
                     }
@@ -318,7 +372,9 @@ class LoginViewModel(
         
         _uiState.update { LoginUiState.Success(user) }
         
-        _manualLoginState.update { ManualLoginState() }
+        _manualLoginState.update { 
+            it.copy(password = "", passwordError = null, usernameError = null)
+        }
     }
 
     fun clearErrors() {

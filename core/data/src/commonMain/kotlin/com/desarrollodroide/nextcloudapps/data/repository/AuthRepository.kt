@@ -3,9 +3,9 @@ package com.desarrollodroide.nextcloudapps.data.repository
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 
 interface AuthRepository {
-    // Autenticación
     suspend fun loginDirect(
         serverUrl: String,
         username: String,
@@ -19,22 +19,28 @@ interface AuthRepository {
         token: String
     ): PollResponse?
     
-    // Crear cuenta desde respuesta de polling
     suspend fun createAccountFromPollResponse(
         pollResponse: PollResponse,
         originalServerUrl: String
     ): NextcloudAccount
     
-    // Verificación
     suspend fun verifyServer(serverUrl: String): Boolean
     
-    // Sesión actual
     suspend fun getCurrentSession(): NextcloudAccount?
     
     suspend fun saveSession(account: NextcloudAccount)
     
     suspend fun clearSession()
     
-    // Opcional: Validar si la sesión sigue activa
+    suspend fun clearPersistedSession()
+    
     suspend fun validateSession(): Boolean
+    
+    suspend fun saveCredentials(credentials: SavedCredentials)
+    
+    suspend fun getSavedCredentials(): SavedCredentials?
+    
+    suspend fun clearSavedCredentials()
+    
+    suspend fun updateRememberCredentialsState(remember: Boolean)
 }

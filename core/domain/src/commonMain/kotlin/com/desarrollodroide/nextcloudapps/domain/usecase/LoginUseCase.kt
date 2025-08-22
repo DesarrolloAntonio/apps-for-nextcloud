@@ -4,7 +4,9 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.utils.normalizeServerUrl
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.AuthResult
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 
 class LoginUseCase(
     private val authRepository: AuthRepository
@@ -30,17 +32,11 @@ class LoginUseCase(
         
         val normalizedUrl = serverUrl.normalizeServerUrl()
         
-        val result = authRepository.loginDirect(
+        return authRepository.loginDirect(
             serverUrl = normalizedUrl,
             username = username,
             password = password
         )
-        
-        if (result is AuthResult.Success) {
-            authRepository.saveSession(result.account)
-        }
-        
-        return result
     }
     
     suspend fun startLoginFlow(serverUrl: String): AuthResult {
@@ -75,8 +71,6 @@ class LoginUseCase(
             originalServerUrl = normalizedUrl
         )
         
-        authRepository.saveSession(account)
-        
         return AuthResult.Success(account)
     }
     
@@ -85,5 +79,20 @@ class LoginUseCase(
         
         val normalizedUrl = serverUrl.normalizeServerUrl()
         return authRepository.verifyServer(normalizedUrl)
+    }
+    
+    suspend fun saveSession(account: NextcloudAccount) {
+        logger.d { "Saving session for: ${account.username}" }
+        authRepository.saveSession(account)
+    }
+    
+    suspend fun saveCredentials(credentials: SavedCredentials) {
+        logger.d { "Saving credentials for: ${credentials.username}" }
+        authRepository.saveCredentials(credentials)
+    }
+    
+    suspend fun clearSavedCredentials() {
+        logger.d { "Clearing saved credentials" }
+        authRepository.clearSavedCredentials()
     }
 }

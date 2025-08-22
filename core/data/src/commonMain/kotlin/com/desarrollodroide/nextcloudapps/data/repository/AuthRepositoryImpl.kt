@@ -24,6 +24,7 @@ class AuthRepositoryImpl(
     
     companion object {
         private const val KEY_CURRENT_SESSION = "nextcloud_session"
+        private const val KEY_SAVED_CREDENTIALS = "saved_credentials"
     }
     
     init {
@@ -77,7 +78,11 @@ class AuthRepositoryImpl(
                     avatarUrl = "$serverUrl/index.php/avatar/${username}/128"
                 )
                 
-                saveSession(account)
+                networkSession.initializeSession(
+                    serverUrl = serverUrl,
+                    username = username,
+                    appPassword = appPasswordResponse.apppassword
+                )
                 
                 logger.d { "Direct login successful for: $username" }
                 AuthResult.Success(account)
@@ -196,14 +201,17 @@ class AuthRepositoryImpl(
         logger.d { "Session cleared" }
     }
     
+    override suspend fun clearPersistedSession() = withContext(ioDispatcher) {
+        settings.remove(KEY_CURRENT_SESSION)
+        logger.d { "Persisted session cleared (keeping runtime session)" }
+    }
+    
     override suspend fun createAccountFromPollResponse(
         pollResponse: PollResponse,
         originalServerUrl: String
     ): NextcloudAccount = withContext(ioDispatcher) {
-        // Use the server URL from the response if available, otherwise use the original
         val serverUrl = pollResponse.server.ifBlank { originalServerUrl }
         
-        // Try to get user info with the new credentials
         val userInfo = try {
             authApi.getUserInfo(
                 serverUrl = serverUrl,
@@ -251,6 +259,43 @@ class AuthRepositoryImpl(
         } catch (e: Exception) {
             logger.e(e) { "Error validating session" }
             false
+        }
+    }
+    
+    override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
+        try {
+            val credentialsJson = json.encodeToString(SavedCredentials.serializer(), credentials)
+            settings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
+            logger.d { "Credentials saved for: ${credentials.username}@${credentials.serverUrl}" }
+        } catch (e: Exception) {
+            logger.e(e) { "Error saving credentials" }
+        }
+    }
+    
+    override suspend fun getSavedCredentials(): SavedCredentials? = withContext(ioDispatcher) {
+        val credentialsJson = settings.getStringOrNull(KEY_SAVED_CREDENTIALS)
+        return@withContext if (credentialsJson != null) {
+            try {
+                json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
+            } catch (e: Exception) {
+                logger.e(e) { "Error parsing saved credentials" }
+                null
+            }
+        } else {
+            null
+        }
+    }
+    
+    override suspend fun clearSavedCredentials() = withContext(ioDispatcher) {
+        settings.remove(KEY_SAVED_CREDENTIALS)
+        logger.d { "Saved credentials cleared" }
+    }
+    
+    override suspend fun updateRememberCredentialsState(remember: Boolean) = withContext(ioDispatcher) {
+        val credentials = getSavedCredentials()
+        if (credentials != null) {
+            saveCredentials(credentials.copy(rememberCredentials = remember))
+            logger.d { "Updated remember credentials state to: $remember" }
         }
     }
 }
