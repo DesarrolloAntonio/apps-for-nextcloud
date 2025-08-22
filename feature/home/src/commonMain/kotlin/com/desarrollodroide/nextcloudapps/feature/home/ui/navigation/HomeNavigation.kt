@@ -1,0 +1,48 @@
+package com.desarrollodroide.nextcloudapps.feature.home.ui.navigation
+
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
+import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.AppsGridScreen
+import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
+
+interface HomeNavigator {
+    fun goToDeck()
+    fun goToProfile()
+    fun goToSettings()
+    fun goToLogin()
+}
+
+fun NavGraphBuilder.homeNavGraph(
+    navigator: HomeNavigator,
+    onLogoutAction: (() -> Unit)?
+) {
+    navigation(
+        route = NavigationRoutes.Home.graph,
+        startDestination = NavigationRoutes.Home.screen
+    ) {
+        composable(route = NavigationRoutes.Home.screen) {
+            AppsGridScreen(
+                onAppClick = { app ->
+                    when (app) {
+                        NextcloudApp.DECK -> navigator.goToDeck()
+                        else -> {
+                            // TODO: Handle other apps
+                        }
+                    }
+                },
+                onSettingsClick = {
+                    navigator.goToSettings()
+                },
+                onProfileClick = {
+                    navigator.goToProfile()
+                },
+                onLogoutRequest = {
+                    onLogoutAction?.invoke()
+                    navigator.goToLogin()
+                }
+            )
+        }
+    }
+}

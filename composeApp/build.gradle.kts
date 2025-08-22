@@ -51,6 +51,7 @@ kotlin {
             // Feature modules
             implementation(projects.feature.login)
             implementation(projects.feature.home)
+            implementation(projects.feature.deck)
             implementation(projects.feature.settings)
             
             // Core modules
@@ -72,7 +73,6 @@ kotlin {
             api(libs.koin.core)
             implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
-
 
             // Network
             implementation(libs.ktor.client.core)

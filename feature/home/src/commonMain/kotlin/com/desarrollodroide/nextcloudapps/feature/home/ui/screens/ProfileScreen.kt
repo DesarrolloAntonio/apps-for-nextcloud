@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.home.ui
+package com.desarrollodroide.nextcloudapps.feature.home.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons

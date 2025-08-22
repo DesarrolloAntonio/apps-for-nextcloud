@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.home.model
+package com.desarrollodroide.nextcloudapps.feature.home.model
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*

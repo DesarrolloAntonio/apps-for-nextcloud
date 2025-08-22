@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.deck.di
+package com.desarrollodroide.nextcloudapps.feature.deck.di
 
 //import com.desarrollodroide.nextcloudapps.deck.viewmodel.DeckBoardDetailViewModel
 //import com.desarrollodroide.nextcloudapps.deck.viewmodel.DeckBoardsViewModel

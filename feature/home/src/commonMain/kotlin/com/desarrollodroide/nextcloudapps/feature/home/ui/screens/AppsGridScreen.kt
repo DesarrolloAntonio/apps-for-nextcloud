@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.home.ui
+package com.desarrollodroide.nextcloudapps.feature.home.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.home.model.NextcloudApp
+import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
