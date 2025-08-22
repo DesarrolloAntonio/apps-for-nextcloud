@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.navigation
 
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -17,8 +17,6 @@ fun NextcloudNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
-    var logoutAction: (() -> Unit)? by remember { mutableStateOf(null) }
-    
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
             navController.navigate(NavigationRoutes.Home.graph) {
@@ -37,11 +35,11 @@ fun NextcloudNavHost(
         }
         
         override fun goToProfile() {
-            navController.navigate("profile")
+            navController.navigate(NavigationRoutes.Profile.screen)
         }
         
         override fun goToSettings() {
-            navController.navigate("settings")
+            navController.navigate(NavigationRoutes.Settings.screen)
         }
         
         override fun goToLogin() {
@@ -49,11 +47,15 @@ fun NextcloudNavHost(
                 popUpTo(0) { inclusive = true }
             }
         }
+        
+        override fun goBack() {
+            navController.popBackStack()
+        }
     }
     
     val deckNavigator = object : DeckNavigator {
         override fun navigateToBoardDetail(boardId: Long) {
-            navController.navigate("deck/board/$boardId")
+            navController.navigate(NavigationRoutes.Deck.createBoardDetailRoute(boardId))
         }
 
         override fun navigateUp() {
@@ -67,15 +69,11 @@ fun NextcloudNavHost(
         startDestination = NavigationRoutes.Login.graph
     ) {
         loginNavGraph(
-            navigator = loginNavigator,
-            onLogoutCallback = { callback ->
-                logoutAction = callback
-            }
+            navigator = loginNavigator
         )
         
         homeNavGraph(
-            navigator = homeNavigator,
-            onLogoutAction = logoutAction
+            navigator = homeNavigator
         )
         
         deckNavGraph(

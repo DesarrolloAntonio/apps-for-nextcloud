@@ -1,20 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -28,14 +17,11 @@ fun ManualLoginForm(
     onLoginClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val focusManager = LocalFocusManager.current
-    var passwordVisibility by remember { mutableStateOf(false) }
-    
     Column(
         modifier = modifier.padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Divider()
+        HorizontalDivider()
         
         Text(
             text = "Manual Login",
@@ -44,65 +30,24 @@ fun ManualLoginForm(
             modifier = Modifier.padding(vertical = 8.dp)
         )
         
-        OutlinedTextField(
-            value = username,
-            onValueChange = onUsernameChange,
-            label = { Text("Username") },
-            isError = usernameError != null,
-            supportingText = usernameError?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = { Text("App Password") },
-            isError = passwordError != null,
-            supportingText = passwordError?.let { { Text(it) } },
-            visualTransformation = if (passwordVisibility) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            trailingIcon = {
-                IconButton(onClick = { passwordVisibility = !passwordVisibility }) {
-                    Icon(
-                        imageVector = if (passwordVisibility) {
-                            Icons.Filled.Visibility
-                        } else {
-                            Icons.Filled.VisibilityOff
-                        },
-                        contentDescription = if (passwordVisibility) "Hide password" else "Show password"
-                    )
-                }
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { onLoginClick() }
-            ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        
-        Button(
-            onClick = onLoginClick,
+        UserTextField(
+            user = username,
+            userError = usernameError != null,
+            onUserChange = onUsernameChange,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            enabled = username.isNotBlank() && password.isNotBlank()
-        ) {
-            Text("Login with App Password")
-        }
+        )
+        
+        PasswordTextField(
+            password = password,
+            passwordError = passwordError != null,
+            onPasswordChange = onPasswordChange,
+            modifier = Modifier
+        )
+        
+        LoginButton(
+            onClickLoginButton = onLoginClick,
+            modifier = Modifier.padding(top = 8.dp)
+        )
         
         Card(
             modifier = Modifier.fillMaxWidth(),

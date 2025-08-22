@@ -7,6 +7,7 @@ import coil3.network.ktor3.asNetworkClient
 import com.desarrollodroide.nextcloudapps.data.di.dataModule
 import com.desarrollodroide.nextcloudapps.domain.di.nextcloudDomainModule
 import com.desarrollodroide.nextcloudapps.feature.login.di.loginModule
+import com.desarrollodroide.nextcloudapps.feature.home.di.homeModule
 import io.ktor.client.HttpClient
 import org.koin.dsl.module
 
@@ -21,7 +22,8 @@ val appModule = module {
         nextcloudDomainModule,
         
         // Feature modules
-        loginModule
+        loginModule,
+        homeModule
     )
 
     // Coil network fetcher for loading images

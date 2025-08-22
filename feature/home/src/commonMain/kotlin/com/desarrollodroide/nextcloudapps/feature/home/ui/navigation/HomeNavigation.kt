@@ -5,6 +5,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.AppsGridScreen
+import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.ProfileScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 
 interface HomeNavigator {
@@ -12,11 +13,11 @@ interface HomeNavigator {
     fun goToProfile()
     fun goToSettings()
     fun goToLogin()
+    fun goBack()
 }
 
 fun NavGraphBuilder.homeNavGraph(
-    navigator: HomeNavigator,
-    onLogoutAction: (() -> Unit)?
+    navigator: HomeNavigator
 ) {
     navigation(
         route = NavigationRoutes.Home.graph,
@@ -39,10 +40,23 @@ fun NavGraphBuilder.homeNavGraph(
                     navigator.goToProfile()
                 },
                 onLogoutRequest = {
-                    onLogoutAction?.invoke()
-                    navigator.goToLogin()
+                    // Not used currently, logout is handled in ProfileScreen
                 }
             )
+        }
+        
+        composable(route = NavigationRoutes.Profile.screen) {
+            ProfileScreen(
+                onNavigateToLogin = navigator::goToLogin,
+                onBackClick = navigator::goBack
+            )
+        }
+        
+        composable(route = NavigationRoutes.Settings.screen) {
+            // TODO: Uncomment when SettingsScreen is ready
+            // SettingsScreen(
+            //     onBackClick = navigator::goBack
+            // )
         }
     }
 }

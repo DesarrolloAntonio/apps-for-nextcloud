@@ -38,15 +38,8 @@ import org.koin.compose.koinInject
 @Composable
 fun LoginScreenRoute(
     navigator: LoginNavigator,
-    onLogoutCallback: ((logout: () -> Unit) -> Unit)? = null,
     viewModel: LoginViewModel = koinInject()
 ) {
-
-    DisposableEffect(viewModel) {
-        onLogoutCallback?.invoke(viewModel::logout)
-        onDispose { }
-    }
-    
     val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
     val manualLoginState by viewModel.manualLoginState.collectAsStateWithLifecycle()

@@ -12,8 +12,7 @@ interface LoginNavigator {
 }
 
 fun NavGraphBuilder.loginNavGraph(
-    navigator: LoginNavigator,
-    onLogoutCallback: ((() -> Unit) -> Unit)?
+    navigator: LoginNavigator
 ) {
     navigation(
         route = NavigationRoutes.Login.graph,
@@ -21,8 +20,7 @@ fun NavGraphBuilder.loginNavGraph(
     ) {
         composable(route = NavigationRoutes.Login.screen) {
             LoginScreenRoute(
-                navigator = navigator,
-                onLogoutCallback = onLogoutCallback
+                navigator = navigator
             )
         }
     }

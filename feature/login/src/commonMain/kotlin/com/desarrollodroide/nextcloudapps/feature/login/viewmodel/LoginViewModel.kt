@@ -321,28 +321,6 @@ class LoginViewModel(
         _manualLoginState.update { ManualLoginState() }
     }
 
-    fun logout() {
-        viewModelScope.launch {
-            try {
-                _loginFormState.update { it.copy(isPolling = false) }
-                pollingJob?.cancel()
-                pollingJob = null
-                
-                sessionUseCase.logout()
-                logger.d { "User logged out successfully" }
-                
-                _uiState.update { LoginUiState.Empty }
-                _loginFormState.update { LoginFormState() }
-                _manualLoginState.update { ManualLoginState() }
-                
-                logger.d { "All states cleared after logout" }
-            } catch (e: Exception) {
-                logger.e(e) { "Error during logout: ${e.message}" }
-                _uiState.update { LoginUiState.Empty }
-            }
-        }
-    }
-
     fun clearErrors() {
         if (_uiState.value is LoginUiState.Error) {
             _uiState.update { LoginUiState.Empty }
