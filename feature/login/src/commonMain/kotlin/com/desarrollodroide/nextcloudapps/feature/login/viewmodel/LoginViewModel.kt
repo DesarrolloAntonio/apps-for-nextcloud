@@ -72,7 +72,7 @@ class LoginViewModel(
                 }
                 
                 val savedCredentials = sessionUseCase.getSavedCredentials()
-                if (savedCredentials != null) {
+                if (savedCredentials != null && savedCredentials.rememberCredentials) {
                     logger.d { "Found saved credentials for: ${savedCredentials.username}" }
                     
                     _loginFormState.update { 
@@ -82,7 +82,7 @@ class LoginViewModel(
                         it.copy(
                             username = savedCredentials.username,
                             password = savedCredentials.password,
-                            rememberSession = savedCredentials.rememberCredentials
+                            rememberSession = true
                         )
                     }
                 }
@@ -160,6 +160,7 @@ class LoginViewModel(
         }
         
         logger.d { "Starting Login Flow v2 with URL: $serverUrl" }
+        logger.d { "Remember session is set to: ${_manualLoginState.value.rememberSession}" }
         
         _uiState.update { LoginUiState.CheckingServer }
 
@@ -248,6 +249,8 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
+                        loginUseCase.saveSession(result.account)
+                        
                         if (rememberSession) {
                             val credentials = SavedCredentials(
                                 serverUrl = serverUrl,
@@ -256,7 +259,6 @@ class LoginViewModel(
                                 rememberCredentials = true
                             )
                             loginUseCase.saveCredentials(credentials)
-                            loginUseCase.saveSession(result.account)
                         } else {
                             loginUseCase.clearSavedCredentials()
                         }
@@ -308,16 +310,9 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
-                        if (_manualLoginState.value.rememberSession) {
-                            val credentials = SavedCredentials(
-                                serverUrl = serverUrl,
-                                username = result.account.username,
-                                password = "",
-                                rememberCredentials = true
-                            )
-                            loginUseCase.saveCredentials(credentials)
-                            loginUseCase.saveSession(result.account)
-                        } else {
+                        loginUseCase.saveSession(result.account)
+                        
+                        if (!_manualLoginState.value.rememberSession) {
                             loginUseCase.clearSavedCredentials()
                         }
                         

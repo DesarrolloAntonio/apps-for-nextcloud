@@ -109,7 +109,6 @@ internal fun LoginScreen(
         }
     }
     
-    // Don't show login form after successful login
     if (loginUiState is LoginUiState.Success) {
         return
     }
@@ -130,7 +129,6 @@ internal fun LoginScreen(
             onManualLogin = onManualLogin
         )
 
-        // Loading state when checking server
         if (loginUiState is LoginUiState.CheckingServer) {
             LoadingDialog(
                 isLoading = true,
@@ -138,21 +136,19 @@ internal fun LoginScreen(
             )
         }
 
-        // SnackbarHost positioned at the bottom
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
     
-    // WebView Bottom Sheet
     if (loginUiState is LoginUiState.WaitingForBrowserLogin) {
         ModalBottomSheet(
             onDismissRequest = onDismissWebView,
             sheetState = bottomSheetState,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            dragHandle = null // Remove default drag handle for full control
+            dragHandle = null
         ) {
             LoginWebViewSheet(
                 url = loginUiState.loginUrl,
@@ -272,18 +268,16 @@ fun LoginFormContent(
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
-                    // Manual Login Toggle
                     TextButton(
                         onClick = onToggleManualLogin,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = if (manualLoginState.isVisible) "Hide Manual Login" else "Login with App Password",
+                            text = if (manualLoginState.isVisible) "Hide Manual Login" else "Login with User and Password",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     
-                    // Manual Login Form
                     if (manualLoginState.isVisible) {
                         ManualLoginForm(
                             username = manualLoginState.username,
@@ -333,7 +327,6 @@ fun LoginWebViewSheet(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        // Custom Top Bar
         TopAppBar(
             title = { Text("Login to Nextcloud") },
             navigationIcon = {
@@ -350,7 +343,6 @@ fun LoginWebViewSheet(
             )
         )
         
-        // WebView Content
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -360,11 +352,9 @@ fun LoginWebViewSheet(
                 url = url,
                 modifier = Modifier.fillMaxSize(),
                 onError = { error ->
-                    // Handle WebView errors
                 }
             )
             
-            // Loading indicator overlay
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()

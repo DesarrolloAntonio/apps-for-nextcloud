@@ -19,5 +19,9 @@ kotlin {
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
         }
+        
+        androidMain.dependencies {
+            implementation(libs.androidx.ui.tooling)
+        }
     }
 }
