@@ -48,8 +48,7 @@ internal object DeckPreviewData {
         users = emptyList(),
         shared = 3,
         deletedAt = 0,
-        lastModified = 1704067200000L,
-        settings = null,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         etag = "etag123"
     )
     
@@ -65,8 +64,7 @@ internal object DeckPreviewData {
         users = emptyList(),
         shared = 0,
         deletedAt = 0,
-        lastModified = 1704067200000L,
-        settings = null,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         etag = "etag456"
     )
     
@@ -82,13 +80,7 @@ internal object DeckPreviewData {
         users = listOf(sampleOwner2, sampleOwner3),
         shared = 5,
         deletedAt = 0,
-        lastModified = 1704067200000L,
-        settings = BoardSettings(
-            notifyDue = "all",
-            calendar = true,
-            cardDetailsInModal = true,
-            cardIdBadge = false
-        ),
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         etag = "etag789"
     )
     
@@ -142,8 +134,8 @@ internal object DeckPreviewData {
         description = "Add OAuth2 authentication with Nextcloud",
         stackId = 1,
         type = "plain",
-        lastModified = 1704067200000L,
-        createdAt = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
+        createdAt = 1704067200000L, // Fixed timestamp for preview
         labels = listOf(sampleLabel1, sampleLabel2),
         assignedUsers = listOf(sampleAssignedUser1, sampleAssignedUser2),
         attachments = emptyList(),
@@ -165,8 +157,8 @@ internal object DeckPreviewData {
         description = null,
         stackId = 1,
         type = "plain",
-        lastModified = 1704067200000L,
-        createdAt = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
+        createdAt = 1704067200000L, // Fixed timestamp for preview
         labels = listOf(sampleLabel3),
         assignedUsers = emptyList(),
         attachments = emptyList(),
@@ -188,8 +180,8 @@ internal object DeckPreviewData {
         description = "Just a simple task",
         stackId = 2,
         type = "plain",
-        lastModified = 1704067200000L,
-        createdAt = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
+        createdAt = 1704067200000L, // Fixed timestamp for preview
         labels = emptyList(),
         assignedUsers = emptyList(),
         attachments = emptyList(),
@@ -210,7 +202,7 @@ internal object DeckPreviewData {
         title = "To Do",
         boardId = 1,
         deletedAt = 0,
-        lastModified = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         cards = listOf(sampleCard, sampleCardOverdue),
         order = 0,
         etag = "stack1"
@@ -221,7 +213,7 @@ internal object DeckPreviewData {
         title = "In Progress",
         boardId = 1,
         deletedAt = 0,
-        lastModified = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         cards = emptyList(),
         order = 1,
         etag = "stack2"
@@ -232,7 +224,7 @@ internal object DeckPreviewData {
         title = "Done",
         boardId = 1,
         deletedAt = 0,
-        lastModified = 1704067200000L,
+        lastModified = 1704067200000L, // Fixed timestamp for preview
         cards = listOf(sampleCardSimple),
         order = 2,
         etag = "stack3"

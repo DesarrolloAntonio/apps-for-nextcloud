@@ -16,16 +16,19 @@ data class CardDTO(
     val assignedUsers: List<AssignedUserDTO>? = null,
     val attachments: List<AttachmentDTO>? = null,
     val attachmentCount: Int? = null,
-    val owner: String,
+    val owner: OwnerDTO,
     val order: Int = 999,
     val archived: Boolean = false,
     val done: String? = null,
     val duedate: String? = null,
     val deletedAt: Long = 0,
     val commentsUnread: Int = 0,
+    val commentsCount: Int = 0,
     val overdue: Int = 0,
     @SerialName("ETag")
-    val etag: String? = null
+    val etag: String? = null,
+    val lastEditor: String? = null,
+    val referenceData: String? = null
 )
 
 @Serializable

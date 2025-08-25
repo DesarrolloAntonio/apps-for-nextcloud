@@ -5,5 +5,10 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
-    viewModel { DeckViewModel() }
+    viewModel { 
+        DeckViewModel(
+            deckRepository = get(),
+            authRepository = get()
+        ) 
+    }
 }

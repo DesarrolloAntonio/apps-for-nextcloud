@@ -28,7 +28,7 @@ class LoginViewModel(
     private val logger = Logger.withTag("LoginViewModel")
 
     companion object {
-        private const val POLL_DELAY = 1000L
+        private const val POLL_DELAY = 3000L
     }
 
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Empty)

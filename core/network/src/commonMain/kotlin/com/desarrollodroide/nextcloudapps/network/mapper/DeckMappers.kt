@@ -4,7 +4,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CloneBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.CloseSessionRequest
@@ -48,7 +47,6 @@ fun BoardDTO.toDomain(): Board = Board(
     shared = shared,
     deletedAt = deletedAt,
     lastModified = lastModified,
-    settings = settings?.toDomain(),
     etag = etag
 )
 
@@ -63,13 +61,6 @@ fun PermissionsDTO.toDomain(): Permissions = Permissions(
     edit = edit,
     manage = manage,
     share = share
-)
-
-fun BoardSettingsDTO.toDomain(): BoardSettings = BoardSettings(
-    notifyDue = notifyDue,
-    calendar = calendar,
-    cardDetailsInModal = cardDetailsInModal,
-    cardIdBadge = cardIdBadge
 )
 
 fun AclRuleDTO.toDomain(): AclRule = AclRule(
@@ -106,7 +97,7 @@ fun CardDTO.toDomain(): Card = Card(
     assignedUsers = assignedUsers?.map { it.toDomain() },
     attachments = attachments?.map { it.toDomain() },
     attachmentCount = attachmentCount,
-    owner = owner,
+    owner = owner.uid,
     order = order,
     archived = archived,
     done = done,

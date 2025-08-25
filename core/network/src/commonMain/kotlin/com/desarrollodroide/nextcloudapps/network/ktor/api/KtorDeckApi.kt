@@ -71,10 +71,17 @@ internal class KtorDeckApi(
         }
         
         val responseText = response.body<String>()
-        val boards = json.decodeFromString<List<BoardDTO>>(responseText)
-        logger.d { "📦 API Response - Fetched ${boards.size} boards" }
+        logger.d { "📦 API Response Raw: $responseText" }
         
-        return boards
+        try {
+            val boards = json.decodeFromString<List<BoardDTO>>(responseText)
+            logger.d { "📦 API Response - Fetched ${boards.size} boards" }
+            return boards
+        } catch (e: Exception) {
+            logger.e { "❌ Failed to deserialize boards: ${e.message}" }
+            logger.e { "❌ Response was: $responseText" }
+            throw e
+        }
     }
     
     override suspend fun createBoard(

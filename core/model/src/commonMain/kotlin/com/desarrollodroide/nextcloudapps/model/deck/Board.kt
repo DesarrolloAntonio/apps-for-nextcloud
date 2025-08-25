@@ -17,7 +17,6 @@ data class Board(
     val shared: Int = 0,
     val deletedAt: Long = 0,
     val lastModified: Long,
-    val settings: BoardSettings? = null,
     @SerialName("ETag")
     val etag: String? = null
 )
@@ -39,15 +38,6 @@ data class Permissions(
     val manage: Boolean = false,
     @SerialName("PERMISSION_SHARE")
     val share: Boolean = false
-)
-
-@Serializable
-data class BoardSettings(
-    @SerialName("notify-due")
-    val notifyDue: String = "off",
-    val calendar: Boolean = false,
-    val cardDetailsInModal: Boolean = false,
-    val cardIdBadge: Boolean = false
 )
 
 @Serializable

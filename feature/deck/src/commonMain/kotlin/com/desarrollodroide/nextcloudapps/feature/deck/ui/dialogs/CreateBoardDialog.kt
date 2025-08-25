@@ -19,17 +19,17 @@ fun CreateBoardDialog(
     onCreate: (String, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var selectedColor by remember { mutableStateOf("#0082c9") }
+    var selectedColor by remember { mutableStateOf("0082c9") } // Sin el símbolo #
     
     val colors = listOf(
-        "#0082c9", // Blue
-        "#38ce3c", // Green
-        "#ff6347", // Red
-        "#ffa500", // Orange
-        "#9b59b6", // Purple
-        "#f39c12", // Yellow
-        "#1abc9c", // Teal
-        "#e91e63"  // Pink
+        "0082c9", // Blue
+        "38ce3c", // Green
+        "ff6347", // Red
+        "ffa500", // Orange
+        "9b59b6", // Purple
+        "f39c12", // Yellow
+        "1abc9c", // Teal
+        "e91e63"  // Pink
     )
     
     AlertDialog(
@@ -62,7 +62,7 @@ fun CreateBoardDialog(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(ColorUtils.parseColorString(color))
+                                .background(ColorUtils.parseColorString(color)) // ColorUtils ya maneja colores sin #
                                 .clickable { selectedColor = color }
                                 .then(
                                     if (selectedColor == color) {

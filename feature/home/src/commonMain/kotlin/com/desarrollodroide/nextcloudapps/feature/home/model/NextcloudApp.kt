@@ -12,78 +12,127 @@ enum class NextcloudApp(
     val selectedIcon: ImageVector,
     val route: String,
     val isAvailable: Boolean = false,
-    val isComingSoon: Boolean = false
+    val isComingSoon: Boolean = false,
+    val category: AppCategory = AppCategory.PRODUCTIVITY
 ) {
     DECK(
         displayName = "Deck",
-        description = "Kanban board for project management",
+        description = "Kanban project management",
         icon = Icons.Outlined.Dashboard,
         selectedIcon = Icons.Filled.Dashboard,
         route = "deck",
-        isAvailable = true
+        isAvailable = true,
+        category = AppCategory.PRODUCTIVITY
     ),
     
     BOOKMARKS(
         displayName = "Bookmarks",
-        description = "Save and organize your bookmarks",
+        description = "Save your favorite links",
         icon = Icons.Outlined.Bookmark,
         selectedIcon = Icons.Filled.Bookmark,
         route = "bookmarks",
-        isAvailable = true
+        isAvailable = true,
+        category = AppCategory.TOOLS
     ),
     
     NOTES(
         displayName = "Notes",
-        description = "Take notes with markdown support",
-        icon = Icons.Outlined.Notes,
-        selectedIcon = Icons.Filled.Notes,
+        description = "Markdown notes",
+        icon = Icons.Outlined.StickyNote2,
+        selectedIcon = Icons.Filled.StickyNote2,
         route = "notes",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.PRODUCTIVITY
     ),
     
     TASKS(
         displayName = "Tasks",
-        description = "Manage your tasks and to-dos",
-        icon = Icons.Outlined.Task,
-        selectedIcon = Icons.Filled.Task,
+        description = "Manage your to-dos",
+        icon = Icons.Outlined.CheckCircle,
+        selectedIcon = Icons.Filled.CheckCircle,
         route = "tasks",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.PRODUCTIVITY
     ),
     
     FILES(
         displayName = "Files",
-        description = "Browse and manage your files",
+        description = "Cloud storage",
         icon = Icons.Outlined.Folder,
         selectedIcon = Icons.Filled.Folder,
         route = "files",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.STORAGE
     ),
     
     PHOTOS(
         displayName = "Photos",
-        description = "View and organize your photos",
-        icon = Icons.Outlined.PhotoLibrary,
-        selectedIcon = Icons.Filled.PhotoLibrary,
+        description = "Photo gallery",
+        icon = Icons.Outlined.Image,
+        selectedIcon = Icons.Filled.Image,
         route = "photos",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.MEDIA
     ),
     
     CALENDAR(
         displayName = "Calendar",
-        description = "Manage events and appointments",
-        icon = Icons.Outlined.CalendarToday,
-        selectedIcon = Icons.Filled.CalendarToday,
+        description = "Events & appointments",
+        icon = Icons.Outlined.CalendarMonth,
+        selectedIcon = Icons.Filled.CalendarMonth,
         route = "calendar",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.PRODUCTIVITY
     ),
     
     TALK(
         displayName = "Talk",
-        description = "Chat and video calls",
-        icon = Icons.Outlined.Chat,
-        selectedIcon = Icons.Filled.Chat,
+        description = "Chat & video calls",
+        icon = Icons.Outlined.Forum,
+        selectedIcon = Icons.Filled.Forum,
         route = "talk",
-        isComingSoon = true
+        isComingSoon = true,
+        category = AppCategory.COMMUNICATION
+    ),
+    
+    MAIL(
+        displayName = "Mail",
+        description = "Email client",
+        icon = Icons.Outlined.Mail,
+        selectedIcon = Icons.Filled.Mail,
+        route = "mail",
+        isComingSoon = true,
+        category = AppCategory.COMMUNICATION
+    ),
+    
+    CONTACTS(
+        displayName = "Contacts",
+        description = "Address book",
+        icon = Icons.Outlined.Contacts,
+        selectedIcon = Icons.Filled.Contacts,
+        route = "contacts",
+        isComingSoon = true,
+        category = AppCategory.TOOLS
+    ),
+    
+    MUSIC(
+        displayName = "Music",
+        description = "Stream your music",
+        icon = Icons.Outlined.MusicNote,
+        selectedIcon = Icons.Filled.MusicNote,
+        route = "music",
+        isComingSoon = true,
+        category = AppCategory.MEDIA
+    ),
+    
+    NEWS(
+        displayName = "News",
+        description = "RSS feed reader",
+        icon = Icons.Outlined.Newspaper,
+        selectedIcon = Icons.Filled.Newspaper,
+        route = "news",
+        isComingSoon = true,
+        category = AppCategory.TOOLS
     );
     
     companion object {
@@ -92,5 +141,16 @@ enum class NextcloudApp(
         
         fun getAllApps(): List<NextcloudApp> = 
             entries.toList()
+        
+        fun getAppsByCategory(category: AppCategory): List<NextcloudApp> =
+            entries.filter { it.category == category }
     }
+}
+
+enum class AppCategory {
+    PRODUCTIVITY,
+    COMMUNICATION,
+    STORAGE,
+    MEDIA,
+    TOOLS
 }

@@ -15,9 +15,10 @@ data class BoardDTO(
     val permissions: PermissionsDTO,
     val users: List<OwnerDTO> = emptyList(),
     val shared: Int = 0,
+    val stacks: List<StackDTO> = emptyList(),
+    val activeSessions: List<SessionDTO> = emptyList(),
     val deletedAt: Long = 0,
     val lastModified: Long,
-    val settings: BoardSettingsDTO? = null,
     @SerialName("ETag")
     val etag: String? = null
 )
@@ -26,7 +27,8 @@ data class BoardDTO(
 data class OwnerDTO(
     val primaryKey: String,
     val uid: String,
-    val displayname: String? = null
+    val displayname: String? = null,
+    val type: Int? = null
 )
 
 @Serializable
@@ -39,15 +41,6 @@ data class PermissionsDTO(
     val manage: Boolean = false,
     @SerialName("PERMISSION_SHARE")
     val share: Boolean = false
-)
-
-@Serializable
-data class BoardSettingsDTO(
-    @SerialName("notify-due")
-    val notifyDue: String = "off",
-    val calendar: Boolean = false,
-    val cardDetailsInModal: Boolean = false,
-    val cardIdBadge: Boolean = false
 )
 
 @Serializable
