@@ -1,18 +1,29 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.SimpleColorPicker
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
 fun CreateBoardDialog(
     onDismiss: () -> Unit,
@@ -20,76 +31,200 @@ fun CreateBoardDialog(
 ) {
     var title by remember { mutableStateOf("") }
     var selectedColor by remember { mutableStateOf("0082c9") } // Sin el símbolo #
+    var showAdvancedPicker by remember { mutableStateOf(false) }
     
-    val colors = listOf(
-        "0082c9", // Blue
+    val presetColors = listOf(
+        "0082c9", // Nextcloud Blue
         "38ce3c", // Green
         "ff6347", // Red
         "ffa500", // Orange
         "9b59b6", // Purple
         "f39c12", // Yellow
         "1abc9c", // Teal
-        "e91e63"  // Pink
+        "e91e63", // Pink
+        "795548", // Brown
+        "607d8b", // Blue Grey
     )
     
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create New Board") },
-        text = {
-            Column {
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                // Title
+                Text(
+                    text = "Create New Board",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                
+                Spacer(modifier = Modifier.height(20.dp))
+                
+                // Board name input
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Board Title") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = { Text("Board Name") },
+                    placeholder = { Text("Enter board name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
                 )
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
                 
-                Text(
-                    text = "Select Color",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                // Color section
+                Column {
+                    // Section header with toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Board Color",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        
+                        // Toggle button for advanced picker
+                        TextButton(
+                            onClick = { showAdvancedPicker = !showAdvancedPicker }
+                        ) {
+                            Text(
+                                text = if (showAdvancedPicker) "Presets" else "Custom",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(12.dp))
+                    
+                    // Animated content transition
+                    AnimatedContent(
+                        targetState = showAdvancedPicker,
+                        transitionSpec = {
+                            if (targetState) {
+                                slideInVertically { height -> height } + fadeIn() with
+                                slideOutVertically { height -> -height } + fadeOut()
+                            } else {
+                                slideInVertically { height -> -height } + fadeIn() with
+                                slideOutVertically { height -> height } + fadeOut()
+                            }
+                        }
+                    ) { showPicker ->
+                        if (showPicker) {
+                            // Advanced color picker
+                            SimpleColorPicker(
+                                currentColor = selectedColor,
+                                onColorSelected = { selectedColor = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            // Preset colors grid
+                            Column {
+                                val rows = presetColors.chunked(5)
+                                rows.forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                    ) {
+                                        row.forEach { color ->
+                                            ColorCircle(
+                                                color = color,
+                                                isSelected = selectedColor == color,
+                                                onClick = { selectedColor = color }
+                                            )
+                                        }
+                                        // Fill empty spaces
+                                        repeat(5 - row.size) {
+                                            Spacer(modifier = Modifier.size(40.dp))
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            }
+                        }
+                    }
+                }
                 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 
+                // Action buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    colors.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(ColorUtils.parseColorString(color)) // ColorUtils ya maneja colores sin #
-                                .clickable { selectedColor = color }
-                                .then(
-                                    if (selectedColor == color) {
-                                        Modifier.border(
-                                            width = 2.dp,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            shape = CircleShape
-                                        )
-                                    } else Modifier
-                                )
-                        )
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { 
+                            onCreate(title.trim(), selectedColor)
+                        },
+                        enabled = title.trim().isNotBlank()
+                    ) {
+                        Text("Create")
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onCreate(title, selectedColor) },
-                enabled = title.isNotBlank()
-            ) {
-                Text("Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
         }
+    }
+}
+
+@Composable
+private fun ColorCircle(
+    color: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(ColorUtils.parseColorString(color))
+            .clickable { onClick() }
+            .then(
+                if (isSelected) {
+                    Modifier.border(
+                        width = 3.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape
+                    )
+                } else {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                        shape = CircleShape
+                    )
+                }
+            )
     )
 }
