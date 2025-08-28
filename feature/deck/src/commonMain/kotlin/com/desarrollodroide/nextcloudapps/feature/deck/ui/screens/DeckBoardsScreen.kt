@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -8,7 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardsList
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.EmptyBoardsContent
@@ -27,6 +31,7 @@ fun DeckBoardsScreen(
     var showCreateBoardDialog by remember { mutableStateOf(false) }
     
     Scaffold(
+        containerColor = Color(0xFFFAFAFA),
         topBar = {
             DeckBoardsTopBar(
                 onBackClick = onBackClick
@@ -35,11 +40,15 @@ fun DeckBoardsScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateBoardDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White,
+                shape = CircleShape,
+                modifier = Modifier.size(56.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add Board"
+                    contentDescription = "Add Board",
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -55,7 +64,9 @@ fun DeckBoardsScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
                 
@@ -98,35 +109,36 @@ fun DeckBoardsScreen(
 private fun DeckBoardsTopBar(
     onBackClick: () -> Unit
 ) {
-    TopAppBar(
+    CenterAlignedTopAppBar(
         title = { 
             Text(
                 text = "Deck",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF37352F),
+                letterSpacing = (-0.01).sp
             )
         },
         navigationIcon = {
             IconButton(onClick = onBackClick) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back"
+                    contentDescription = "Back",
+                    tint = Color(0xFF37352F)
                 )
             }
         },
         actions = {
-            IconButton(onClick = { /* TODO: Open upcoming cards */ }) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = "Upcoming cards"
-                )
-            }
             IconButton(onClick = { /* TODO: Open settings */ }) {
                 Icon(
                     imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings"
+                    contentDescription = "Settings",
+                    tint = Color(0xFF37352F).copy(alpha = 0.7f)
                 )
             }
-        }
+        },
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            containerColor = Color.White
+        )
     )
 }

@@ -2,32 +2,21 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Comment
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -43,137 +32,136 @@ fun CardItem(
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(6.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(10.dp)
         ) {
             // Card title
             Text(
                 text = card.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                color = Color(0xFF1E1E1E),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
             )
 
-            // Labels
-            val labelsList = card.labels
-            if (!labelsList.isNullOrEmpty()) {
+            // Only show metadata if there's something to show
+            val hasMetadata = card.labels?.isNotEmpty() == true ||
+                             card.duedate != null ||
+                             card.assignedUsers?.isNotEmpty() == true ||
+                             card.commentsUnread > 0 ||
+                             card.attachments?.isNotEmpty() == true
+
+            if (hasMetadata) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    labelsList.take(3).forEach { label ->
-                        LabelChip(label = label)
-                    }
-                    if (labelsList.size > 3) {
-                        Text(
-                            text = "+${labelsList.size - 3}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Card metadata
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Comments
-                if (card.commentsUnread > 0) {
+                
+                // Labels as small colored dots or text
+                card.labels?.take(2)?.let { labels ->
                     Row(
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Comment,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = card.commentsUnread.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Attachments
-                val attachmentsList = card.attachments
-                if (!attachmentsList.isNullOrEmpty()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AttachFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = attachmentsList.size.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Due date
-                card.duedate?.let { dueDate ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = if (card.overdue > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = DateUtils.formatDueDate(dueDate),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (card.overdue > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Assigned users
-            val assignedUsersList = card.assignedUsers
-            if (!assignedUsersList.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy((-8).dp)
-                ) {
-                    assignedUsersList.take(3).forEach { assignedUser ->
-                        UserAvatar(
-                            user = assignedUser.participant.displayname ?: assignedUser.participant.uid,
-                            size = 24.dp
-                        )
-                    }
-                    if (assignedUsersList.size > 3) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        labels.forEach { label ->
                             Text(
-                                text = "+${assignedUsersList.size - 3}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = label.title,
+                                fontSize = 11.sp,
+                                color = Color(0xFF666666),
+                                modifier = Modifier
+                                    .background(
+                                        color = Color(0xFFE8E8E8),
+                                        shape = RoundedCornerShape(3.dp)
+                                    )
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                // Bottom row with icons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left side - metadata icons
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Due date
+                        card.duedate?.let { dueDate ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                    tint = if (card.overdue > 0) Color(0xFFE57373) else Color(0xFF888888)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = DateUtils.formatDueDate(dueDate),
+                                    fontSize = 11.sp,
+                                    color = if (card.overdue > 0) Color(0xFFE57373) else Color(0xFF888888)
+                                )
+                            }
+                        }
+
+                        // Comments
+                        if (card.commentsUnread > 0) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.ChatBubbleOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                    tint = Color(0xFF888888)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = card.commentsUnread.toString(),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF888888)
+                                )
+                            }
+                        }
+
+                        // Attachments
+                        if (!card.attachments.isNullOrEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.AttachFile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                    tint = Color(0xFF888888)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = card.attachments!!.size.toString(),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF888888)
+                                )
+                            }
+                        }
+                    }
+
+                    // Right side - assigned users (simplified)
+                    if (!card.assignedUsers.isNullOrEmpty()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy((-4).dp)
+                        ) {
+                            card.assignedUsers!!.take(2).forEach { assignedUser ->
+                                UserAvatar(
+                                    user = assignedUser.participant.displayname ?: assignedUser.participant.uid,
+                                    size = 18.dp
+                                )
+                            }
                         }
                     }
                 }
@@ -188,17 +176,6 @@ fun CardItemPreview() {
     MaterialTheme {
         CardItem(
             card = DeckPreviewData.sampleCard,
-            onClick = {}
-        )
-    }
-}
-
-@Preview
-@Composable
-fun CardItemPreviewOverdue() {
-    MaterialTheme {
-        CardItem(
-            card = DeckPreviewData.sampleCardOverdue,
             onClick = {}
         )
     }
