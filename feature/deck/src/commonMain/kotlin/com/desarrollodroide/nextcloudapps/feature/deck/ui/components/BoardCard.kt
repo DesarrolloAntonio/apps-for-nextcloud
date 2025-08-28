@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,39 +35,53 @@ fun BoardCard(
     var isPressed by remember { mutableStateOf(false) }
     
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressed) 0.98f else 1f,
         animationSpec = spring(),
         label = "scale"
     )
 
-    Surface(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(RoundedCornerShape(16.dp))
             .clickable {
                 isPressed = true
                 onClick()
             },
-        shape = RoundedCornerShape(8.dp),
-        color = Color.Transparent
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 1.dp,
+            pressedElevation = 0.dp
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.White)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Color indicator - smaller and cleaner
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(ColorUtils.parseColorString(board.color))
-            )
+            // Board icon with color background
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = ColorUtils.parseColorString(board.color).copy(alpha = 0.15f)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Dashboard,
+                        contentDescription = null,
+                        tint = ColorUtils.parseColorString(board.color),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(16.dp))
 
             // Board info
             Column(
@@ -75,35 +89,51 @@ fun BoardCard(
             ) {
                 Text(
                     text = board.title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF37352F),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF1C1B1F),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    letterSpacing = (-0.01).sp
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                // Show "0 cards" in a very subtle way
-                Text(
-                    text = "0 cards",
-                    fontSize = 12.sp,
-                    color = Color(0xFF37352F).copy(alpha = 0.45f),
-                    modifier = Modifier.padding(top = 1.dp),
-                    letterSpacing = 0.sp
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Members info
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Group,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = Color(0xFF757575)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${board.users.size} members",
+                        fontSize = 13.sp,
+                        color = Color(0xFF757575)
+                    )
+                }
             }
 
-            // More options - very subtle
-            IconButton(
-                onClick = { /* TODO: Show board options */ },
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More options",
-                    tint = Color(0xFF37352F).copy(alpha = 0.35f),
-                    modifier = Modifier.size(18.dp)
-                )
+            // Owner avatar
+            val displayName = board.owner.displayname
+            if (displayName != null) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(ColorUtils.parseColorString(board.color).copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = displayName.firstOrNull()?.uppercase() ?: "?",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ColorUtils.parseColorString(board.color)
+                    )
+                }
             }
         }
     }
@@ -121,10 +151,14 @@ fun BoardCard(
 @Composable
 fun BoardCardPreview() {
     MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoard,
-            onClick = {}
-        )
+        Surface(color = Color(0xFFE8E9EC)) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                BoardCard(
+                    board = DeckPreviewData.sampleBoard,
+                    onClick = {}
+                )
+            }
+        }
     }
 }
 
@@ -132,10 +166,14 @@ fun BoardCardPreview() {
 @Composable
 fun BoardCardPreviewNoShared() {
     MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoardLongTitle,
-            onClick = {}
-        )
+        Surface(color = Color(0xFFE8E9EC)) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                BoardCard(
+                    board = DeckPreviewData.sampleBoardLongTitle,
+                    onClick = {}
+                )
+            }
+        }
     }
 }
 
@@ -143,9 +181,13 @@ fun BoardCardPreviewNoShared() {
 @Composable
 fun BoardCardPreviewArchived() {
     MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoardArchived,
-            onClick = {}
-        )
+        Surface(color = Color(0xFFE8E9EC)) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                BoardCard(
+                    board = DeckPreviewData.sampleBoardArchived,
+                    onClick = {}
+                )
+            }
+        }
     }
 }

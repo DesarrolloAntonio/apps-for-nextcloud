@@ -47,7 +47,7 @@ class DeckViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    deckRepository.getBoards(account, details = false)
+                    deckRepository.getBoards(account, details = true)
                         .onSuccess { boards ->
                             println("DeckViewModel: Boards loaded. Count: ${boards.size}")
                             boards.forEach { board ->
