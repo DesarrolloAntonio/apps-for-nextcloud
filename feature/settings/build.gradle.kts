@@ -8,6 +8,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.core.common)
             implementation(projects.core.model)
+            implementation(projects.core.data)
             api(projects.core.domain)
             implementation(projects.feature.ui)
             

@@ -6,7 +6,10 @@ import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.HomeScreen
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.ProfileScreen
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsScreen
+import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
+import org.koin.compose.viewmodel.koinViewModel
 
 interface HomeNavigator {
     fun goToDeck()
@@ -53,10 +56,12 @@ fun NavGraphBuilder.homeNavGraph(
         }
         
         composable(route = NavigationRoutes.Settings.screen) {
-            // TODO: Uncomment when SettingsScreen is ready
-            // SettingsScreen(
-            //     onBackClick = navigator::goBack
-            // )
+            val viewModel = koinViewModel<SettingsViewModel>()
+            SettingsScreen(
+                viewModel = viewModel,
+                onBackClick = navigator::goBack,
+                onNavigateToLogin = navigator::goToLogin
+            )
         }
     }
 }

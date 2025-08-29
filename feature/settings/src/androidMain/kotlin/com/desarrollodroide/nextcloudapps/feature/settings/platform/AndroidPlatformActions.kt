@@ -3,33 +3,44 @@ package com.desarrollodroide.nextcloudapps.feature.settings.platform
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.content.pm.PackageManager
-import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActions
+import android.provider.Settings
 
-class AndroidPlatformActions(private val context: Context) : PlatformActions {
-    override fun openUrlInBrowser(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+class AndroidPlatformActions(
+    private val context: Context
+) : PlatformActions {
+    
+    override fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
         context.startActivity(intent)
     }
-
-    override fun sendFeedbackEmail() {
-        val intent = Intent(Intent.ACTION_SENDTO).apply {
-            data = Uri.parse("mailto:nextcloudapps@desarrollodroide.es")
-            putExtra(Intent.EXTRA_SUBJECT, "Feedback para Nextcloud Apps")
+    
+    override fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
-        if (intent.resolveActivity(context.packageManager) != null) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }
+        context.startActivity(Intent.createChooser(intent, "Share via").apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        })
     }
-
+    
+    override fun openUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+    
     override fun getAppVersion(): String {
         return try {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             "${packageInfo.versionName} (${packageInfo.versionCode})"
-        } catch (e: PackageManager.NameNotFoundException) {
-            "Desconocida"
+        } catch (e: Exception) {
+            "Unknown"
         }
     }
 }

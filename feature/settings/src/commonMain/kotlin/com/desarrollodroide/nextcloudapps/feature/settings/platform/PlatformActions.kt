@@ -1,15 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.platform
 
 interface PlatformActions {
-    /** Opens a URL in the device's default browser
-     */
-    fun openUrlInBrowser(url: String)
-    
-    /** Opens the device's email client to send feedback
-     */
-    fun sendFeedbackEmail()
-    
-    /** Gets the app version
-     */
+    fun openAppSettings()
+    fun shareText(text: String)
+    fun openUrl(url: String)
     fun getAppVersion(): String
 }

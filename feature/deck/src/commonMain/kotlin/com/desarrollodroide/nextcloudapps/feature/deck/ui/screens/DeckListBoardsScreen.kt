@@ -149,7 +149,7 @@ internal fun DeckListBoardsContent(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         singleLine = true
                     )
                 }
