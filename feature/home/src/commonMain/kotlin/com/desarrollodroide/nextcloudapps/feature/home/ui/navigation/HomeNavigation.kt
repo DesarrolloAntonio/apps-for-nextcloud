@@ -4,7 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
-import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.AppsGridScreen
+import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.HomeScreen
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.ProfileScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 
@@ -24,7 +24,7 @@ fun NavGraphBuilder.homeNavGraph(
         startDestination = NavigationRoutes.Home.screen
     ) {
         composable(route = NavigationRoutes.Home.screen) {
-            AppsGridScreen(
+            HomeScreen(
                 onAppClick = { app ->
                     when (app) {
                         NextcloudApp.DECK -> navigator.goToDeck()
