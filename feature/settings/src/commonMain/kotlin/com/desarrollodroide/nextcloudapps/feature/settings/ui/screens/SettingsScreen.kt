@@ -61,10 +61,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 
 @Composable
 fun SettingsScreen(
@@ -123,25 +126,19 @@ fun SettingsContent(
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
+    val isLightTheme = !state.isDarkMode
+    
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Background gradient that extends behind the top bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                            Color.Transparent
-                        )
-                    )
-                )
+        GradientBackground()
+        
+        // Bottom gradient
+        BottomGradientBackground(
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
         
         Scaffold(
@@ -204,7 +201,8 @@ fun SettingsContent(
                 // Appearance Section
                 SettingsSection(
                     title = "Appearance",
-                    icon = Icons.Default.Palette
+                    icon = Icons.Default.Palette,
+                    isLightTheme = isLightTheme
                 ) {
                     ThemeToggleCard(
                         isDarkMode = state.isDarkMode,
@@ -217,7 +215,8 @@ fun SettingsContent(
                 // Account Section
                 SettingsSection(
                     title = "Account",
-                    icon = Icons.Default.Person
+                    icon = Icons.Default.Person,
+                    isLightTheme = isLightTheme
                 ) {
                     LogoutCard(onClick = onLogoutClick)
                 }
@@ -232,6 +231,7 @@ fun SettingsContent(
 fun SettingsSection(
     title: String,
     icon: ImageVector,
+    isLightTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -263,8 +263,11 @@ fun SettingsSection(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            tonalElevation = 2.dp
+            color = if (isLightTheme) 
+                MaterialTheme.colorScheme.surface 
+            else 
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            tonalElevation = if (isLightTheme) 4.dp else 2.dp
         ) {
             content()
         }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Apps
@@ -15,14 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.components.AppCard
 import com.desarrollodroide.nextcloudapps.feature.home.ui.components.ComingSoonCard
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,19 +38,11 @@ fun HomeScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Background gradient that extends behind the top bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
-                            Color.Transparent
-                        )
-                    )
-                )
+        GradientBackground()
+        
+        // Bottom gradient
+        BottomGradientBackground(
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
         
         Scaffold(
