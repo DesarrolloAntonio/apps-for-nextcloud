@@ -10,12 +10,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +36,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -80,6 +83,10 @@ internal fun DeckListBoardsContent(
     onCreateBoard: (String, String) -> Unit,
     onRetry: () -> Unit
 ) {
+    // State to track scroll and show/hide FAB
+    var showFab by remember { mutableStateOf(true) }
+    var previousScrollOffset by remember { mutableStateOf(0) }
+    
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -116,14 +123,13 @@ internal fun DeckListBoardsContent(
                             }
                         },
                         actions = {
-                            CustomFloatingActionButton(
-                                icon = Icons.Default.Add,
-                                onClick = onAddBoardClick,
-                                contentDescription = "Add Board",
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .size(40.dp)
-                            )
+                            IconButton(onClick = { /* TODO: Navigate to settings */ }) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
@@ -163,6 +169,24 @@ internal fun DeckListBoardsContent(
                         singleLine = true
                     )
                 }
+            },
+            floatingActionButton = {
+                AnimatedVisibility(
+                    visible = showFab && !isLoading && error == null,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
+                ) {
+                    FloatingActionButton(
+                        onClick = onAddBoardClick,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add Board"
+                        )
+                    }
+                }
             }
         ) { paddingValues ->
             Box(
@@ -196,11 +220,30 @@ internal fun DeckListBoardsContent(
                     }
                     
                     else -> {
+                        // Create a LazyListState to track scroll
+                        val listState = rememberLazyListState()
+                        
+                        // Track scroll direction to show/hide FAB
+                        LaunchedEffect(listState.firstVisibleItemScrollOffset) {
+                            val currentOffset = listState.firstVisibleItemScrollOffset
+                            
+                            // Only hide/show if we've scrolled a meaningful amount
+                            if (kotlin.math.abs(currentOffset - previousScrollOffset) > 10) {
+                                // Show FAB when scrolling up or at the top
+                                showFab = currentOffset < previousScrollOffset || 
+                                         listState.firstVisibleItemIndex == 0
+                                previousScrollOffset = currentOffset
+                            }
+                        }
+                        
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                horizontal = 16.dp,
-                                vertical = 16.dp
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 16.dp,
+                                bottom = 80.dp // Add padding for FAB
                             )
                         ) {
                             // Próximas tarjetas card
