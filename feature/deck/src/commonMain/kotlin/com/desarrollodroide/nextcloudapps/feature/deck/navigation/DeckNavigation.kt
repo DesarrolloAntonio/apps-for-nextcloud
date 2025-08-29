@@ -6,7 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.DeckBoardsScreen
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.DeckListBoardsScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.viewmodel.koinViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
@@ -20,7 +20,7 @@ fun NavGraphBuilder.deckNavGraph(
     ) {
         composable(NavigationRoutes.Deck.boards) {
             val viewModel = koinViewModel<DeckViewModel>()
-            DeckBoardsScreen(
+            DeckListBoardsScreen(
                 viewModel = viewModel,
                 onBoardClick = { boardId ->
                     navigator.navigateToBoardDetail(boardId)
@@ -37,7 +37,7 @@ fun NavGraphBuilder.deckNavGraph(
                 navArgument("boardId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
-            val boardId = backStackEntry.arguments?.getLong("boardId") ?: 0L
+            val boardId = backStackEntry.savedStateHandle.get<Long>("boardId") ?: 0L
             val viewModel = koinViewModel<DeckViewModel>()
             BoardDetailScreen(
                 boardId = boardId,

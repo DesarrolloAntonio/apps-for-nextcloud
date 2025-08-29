@@ -1,6 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,16 +23,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardCard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.CustomFloatingActionButton
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.EmptyBoardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.model.deck.Board
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeckBoardsScreen(
+fun DeckListBoardsScreen(
     viewModel: DeckViewModel,
     onBoardClick: (Long) -> Unit,
     onBackClick: () -> Unit
@@ -36,8 +42,43 @@ fun DeckBoardsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showCreateBoardDialog by remember { mutableStateOf(false) }
     
+    DeckListBoardsContent(
+        boards = uiState.boards,
+        searchQuery = uiState.searchQuery,
+        isLoading = uiState.isLoading,
+        error = uiState.error,
+        showCreateBoardDialog = showCreateBoardDialog,
+        onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+        onBoardClick = onBoardClick,
+        onBackClick = onBackClick,
+        onAddBoardClick = { showCreateBoardDialog = true },
+        onCreateBoardDismiss = { showCreateBoardDialog = false },
+        onCreateBoard = { title, color ->
+            viewModel.createNewBoard(title, color)
+            showCreateBoardDialog = false
+        },
+        onRetry = { viewModel.loadBoards() }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DeckListBoardsContent(
+    boards: List<Board>,
+    searchQuery: String,
+    isLoading: Boolean,
+    error: String?,
+    showCreateBoardDialog: Boolean,
+    onSearchQueryChange: (String) -> Unit,
+    onBoardClick: (Long) -> Unit,
+    onBackClick: () -> Unit,
+    onAddBoardClick: () -> Unit,
+    onCreateBoardDismiss: () -> Unit,
+    onCreateBoard: (String, String) -> Unit,
+    onRetry: () -> Unit
+) {
     Scaffold(
-        containerColor = Color(0xFFF3F6FF), // Color exacto RGB(243, 246, 255) del medidor
+        containerColor = Color(0xFFF3F6FF),
         topBar = {
             Surface(
                 modifier = Modifier
@@ -51,9 +92,9 @@ fun DeckBoardsScreen(
                         title = {
                             Text(
                                 text = "Boards",
-                                fontSize = 28.sp, // Aumentado aún más el tamaño
-                                fontWeight = FontWeight(900), // Peso máximo numérico (900 = Black)
-                                color = Color(0xFF000000), // Negro puro para más contraste
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight(900),
+                                color = Color(0xFF000000),
                                 letterSpacing = (-0.5).sp
                             )
                         },
@@ -69,11 +110,11 @@ fun DeckBoardsScreen(
                         actions = {
                             CustomFloatingActionButton(
                                 icon = Icons.Default.Add,
-                                onClick = { showCreateBoardDialog = true },
+                                onClick = onAddBoardClick,
                                 contentDescription = "Add Board",
                                 modifier = Modifier
                                     .padding(end = 8.dp)
-                                    .size(40.dp) // Tamaño más pequeño para el TopBar
+                                    .size(40.dp)
                             )
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -83,8 +124,8 @@ fun DeckBoardsScreen(
                     
                     // Search bar
                     TextField(
-                        value = uiState.searchQuery,
-                        onValueChange = { viewModel.updateSearchQuery(it) },
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -108,7 +149,7 @@ fun DeckBoardsScreen(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         singleLine = true
                     )
                 }
@@ -121,7 +162,7 @@ fun DeckBoardsScreen(
                 .padding(paddingValues)
         ) {
             when {
-                uiState.isLoading -> {
+                isLoading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -132,45 +173,37 @@ fun DeckBoardsScreen(
                     }
                 }
                 
-                uiState.error != null -> {
+                error != null -> {
                     ErrorContent(
-                        error = uiState.error!!,
-                        onRetry = { viewModel.loadBoards() }
+                        error = error,
+                        onRetry = onRetry
                     )
                 }
                 
-                uiState.boards.isEmpty() -> {
+                boards.isEmpty() -> {
                     EmptyBoardsContent(
-                        onCreateBoard = { showCreateBoardDialog = true }
+                        onCreateBoard = onAddBoardClick
                     )
                 }
                 
                 else -> {
-                    val filteredBoards = if (uiState.searchQuery.isEmpty()) {
-                        uiState.boards.filter { !it.archived }
-                    } else {
-                        uiState.boards.filter { board ->
-                            !board.archived && board.title.contains(uiState.searchQuery, ignoreCase = true)
-                        }
-                    }
-                    
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             horizontal = 16.dp,
                             vertical = 16.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        )
                     ) {
                         // Próximas tarjetas card
                         item {
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
                                     .clickable { /* TODO: Navigate to upcoming tasks */ },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = Color(0xFF0082C9) // Azul Nextcloud
+                                    containerColor = Color(0xFF0082C9)
                                 ),
                                 elevation = CardDefaults.cardElevation(
                                     defaultElevation = 0.dp
@@ -206,15 +239,32 @@ fun DeckBoardsScreen(
                             }
                         }
                         
-                        // Lista de boards con el diseño original mejorado
+                        // Lista de boards con animaciones
                         items(
-                            items = filteredBoards,
+                            items = boards.filter { !it.archived },
                             key = { it.id }
                         ) { board ->
-                            BoardCardImproved(
-                                board = board,
-                                onClick = { onBoardClick(board.id) }
-                            )
+                            val isVisible = remember(searchQuery, board) {
+                                searchQuery.isEmpty() || 
+                                board.title.contains(searchQuery, ignoreCase = true)
+                            }
+                            
+                            AnimatedVisibility(
+                                visible = isVisible,
+                                enter = fadeIn() + slideInVertically(
+                                    initialOffsetY = { -it / 4 }
+                                ),
+                                exit = fadeOut() + slideOutVertically(
+                                    targetOffsetY = { -it / 4 }
+                                ),
+                                modifier = Modifier.padding(bottom = 12.dp)
+                            ) {
+                                BoardCard(
+                                    board = board,
+                                    onClick = { onBoardClick(board.id) },
+                                    onMenuClick = { /* TODO: Show board menu */ }
+                                )
+                            }
                         }
                     }
                 }
@@ -224,106 +274,41 @@ fun DeckBoardsScreen(
     
     if (showCreateBoardDialog) {
         CreateBoardDialog(
-            onDismiss = { showCreateBoardDialog = false },
-            onCreate = { title, color ->
-                viewModel.createNewBoard(title, color)
-                showCreateBoardDialog = false
-            }
+            onDismiss = onCreateBoardDismiss,
+            onCreate = onCreateBoard
         )
     }
 }
 
+@Preview
 @Composable
-private fun BoardCardImproved(
-    board: com.desarrollodroide.nextcloudapps.model.deck.Board,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp // Sin elevación como solicitado
+internal fun DeckListBoardsContentPreview() {
+    MaterialTheme {
+        DeckListBoardsContent(
+            boards = listOf(
+                DeckPreviewData.sampleBoard,
+                DeckPreviewData.sampleBoardLongTitle,
+                DeckPreviewData.sampleBoard.copy(
+                    id = 4,
+                    title = "Team Collaboration",
+                    color = "#46ba61",
+                    users = listOf(
+                        DeckPreviewData.sampleOwner2,
+                        DeckPreviewData.sampleOwner3
+                    )
+                )
+            ),
+            searchQuery = "",
+            isLoading = false,
+            error = null,
+            showCreateBoardDialog = false,
+            onSearchQueryChange = {},
+            onBoardClick = {},
+            onBackClick = {},
+            onAddBoardClick = {},
+            onCreateBoardDismiss = {},
+            onCreateBoard = { _, _ -> },
+            onRetry = {}
         )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Board icon with color background (diseño original)
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = ColorUtils.parseColorString(board.color).copy(alpha = 0.15f)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Dashboard,
-                        contentDescription = null,
-                        tint = ColorUtils.parseColorString(board.color),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // Board info
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = board.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold, // Más bold/prominente
-                    color = Color(0xFF000000) // Negro puro para más contraste
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Members info
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Group,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF757575)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = when {
-                            board.users.isNotEmpty() -> "${board.users.size} members"
-                            board.shared > 0 -> "${board.shared} shared"
-                            else -> "Personal"
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal, // Peso normal
-                        color = Color(0xFF757575) // Gris para menos prominencia
-                    )
-                }
-            }
-
-            // Menú de tres puntos añadido
-            IconButton(
-                onClick = { /* TODO: Show board menu */ },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Board menu",
-                    tint = Color(0xFF757575)
-                )
-            }
-        }
     }
 }

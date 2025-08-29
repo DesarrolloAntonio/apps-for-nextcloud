@@ -43,7 +43,7 @@ fun NavGraphBuilder.bookmarksNavGraph(
                 }
             )
         ) { backStackEntry ->
-            val bookmarkId = backStackEntry.arguments?.getLong("bookmarkId") ?: 0L
+            val bookmarkId = backStackEntry.savedStateHandle.get<Long>("bookmarkId") ?: 0L
             // TODO: Uncomment when AddEditBookmarkScreen is ready
             // AddEditBookmarkScreen(
             //     bookmarkId = bookmarkId,
