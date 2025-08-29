@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +31,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.EmptyBoards
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -77,25 +80,30 @@ internal fun DeckListBoardsContent(
     onCreateBoard: (String, String) -> Unit,
     onRetry: () -> Unit
 ) {
-    Scaffold(
-        containerColor = Color(0xFFF3F6FF),
-        topBar = {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)),
-                color = Color.White,
-                shadowElevation = 2.dp
-            ) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Background gradients
+        GradientBackground()
+        
+        // Bottom gradient
+        BottomGradientBackground(
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+        
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
                 Column {
                     TopAppBar(
                         title = {
                             Text(
                                 text = "Boards",
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight(900),
-                                color = Color(0xFF000000),
-                                letterSpacing = (-0.5).sp
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         },
                         navigationIcon = {
@@ -103,7 +111,7 @@ internal fun DeckListBoardsContent(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Back",
-                                    tint = Color(0xFF1C1B1F)
+                                    tint = MaterialTheme.colorScheme.onBackground
                                 )
                             }
                         },
@@ -118,7 +126,8 @@ internal fun DeckListBoardsContent(
                             )
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.White
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent
                         )
                     )
                     
@@ -133,137 +142,138 @@ internal fun DeckListBoardsContent(
                         placeholder = { 
                             Text(
                                 text = "Search boards...",
-                                color = Color(0xFF9E9E9E)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             ) 
                         },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = Color(0xFF9E9E9E)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
                         },
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF5F5F5),
-                            unfocusedContainerColor = Color(0xFFF5F5F5),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                             focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
+                            unfocusedIndicatorColor = Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.primary
                         ),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(28.dp),
                         singleLine = true
                     )
                 }
             }
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            when {
-                isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.primary
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                when {
+                    isLoading -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    
+                    error != null -> {
+                        ErrorContent(
+                            error = error,
+                            onRetry = onRetry
                         )
                     }
-                }
-                
-                error != null -> {
-                    ErrorContent(
-                        error = error,
-                        onRetry = onRetry
-                    )
-                }
-                
-                boards.isEmpty() -> {
-                    EmptyBoardsContent(
-                        onCreateBoard = onAddBoardClick
-                    )
-                }
-                
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 16.dp
+                    
+                    boards.isEmpty() -> {
+                        EmptyBoardsContent(
+                            onCreateBoard = onAddBoardClick
                         )
-                    ) {
-                        // Próximas tarjetas card
-                        item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 12.dp)
-                                    .clickable { /* TODO: Navigate to upcoming tasks */ },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color(0xFF0082C9)
-                                ),
-                                elevation = CardDefaults.cardElevation(
-                                    defaultElevation = 0.dp
-                                )
-                            ) {
-                                Row(
+                    }
+                    
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = 16.dp,
+                                vertical = 16.dp
+                            )
+                        ) {
+                            // Próximas tarjetas card
+                            item {
+                                Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
+                                        .padding(bottom = 12.dp)
+                                        .clickable { /* TODO: Navigate to upcoming tasks */ },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    elevation = CardDefaults.cardElevation(
+                                        defaultElevation = 2.dp
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "Próximas tarjetas",
-                                            color = Color.White,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Medium
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(24.dp)
                                         )
-                                        Text(
-                                            text = "Ver todas las tarjetas próximas",
-                                            color = Color.White.copy(alpha = 0.8f),
-                                            fontSize = 13.sp
-                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = "Próximas tarjetas",
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = "Ver todas las tarjetas próximas",
+                                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                                fontSize = 13.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
-                        
-                        // Lista de boards con animaciones
-                        items(
-                            items = boards.filter { !it.archived },
-                            key = { it.id }
-                        ) { board ->
-                            val isVisible = remember(searchQuery, board) {
-                                searchQuery.isEmpty() || 
-                                board.title.contains(searchQuery, ignoreCase = true)
-                            }
                             
-                            AnimatedVisibility(
-                                visible = isVisible,
-                                enter = fadeIn() + slideInVertically(
-                                    initialOffsetY = { -it / 4 }
-                                ),
-                                exit = fadeOut() + slideOutVertically(
-                                    targetOffsetY = { -it / 4 }
-                                ),
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            ) {
-                                BoardCard(
-                                    board = board,
-                                    onClick = { onBoardClick(board.id) },
-                                    onMenuClick = { /* TODO: Show board menu */ }
-                                )
+                            // Lista de boards con animaciones
+                            items(
+                                items = boards.filter { !it.archived },
+                                key = { it.id }
+                            ) { board ->
+                                val isVisible = remember(searchQuery, board) {
+                                    searchQuery.isEmpty() || 
+                                    board.title.contains(searchQuery, ignoreCase = true)
+                                }
+                                
+                                AnimatedVisibility(
+                                    visible = isVisible,
+                                    enter = fadeIn() + slideInVertically(
+                                        initialOffsetY = { -it / 4 }
+                                    ),
+                                    exit = fadeOut() + slideOutVertically(
+                                        targetOffsetY = { -it / 4 }
+                                    ),
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                ) {
+                                    BoardCard(
+                                        board = board,
+                                        onClick = { onBoardClick(board.id) },
+                                        onMenuClick = { /* TODO: Show board menu */ }
+                                    )
+                                }
                             }
                         }
                     }
