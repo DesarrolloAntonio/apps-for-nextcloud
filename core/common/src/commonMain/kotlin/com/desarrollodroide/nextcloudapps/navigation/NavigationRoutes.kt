@@ -23,7 +23,11 @@ object NavigationRoutes {
         const val graph = "deck_graph"
         const val boards = "deck_boards"
         const val boardDetail = "deck_board/{boardId}"
+        const val boardDetails = "deck_board_details/{boardId}"
+        const val cardDetails = "deck_card_details/{cardId}"
         
         fun createBoardDetailRoute(boardId: Long) = "deck_board/$boardId"
+        fun createBoardDetailsRoute(boardId: Long) = "deck_board_details/$boardId"
+        fun createCardDetailsRoute(cardId: Long) = "deck_card_details/$cardId"
     }
 }

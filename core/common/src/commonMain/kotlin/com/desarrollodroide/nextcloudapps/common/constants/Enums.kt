@@ -25,7 +25,7 @@ enum class ThemeMode {
  */
 enum class BookmarkViewType {
     /**
-     * Vista completa con todos los detalles
+     * Full view with all details
      */
     FULL,
     

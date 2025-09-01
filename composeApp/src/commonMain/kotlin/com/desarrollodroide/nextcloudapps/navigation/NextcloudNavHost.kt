@@ -57,6 +57,14 @@ fun NextcloudNavHost(
         override fun navigateToBoardDetail(boardId: Long) {
             navController.navigate(NavigationRoutes.Deck.createBoardDetailRoute(boardId))
         }
+        
+        override fun navigateToBoardDetails(boardId: Long) {
+            navController.navigate(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
+        }
+        
+        override fun navigateToCardDetails(cardId: Long) {
+            navController.navigate(NavigationRoutes.Deck.createCardDetailsRoute(cardId))
+        }
 
         override fun navigateUp() {
             navController.navigateUp()

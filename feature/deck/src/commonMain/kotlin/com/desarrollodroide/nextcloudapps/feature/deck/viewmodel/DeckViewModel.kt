@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.DeckRepository
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -49,13 +50,33 @@ class DeckViewModel(
                 if (account != null) {
                     deckRepository.getBoards(account, details = true)
                         .onSuccess { boards ->
-                            println("DeckViewModel: Boards loaded. Count: ${boards.size}")
-                            boards.forEach { board ->
-                                println("DeckViewModel: Board - ID: ${board.id}, Title: '${board.title}'")
+                            println("DeckViewModel: ==================== BOARD LIST ====================")
+                            println("DeckViewModel: Total boards received from API: ${boards.size}")
+                            boards.forEachIndexed { index, board ->
+                                println("DeckViewModel: Board #${index + 1}:")
+                                println("DeckViewModel:   - ID: ${board.id}")
+                                println("DeckViewModel:   - Title: '${board.title}'")
+                                println("DeckViewModel:   - Archived: ${board.archived}")
+                                println("DeckViewModel:   - DeletedAt: ${board.deletedAt}")
+                                println("DeckViewModel:   - Owner: ${board.owner?.uid}")
+                                println("DeckViewModel:   - Color: ${board.color}")
                             }
+                            println("DeckViewModel: ====================================================")
+                            
+                            // Show different board counts
+                            val activeBoards = boards.filter { it.deletedAt == 0L }
+                            val deletedBoards = boards.filter { it.deletedAt > 0L }
+                            val archivedBoards = boards.filter { it.archived }
+                            
+                            println("DeckViewModel: Board Summary:")
+                            println("DeckViewModel:   - Active (not deleted): ${activeBoards.size}")
+                            println("DeckViewModel:   - Deleted: ${deletedBoards.size}")
+                            println("DeckViewModel:   - Archived: ${archivedBoards.size}")
+                            
+                            // TEMPORARILY: Show ALL boards including deleted ones to debug
                             _uiState.update { 
                                 it.copy(
-                                    boards = boards,
+                                    boards = boards, // Changed from activeBoards to boards
                                     isLoading = false
                                 )
                             }
@@ -91,12 +112,12 @@ class DeckViewModel(
     }
     
     fun selectBoard(boardId: Long) {
-        // Primero intentamos encontrar el board en la lista local
+        // First we try to find the board in the local list
         val board = _uiState.value.boards.find { it.id == boardId }
         _uiState.update { it.copy(selectedBoard = board) }
         
-        // Siempre cargamos los detalles del board, incluso si no está en la lista local
-        // Esto es importante porque la lista podría no estar cargada o el board podría no estar ahí
+        // Always load board details, even if it's not in the local list
+        // This is important because the list might not be loaded or the board might not be there
         loadBoardDetails(boardId)
     }
     
@@ -324,6 +345,47 @@ class DeckViewModel(
         }
     }
     
+    fun updateBoardTitle(boardId: Long, newTitle: String) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    val board = _uiState.value.boards.find { it.id == boardId }
+                    if (board != null) {
+                        val request = com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest(
+                            title = newTitle,
+                            color = board.color,
+                            archived = board.archived
+                        )
+                        
+                        deckRepository.updateBoard(account, boardId, request)
+                            .onSuccess {
+                                // Update the board in the local state immediately
+                                _uiState.update { state ->
+                                    state.copy(
+                                        boards = state.boards.map { 
+                                            if (it.id == boardId) it.copy(title = newTitle) else it
+                                        }
+                                    )
+                                }
+                                // Then reload from server to ensure consistency
+                                loadBoards()
+                            }
+                            .onFailure { error ->
+                                _uiState.update { 
+                                    it.copy(error = error.message ?: "Error updating board title")
+                                }
+                            }
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(error = e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+    
     fun archiveBoard(boardId: Long) {
         viewModelScope.launch {
             try {
@@ -356,7 +418,170 @@ class DeckViewModel(
         }
     }
     
-    fun clearError() {
-        _uiState.update { it.copy(error = null) }
+    fun updateBoard(board: Board) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    val request = com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest(
+                        title = board.title,
+                        color = board.color,
+                        archived = board.archived
+                    )
+                    
+                    deckRepository.updateBoard(account, board.id, request)
+                        .onSuccess {
+                            _uiState.update { state ->
+                                state.copy(
+                                    boards = state.boards.map { 
+                                        if (it.id == board.id) board else it
+                                    },
+                                    selectedBoard = if (state.selectedBoard?.id == board.id) board else state.selectedBoard
+                                )
+                            }
+                            loadBoards()
+                        }
+                        .onFailure { error ->
+                            _uiState.update { 
+                                it.copy(error = error.message ?: "Error updating board")
+                            }
+                        }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(error = e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+    
+    fun deleteBoard(boardId: Long) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    deckRepository.deleteBoard(account, boardId)
+                        .onSuccess {
+                            _uiState.update { state ->
+                                state.copy(
+                                    boards = state.boards.filter { it.id != boardId },
+                                    selectedBoard = if (state.selectedBoard?.id == boardId) null else state.selectedBoard
+                                )
+                            }
+                            loadBoards()
+                        }
+                        .onFailure { error ->
+                            _uiState.update { 
+                                it.copy(error = error.message ?: "Error deleting board")
+                            }
+                        }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(error = e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+    
+    fun cloneBoard(boardId: Long, options: CloneBoardOptions) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _uiState.update { it.copy(isLoading = true, error = null) }
+                    
+                    deckRepository.cloneBoard(
+                        account = account,
+                        boardId = boardId,
+                        withCards = options.cloneCards,
+                        withAssignments = options.cloneAssignments,
+                        withLabels = options.cloneLabels,
+                        withDueDate = options.cloneDueDates,
+                        moveCardsToLeftStack = options.moveCardsToTop,
+                        restoreArchivedCards = options.archiveCards
+                    )
+                        .onSuccess { clonedBoard ->
+                            println("DeckViewModel: Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})")
+                            
+                            // Force a complete reload to ensure we get the latest boards
+                            deckRepository.getBoards(account, details = true)
+                                .onSuccess { updatedBoards ->
+                                    println("DeckViewModel: Updated boards list. Count: ${updatedBoards.size}")
+                                    _uiState.update { state ->
+                                        state.copy(
+                                            boards = updatedBoards,
+                                            isLoading = false,
+                                            error = null
+                                        )
+                                    }
+                                }
+                                .onFailure { error ->
+                                    // If reload fails, at least add the cloned board
+                                    println("DeckViewModel: Failed to reload boards, adding cloned board manually")
+                                    _uiState.update { state ->
+                                        state.copy(
+                                            boards = state.boards + clonedBoard,
+                                            isLoading = false,
+                                            error = null
+                                        )
+                                    }
+                                }
+                        }
+                        .onFailure { error ->
+                            println("DeckViewModel: Error cloning board: ${error.message}")
+                            _uiState.update { 
+                                it.copy(
+                                    isLoading = false,
+                                    error = error.message ?: "Error cloning board"
+                                )
+                            }
+                        }
+                }
+            } catch (e: Exception) {
+                println("DeckViewModel: Exception in cloneBoard: ${e.message}")
+                e.printStackTrace()
+                _uiState.update { 
+                    it.copy(
+                        isLoading = false,
+                        error = e.message ?: "Unknown error"
+                    )
+                }
+            }
+        }
+    }
+    
+    fun debugBoardsApi() {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    println("DeckViewModel: ==================== DEBUG API CALL ====================")
+                    println("DeckViewModel: Making raw API call to /index.php/apps/deck/api/v1.0/boards")
+                    
+                    // Try without details first
+                    deckRepository.getBoards(account, details = false)
+                        .onSuccess { boardsSimple ->
+                            println("DeckViewModel: Without details: ${boardsSimple.size} boards")
+                            boardsSimple.forEach { board ->
+                                println("DeckViewModel:   - ${board.id}: '${board.title}' (deleted: ${board.deletedAt})")
+                            }
+                        }
+                    
+                    // Then with details
+                    deckRepository.getBoards(account, details = true)
+                        .onSuccess { boardsDetailed ->
+                            println("DeckViewModel: With details: ${boardsDetailed.size} boards")
+                            boardsDetailed.forEach { board ->
+                                println("DeckViewModel:   - ${board.id}: '${board.title}' (deleted: ${board.deletedAt})")
+                            }
+                        }
+                    
+                    println("DeckViewModel: ========================================================")
+                }
+            } catch (e: Exception) {
+                println("DeckViewModel: Debug API call failed: ${e.message}")
+            }
+        }
     }
 }
