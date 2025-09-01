@@ -1,20 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -36,14 +29,16 @@ fun BoardContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
         ) {
+            val scrollState = rememberScrollState()
+            
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .horizontalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState)
                     .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top // Align stacks to top
             ) {
                 stacks.forEach { stack ->
                     StackColumn(
@@ -53,38 +48,9 @@ fun BoardContent(
                         onAddCard = { onAddCard(stack) }
                     )
                 }
-
-                // Add new stack button with improved style
-                Box(
-                    modifier = Modifier
-                        .width(280.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                        .clickable { onAddStack() }
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "New item",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
+                
+                // Add some padding at the end for FAB
+                Spacer(modifier = Modifier.width(60.dp))
             }
         }
     }

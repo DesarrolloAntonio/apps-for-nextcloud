@@ -4,11 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,8 +22,10 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 fun BoardCard(
     board: Board,
     onClick: () -> Unit,
-    onMenuClick: (() -> Unit)? = null
+    onMenuClick: ((BoardMenuAction) -> Unit)? = null
 ) {
+    var showMenu by remember { mutableStateOf(false) }
+    
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -101,16 +101,24 @@ fun BoardCard(
                 }
             }
 
-            // Menu button (optional)
+            // Menu button with dropdown
             if (onMenuClick != null) {
-                IconButton(
-                    onClick = onMenuClick,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Board menu",
-                        tint = Color(0xFF757575)
+                Box {
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Board menu",
+                            tint = Color(0xFF757575)
+                        )
+                    }
+                    
+                    BoardDropdownMenu(
+                        expanded = showMenu,
+                        onDismiss = { showMenu = false },
+                        onMenuAction = onMenuClick
                     )
                 }
             }

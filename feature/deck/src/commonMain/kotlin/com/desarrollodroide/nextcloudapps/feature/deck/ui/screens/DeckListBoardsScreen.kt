@@ -17,10 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,25 +26,30 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardCard
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.CustomFloatingActionButton
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMenuAction
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.EmptyBoardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun DeckListBoardsScreen(
     viewModel: DeckViewModel,
     onBoardClick: (Long) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onBoardDetailsClick: (Long) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showCreateBoardDialog by remember { mutableStateOf(false) }
+    var editingBoard by remember { mutableStateOf<Board?>(null) }
+    var cloningBoard by remember { mutableStateOf<Board?>(null) }
     
     DeckListBoardsContent(
         boards = uiState.boards,
@@ -54,6 +57,8 @@ fun DeckListBoardsScreen(
         isLoading = uiState.isLoading,
         error = uiState.error,
         showCreateBoardDialog = showCreateBoardDialog,
+        editingBoard = editingBoard,
+        cloningBoard = cloningBoard,
         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
         onBoardClick = onBoardClick,
         onBackClick = onBackClick,
@@ -63,7 +68,28 @@ fun DeckListBoardsScreen(
             viewModel.createNewBoard(title, color)
             showCreateBoardDialog = false
         },
-        onRetry = { viewModel.loadBoards() }
+        onEditBoardDismiss = { editingBoard = null },
+        onEditBoard = { board, newTitle ->
+            viewModel.updateBoardTitle(board.id, newTitle)
+            editingBoard = null
+        },
+        onCloneBoardDismiss = { cloningBoard = null },
+        onCloneBoard = { board, options ->
+            viewModel.cloneBoard(board.id, options)
+            cloningBoard = null
+        },
+        onRetry = { viewModel.loadBoards() },
+        onBoardDetailsClick = onBoardDetailsClick,
+        onBoardMenuAction = { board, action ->
+            when (action) {
+                BoardMenuAction.Details -> onBoardDetailsClick(board.id)
+                BoardMenuAction.Edit -> editingBoard = board
+                BoardMenuAction.Clone -> cloningBoard = board
+                BoardMenuAction.Archive -> viewModel.archiveBoard(board.id)
+                BoardMenuAction.Delete -> viewModel.deleteBoard(board.id)
+                else -> { /* TODO: Handle other actions */ }
+            }
+        }
     )
 }
 
@@ -75,13 +101,21 @@ internal fun DeckListBoardsContent(
     isLoading: Boolean,
     error: String?,
     showCreateBoardDialog: Boolean,
+    editingBoard: Board?,
+    cloningBoard: Board?,
     onSearchQueryChange: (String) -> Unit,
     onBoardClick: (Long) -> Unit,
     onBackClick: () -> Unit,
     onAddBoardClick: () -> Unit,
     onCreateBoardDismiss: () -> Unit,
     onCreateBoard: (String, String) -> Unit,
-    onRetry: () -> Unit
+    onEditBoardDismiss: () -> Unit,
+    onEditBoard: (Board, String) -> Unit,
+    onCloneBoardDismiss: () -> Unit,
+    onCloneBoard: (Board, CloneBoardOptions) -> Unit,
+    onRetry: () -> Unit,
+    onBoardDetailsClick: (Long) -> Unit = {},
+    onBoardMenuAction: (Board, BoardMenuAction) -> Unit
 ) {
     // State to track scroll and show/hide FAB
     var showFab by remember { mutableStateOf(true) }
@@ -246,7 +280,7 @@ internal fun DeckListBoardsContent(
                                 bottom = 80.dp // Add padding for FAB
                             )
                         ) {
-                            // Próximas tarjetas card
+                            // Upcoming cards card
                             item {
                                 Card(
                                     modifier = Modifier
@@ -276,13 +310,13 @@ internal fun DeckListBoardsContent(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = "Próximas tarjetas",
+                                                text = "Upcoming cards",
                                                 color = MaterialTheme.colorScheme.onPrimary,
                                                 fontSize = 16.sp,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
-                                                text = "Ver todas las tarjetas próximas",
+                                                text = "View all upcoming cards",
                                                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                                                 fontSize = 13.sp
                                             )
@@ -291,7 +325,7 @@ internal fun DeckListBoardsContent(
                                 }
                             }
                             
-                            // Lista de boards con animaciones
+                            // Board list with animations
                             items(
                                 items = boards.filter { !it.archived },
                                 key = { it.id }
@@ -314,7 +348,9 @@ internal fun DeckListBoardsContent(
                                     BoardCard(
                                         board = board,
                                         onClick = { onBoardClick(board.id) },
-                                        onMenuClick = { /* TODO: Show board menu */ }
+                                        onMenuClick = { action ->
+                                            onBoardMenuAction(board, action)
+                                        }
                                     )
                                 }
                             }
@@ -329,6 +365,26 @@ internal fun DeckListBoardsContent(
         CreateBoardDialog(
             onDismiss = onCreateBoardDismiss,
             onCreate = onCreateBoard
+        )
+    }
+    
+    editingBoard?.let { board ->
+        EditBoardDialog(
+            currentTitle = board.title,
+            onDismiss = onEditBoardDismiss,
+            onConfirm = { newTitle ->
+                onEditBoard(board, newTitle)
+            }
+        )
+    }
+    
+    cloningBoard?.let { board: Board ->
+        CloneBoardDialog(
+            boardTitle = board.title,
+            onDismiss = onCloneBoardDismiss,
+            onClone = { options: CloneBoardOptions ->
+                onCloneBoard(board, options)
+            }
         )
     }
 }
@@ -355,13 +411,21 @@ internal fun DeckListBoardsContentPreview() {
             isLoading = false,
             error = null,
             showCreateBoardDialog = false,
+            editingBoard = null,
+            cloningBoard = null,
             onSearchQueryChange = {},
             onBoardClick = {},
             onBackClick = {},
             onAddBoardClick = {},
             onCreateBoardDismiss = {},
             onCreateBoard = { _, _ -> },
-            onRetry = {}
+            onEditBoardDismiss = {},
+            onEditBoard = { _, _ -> },
+            onCloneBoardDismiss = {},
+            onCloneBoard = { _, _ -> },
+            onRetry = {},
+            onBoardDetailsClick = {},
+            onBoardMenuAction = { _, _ -> }
         )
     }
 }

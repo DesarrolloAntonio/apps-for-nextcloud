@@ -61,19 +61,7 @@ class DeckViewModel(
                                 println("DeckViewModel:   - Owner: ${board.owner?.uid}")
                                 println("DeckViewModel:   - Color: ${board.color}")
                             }
-                            println("DeckViewModel: ====================================================")
                             
-                            // Show different board counts
-                            val activeBoards = boards.filter { it.deletedAt == 0L }
-                            val deletedBoards = boards.filter { it.deletedAt > 0L }
-                            val archivedBoards = boards.filter { it.archived }
-                            
-                            println("DeckViewModel: Board Summary:")
-                            println("DeckViewModel:   - Active (not deleted): ${activeBoards.size}")
-                            println("DeckViewModel:   - Deleted: ${deletedBoards.size}")
-                            println("DeckViewModel:   - Archived: ${archivedBoards.size}")
-                            
-                            // TEMPORARILY: Show ALL boards including deleted ones to debug
                             _uiState.update { 
                                 it.copy(
                                     boards = boards, // Changed from activeBoards to boards
@@ -82,7 +70,6 @@ class DeckViewModel(
                             }
                         }
                         .onFailure { error ->
-                            println("DeckViewModel: Error loading boards: ${error.message}")
                             _uiState.update { 
                                 it.copy(
                                     isLoading = false,
@@ -99,8 +86,6 @@ class DeckViewModel(
                     }
                 }
             } catch (e: Exception) {
-                println("DeckViewModel: Exception in loadBoards: ${e.message}")
-                e.printStackTrace()
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
@@ -128,25 +113,18 @@ class DeckViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    println("DeckViewModel: Loading board details for boardId: $boardId")
-                    
                     // Load the board with full details
                     deckRepository.getBoard(account, boardId)
                         .onSuccess { board ->
-                            println("DeckViewModel: Board loaded successfully: ${board.title}")
                             _uiState.update { it.copy(selectedBoard = board) }
                         }
                         .onFailure { error ->
-                            println("DeckViewModel: Error loading board: ${error.message}")
+                            // Log error but continue
                         }
                     
                     // Load stacks for the board
                     deckRepository.getStacks(account, boardId)
                         .onSuccess { stacks ->
-                            println("DeckViewModel: Stacks loaded successfully. Count: ${stacks.size}")
-                            stacks.forEach { stack ->
-                                println("DeckViewModel: Stack '${stack.title}' has ${stack.cards.size} cards")
-                            }
                             _uiState.update { 
                                 it.copy(
                                     boardStacks = stacks,
@@ -155,7 +133,6 @@ class DeckViewModel(
                             }
                         }
                         .onFailure { error ->
-                            println("DeckViewModel: Error loading stacks: ${error.message}")
                             _uiState.update { 
                                 it.copy(
                                     isLoading = false,
@@ -172,8 +149,6 @@ class DeckViewModel(
                     }
                 }
             } catch (e: Exception) {
-                println("DeckViewModel: Exception in loadBoardDetails: ${e.message}")
-                e.printStackTrace()
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
@@ -502,34 +477,10 @@ class DeckViewModel(
                         restoreArchivedCards = options.archiveCards
                     )
                         .onSuccess { clonedBoard ->
-                            println("DeckViewModel: Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})")
-                            
-                            // Force a complete reload to ensure we get the latest boards
-                            deckRepository.getBoards(account, details = true)
-                                .onSuccess { updatedBoards ->
-                                    println("DeckViewModel: Updated boards list. Count: ${updatedBoards.size}")
-                                    _uiState.update { state ->
-                                        state.copy(
-                                            boards = updatedBoards,
-                                            isLoading = false,
-                                            error = null
-                                        )
-                                    }
-                                }
-                                .onFailure { error ->
-                                    // If reload fails, at least add the cloned board
-                                    println("DeckViewModel: Failed to reload boards, adding cloned board manually")
-                                    _uiState.update { state ->
-                                        state.copy(
-                                            boards = state.boards + clonedBoard,
-                                            isLoading = false,
-                                            error = null
-                                        )
-                                    }
-                                }
+                            // Reload boards after cloning
+                            loadBoards()
                         }
                         .onFailure { error ->
-                            println("DeckViewModel: Error cloning board: ${error.message}")
                             _uiState.update { 
                                 it.copy(
                                     isLoading = false,
@@ -539,48 +490,12 @@ class DeckViewModel(
                         }
                 }
             } catch (e: Exception) {
-                println("DeckViewModel: Exception in cloneBoard: ${e.message}")
-                e.printStackTrace()
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
                         error = e.message ?: "Unknown error"
                     )
                 }
-            }
-        }
-    }
-    
-    fun debugBoardsApi() {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    println("DeckViewModel: ==================== DEBUG API CALL ====================")
-                    println("DeckViewModel: Making raw API call to /index.php/apps/deck/api/v1.0/boards")
-                    
-                    // Try without details first
-                    deckRepository.getBoards(account, details = false)
-                        .onSuccess { boardsSimple ->
-                            println("DeckViewModel: Without details: ${boardsSimple.size} boards")
-                            boardsSimple.forEach { board ->
-                                println("DeckViewModel:   - ${board.id}: '${board.title}' (deleted: ${board.deletedAt})")
-                            }
-                        }
-                    
-                    // Then with details
-                    deckRepository.getBoards(account, details = true)
-                        .onSuccess { boardsDetailed ->
-                            println("DeckViewModel: With details: ${boardsDetailed.size} boards")
-                            boardsDetailed.forEach { board ->
-                                println("DeckViewModel:   - ${board.id}: '${board.title}' (deleted: ${board.deletedAt})")
-                            }
-                        }
-                    
-                    println("DeckViewModel: ========================================================")
-                }
-            } catch (e: Exception) {
-                println("DeckViewModel: Debug API call failed: ${e.message}")
             }
         }
     }

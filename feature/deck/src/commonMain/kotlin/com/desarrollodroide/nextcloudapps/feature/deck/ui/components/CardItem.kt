@@ -32,138 +32,60 @@ fun CardItem(
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         ),
-        shape = RoundedCornerShape(6.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(8.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
+        )
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            // Card title
+            // Document icon
             Text(
-                text = card.title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = Color(0xFF1E1E1E),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 18.sp
+                text = "📄",
+                fontSize = 16.sp,
+                modifier = Modifier.padding(end = 8.dp)
             )
+            
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                // Card title
+                Text(
+                    text = card.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 20.sp
+                )
 
-            // Only show metadata if there's something to show
-            val hasMetadata = card.labels?.isNotEmpty() == true ||
-                             card.duedate != null ||
-                             card.assignedUsers?.isNotEmpty() == true ||
-                             card.commentsUnread > 0 ||
-                             card.attachments?.isNotEmpty() == true
-
-            if (hasMetadata) {
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // Labels as small colored dots or text
-                card.labels?.take(2)?.let { labels ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        labels.forEach { label ->
-                            Text(
-                                text = label.title,
-                                fontSize = 11.sp,
-                                color = Color(0xFF666666),
-                                modifier = Modifier
-                                    .background(
-                                        color = Color(0xFFE8E8E8),
-                                        shape = RoundedCornerShape(3.dp)
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
+                // Show description if exists
+                if (!card.description.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = card.description!!,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                // Bottom row with icons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left side - metadata icons
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Due date
-                        card.duedate?.let { dueDate ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Schedule,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = if (card.overdue > 0) Color(0xFFE57373) else Color(0xFF888888)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = DateUtils.formatDueDate(dueDate),
-                                    fontSize = 11.sp,
-                                    color = if (card.overdue > 0) Color(0xFFE57373) else Color(0xFF888888)
-                                )
-                            }
-                        }
-
-                        // Comments
-                        if (card.commentsUnread > 0) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.ChatBubbleOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = Color(0xFF888888)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = card.commentsUnread.toString(),
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF888888)
-                                )
-                            }
-                        }
-
-                        // Attachments
-                        if (!card.attachments.isNullOrEmpty()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AttachFile,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = Color(0xFF888888)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = card.attachments!!.size.toString(),
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF888888)
-                                )
-                            }
-                        }
-                    }
-
-                    // Right side - assigned users (simplified)
-                    if (!card.assignedUsers.isNullOrEmpty()) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy((-4).dp)
-                        ) {
-                            card.assignedUsers!!.take(2).forEach { assignedUser ->
-                                UserAvatar(
-                                    user = assignedUser.participant.displayname ?: assignedUser.participant.uid,
-                                    size = 18.dp
-                                )
-                            }
-                        }
-                    }
+                // Due date if exists
+                card.duedate?.let { dueDate ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = DateUtils.formatDueDate(dueDate),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
                 }
             }
         }
@@ -174,10 +96,16 @@ fun CardItem(
 @Composable
 fun CardItemPreview() {
     MaterialTheme {
-        CardItem(
-            card = DeckPreviewData.sampleCard,
-            onClick = {}
-        )
+        Box(
+            modifier = Modifier
+                .padding(16.dp)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            CardItem(
+                card = DeckPreviewData.sampleCard,
+                onClick = {}
+            )
+        }
     }
 }
 
@@ -185,9 +113,15 @@ fun CardItemPreview() {
 @Composable
 fun CardItemPreviewSimple() {
     MaterialTheme {
-        CardItem(
-            card = DeckPreviewData.sampleCardSimple,
-            onClick = {}
-        )
+        Box(
+            modifier = Modifier
+                .padding(16.dp)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            CardItem(
+                card = DeckPreviewData.sampleCardSimple,
+                onClick = {}
+            )
+        }
     }
 }

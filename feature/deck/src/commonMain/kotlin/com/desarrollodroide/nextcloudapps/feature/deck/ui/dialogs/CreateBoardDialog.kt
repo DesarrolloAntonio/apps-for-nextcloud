@@ -30,7 +30,7 @@ fun CreateBoardDialog(
     onCreate: (String, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var selectedColor by remember { mutableStateOf("0082c9") } // Sin el símbolo #
+    var selectedColor by remember { mutableStateOf("0082c9") } // Without the # symbol
     var showAdvancedPicker by remember { mutableStateOf(false) }
     
     val presetColors = listOf(
