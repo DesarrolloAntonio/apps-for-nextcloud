@@ -38,4 +38,15 @@ interface DeckRepository {
 
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>>
     fun observeBoard(account: NextcloudAccount, boardId: Long): Flow<Board?>
+    
+    suspend fun cloneBoard(
+        account: NextcloudAccount,
+        boardId: Long,
+        withCards: Boolean = false,
+        withAssignments: Boolean = false,
+        withLabels: Boolean = false,
+        withDueDate: Boolean = false,
+        moveCardsToLeftStack: Boolean = false,
+        restoreArchivedCards: Boolean = false
+    ): Result<Board>
 }

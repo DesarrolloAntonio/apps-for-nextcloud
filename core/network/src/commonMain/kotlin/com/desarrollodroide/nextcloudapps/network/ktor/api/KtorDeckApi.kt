@@ -40,7 +40,7 @@ internal class KtorDeckApi(
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards"
         logger.d { "🌐 API Request - GET $url" }
-        
+
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
             if (details) {
@@ -864,5 +864,63 @@ internal class KtorDeckApi(
                 "Failed to delete label with status: ${response.status}"
             )
         }
+    }
+    
+    override suspend fun cloneBoard(
+        boardId: Long,
+        withCards: Boolean,
+        withAssignments: Boolean,
+        withLabels: Boolean,
+        withDueDate: Boolean,
+        moveCardsToLeftStack: Boolean,
+        restoreArchivedCards: Boolean
+    ): BoardDTO {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}/apps/deck/boards/$boardId/clone"
+        logger.d { "🌐 API Request - POST $url" }
+        logger.d { "Cloning board $boardId with options:" }
+        logger.d { "  - withCards: $withCards" }
+        logger.d { "  - withAssignments: $withAssignments" }
+        logger.d { "  - withLabels: $withLabels" }
+        logger.d { "  - withDueDate: $withDueDate" }
+        logger.d { "  - moveCardsToLeftStack: $moveCardsToLeftStack" }
+        logger.d { "  - restoreArchivedCards: $restoreArchivedCards" }
+        
+        val requestBody = buildJsonObject {
+            put("withCards", withCards)
+            put("withAssignments", withAssignments)
+            put("withLabels", withLabels)
+            put("withDueDate", withDueDate)
+            put("moveCardsToLeftStack", moveCardsToLeftStack)
+            put("restoreArchivedCards", restoreArchivedCards)
+        }
+        
+        logger.d { "📤 Request body: $requestBody" }
+        
+        val response = httpClient.post(url) {
+            nextcloudHeaders(session)
+            setBody(requestBody.toString())
+        }
+        
+        if (!response.status.isSuccess()) {
+            val errorBody = try {
+                response.body<String>()
+            } catch (_: Exception) {
+                "Unable to read error body"
+            }
+            logger.e { "Failed to clone board. Status: ${response.status}, Error: $errorBody" }
+            throw HttpException(
+                response.status.value,
+                "Failed to clone board with status: ${response.status}. Error: $errorBody"
+            )
+        }
+        
+        val responseText = response.body<String>()
+        logger.d { "📦 API Response: $responseText" }
+        
+        val clonedBoard = json.decodeFromString<BoardDTO>(responseText)
+        logger.d { "✅ Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})" }
+        
+        return clonedBoard
     }
 }

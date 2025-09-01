@@ -363,4 +363,30 @@ class DeckRepositoryImpl(
             }
         }
     }
+    
+    override suspend fun cloneBoard(
+        account: NextcloudAccount,
+        boardId: Long,
+        withCards: Boolean,
+        withAssignments: Boolean,
+        withLabels: Boolean,
+        withDueDate: Boolean,
+        moveCardsToLeftStack: Boolean,
+        restoreArchivedCards: Boolean
+    ): Result<Board> {
+        return try {
+            val board = deckApi.cloneBoard(
+                boardId = boardId,
+                withCards = withCards,
+                withAssignments = withAssignments,
+                withLabels = withLabels,
+                withDueDate = withDueDate,
+                moveCardsToLeftStack = moveCardsToLeftStack,
+                restoreArchivedCards = restoreArchivedCards
+            )
+            Result.success(board.toDomain())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

@@ -369,4 +369,24 @@ interface DeckApi {
         boardId: Long,
         labelId: Long
     )
+    
+    /**
+     * Clone a board with optional parameters
+     * @param boardId The board ID to clone
+     * @param withCards Clone cards from the original board
+     * @param withAssignments Clone user assignments
+     * @param withLabels Clone labels
+     * @param withDueDate Clone due dates on cards
+     * @param moveCardsToLeftStack Move all cloned cards to the leftmost stack
+     * @param restoreArchivedCards Unarchive archived cards when cloning
+     */
+    suspend fun cloneBoard(
+        boardId: Long,
+        withCards: Boolean = false,
+        withAssignments: Boolean = false,
+        withLabels: Boolean = false,
+        withDueDate: Boolean = false,
+        moveCardsToLeftStack: Boolean = false,
+        restoreArchivedCards: Boolean = false
+    ): BoardDTO
 }
