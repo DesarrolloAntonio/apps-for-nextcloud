@@ -32,6 +32,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorConten
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteBoardConfirmationDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
@@ -50,16 +51,25 @@ fun DeckListBoardsScreen(
     var showCreateBoardDialog by remember { mutableStateOf(false) }
     var editingBoard by remember { mutableStateOf<Board?>(null) }
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
+    var boardToDelete by remember { mutableStateOf<Board?>(null) }
+
+    var showExportMessage by remember { mutableStateOf(false) }
+    var showToggleRemindersMessage by remember { mutableStateOf(false) }
     
     DeckListBoardsContent(
         boards = uiState.boards,
         searchQuery = uiState.searchQuery,
         isLoading = uiState.isLoading,
         error = uiState.error,
+        showArchived = uiState.showArchived,
         showCreateBoardDialog = showCreateBoardDialog,
         editingBoard = editingBoard,
         cloningBoard = cloningBoard,
+        boardToDelete = boardToDelete,
+        showExportMessage = showExportMessage,
+        showToggleRemindersMessage = showToggleRemindersMessage,
         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+        onToggleShowArchived = { viewModel.toggleShowArchived() },
         onBoardClick = onBoardClick,
         onBackClick = onBackClick,
         onAddBoardClick = { showCreateBoardDialog = true },
@@ -78,16 +88,27 @@ fun DeckListBoardsScreen(
             viewModel.cloneBoard(board.id, options)
             cloningBoard = null
         },
+        onDeleteBoardDismiss = { boardToDelete = null },
+        onDeleteBoardConfirm = {
+            boardToDelete?.let { board ->
+                viewModel.deleteBoard(board.id)
+            }
+            boardToDelete = null
+        },
+        onExportMessageDismiss = { showExportMessage = false },
+        onToggleRemindersMessageDismiss = { showToggleRemindersMessage = false },
         onRetry = { viewModel.loadBoards() },
         onBoardDetailsClick = onBoardDetailsClick,
         onBoardMenuAction = { board, action ->
             when (action) {
-                BoardMenuAction.Details -> onBoardDetailsClick(board.id)
+                BoardMenuAction.Details -> onBoardClick(board.id) // Navigate to BoardDetailScreen
                 BoardMenuAction.Edit -> editingBoard = board
                 BoardMenuAction.Clone -> cloningBoard = board
                 BoardMenuAction.Archive -> viewModel.archiveBoard(board.id)
-                BoardMenuAction.Delete -> viewModel.deleteBoard(board.id)
-                else -> { /* TODO: Handle other actions */ }
+                BoardMenuAction.Unarchive -> viewModel.unarchiveBoard(board.id)
+                BoardMenuAction.Delete -> boardToDelete = board
+                BoardMenuAction.Export -> showExportMessage = true
+                BoardMenuAction.ToggleReminders -> showToggleRemindersMessage = true
             }
         }
     )
@@ -100,10 +121,15 @@ internal fun DeckListBoardsContent(
     searchQuery: String,
     isLoading: Boolean,
     error: String?,
+    showArchived: Boolean,
     showCreateBoardDialog: Boolean,
     editingBoard: Board?,
     cloningBoard: Board?,
+    boardToDelete: Board?,
+    showExportMessage: Boolean,
+    showToggleRemindersMessage: Boolean,
     onSearchQueryChange: (String) -> Unit,
+    onToggleShowArchived: () -> Unit,
     onBoardClick: (Long) -> Unit,
     onBackClick: () -> Unit,
     onAddBoardClick: () -> Unit,
@@ -113,6 +139,10 @@ internal fun DeckListBoardsContent(
     onEditBoard: (Board, String) -> Unit,
     onCloneBoardDismiss: () -> Unit,
     onCloneBoard: (Board, CloneBoardOptions) -> Unit,
+    onDeleteBoardDismiss: () -> Unit,
+    onDeleteBoardConfirm: () -> Unit,
+    onExportMessageDismiss: () -> Unit,
+    onToggleRemindersMessageDismiss: () -> Unit,
     onRetry: () -> Unit,
     onBoardDetailsClick: (Long) -> Unit = {},
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit
@@ -254,6 +284,10 @@ internal fun DeckListBoardsContent(
                     }
                     
                     else -> {
+                        // Separate active and archived boards
+                        val activeBoards = boards.filter { !it.archived }
+                        val archivedBoards = boards.filter { it.archived }
+                        
                         // Create a LazyListState to track scroll
                         val listState = rememberLazyListState()
                         
@@ -325,9 +359,9 @@ internal fun DeckListBoardsContent(
                                 }
                             }
                             
-                            // Board list with animations
+                            // Active boards
                             items(
-                                items = boards.filter { !it.archived },
+                                items = activeBoards,
                                 key = { it.id }
                             ) { board ->
                                 val isVisible = remember(searchQuery, board) {
@@ -352,6 +386,98 @@ internal fun DeckListBoardsContent(
                                             onBoardMenuAction(board, action)
                                         }
                                     )
+                                }
+                            }
+                            
+                            // Archived boards section
+                            if (archivedBoards.isNotEmpty()) {
+                                item {
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 8.dp)
+                                            .clickable { onToggleShowArchived() },
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.secondary
+                                        ),
+                                        elevation = CardDefaults.cardElevation(
+                                            defaultElevation = 2.dp
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = if (showArchived) 
+                                                    Icons.Default.ExpandLess 
+                                                else 
+                                                    Icons.Default.ExpandMore,
+                                                contentDescription = if (showArchived) "Collapse" else "Expand",
+                                                tint = MaterialTheme.colorScheme.onSecondary,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.Archive,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSecondary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column(
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(
+                                                    text = "Archived boards",
+                                                    color = MaterialTheme.colorScheme.onSecondary,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                                Text(
+                                                    text = "${archivedBoards.size} ${if (archivedBoards.size == 1) "board" else "boards"}",
+                                                    color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.8f),
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                
+                                // Show archived boards if expanded
+                                if (showArchived) {
+                                    items(
+                                        items = archivedBoards,
+                                        key = { it.id }
+                                    ) { board ->
+                                        val isVisible = remember(searchQuery, board) {
+                                            searchQuery.isEmpty() || 
+                                            board.title.contains(searchQuery, ignoreCase = true)
+                                        }
+                                        
+                                        AnimatedVisibility(
+                                            visible = isVisible,
+                                            enter = fadeIn() + slideInVertically(
+                                                initialOffsetY = { -it / 4 }
+                                            ),
+                                            exit = fadeOut() + slideOutVertically(
+                                                targetOffsetY = { -it / 4 }
+                                            ),
+                                            modifier = Modifier.padding(bottom = 12.dp)
+                                        ) {
+                                            BoardCard(
+                                                board = board,
+                                                onClick = { onBoardClick(board.id) },
+                                                onMenuClick = { action ->
+                                                    onBoardMenuAction(board, action)
+                                                },
+                                                isArchived = true
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -387,6 +513,58 @@ internal fun DeckListBoardsContent(
             }
         )
     }
+    
+    boardToDelete?.let { board ->
+        DeleteBoardConfirmationDialog(
+            boardTitle = board.title,
+            onDismiss = onDeleteBoardDismiss,
+            onConfirm = onDeleteBoardConfirm
+        )
+    }
+    
+    if (showExportMessage) {
+        AlertDialog(
+            onDismissRequest = onExportMessageDismiss,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Export Board") },
+            text = { 
+                Text("Board export functionality will be available in a future update. This feature will allow you to export your board data in various formats.")
+            },
+            confirmButton = {
+                TextButton(onClick = onExportMessageDismiss) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+    
+    if (showToggleRemindersMessage) {
+        AlertDialog(
+            onDismissRequest = onToggleRemindersMessageDismiss,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.NotificationsOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = { Text("Due Date Reminders") },
+            text = { 
+                Text("Due date reminder settings will be available in a future update. This feature will allow you to manage notifications for card due dates.")
+            },
+            confirmButton = {
+                TextButton(onClick = onToggleRemindersMessageDismiss) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 }
 
 @Preview
@@ -405,15 +583,26 @@ internal fun DeckListBoardsContentPreview() {
                         DeckPreviewData.sampleOwner2,
                         DeckPreviewData.sampleOwner3
                     )
+                ),
+                DeckPreviewData.sampleBoard.copy(
+                    id = 5,
+                    title = "Archived Board",
+                    color = "#ff9800",
+                    archived = true
                 )
             ),
             searchQuery = "",
             isLoading = false,
             error = null,
+            showArchived = false,
             showCreateBoardDialog = false,
             editingBoard = null,
             cloningBoard = null,
+            boardToDelete = null,
+            showExportMessage = false,
+            showToggleRemindersMessage = false,
             onSearchQueryChange = {},
+            onToggleShowArchived = {},
             onBoardClick = {},
             onBackClick = {},
             onAddBoardClick = {},
@@ -423,6 +612,10 @@ internal fun DeckListBoardsContentPreview() {
             onEditBoard = { _, _ -> },
             onCloneBoardDismiss = {},
             onCloneBoard = { _, _ -> },
+            onDeleteBoardDismiss = {},
+            onDeleteBoardConfirm = {},
+            onExportMessageDismiss = {},
+            onToggleRemindersMessageDismiss = {},
             onRetry = {},
             onBoardDetailsClick = {},
             onBoardMenuAction = { _, _ -> }
