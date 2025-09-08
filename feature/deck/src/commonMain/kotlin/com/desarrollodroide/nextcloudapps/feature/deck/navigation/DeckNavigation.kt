@@ -42,7 +42,7 @@ fun NavGraphBuilder.deckNavGraph(
                 navArgument("boardId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
-            val boardId = backStackEntry.arguments?.getLong("boardId") ?: 0L
+            val boardId = backStackEntry.savedStateHandle.get<Long>("boardId") ?: 0L
             val viewModel = koinViewModel<DeckViewModel>()
             BoardDetailScreen(
                 boardId = boardId,
@@ -59,7 +59,7 @@ fun NavGraphBuilder.deckNavGraph(
                 navArgument("boardId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
-            val boardId = backStackEntry.arguments?.getLong("boardId") ?: 0L
+            val boardId = backStackEntry.savedStateHandle.get<Long>("boardId") ?: 0L
             val viewModel = koinViewModel<DeckViewModel>()
             BoardDetailsScreen(
                 boardId = boardId,
@@ -76,7 +76,7 @@ fun NavGraphBuilder.deckNavGraph(
                 navArgument("cardId") { type = NavType.LongType }
             )
         ) { backStackEntry ->
-            val cardId = backStackEntry.arguments?.getLong("cardId") ?: 0L
+            val cardId = backStackEntry.savedStateHandle.get<Long>("cardId") ?: 0L
             val viewModel = koinViewModel<DeckViewModel>()
             CardDetailsScreen(
                 cardId = cardId,
