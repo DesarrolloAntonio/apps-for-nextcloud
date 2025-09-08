@@ -22,7 +22,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 fun BoardCard(
     board: Board,
     onClick: () -> Unit,
-    onMenuClick: ((BoardMenuAction) -> Unit)? = null
+    onMenuClick: ((BoardMenuAction) -> Unit)? = null,
+    isArchived: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
     
@@ -48,15 +49,19 @@ fun BoardCard(
             Surface(
                 modifier = Modifier.size(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = ColorUtils.parseColorString(board.color).copy(alpha = 0.15f)
+                color = ColorUtils.parseColorString(board.color).copy(
+                    alpha = if (isArchived) 0.08f else 0.15f
+                )
             ) {
                 Box(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Dashboard,
+                        imageVector = if (isArchived) Icons.Default.Archive else Icons.Default.Dashboard,
                         contentDescription = null,
-                        tint = ColorUtils.parseColorString(board.color),
+                        tint = ColorUtils.parseColorString(board.color).copy(
+                            alpha = if (isArchived) 0.6f else 1f
+                        ),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -72,7 +77,10 @@ fun BoardCard(
                     text = board.title,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF000000)
+                    color = if (isArchived) 
+                        Color(0xFF757575)
+                    else 
+                        Color(0xFF000000)
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -89,15 +97,28 @@ fun BoardCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = when {
-                            board.users.isNotEmpty() -> "${board.users.size} members"
-                            board.shared > 0 -> "${board.shared} shared"
-                            else -> "Personal"
-                        },
+                        text = "${board.users.size} members",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
                         color = Color(0xFF757575)
                     )
+                    
+                    if (isArchived) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = Color(0xFFFF9800).copy(alpha = 0.15f),
+                            modifier = Modifier.padding(start = 4.dp)
+                        ) {
+                            Text(
+                                text = "Archived",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFFF9800),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -118,9 +139,27 @@ fun BoardCard(
                     BoardDropdownMenu(
                         expanded = showMenu,
                         onDismiss = { showMenu = false },
-                        onMenuAction = onMenuClick
+                        onMenuAction = onMenuClick,
+                        isArchived = isArchived
                     )
                 }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+fun BoardCardArchivedPreview() {
+    MaterialTheme {
+        Surface(color = Color(0xFFF3F6FF)) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                BoardCard(
+                    board = DeckPreviewData.sampleBoard,
+                    onClick = {},
+                    onMenuClick = {},
+                    isArchived = true
+                )
             }
         }
     }
@@ -177,3 +216,4 @@ fun BoardCardPreviewWithUsers() {
         }
     }
 }
+
