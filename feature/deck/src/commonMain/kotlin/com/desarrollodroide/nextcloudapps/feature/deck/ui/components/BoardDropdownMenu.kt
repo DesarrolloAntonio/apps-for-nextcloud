@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -21,6 +22,7 @@ enum class BoardMenuAction {
     Edit,
     Clone,
     Archive,
+    Unarchive,
     Export,
     ToggleReminders,
     Delete
@@ -30,7 +32,8 @@ enum class BoardMenuAction {
 fun BoardDropdownMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    onMenuAction: (BoardMenuAction) -> Unit
+    onMenuAction: (BoardMenuAction) -> Unit,
+    isArchived: Boolean = false
 ) {
     MaterialTheme(
         shapes = MaterialTheme.shapes.copy(
@@ -48,7 +51,7 @@ fun BoardDropdownMenu(
                 )
         ) {
             // Menu items
-            val menuItems = getMenuItems()
+            val menuItems = getMenuItems(isArchived)
             menuItems.forEach { item ->
                 MenuItemContent(
                     item = item,
@@ -128,49 +131,103 @@ private data class MenuItem(
 )
 
 @Composable
-private fun getMenuItems(): List<MenuItem> = listOf(
-    MenuItem(
-        text = "Board details",
-        icon = Icons.Default.Info,
-        iconBackgroundColor = MaterialTheme.colorScheme.primary,
-        action = BoardMenuAction.Details
-    ),
-    MenuItem(
-        text = "Edit board",
-        icon = Icons.Default.Edit,
-        iconBackgroundColor = Color(0xFF4CAF50),
-        action = BoardMenuAction.Edit
-    ),
-    MenuItem(
-        text = "Clone board",
-        icon = Icons.Default.ContentCopy,
-        iconBackgroundColor = Color(0xFF2196F3),
-        action = BoardMenuAction.Clone
-    ),
-    MenuItem(
-        text = "Archive board",
-        icon = Icons.Default.Archive,
-        iconBackgroundColor = Color(0xFFFF9800),
-        action = BoardMenuAction.Archive
-    ),
-    MenuItem(
-        text = "Export board",
-        icon = Icons.Default.Download,
-        iconBackgroundColor = Color(0xFF9C27B0),
-        action = BoardMenuAction.Export
-    ),
-    MenuItem(
-        text = "Disable due date reminders",
-        icon = Icons.Default.NotificationsOff,
-        iconBackgroundColor = Color(0xFF607D8B),
-        action = BoardMenuAction.ToggleReminders
-    ),
-    MenuItem(
-        text = "Delete board",
-        icon = Icons.Default.Delete,
-        iconBackgroundColor = MaterialTheme.colorScheme.error,
-        action = BoardMenuAction.Delete,
-        isDestructive = true,
-        badge = "Permanent"
+private fun getMenuItems(isArchived: Boolean): List<MenuItem> = if (isArchived) {
+    // Simplified menu for archived boards
+    listOf(
+        MenuItem(
+            text = "Open board",
+            icon = Icons.Default.OpenInNew,
+            iconBackgroundColor = MaterialTheme.colorScheme.primary,
+            action = BoardMenuAction.Details
+        ),
+        MenuItem(
+            text = "Unarchive board",
+            icon = Icons.Default.Unarchive,
+            iconBackgroundColor = Color(0xFF4CAF50),
+            action = BoardMenuAction.Unarchive
+        ),
+        MenuItem(
+            text = "Delete board",
+            icon = Icons.Default.Delete,
+            iconBackgroundColor = MaterialTheme.colorScheme.error,
+            action = BoardMenuAction.Delete,
+            isDestructive = true,
+            badge = "Permanent"
+        )
     )
-)
+} else {
+    // Full menu for active boards
+    listOf(
+        MenuItem(
+            text = "Open board",
+            icon = Icons.Default.OpenInNew,
+            iconBackgroundColor = MaterialTheme.colorScheme.primary,
+            action = BoardMenuAction.Details
+        ),
+        MenuItem(
+            text = "Edit board",
+            icon = Icons.Default.Edit,
+            iconBackgroundColor = Color(0xFF4CAF50),
+            action = BoardMenuAction.Edit
+        ),
+        MenuItem(
+            text = "Clone board",
+            icon = Icons.Default.ContentCopy,
+            iconBackgroundColor = Color(0xFF2196F3),
+            action = BoardMenuAction.Clone
+        ),
+        MenuItem(
+            text = "Archive board",
+            icon = Icons.Default.Archive,
+            iconBackgroundColor = Color(0xFFFF9800),
+            action = BoardMenuAction.Archive
+        ),
+        MenuItem(
+            text = "Export board",
+            icon = Icons.Default.Download,
+            iconBackgroundColor = Color(0xFF9C27B0),
+            action = BoardMenuAction.Export
+        ),
+        MenuItem(
+            text = "Disable due date reminders",
+            icon = Icons.Default.NotificationsOff,
+            iconBackgroundColor = Color(0xFF607D8B),
+            action = BoardMenuAction.ToggleReminders
+        ),
+        MenuItem(
+            text = "Delete board",
+            icon = Icons.Default.Delete,
+            iconBackgroundColor = MaterialTheme.colorScheme.error,
+            action = BoardMenuAction.Delete,
+            isDestructive = true,
+            badge = "Permanent"
+        )
+    )
+}
+
+
+@Preview
+@Composable
+fun BoardDropdownMenuPreview() {
+    MaterialTheme {
+            BoardDropdownMenu(
+                expanded = true,
+                onDismiss = {},
+                onMenuAction = {},
+                isArchived = false
+            )
+        }
+}
+
+@Preview
+@Composable
+fun BoardDropdownMenuArchivedPreview() {
+    MaterialTheme {
+        BoardDropdownMenu(
+            expanded = true,
+            onDismiss = {},
+            onMenuAction = {},
+            isArchived = true
+        )
+    }
+}

@@ -3,21 +3,15 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
@@ -25,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 @Composable
 fun CardItem(
     card: Card,
+    showCoverImage: Boolean = true,
     onClick: () -> Unit
 ) {
     Card(
@@ -39,53 +34,54 @@ fun CardItem(
             defaultElevation = 0.dp
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // Document icon
-            Text(
-                text = "📄",
-                fontSize = 16.sp,
-                modifier = Modifier.padding(end = 8.dp)
-            )
+            // TODO: Implement cover image loading when Coil is properly configured
+            // For now, we'll skip the image display
             
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                // Card title
+                // Document icon
                 Text(
-                    text = card.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 20.sp
+                    text = "📄",
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
-
-                // Show description if exists
-                if (!card.description.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Card title
                     Text(
-                        text = card.description!!,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = card.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 20.sp
                     )
-                }
 
-                // Due date if exists
-                card.duedate?.let { dueDate ->
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = DateUtils.formatDueDate(dueDate),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                    // Show description if exists
+                    if (!card.description.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = card.description!!,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Card indicators
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CardIndicators(card = card)
                 }
             }
         }
@@ -120,6 +116,24 @@ fun CardItemPreviewSimple() {
         ) {
             CardItem(
                 card = DeckPreviewData.sampleCardSimple,
+                onClick = {}
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun CardItemPreviewWithoutImage() {
+    MaterialTheme {
+        Box(
+            modifier = Modifier
+                .padding(16.dp)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            CardItem(
+                card = DeckPreviewData.sampleCard,
+                showCoverImage = false,
                 onClick = {}
             )
         }

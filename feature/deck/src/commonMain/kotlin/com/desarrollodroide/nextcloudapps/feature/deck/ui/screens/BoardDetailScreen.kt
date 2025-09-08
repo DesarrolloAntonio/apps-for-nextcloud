@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,17 +22,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDropdownMenu
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMenuAction
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ViewMenu
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CardDetailDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,15 +45,28 @@ fun BoardDetailScreen(
     var showAddStackDialog by remember { mutableStateOf(false) }
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
-    var showDropdownMenu by remember { mutableStateOf(false) }
-    var showCloneBoardDialog by remember { mutableStateOf(false) }
-    var showEditBoardDialog by remember { mutableStateOf(false) }
+    var showFilterPanel by remember { mutableStateOf(false) }
     
     LaunchedEffect(boardId) {
         viewModel.selectBoard(boardId)
     }
     
     val board = uiState.selectedBoard
+    
+    // Collect all unique tags and users from cards
+    val allTags = remember(uiState.boardStacks) {
+        uiState.boardStacks
+            .flatMap { stack -> stack.cards }
+            .flatMap { card -> card.labels ?: emptyList() }
+            .distinctBy { it.id }
+    }
+    
+    val allUsers = remember(uiState.boardStacks) {
+        uiState.boardStacks
+            .flatMap { stack -> stack.cards }
+            .flatMap { card -> card.assignedUsers?.map { it.participant } ?: emptyList() }
+            .distinctBy { it.uid }
+    }
     
     Box(
         modifier = Modifier
@@ -90,45 +105,16 @@ fun BoardDetailScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showDropdownMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Menu",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        
-                        BoardDropdownMenu(
-                            expanded = showDropdownMenu,
-                            onDismiss = { showDropdownMenu = false },
-                            onMenuAction = { action ->
-                                when (action) {
-                                    BoardMenuAction.Details -> {
-                                        // Navigate to details screen
-                                    }
-                                    BoardMenuAction.Edit -> {
-                                        showEditBoardDialog = true
-                                    }
-                                    BoardMenuAction.Clone -> {
-                                        showCloneBoardDialog = true
-                                    }
-                                    BoardMenuAction.Archive -> {
-                                        // Handle archive
-                                        viewModel.archiveBoard(boardId)
-                                    }
-                                    BoardMenuAction.Export -> {
-                                        // Handle export
-                                    }
-                                    BoardMenuAction.ToggleReminders -> {
-                                        // Handle toggle reminders
-                                    }
-                                    BoardMenuAction.Delete -> {
-                                        // Handle delete
-                                        viewModel.deleteBoard(boardId)
-                                        onBackClick()
-                                    }
-                                }
-                            }
+                        // View options menu
+                        ViewMenu(
+                            showArchivedCards = uiState.showArchivedCards,
+                            isCompactMode = uiState.isCompactMode,
+                            showCardCoverImages = uiState.showCardCoverImages,
+                            hasActiveFilters = viewModel.hasActiveFilters(),
+                            onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
+                            onToggleCompactMode = { viewModel.toggleCompactMode() },
+                            onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
+                            onOpenFilters = { showFilterPanel = true }
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -198,7 +184,14 @@ fun BoardDetailScreen(
                         BoardContent(
                             board = board,
                             stacks = uiState.boardStacks,
-                            isCompactMode = false,
+                            isCompactMode = uiState.isCompactMode,
+                            showArchivedCards = uiState.showArchivedCards,
+                            showCardCoverImages = uiState.showCardCoverImages,
+                            filterByTags = uiState.filterByTags,
+                            filterByUsers = uiState.filterByUsers,
+                            filterByStatus = uiState.filterByStatus,
+                            filterByDueDate = uiState.filterByDueDate,
+                            isDragDropEnabled = true,
                             onCardClick = { card ->
                                 viewModel.selectCard(card)
                             },
@@ -208,9 +201,35 @@ fun BoardDetailScreen(
                             },
                             onAddStack = {
                                 showAddStackDialog = true
+                            },
+                            onCardMoved = { card, fromStackId, toStackId, newIndex ->
+                                viewModel.moveCard(card, fromStackId, toStackId, newIndex)
                             }
                         )
                     }
+                }
+                
+                // Filter panel overlay
+                AnimatedVisibility(
+                    visible = showFilterPanel,
+                    enter = slideInHorizontally(initialOffsetX = { -it }),
+                    exit = slideOutHorizontally(targetOffsetX = { -it })
+                ) {
+                    FilterPanel(
+                        isVisible = showFilterPanel,
+                        availableTags = allTags,
+                        availableUsers = allUsers,
+                        selectedTags = uiState.filterByTags,
+                        selectedUsers = uiState.filterByUsers,
+                        statusFilter = uiState.filterByStatus,
+                        dueDateFilter = uiState.filterByDueDate,
+                        onToggleTag = { viewModel.toggleTagFilter(it) },
+                        onToggleUser = { viewModel.toggleUserFilter(it) },
+                        onStatusFilterChange = { viewModel.setStatusFilter(it) },
+                        onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
+                        onClearFilters = { viewModel.clearAllFilters() },
+                        onDismiss = { showFilterPanel = false }
+                    )
                 }
             }
         }
@@ -247,30 +266,6 @@ fun BoardDetailScreen(
         CardDetailDialog(
             card = card,
             onDismiss = { viewModel.clearSelectedCard() }
-        )
-    }
-    
-    // Clone board dialog
-    if (showCloneBoardDialog && board != null) {
-        CloneBoardDialog(
-            boardTitle = board.title,
-            onDismiss = { showCloneBoardDialog = false },
-            onClone = { options ->
-                viewModel.cloneBoard(boardId, options)
-                showCloneBoardDialog = false
-            }
-        )
-    }
-    
-    // Edit board dialog
-    if (showEditBoardDialog && board != null) {
-        EditBoardDialog(
-            currentTitle = board.title,
-            onDismiss = { showEditBoardDialog = false },
-            onConfirm = { newTitle ->
-                viewModel.updateBoard(board.copy(title = newTitle))
-                showEditBoardDialog = false
-            }
         )
     }
 }
