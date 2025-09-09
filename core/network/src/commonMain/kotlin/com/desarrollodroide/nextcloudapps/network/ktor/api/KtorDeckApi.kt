@@ -12,6 +12,8 @@ import com.desarrollodroide.nextcloudapps.network.model.response.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.StackDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.ReorderCardResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.toCardDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
@@ -627,29 +629,43 @@ internal class KtorDeckApi(
         newStackId: Long?
     ): CardDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/reorder"
+        
+        // Use the web endpoint that actually works
+        val url = "${session.baseUrl}/apps/deck/cards/$cardId/reorder33"
         logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Reordering card $cardId to position $order" }
+        logger.d { "Reordering card $cardId to position $order in stack ${newStackId ?: stackId}" }
         
         val requestBody = buildJsonObject {
             put("order", order)
             put("stackId", newStackId ?: stackId)
         }
         
+        logger.d { "📤 Request body: $requestBody" }
+        
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
             setBody(requestBody.toString())
         }
         
+        val responseText = response.body<String>()
+        logger.d { "📦 API Response (${response.status}): $responseText" }
+        
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
-                "Failed to reorder card with status: ${response.status}"
+                "Failed to reorder card with status: ${response.status}. Response: $responseText"
             )
         }
         
-        val responseText = response.body<String>()
-        return json.decodeFromString<CardDTO>(responseText)
+        // The API returns an array of affected cards
+        val cards = json.decodeFromString<List<ReorderCardResponseDTO>>(responseText)
+        
+        // Find the card we just moved and convert to CardDTO
+        val reorderedCard = cards.find { it.id == cardId } 
+            ?: cards.firstOrNull() 
+            ?: throw IllegalStateException("No card found in reorder response")
+            
+        return reorderedCard.toCardDTO()
     }
     
     override suspend fun assignUser(
