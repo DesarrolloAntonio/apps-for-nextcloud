@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 
 enum class BoardMenuAction {
     Details,
+    ShowDetails,
     Edit,
     Clone,
     Archive,
@@ -141,6 +142,12 @@ private fun getMenuItems(isArchived: Boolean): List<MenuItem> = if (isArchived) 
             action = BoardMenuAction.Details
         ),
         MenuItem(
+            text = "Show details",
+            icon = Icons.Default.Info,
+            iconBackgroundColor = Color(0xFF607D8B),
+            action = BoardMenuAction.ShowDetails
+        ),
+        MenuItem(
             text = "Unarchive board",
             icon = Icons.Default.Unarchive,
             iconBackgroundColor = Color(0xFF4CAF50),
@@ -163,6 +170,12 @@ private fun getMenuItems(isArchived: Boolean): List<MenuItem> = if (isArchived) 
             icon = Icons.Default.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
+        ),
+        MenuItem(
+            text = "Show details",
+            icon = Icons.Default.Info,
+            iconBackgroundColor = Color(0xFF607D8B),
+            action = BoardMenuAction.ShowDetails
         ),
         MenuItem(
             text = "Edit board",
