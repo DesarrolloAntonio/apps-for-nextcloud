@@ -41,7 +41,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
-fun DeckListBoardsScreen(
+fun BoardListScreen(
     viewModel: DeckViewModel,
     onBoardClick: (Long) -> Unit,
     onBackClick: () -> Unit,
@@ -101,7 +101,8 @@ fun DeckListBoardsScreen(
         onBoardDetailsClick = onBoardDetailsClick,
         onBoardMenuAction = { board, action ->
             when (action) {
-                BoardMenuAction.Details -> onBoardClick(board.id) // Navigate to BoardDetailScreen
+                BoardMenuAction.Details -> onBoardClick(board.id) // Navigate to BoardWorkspaceScreen
+                BoardMenuAction.ShowDetails -> onBoardDetailsClick(board.id) // Navigate to BoardDetailsScreen
                 BoardMenuAction.Edit -> editingBoard = board
                 BoardMenuAction.Clone -> cloningBoard = board
                 BoardMenuAction.Archive -> viewModel.archiveBoard(board.id)
