@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,6 +153,16 @@ internal fun DeckListBoardsContent(
     // State to track scroll and show/hide FAB
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }
+    
+    // State for pull to refresh
+    var isRefreshing by remember { mutableStateOf(false) }
+    
+    // Handle refresh completion
+    LaunchedEffect(isLoading) {
+        if (!isLoading) {
+            isRefreshing = false
+        }
+    }
     
     Box(
         modifier = Modifier
@@ -292,6 +304,9 @@ internal fun DeckListBoardsContent(
                         // Create a LazyListState to track scroll
                         val listState = rememberLazyListState()
                         
+                        // Pull to refresh state
+                        val pullToRefreshState = rememberPullToRefreshState()
+                        
                         // Track scroll direction to show/hide FAB
                         LaunchedEffect(listState.firstVisibleItemScrollOffset) {
                             val currentOffset = listState.firstVisibleItemScrollOffset
@@ -305,16 +320,25 @@ internal fun DeckListBoardsContent(
                             }
                         }
                         
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 16.dp,
-                                bottom = 80.dp // Add padding for FAB
-                            )
+                        PullToRefreshBox(
+                            isRefreshing = isRefreshing,
+                            onRefresh = {
+                                isRefreshing = true
+                                onRetry()
+                            },
+                            state = pullToRefreshState,
+                            modifier = Modifier.fillMaxSize()
                         ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 16.dp,
+                                    bottom = 80.dp // Add padding for FAB
+                                )
+                            ) {
                             // Upcoming cards card
                             item {
                                 Card(
@@ -482,6 +506,7 @@ internal fun DeckListBoardsContent(
                                 }
                             }
                         }
+                        } // End of PullToRefreshBox
                     }
                 }
             }
