@@ -68,15 +68,6 @@ class DeckViewModel(
                         .onSuccess { boards ->
                             println("DeckViewModel: ==================== BOARD LIST ====================")
                             println("DeckViewModel: Total boards received from API: ${boards.size}")
-                            boards.forEachIndexed { index, board ->
-                                println("DeckViewModel: Board #${index + 1}:")
-                                println("DeckViewModel:   - ID: ${board.id}")
-                                println("DeckViewModel:   - Title: '${board.title}'")
-                                println("DeckViewModel:   - Archived: ${board.archived}")
-                                println("DeckViewModel:   - DeletedAt: ${board.deletedAt}")
-                                println("DeckViewModel:   - Owner: ${board.owner?.uid}")
-                                println("DeckViewModel:   - Color: ${board.color}")
-                            }
                             
                             _uiState.update { 
                                 it.copy(
