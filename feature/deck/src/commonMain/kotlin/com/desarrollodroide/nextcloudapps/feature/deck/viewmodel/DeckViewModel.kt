@@ -86,11 +86,23 @@ class DeckViewModel(
                             }
                         }
                         .onFailure { error ->
-                            _uiState.update { 
-                                it.copy(
-                                    isLoading = false,
-                                    error = error.message ?: "Error loading boards"
-                                )
+                            // Check if it's a NotModifiedException (304)
+                            if (error.message?.contains("not been modified", ignoreCase = true) == true ||
+                                error.message?.contains("304", ignoreCase = true) == true ||
+                                error::class.simpleName == "NotModifiedException") {
+                                // Data hasn't changed, just clear loading state
+                                println("DeckViewModel: Boards haven't changed (304)")
+                                _uiState.update { 
+                                    it.copy(isLoading = false)
+                                }
+                            } else {
+                                // Real error
+                                _uiState.update { 
+                                    it.copy(
+                                        isLoading = false,
+                                        error = error.message ?: "Error loading boards"
+                                    )
+                                }
                             }
                         }
                 } else {

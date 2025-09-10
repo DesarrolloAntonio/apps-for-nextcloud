@@ -2,7 +2,9 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.DeckApi
+import com.desarrollodroide.nextcloudapps.network.cache.HttpCache
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
@@ -29,6 +31,7 @@ internal class KtorDeckApi(
 ) : DeckApi {
     
     private val logger = Logger.withTag("KtorDeckApi")
+    private val cache = HttpCache()
     
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.0"
@@ -41,49 +44,56 @@ internal class KtorDeckApi(
     ): List<BoardDTO> {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards"
+        val cacheKey = "boards_${session.username}_$details"
+
         logger.d { "🌐 API Request - GET $url" }
+
+        // Get cached ETag if not provided
+        val etagToUse = ifNoneMatch ?: cache.getETag(cacheKey)
 
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
-            if (details) {
-                parameter("details", true)
-            }
-            modifiedSince?.let {
-                headers {
+            headers {
+                append("OCS-APIRequest", "true")
+                modifiedSince?.let {
                     append("If-Modified-Since", it)
                 }
-            }
-            ifNoneMatch?.let {
-                headers {
+                etagToUse?.let {
+                    logger.d { "📤 Sending If-None-Match: $it" }
                     append("If-None-Match", it)
                 }
             }
+            if (details) {
+                parameter("details", true)
+            }
         }
-        
+
+        logger.d { "📥 Response Status: ${response.status}" }
+
+        // Check for 304 Not Modified
         if (response.status == HttpStatusCode.NotModified) {
             logger.d { "📦 API Response - Not Modified (304)" }
-            return emptyList()
+            throw NotModifiedException("Boards have not been modified")
         }
-        
+
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
                 "Failed to fetch boards with status: ${response.status}"
             )
         }
-        
-        val responseText = response.body<String>()
-        logger.d { "📦 API Response Raw: $responseText" }
-        
-        try {
-            val boards = json.decodeFromString<List<BoardDTO>>(responseText)
-            logger.d { "📦 API Response - Fetched ${boards.size} boards" }
-            return boards
-        } catch (e: Exception) {
-            logger.e { "❌ Failed to deserialize boards: ${e.message}" }
-            logger.e { "❌ Response was: $responseText" }
-            throw e
+
+        // Get ETag from response headers for next request
+        response.headers["ETag"]?.let { etag ->
+            cache.putETag(cacheKey, etag)
+            logger.d { "💾 Saved ETag from headers: $etag" }
         }
+
+        val responseText = response.body<String>()
+        val boards = json.decodeFromString<List<BoardDTO>>(responseText)
+        logger.d { "📦 API Response - Fetched ${boards.size} boards" }
+
+        return boards
     }
     
     override suspend fun createBoard(
