@@ -5,14 +5,19 @@ import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.DeckRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 data class BoardWithStacks(
     val board: Board,
@@ -26,7 +31,18 @@ data class DeckUiState(
     val selectedCard: Card? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    // View preferences
+    val showArchivedCards: Boolean = false,
+    val showArchived: Boolean = false,
+    val isCompactMode: Boolean = false,
+    val showCardCoverImages: Boolean = true,
+    // Filter states
+    val filterByTags: Set<Label> = emptySet(),
+    val filterByUsers: Set<Owner> = emptySet<Owner>(),
+    val filterByStatus: CardFilterStatus = CardFilterStatus.ALL,
+    val filterByDueDate: DueDateFilter = DueDateFilter.ALL,
+    val hasActiveFilters: Boolean = false
 )
 
 class DeckViewModel(
@@ -120,14 +136,33 @@ class DeckViewModel(
                         }
                         .onFailure { error ->
                             // Log error but continue
+                            println("DeckViewModel: Error loading board: ${error.message}")
                         }
                     
                     // Load stacks for the board
                     deckRepository.getStacks(account, boardId)
                         .onSuccess { stacks ->
+                            println("DeckViewModel: ==================== LOADING BOARD DETAILS ====================")
+                            println("DeckViewModel: Board ID: $boardId")
+                            stacks.forEach { stack ->
+                                println("DeckViewModel: Stack '${stack.title}' (ID: ${stack.id}):")
+                                stack.cards.forEachIndexed { index, card ->
+                                    println("DeckViewModel:   Card #${index + 1}: '${card.title}' (ID: ${card.id}, order: ${card.order})")
+                                }
+                            }
+                            
+                            // Ensure cards are properly sorted by their order field
+                            val stacksWithSortedCards = stacks.map { stack ->
+                                val sortedCards = stack.cards.sortedBy { it.order }
+                                if (stack.cards != sortedCards) {
+                                    println("DeckViewModel: Stack ${stack.id} cards were not sorted, fixing order...")
+                                }
+                                stack.copy(cards = sortedCards)
+                            }
+                            
                             _uiState.update { 
                                 it.copy(
-                                    boardStacks = stacks,
+                                    boardStacks = stacksWithSortedCards,
                                     isLoading = false
                                 )
                             }
@@ -320,6 +355,72 @@ class DeckViewModel(
         }
     }
     
+    fun moveCard(card: Card, fromStackId: Long, toStackId: Long, newIndex: Int) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                val board = _uiState.value.selectedBoard
+                
+                if (account != null && board != null) {
+                    println("DeckViewModel: ==================== MOVE CARD START ====================")
+                    println("DeckViewModel: Moving card '${card.title}' (ID: ${card.id})")
+                    println("DeckViewModel: From stack $fromStackId to stack $toStackId at position $newIndex")
+                    
+                    // Just call the API, don't update the UI (the drag library already did that)
+                    deckRepository.reorderCard(
+                        account = account,
+                        boardId = board.id,
+                        stackId = fromStackId,
+                        cardId = card.id,
+                        order = newIndex,
+                        newStackId = if (fromStackId != toStackId) toStackId else fromStackId
+                    )
+                        .onSuccess { updatedCard ->
+                            println("DeckViewModel: ==================== API SUCCESS ====================")
+                            println("DeckViewModel: Server confirmed - card '${updatedCard.title}' now has order ${updatedCard.order}")
+                            
+                            // Success! The visual state is already correct, nothing to do
+                            // Optional: Clear any previous error
+                            _uiState.update { it.copy(error = null) }
+                        }
+                        .onFailure { error ->
+                            println("DeckViewModel: ==================== API FAILURE ====================")
+                            println("DeckViewModel: Error moving card: ${error.message}")
+                            
+                            // Show error message
+                            _uiState.update { 
+                                it.copy(error = "Failed to move card. Reverting...")
+                            }
+                            
+                            // Reload to restore correct state from server
+                            // The reload will update the cards back to their correct positions
+                            delay(500) // Small delay so user sees the error message
+                            loadBoardDetails(board.id)
+                            
+                            // Clear error after reload
+                            delay(2000)
+                            _uiState.update { it.copy(error = null) }
+                        }
+                }
+            } catch (e: Exception) {
+                println("DeckViewModel: ==================== EXCEPTION ====================")
+                println("DeckViewModel: Exception moving card: ${e.message}")
+                
+                _uiState.update { 
+                    it.copy(error = "Error: ${e.message}. Reverting...")
+                }
+                
+                // Reload on exception
+                _uiState.value.selectedBoard?.let { board ->
+                    delay(500)
+                    loadBoardDetails(board.id)
+                    delay(2000)
+                    _uiState.update { it.copy(error = null) }
+                }
+            }
+        }
+    } 
+    
     fun updateBoardTitle(boardId: Long, newTitle: String) {
         viewModelScope.launch {
             try {
@@ -498,5 +599,149 @@ class DeckViewModel(
                 }
             }
         }
+    }
+    
+    // View preference toggles
+    fun toggleShowArchivedCards() {
+        _uiState.update { it.copy(showArchivedCards = !it.showArchivedCards) }
+    }
+    
+    fun toggleShowArchived() {
+        _uiState.update { it.copy(showArchived = !it.showArchived) }
+    }
+    
+    fun toggleCompactMode() {
+        _uiState.update { it.copy(isCompactMode = !it.isCompactMode) }
+    }
+    
+    fun toggleShowCardCoverImages() {
+        _uiState.update { it.copy(showCardCoverImages = !it.showCardCoverImages) }
+    }
+    
+    // Filter methods
+    fun toggleTagFilter(label: Label) {
+        _uiState.update { state ->
+            val newTags = if (state.filterByTags.contains(label)) {
+                state.filterByTags - label
+            } else {
+                state.filterByTags + label
+            }
+            state.copy(
+                filterByTags = newTags,
+                hasActiveFilters = checkHasActiveFilters(
+                    newTags,
+                    state.filterByUsers,
+                    state.filterByStatus,
+                    state.filterByDueDate
+                )
+            )
+        }
+    }
+    
+    fun toggleUserFilter(user: Owner) {
+        _uiState.update { state ->
+            val newUsers = if (state.filterByUsers.contains(user)) {
+                state.filterByUsers - user
+            } else {
+                state.filterByUsers + user
+            }
+            state.copy(
+                filterByUsers = newUsers,
+                hasActiveFilters = checkHasActiveFilters(
+                    state.filterByTags,
+                    newUsers,
+                    state.filterByStatus,
+                    state.filterByDueDate
+                )
+            )
+        }
+    }
+    
+    fun setStatusFilter(status: CardFilterStatus) {
+        _uiState.update { state ->
+            state.copy(
+                filterByStatus = status,
+                hasActiveFilters = checkHasActiveFilters(
+                    state.filterByTags,
+                    state.filterByUsers,
+                    status,
+                    state.filterByDueDate
+                )
+            )
+        }
+    }
+    
+    fun setDueDateFilter(filter: DueDateFilter) {
+        _uiState.update { state ->
+            state.copy(
+                filterByDueDate = filter,
+                hasActiveFilters = checkHasActiveFilters(
+                    state.filterByTags,
+                    state.filterByUsers,
+                    state.filterByStatus,
+                    filter
+                )
+            )
+        }
+    }
+    
+    fun clearAllFilters() {
+        _uiState.update { state ->
+            state.copy(
+                filterByTags = emptySet(),
+                filterByUsers = emptySet<Owner>(),
+                filterByStatus = CardFilterStatus.ALL,
+                filterByDueDate = DueDateFilter.ALL,
+                hasActiveFilters = false
+            )
+        }
+    }
+    
+    fun hasActiveFilters(): Boolean {
+        return _uiState.value.hasActiveFilters
+    }
+    
+    fun unarchiveBoard(boardId: Long) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    val board = _uiState.value.boards.find { it.id == boardId }
+                    if (board != null) {
+                        val request = com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest(
+                            title = board.title,
+                            color = board.color,
+                            archived = false
+                        )
+                        
+                        deckRepository.updateBoard(account, boardId, request)
+                            .onSuccess {
+                                loadBoards()
+                            }
+                            .onFailure { error ->
+                                _uiState.update { 
+                                    it.copy(error = error.message ?: "Error unarchiving board")
+                                }
+                            }
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(error = e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+    
+    private fun checkHasActiveFilters(
+        tags: Set<Label>,
+        users: Set<Owner>,
+        status: CardFilterStatus,
+        dueDate: DueDateFilter
+    ): Boolean {
+        return tags.isNotEmpty() || 
+               users.isNotEmpty() || 
+               status != CardFilterStatus.ALL || 
+               dueDate != DueDateFilter.ALL
     }
 }

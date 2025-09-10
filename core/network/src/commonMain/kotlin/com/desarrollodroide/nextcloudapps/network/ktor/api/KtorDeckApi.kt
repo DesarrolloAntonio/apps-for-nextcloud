@@ -631,7 +631,7 @@ internal class KtorDeckApi(
         val session = sessionProvider()
         
         // Use the web endpoint that actually works
-        val url = "${session.baseUrl}/apps/deck/cards/$cardId/reorder33"
+        val url = "${session.baseUrl}/apps/deck/cards/$cardId/reorder"
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Reordering card $cardId to position $order in stack ${newStackId ?: stackId}" }
         

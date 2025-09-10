@@ -1,12 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -30,13 +23,11 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CardDetailDial
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
-import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoardDetailScreen(
+fun BoardWorkspaceScreen(
     boardId: Long,
     viewModel: DeckViewModel,
     onBackClick: () -> Unit
@@ -46,6 +37,19 @@ fun BoardDetailScreen(
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
+    
+    // Snackbar state for error messages
+    val snackbarHostState = remember { SnackbarHostState() }
+    
+    // Show error message when it changes
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { errorMessage ->
+            snackbarHostState.showSnackbar(
+                message = errorMessage,
+                duration = SnackbarDuration.Long
+            )
+        }
+    }
     
     LaunchedEffect(boardId) {
         viewModel.selectBoard(boardId)
@@ -84,6 +88,18 @@ fun BoardDetailScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    snackbar = { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                )
+            },
             topBar = {
                 TopAppBar(
                     title = { 
@@ -209,28 +225,22 @@ fun BoardDetailScreen(
                     }
                 }
                 
-                // Filter panel overlay
-                AnimatedVisibility(
-                    visible = showFilterPanel,
-                    enter = slideInHorizontally(initialOffsetX = { -it }),
-                    exit = slideOutHorizontally(targetOffsetX = { -it })
-                ) {
-                    FilterPanel(
-                        isVisible = showFilterPanel,
-                        availableTags = allTags,
-                        availableUsers = allUsers,
-                        selectedTags = uiState.filterByTags,
-                        selectedUsers = uiState.filterByUsers,
-                        statusFilter = uiState.filterByStatus,
-                        dueDateFilter = uiState.filterByDueDate,
-                        onToggleTag = { viewModel.toggleTagFilter(it) },
-                        onToggleUser = { viewModel.toggleUserFilter(it) },
-                        onStatusFilterChange = { viewModel.setStatusFilter(it) },
-                        onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
-                        onClearFilters = { viewModel.clearAllFilters() },
-                        onDismiss = { showFilterPanel = false }
-                    )
-                }
+                // Filter panel bottom sheet
+                FilterPanel(
+                    isVisible = showFilterPanel,
+                    availableTags = allTags,
+                    availableUsers = allUsers,
+                    selectedTags = uiState.filterByTags,
+                    selectedUsers = uiState.filterByUsers,
+                    statusFilter = uiState.filterByStatus,
+                    dueDateFilter = uiState.filterByDueDate,
+                    onToggleTag = { viewModel.toggleTagFilter(it) },
+                    onToggleUser = { viewModel.toggleUserFilter(it) },
+                    onStatusFilterChange = { viewModel.setStatusFilter(it) },
+                    onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
+                    onClearFilters = { viewModel.clearAllFilters() },
+                    onDismiss = { showFilterPanel = false }
+                )
             }
         }
     }
