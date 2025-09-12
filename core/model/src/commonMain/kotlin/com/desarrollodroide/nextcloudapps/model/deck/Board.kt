@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Board(
-    val id: Long,
+    val id: Int,
     val title: String,
     val owner: Owner,
     val color: String,
@@ -15,10 +15,18 @@ data class Board(
     val permissions: Permissions,
     val users: List<Owner> = emptyList(),
     val shared: Int = 0,
-    val deletedAt: Long = 0,
-    val lastModified: Long,
+    val deletedAt: Int = 0,
+    val lastModified: Int,
+    val settings: BoardSettings = BoardSettings(),
     @SerialName("ETag")
     val etag: String? = null
+)
+
+@Serializable
+data class BoardSettings(
+    @SerialName("notify-due")
+    val notifyDue: String = "off", // "off", "assigned", "all"
+    val calendar: Boolean = false
 )
 
 @Serializable
@@ -42,10 +50,10 @@ data class Permissions(
 
 @Serializable
 data class AclRule(
-    val id: Long,
+    val id: Int,
     val participant: Owner,
-    val type: Int,
-    val boardId: Long,
+    val type: Int, // 0: User, 1: Group, 7: Circle
+    val boardId: Int,
     val permissionEdit: Boolean = false,
     val permissionShare: Boolean = false,
     val permissionManage: Boolean = false,
@@ -77,7 +85,7 @@ data class CloneBoardRequest(
 
 @Serializable
 data class AddAclRequest(
-    val type: Int,
+    val type: Int, // 0: User, 1: Group, 7: Circle
     val participant: String,
     val permissionEdit: Boolean = false,
     val permissionShare: Boolean = false,

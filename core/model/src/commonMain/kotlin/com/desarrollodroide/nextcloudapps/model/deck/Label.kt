@@ -4,11 +4,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Label(
-    val id: Long,
+    val id: Int,
     val title: String,
-    val color: String,
-    val boardId: Long,
-    val cardId: Long? = null
+    val color: String, // Hexadecimal color (e.g., "31CC7C")
+    val boardId: Int,
+    val cardId: Int? = null
 )
 
 @Serializable

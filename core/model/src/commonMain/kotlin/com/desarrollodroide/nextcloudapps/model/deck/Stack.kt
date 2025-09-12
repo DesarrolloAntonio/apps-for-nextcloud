@@ -5,11 +5,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Stack(
-    val id: Long,
+    val id: Int,
     val title: String,
-    val boardId: Long,
-    val deletedAt: Long = 0,
-    val lastModified: Long,
+    val boardId: Int,
+    val deletedAt: Int = 0,
+    val lastModified: Int,
     val cards: List<Card> = emptyList(),
     val order: Int,
     @SerialName("ETag")
