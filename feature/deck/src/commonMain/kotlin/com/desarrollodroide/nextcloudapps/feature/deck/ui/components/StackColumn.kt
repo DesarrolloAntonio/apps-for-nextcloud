@@ -38,20 +38,20 @@ fun StackColumn(
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
 ) {
     // Keep local state for cards during drag
-    var localCards by remember(stack.id) { 
-        mutableStateOf(stack.cards.sortedBy { it.order }) 
+    var localCards by remember(stack.id) {
+        mutableStateOf(stack.cards.sortedBy { it.order })
     }
-    
+
     // Track the pending move to execute when drag ends
     var pendingMove by remember { mutableStateOf<Pair<Card, Int>?>(null) }
-    
+
     // Update local cards when stack changes (this happens on error reload)
     LaunchedEffect(stack.cards) {
         localCards = stack.cards.sortedBy { it.order }
         // Clear any pending move when we get new data from server
         pendingMove = null
     }
-    
+
     Card(
         modifier = Modifier.width(300.dp),
         shape = RoundedCornerShape(12.dp),
@@ -88,7 +88,7 @@ fun StackColumn(
                         val movedCard = mutableList.removeAt(from)
                         mutableList.add(to, movedCard)
                         localCards = mutableList
-                        
+
                         // Store the move info for when drag ends
                         pendingMove = movedCard to to
                     },
@@ -131,17 +131,17 @@ private fun ReorderableCardsList(
     onDragEnd: () -> Unit
 ) {
     val lazyListState = rememberLazyListState()
-    
+
     // Track if any item is being dragged
     var isDraggingAny by remember { mutableStateOf(false) }
-    
+
     val reorderableState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
         onMove = { from, to ->
             onReorder(from.index, to.index)
         }
     )
-    
+
     LazyColumn(
         state = lazyListState,
         modifier = Modifier
@@ -166,7 +166,7 @@ private fun ReorderableCardsList(
                         onDragEnd()
                     }
                 }
-                
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -177,7 +177,11 @@ private fun ReorderableCardsList(
                         boardId = boardId,
                         isCompactMode = isCompactMode,
                         showCoverImage = showCardCoverImages,
-                        onClick = if (isDragging) {{ }} else {{ onCardClick(card) }}
+                        onClick = if (isDragging) {
+                            { }
+                        } else {
+                            { onCardClick(card) }
+                        }
                     )
                 }
             }
@@ -260,34 +264,11 @@ private fun CardContent(
     showCoverImage: Boolean,
     onClick: () -> Unit
 ) {
-    if (isCompactMode) {
-        CompactCardItem(
-            card = card,
-            boardId = boardId,
-            onClick = onClick,
-            showImages = showCoverImage
-        )
-    } else {
-        NormalCardItem(
-            card = card,
-            boardId = boardId,
-            showCoverImage = showCoverImage,
-            onClick = onClick
-        )
-    }
-}
-
-@Composable
-private fun NormalCardItem(
-    card: Card,
-    boardId: Int,
-    showCoverImage: Boolean,
-    onClick: () -> Unit
-) {
     CardItem(
         card = card,
         boardId = boardId,
-        showCoverImage = showCoverImage,
+        isCompact = isCompactMode,
+        showImages = showCoverImage,
         onClick = onClick
     )
 }
