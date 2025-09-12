@@ -45,9 +45,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 fun BoardListScreen(
     viewModel: DeckViewModel,
-    onBoardClick: (Long) -> Unit,
+    onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
-    onBoardDetailsClick: (Long) -> Unit = {}
+    onBoardDetailsClick: (Int) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showCreateBoardDialog by remember { mutableStateOf(false) }
@@ -105,7 +105,6 @@ fun BoardListScreen(
         onExportMessageDismiss = { showExportMessage = false },
         onToggleRemindersMessageDismiss = { showToggleRemindersMessage = false },
         onRetry = { viewModel.loadBoards() },
-        onBoardDetailsClick = onBoardDetailsClick,
         onBoardMenuAction = { board, action ->
             when (action) {
                 BoardMenuAction.Details -> onBoardClick(board.id) // Navigate to BoardWorkspaceScreen
@@ -138,7 +137,7 @@ internal fun DeckListBoardsContent(
     showToggleRemindersMessage: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onToggleShowArchived: () -> Unit,
-    onBoardClick: (Long) -> Unit,
+    onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
     onAddBoardClick: () -> Unit,
     onCreateBoardDismiss: () -> Unit,
@@ -152,7 +151,6 @@ internal fun DeckListBoardsContent(
     onExportMessageDismiss: () -> Unit,
     onToggleRemindersMessageDismiss: () -> Unit,
     onRetry: () -> Unit,
-    onBoardDetailsClick: (Long) -> Unit = {},
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit
 ) {
     // State to track scroll and show/hide FAB
@@ -648,7 +646,6 @@ internal fun DeckListBoardsContentPreview() {
             onExportMessageDismiss = {},
             onToggleRemindersMessageDismiss = {},
             onRetry = {},
-            onBoardDetailsClick = {},
             onBoardMenuAction = { _, _ -> }
         )
     }
