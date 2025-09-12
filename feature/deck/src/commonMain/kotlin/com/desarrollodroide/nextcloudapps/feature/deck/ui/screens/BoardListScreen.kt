@@ -58,6 +58,11 @@ fun BoardListScreen(
     var showExportMessage by remember { mutableStateOf(false) }
     var showToggleRemindersMessage by remember { mutableStateOf(false) }
     
+    // Clear boards cache and reload when entering this screen
+    LaunchedEffect(Unit) {
+        viewModel.refreshBoards()
+    }
+    
     DeckListBoardsContent(
         boards = uiState.boards,
         searchQuery = uiState.searchQuery,

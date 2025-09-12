@@ -77,6 +77,7 @@ fun BoardContent(
                 filteredStacks.forEach { stack ->
                     StackColumn(
                         stack = stack,
+                        boardId = board.id,
                         isCompactMode = isCompactMode,
                         showCardCoverImages = showCardCoverImages,
                         isDragDropEnabled = isDragDropEnabled,
