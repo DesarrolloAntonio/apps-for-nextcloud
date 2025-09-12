@@ -4,13 +4,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CommentDTO(
-    val id: Long,
-    val objectId: Long,
-    val message: String,
+    val id: Int,
+    val objectId: Int, // Card ID
+    val message: String, // Maximum 1000 characters
     val actorId: String,
-    val actorType: String,
+    val actorType: String, // e.g., "users"
     val actorDisplayName: String,
-    val creationDateTime: String,
+    val creationDateTime: String, // ISO-8601 format
     val mentions: List<MentionDTO> = emptyList(),
     val replyTo: CommentDTO? = null
 )
@@ -25,7 +25,7 @@ data class MentionDTO(
 @Serializable
 data class CreateCommentRequestDTO(
     val message: String,
-    val parentId: Long? = null
+    val parentId: Int? = null
 )
 
 @Serializable

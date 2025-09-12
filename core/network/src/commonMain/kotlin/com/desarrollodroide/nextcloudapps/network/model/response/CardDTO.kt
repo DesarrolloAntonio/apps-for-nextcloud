@@ -5,13 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CardDTO(
-    val id: Long,
-    val title: String,
+    val id: Int,
+    val title: String, // Maximum 255 characters in API v1.1
     val description: String? = null,
-    val stackId: Long,
+    val stackId: Int,
     val type: String = "plain",
-    val lastModified: Long,
-    val createdAt: Long,
+    val lastModified: Int,
+    val createdAt: Int,
     val labels: List<LabelDTO>? = null,
     val assignedUsers: List<AssignedUserDTO>? = null,
     val attachments: List<AttachmentDTO>? = null,
@@ -20,8 +20,8 @@ data class CardDTO(
     val order: Int = 999,
     val archived: Boolean = false,
     val done: String? = null,
-    val duedate: String? = null,
-    val deletedAt: Long = 0,
+    val duedate: String? = null, // ISO-8601 format or null
+    val deletedAt: Int = 0,
     val commentsUnread: Int = 0,
     val commentsCount: Int = 0,
     val overdue: Int = 0,
@@ -33,9 +33,9 @@ data class CardDTO(
 
 @Serializable
 data class AssignedUserDTO(
-    val id: Long,
+    val id: Int,
     val participant: OwnerDTO,
-    val cardId: Long
+    val cardId: Int
 )
 
 @Serializable
@@ -44,7 +44,7 @@ data class CreateCardRequestDTO(
     val type: String = "plain",
     val order: Int = 999,
     val description: String? = null,
-    val duedate: String? = null
+    val duedate: String? = null // ISO-8601 format
 )
 
 @Serializable
@@ -54,7 +54,7 @@ data class UpdateCardRequestDTO(
     val type: String? = null,
     val owner: String? = null,
     val order: Int? = null,
-    val duedate: String? = null,
+    val duedate: String? = null, // ISO-8601 format
     val archived: Boolean? = null,
     val done: String? = null
 )
@@ -62,12 +62,12 @@ data class UpdateCardRequestDTO(
 @Serializable
 data class ReorderCardRequestDTO(
     val order: Int,
-    val stackId: Long
+    val stackId: Int
 )
 
 @Serializable
 data class AssignLabelRequestDTO(
-    val labelId: Long
+    val labelId: Int
 )
 
 @Serializable

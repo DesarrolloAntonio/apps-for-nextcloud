@@ -9,17 +9,17 @@ data class SessionDTO(
 
 @Serializable
 data class CreateSessionRequestDTO(
-    val boardId: Long
+    val boardId: Int
 )
 
 @Serializable
 data class SyncSessionRequestDTO(
-    val boardId: Long,
+    val boardId: Int,
     val token: String
 )
 
 @Serializable
 data class CloseSessionRequestDTO(
-    val boardId: Long,
+    val boardId: Int,
     val token: String
 )

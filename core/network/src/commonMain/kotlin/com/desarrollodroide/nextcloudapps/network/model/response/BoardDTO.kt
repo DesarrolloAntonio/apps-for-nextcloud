@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class BoardDTO(
-    val id: Long,
+    val id: Int,
     val title: String,
     val owner: OwnerDTO,
     val color: String,
@@ -17,10 +17,18 @@ data class BoardDTO(
     val shared: Int = 0,
     val stacks: List<StackDTO> = emptyList(),
     val activeSessions: List<SessionDTO> = emptyList(),
-    val deletedAt: Long = 0,
-    val lastModified: Long,
+    val deletedAt: Int = 0,
+    val lastModified: Int,
+    val settings: BoardSettingsDTO = BoardSettingsDTO(),
     @SerialName("ETag")
     val etag: String? = null
+)
+
+@Serializable
+data class BoardSettingsDTO(
+    @SerialName("notify-due")
+    val notifyDue: String = "off", // "off", "assigned", "all"
+    val calendar: Boolean = false
 )
 
 @Serializable
@@ -45,10 +53,10 @@ data class PermissionsDTO(
 
 @Serializable
 data class AclRuleDTO(
-    val id: Long,
+    val id: Int,
     val participant: OwnerDTO,
-    val type: Int,
-    val boardId: Long,
+    val type: Int, // 0: User, 1: Group, 7: Circle
+    val boardId: Int,
     val permissionEdit: Boolean = false,
     val permissionShare: Boolean = false,
     val permissionManage: Boolean = false,
@@ -80,7 +88,7 @@ data class CloneBoardRequestDTO(
 
 @Serializable
 data class AddAclRequestDTO(
-    val type: Int,
+    val type: Int, // 0: User, 1: Group, 7: Circle
     val participant: String,
     val permissionEdit: Boolean = false,
     val permissionShare: Boolean = false,

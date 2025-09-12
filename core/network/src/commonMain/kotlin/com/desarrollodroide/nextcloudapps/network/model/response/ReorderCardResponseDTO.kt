@@ -5,13 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ReorderCardResponseDTO(
-    val id: Long,
+    val id: Int,
     val title: String,
     val description: String? = null,
-    val stackId: Long,
+    val stackId: Int,
     val type: String = "plain",
-    val lastModified: Long,
-    val createdAt: Long,
+    val lastModified: Int,
+    val createdAt: Int,
     val labels: List<LabelDTO>? = null,
     val assignedUsers: List<AssignedUserDTO>? = null,
     val attachments: List<AttachmentDTO>? = null,
@@ -21,7 +21,7 @@ data class ReorderCardResponseDTO(
     val archived: Boolean = false,
     val done: String? = null,
     val duedate: String? = null,
-    val deletedAt: Long = 0,
+    val deletedAt: Int = 0,
     val commentsUnread: Int = 0,
     val commentsCount: Int = 0,
     val overdue: Int = 0,

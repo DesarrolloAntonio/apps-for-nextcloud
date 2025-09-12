@@ -4,23 +4,23 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AttachmentDTO(
-    val id: Long,
-    val cardId: Long,
-    val type: String,
+    val id: Int,
+    val cardId: Int,
+    val type: String, // "deck_file" or "file" (API v1.1+)
     val data: String,
-    val lastModified: Long,
-    val createdAt: Long,
+    val lastModified: Int,
+    val createdAt: Int,
     val createdBy: String,
-    val deletedAt: Long = 0,
+    val deletedAt: Int = 0,
     val extendedData: ExtendedDataDTO? = null
 )
 
 @Serializable
 data class ExtendedDataDTO(
     val path: String? = null,
-    val fileid: Long? = null,
+    val fileid: Int? = null,
     val data: String? = null,
-    val filesize: Long,
+    val filesize: Long, // Keep as Long for file sizes
     val mimetype: String,
     val info: FileInfoDTO? = null,
     val hasPreview: Boolean? = null,
