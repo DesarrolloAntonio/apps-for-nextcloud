@@ -40,7 +40,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun getBoard(account: NextcloudAccount, boardId: Long): Result<Board> {
+    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Result<Board> {
         return try {
             val board = deckApi.getBoard(boardId = boardId)
             Result.success(board.toDomain())
@@ -49,7 +49,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun updateBoard(account: NextcloudAccount, boardId: Long, request: UpdateBoardRequest): Result<Board> {
+    override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board> {
         return try {
             val board = deckApi.updateBoard(
                 boardId = boardId,
@@ -63,7 +63,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun deleteBoard(account: NextcloudAccount, boardId: Long): Result<Unit> {
+    override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
         return try {
             deckApi.deleteBoard(boardId = boardId)
             Result.success(Unit)
@@ -72,7 +72,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun getStacks(account: NextcloudAccount, boardId: Long): Result<List<Stack>> {
+    override suspend fun getStacks(account: NextcloudAccount, boardId: Int): Result<List<Stack>> {
         return try {
             val stacks = deckApi.getStacks(boardId = boardId)
             Result.success(stacks.map { it.toDomain() })
@@ -81,7 +81,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun createStack(account: NextcloudAccount, boardId: Long, title: String, order: Int): Result<Stack> {
+    override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int): Result<Stack> {
         return try {
             val stack = deckApi.createStack(
                 boardId = boardId,
@@ -94,7 +94,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun updateStack(account: NextcloudAccount, boardId: Long, stackId: Long, request: UpdateStackRequest): Result<Stack> {
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest): Result<Stack> {
         return try {
             val stack = deckApi.updateStack(
                 boardId = boardId,
@@ -108,7 +108,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun deleteStack(account: NextcloudAccount, boardId: Long, stackId: Long): Result<Unit> {
+    override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int): Result<Unit> {
         return try {
             deckApi.deleteStack(
                 boardId = boardId,
@@ -120,7 +120,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun getCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long): Result<Card> {
+    override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int): Result<Card> {
         return try {
             val card = deckApi.getCard(
                 boardId = boardId,
@@ -133,7 +133,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun createCard(account: NextcloudAccount, boardId: Long, stackId: Long, request: CreateCardRequest): Result<Card> {
+    override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest): Result<Card> {
         return try {
             val card = deckApi.createCard(
                 boardId = boardId,
@@ -150,7 +150,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun updateCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, request: UpdateCardRequest): Result<Card> {
+    override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest): Result<Card> {
         return try {
             val card = deckApi.updateCard(
                 boardId = boardId,
@@ -169,7 +169,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun deleteCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long): Result<Unit> {
+    override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int): Result<Unit> {
         return try {
             deckApi.deleteCard(
                 boardId = boardId,
@@ -182,7 +182,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun reorderCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, order: Int, newStackId: Long): Result<Card> {
+    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int): Result<Card> {
         return try {
             val card = deckApi.reorderCard(
                 boardId = boardId,
@@ -197,7 +197,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, userId: String): Result<AssignedUser> {
+    override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String): Result<AssignedUser> {
         return try {
             val user = deckApi.assignUser(
                 boardId = boardId,
@@ -211,7 +211,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, userId: String): Result<Unit> {
+    override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String): Result<Unit> {
         return try {
             deckApi.unassignUser(
                 boardId = boardId,
@@ -225,7 +225,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, labelId: Long): Result<Unit> {
+    override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int): Result<Unit> {
         return try {
             deckApi.assignLabel(
                 boardId = boardId,
@@ -239,7 +239,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, labelId: Long): Result<Unit> {
+    override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int): Result<Unit> {
         return try {
             deckApi.removeLabel(
                 boardId = boardId,
@@ -253,7 +253,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Long, limit: Int, offset: Int): Result<List<Comment>> {
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> {
         return try {
             val comments = commentsApi.getComments(
                 cardId = cardId,
@@ -266,7 +266,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun createComment(account: NextcloudAccount, cardId: Long, message: String, parentId: Long?): Result<Comment> {
+    override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> {
         return try {
             val comment = commentsApi.createComment(
                 cardId = cardId,
@@ -279,7 +279,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun updateComment(account: NextcloudAccount, cardId: Long, commentId: Long, message: String): Result<Comment> {
+    override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> {
         return try {
             val comment = commentsApi.updateComment(
                 cardId = cardId,
@@ -292,7 +292,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun deleteComment(account: NextcloudAccount, cardId: Long, commentId: Long): Result<Unit> {
+    override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int): Result<Unit> {
         return try {
             commentsApi.deleteComment(
                 cardId = cardId,
@@ -304,7 +304,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun getAttachments(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long): Result<List<Attachment>> {
+    override suspend fun getAttachments(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int): Result<List<Attachment>> {
         return try {
             val attachments = attachmentsApi.getAttachments(
                 boardId = boardId,
@@ -317,7 +317,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun uploadAttachment(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, fileName: String, fileData: ByteArray): Result<Attachment> {
+    override suspend fun uploadAttachment(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, fileName: String, fileData: ByteArray): Result<Attachment> {
         return try {
             val attachment = attachmentsApi.uploadAttachment(
                 boardId = boardId,
@@ -332,7 +332,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override suspend fun deleteAttachment(account: NextcloudAccount, boardId: Long, stackId: Long, cardId: Long, attachmentId: Long): Result<Unit> {
+    override suspend fun deleteAttachment(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, attachmentId: Int): Result<Unit> {
         return try {
             attachmentsApi.deleteAttachment(
                 boardId = boardId,
@@ -354,7 +354,7 @@ class DeckRepositoryImpl(
         }
     }
 
-    override fun observeBoard(account: NextcloudAccount, boardId: Long): Flow<Board?> {
+    override fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?> {
         return flow {
             getBoard(account, boardId).onSuccess { board ->
                 emit(board)
@@ -366,7 +366,7 @@ class DeckRepositoryImpl(
     
     override suspend fun cloneBoard(
         account: NextcloudAccount,
-        boardId: Long,
+        boardId: Int,
         withCards: Boolean,
         withAssignments: Boolean,
         withLabels: Boolean,

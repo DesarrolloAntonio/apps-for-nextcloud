@@ -26,8 +26,8 @@ object NavigationRoutes {
         const val boardDetails = "deck_board_details/{boardId}"
         const val cardDetails = "deck_card_details/{cardId}"
         
-        fun createBoardDetailRoute(boardId: Long) = "deck_board/$boardId"
-        fun createBoardDetailsRoute(boardId: Long) = "deck_board_details/$boardId"
-        fun createCardDetailsRoute(cardId: Long) = "deck_card_details/$cardId"
+        fun createBoardDetailRoute(boardId: Int) = "deck_board/$boardId"
+        fun createBoardDetailsRoute(boardId: Int) = "deck_board_details/$boardId"
+        fun createCardDetailsRoute(cardId: Int) = "deck_card_details/$cardId"
     }
 }

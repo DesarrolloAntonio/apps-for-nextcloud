@@ -54,15 +54,15 @@ fun NextcloudNavHost(
     }
     
     val deckNavigator = object : DeckNavigator {
-        override fun navigateToBoardDetail(boardId: Long) {
+        override fun navigateToBoardDetail(boardId: Int) {
             navController.navigate(NavigationRoutes.Deck.createBoardDetailRoute(boardId))
         }
         
-        override fun navigateToBoardDetails(boardId: Long) {
+        override fun navigateToBoardDetails(boardId: Int) {
             navController.navigate(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
         }
         
-        override fun navigateToCardDetails(cardId: Long) {
+        override fun navigateToCardDetails(cardId: Int) {
             navController.navigate(NavigationRoutes.Deck.createCardDetailsRoute(cardId))
         }
 
