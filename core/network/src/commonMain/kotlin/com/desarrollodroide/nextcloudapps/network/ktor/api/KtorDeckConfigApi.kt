@@ -66,7 +66,7 @@ internal class KtorDeckConfigApi(
     override suspend fun setConfig(
         key: String,
         value: String,
-        boardId: Long?
+        boardId: Int?
     ): String {
         val session = sessionProvider()
         val url = if (boardId != null) {

@@ -6,13 +6,13 @@ interface DeckSessionApi {
     /**
      * Create a new session
      */
-    suspend fun createSession(boardId: Long): SessionDTO
+    suspend fun createSession(boardId: Int): SessionDTO
     
     /**
      * Sync session
      */
     suspend fun syncSession(
-        boardId: Long,
+        boardId: Int,
         token: String
     ): List<Any>
     
@@ -20,7 +20,7 @@ interface DeckSessionApi {
      * Close session
      */
     suspend fun closeSession(
-        boardId: Long,
+        boardId: Int,
         token: String
     )
 }

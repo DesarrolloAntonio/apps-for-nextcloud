@@ -44,7 +44,7 @@ internal class KtorDeckCommentsApi(
     }
 
     override suspend fun getComments(
-        cardId: Long,
+        cardId: Int,
         limit: Int,
         offset: Int
     ): List<CommentDTO> {
@@ -73,9 +73,9 @@ internal class KtorDeckCommentsApi(
     }
 
     override suspend fun createComment(
-        cardId: Long,
+        cardId: Int,
         message: String,
-        parentId: Long?
+        parentId: Int?
     ): CommentDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments"
@@ -111,8 +111,8 @@ internal class KtorDeckCommentsApi(
     }
 
     override suspend fun updateComment(
-        cardId: Long,
-        commentId: Long,
+        cardId: Int,
+        commentId: Int,
         message: String
     ): CommentDTO {
         val session = sessionProvider()
@@ -141,8 +141,8 @@ internal class KtorDeckCommentsApi(
     }
 
     override suspend fun deleteComment(
-        cardId: Long,
-        commentId: Long
+        cardId: Int,
+        commentId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments/$commentId"

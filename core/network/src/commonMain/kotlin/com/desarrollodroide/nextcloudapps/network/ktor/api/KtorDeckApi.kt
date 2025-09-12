@@ -133,7 +133,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun getBoard(
-        boardId: Long,
+        boardId: Int,
         ifNoneMatch: String?
     ): BoardDTO {
         val session = sessionProvider()
@@ -166,7 +166,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun updateBoard(
-        boardId: Long,
+        boardId: Int,
         title: String?,
         color: String?,
         archived: Boolean?
@@ -198,7 +198,7 @@ internal class KtorDeckApi(
     }
     
     
-    override suspend fun deleteBoard(boardId: Long) {
+    override suspend fun deleteBoard(boardId: Int) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
         logger.d { "🌐 API Request - DELETE $url" }
@@ -215,7 +215,7 @@ internal class KtorDeckApi(
         }
     }
     
-    override suspend fun undoDeleteBoard(boardId: Long): BoardDTO {
+    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/undo_delete"
         logger.d { "🌐 API Request - POST $url" }
@@ -236,7 +236,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun addAcl(
-        boardId: Long,
+        boardId: Int,
         type: Int,
         participant: String,
         permissionEdit: Boolean,
@@ -273,8 +273,8 @@ internal class KtorDeckApi(
     }
     
     override suspend fun updateAcl(
-        boardId: Long,
-        aclId: Long,
+        boardId: Int,
+        aclId: Int,
         permissionEdit: Boolean?,
         permissionShare: Boolean?,
         permissionManage: Boolean?
@@ -305,7 +305,7 @@ internal class KtorDeckApi(
         return json.decodeFromString<AclRuleDTO>(responseText)
     }
     
-    override suspend fun deleteAcl(boardId: Long, aclId: Long) {
+    override suspend fun deleteAcl(boardId: Int, aclId: Int) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl/$aclId"
         logger.d { "🌐 API Request - DELETE $url" }
@@ -323,7 +323,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun getStacks(
-        boardId: Long,
+        boardId: Int,
         modifiedSince: String?,
         ifNoneMatch: String?
     ): List<StackDTO> {
@@ -364,7 +364,7 @@ internal class KtorDeckApi(
         return stacks
     }
     
-    override suspend fun getArchivedStacks(boardId: Long): List<StackDTO> {
+    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/archived"
         logger.d { "🌐 API Request - GET $url" }
@@ -385,8 +385,8 @@ internal class KtorDeckApi(
     }
     
     override suspend fun getStack(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         ifNoneMatch: String?
     ): StackDTO {
         val session = sessionProvider()
@@ -419,7 +419,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun createStack(
-        boardId: Long,
+        boardId: Int,
         title: String,
         order: Int?
     ): StackDTO {
@@ -450,8 +450,8 @@ internal class KtorDeckApi(
     }
     
     override suspend fun updateStack(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         title: String?,
         order: Int?
     ): StackDTO {
@@ -480,7 +480,7 @@ internal class KtorDeckApi(
         return json.decodeFromString<StackDTO>(responseText)
     }
     
-    override suspend fun deleteStack(boardId: Long, stackId: Long) {
+    override suspend fun deleteStack(boardId: Int, stackId: Int) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId"
         logger.d { "🌐 API Request - DELETE $url" }
@@ -498,9 +498,9 @@ internal class KtorDeckApi(
     }
     
     override suspend fun getCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         ifNoneMatch: String?
     ): CardDTO {
         val session = sessionProvider()
@@ -533,8 +533,8 @@ internal class KtorDeckApi(
     }
     
     override suspend fun createCard(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         title: String,
         type: String,
         description: String?,
@@ -571,9 +571,9 @@ internal class KtorDeckApi(
     }
     
     override suspend fun updateCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         title: String?,
         description: String?,
         type: String?,
@@ -611,9 +611,9 @@ internal class KtorDeckApi(
     }
     
     override suspend fun deleteCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
@@ -632,11 +632,11 @@ internal class KtorDeckApi(
     }
     
     override suspend fun reorderCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         order: Int,
-        newStackId: Long?
+        newStackId: Int?
     ): CardDTO {
         val session = sessionProvider()
         
@@ -671,17 +671,17 @@ internal class KtorDeckApi(
         val cards = json.decodeFromString<List<ReorderCardResponseDTO>>(responseText)
         
         // Find the card we just moved and convert to CardDTO
-        val reorderedCard = cards.find { it.id == cardId } 
-            ?: cards.firstOrNull() 
+        val reorderedCard = cards.find { it.id == cardId.toInt() }?.toCardDTO()
+            ?: cards.firstOrNull()?.toCardDTO()
             ?: throw IllegalStateException("No card found in reorder response")
             
-        return reorderedCard.toCardDTO()
+        return reorderedCard
     }
     
     override suspend fun assignUser(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         userId: String
     ): AssignedUserDTO {
         val session = sessionProvider()
@@ -710,9 +710,9 @@ internal class KtorDeckApi(
     }
     
     override suspend fun unassignUser(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         userId: String
     ) {
         val session = sessionProvider()
@@ -738,10 +738,10 @@ internal class KtorDeckApi(
     }
     
     override suspend fun assignLabel(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        labelId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/assignLabel"
@@ -766,10 +766,10 @@ internal class KtorDeckApi(
     }
     
     override suspend fun removeLabel(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        labelId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/removeLabel"
@@ -793,7 +793,7 @@ internal class KtorDeckApi(
         }
     }
     
-    override suspend fun getLabel(boardId: Long, labelId: Long): LabelDTO {
+    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
         logger.d { "🌐 API Request - GET $url" }
@@ -814,7 +814,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun createLabel(
-        boardId: Long,
+        boardId: Int,
         title: String,
         color: String
     ): LabelDTO {
@@ -845,8 +845,8 @@ internal class KtorDeckApi(
     }
     
     override suspend fun updateLabel(
-        boardId: Long,
-        labelId: Long,
+        boardId: Int,
+        labelId: Int,
         title: String?,
         color: String?
     ): LabelDTO {
@@ -875,7 +875,7 @@ internal class KtorDeckApi(
         return json.decodeFromString<LabelDTO>(responseText)
     }
     
-    override suspend fun deleteLabel(boardId: Long, labelId: Long) {
+    override suspend fun deleteLabel(boardId: Int, labelId: Int) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
         logger.d { "🌐 API Request - DELETE $url" }
@@ -893,7 +893,7 @@ internal class KtorDeckApi(
     }
     
     override suspend fun cloneBoard(
-        boardId: Long,
+        boardId: Int,
         withCards: Boolean,
         withAssignments: Boolean,
         withLabels: Boolean,

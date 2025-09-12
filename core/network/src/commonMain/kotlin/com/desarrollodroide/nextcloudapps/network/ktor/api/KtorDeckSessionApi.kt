@@ -42,7 +42,7 @@ internal class KtorDeckSessionApi(
         contentType(ContentType.Application.Json)
     }
     
-    override suspend fun createSession(boardId: Long): SessionDTO {
+    override suspend fun createSession(boardId: Int): SessionDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$OCS_API_PATH/session/create"
         logger.d { "🌐 API Request - PUT $url" }
@@ -76,7 +76,7 @@ internal class KtorDeckSessionApi(
     }
     
     override suspend fun syncSession(
-        boardId: Long,
+        boardId: Int,
         token: String
     ): List<Any> {
         val session = sessionProvider()
@@ -107,7 +107,7 @@ internal class KtorDeckSessionApi(
     }
     
     override suspend fun closeSession(
-        boardId: Long,
+        boardId: Int,
         token: String
     ) {
         val session = sessionProvider()

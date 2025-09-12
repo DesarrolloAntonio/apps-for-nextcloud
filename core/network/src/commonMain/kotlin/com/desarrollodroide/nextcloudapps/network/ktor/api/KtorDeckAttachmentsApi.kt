@@ -28,9 +28,9 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun getAttachments(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
     ): List<AttachmentDTO> {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments"
@@ -51,10 +51,10 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun getAttachmentFile(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     ): ByteArray {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId"
@@ -75,9 +75,9 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun uploadAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         fileName: String,
         fileData: ByteArray,
         type: String
@@ -109,10 +109,10 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun updateAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int,
         fileName: String,
         fileData: ByteArray,
         type: String
@@ -145,10 +145,10 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun deleteAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId"
@@ -167,10 +167,10 @@ internal class KtorDeckAttachmentsApi(
     }
 
     override suspend fun restoreAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId/rest"
