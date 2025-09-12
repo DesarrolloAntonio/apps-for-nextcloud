@@ -52,11 +52,7 @@ class DeckViewModel(
     
     private val _uiState = MutableStateFlow(DeckUiState())
     val uiState: StateFlow<DeckUiState> = _uiState.asStateFlow()
-    
-    init {
-        loadBoards()
-    }
-    
+
     fun loadBoards() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
@@ -115,7 +111,7 @@ class DeckViewModel(
         }
     }
     
-    fun selectBoard(boardId: Long) {
+    fun selectBoard(boardId: Int) {
         // First we try to find the board in the local list
         val board = _uiState.value.boards.find { it.id == boardId }
         _uiState.update { it.copy(selectedBoard = board) }
@@ -125,7 +121,7 @@ class DeckViewModel(
         loadBoardDetails(boardId)
     }
     
-    fun loadBoardDetails(boardId: Long) {
+    fun loadBoardDetails(boardId: Int) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             
@@ -169,6 +165,11 @@ class DeckViewModel(
                                     isLoading = false
                                 )
                             }
+                            
+                            // Load card cover images if the option is enabled
+                            if (_uiState.value.showCardCoverImages) {
+                                loadCardCoverImages(boardId, stacksWithSortedCards)
+                            }
                         }
                         .onFailure { error ->
                             _uiState.update { 
@@ -194,6 +195,65 @@ class DeckViewModel(
                     )
                 }
             }
+        }
+    }
+    
+    private fun loadCardCoverImages(boardId: Int, stacks: List<Stack>) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession() ?: return@launch
+                
+                // Get all cards that have attachments
+                val cardsWithAttachments = stacks.flatMap { stack ->
+                    stack.cards.filter { it.attachmentCount ?: 0 > 0 }
+                        .map { card -> Triple(stack.id, card, card.attachmentCount ?: 0) }
+                }
+                
+                if (cardsWithAttachments.isEmpty()) {
+                    return@launch
+                }
+                
+                println("DeckViewModel: ==================== LOADING COVER IMAGES ====================")
+                println("DeckViewModel: Found ${cardsWithAttachments.size} cards with attachments")
+                
+                // Load attachments for each card that has them
+                cardsWithAttachments.forEach { (stackId, card, attachmentCount) ->
+                    println("DeckViewModel: Loading attachments for card '${card.title}' ($attachmentCount attachments)")
+                    
+                    deckRepository.getAttachments(account, boardId, stackId, card.id)
+                        .onSuccess { attachments ->
+                            // Filter only image attachments
+                            val imageAttachments = attachments.filter { attachment ->
+                                attachment.extendedData?.mimetype?.startsWith("image/") == true
+                            }
+                            
+                            if (imageAttachments.isNotEmpty()) {
+                                println("DeckViewModel: Found ${imageAttachments.size} image attachments for card '${card.title}'")
+                                
+                                // Update the card with its attachments
+                                val updatedCard = card.copy(attachments = imageAttachments)
+                                updateCardInStacks(updatedCard)
+                            }
+                        }
+                        .onFailure { error ->
+                            println("DeckViewModel: Error loading attachments for card ${card.id}: ${error.message}")
+                        }
+                }
+            } catch (e: Exception) {
+                println("DeckViewModel: Error loading card cover images: ${e.message}")
+            }
+        }
+    }
+    
+    private fun updateCardInStacks(updatedCard: Card) {
+        _uiState.update { state ->
+            val updatedStacks = state.boardStacks.map { stack ->
+                val updatedCards = stack.cards.map { card ->
+                    if (card.id == updatedCard.id) updatedCard else card
+                }
+                stack.copy(cards = updatedCards)
+            }
+            state.copy(boardStacks = updatedStacks)
         }
     }
     
@@ -247,7 +307,7 @@ class DeckViewModel(
         }
     }
     
-    fun createNewStack(boardId: Long, title: String) {
+    fun createNewStack(boardId: Int, title: String) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -270,7 +330,7 @@ class DeckViewModel(
         }
     }
     
-    fun createNewCard(stackId: Long, title: String, description: String = "") {
+    fun createNewCard(stackId: Int, title: String, description: String = "") {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -301,7 +361,7 @@ class DeckViewModel(
         }
     }
     
-    fun moveCard(cardId: Long, targetStackId: Long, currentStackId: Long, order: Int = 999) {
+    fun moveCard(cardId: Int, targetStackId: Int, currentStackId: Int, order: Int = 999) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -333,7 +393,7 @@ class DeckViewModel(
         }
     }
     
-    fun deleteCard(cardId: Long, stackId: Long) {
+    fun deleteCard(cardId: Int, stackId: Int) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -358,7 +418,7 @@ class DeckViewModel(
         }
     }
     
-    fun moveCard(card: Card, fromStackId: Long, toStackId: Long, newIndex: Int) {
+    fun moveCard(card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -424,7 +484,7 @@ class DeckViewModel(
         }
     } 
     
-    fun updateBoardTitle(boardId: Long, newTitle: String) {
+    fun updateBoardTitle(boardId: Int, newTitle: String) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -465,7 +525,7 @@ class DeckViewModel(
         }
     }
     
-    fun archiveBoard(boardId: Long) {
+    fun archiveBoard(boardId: Int) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -534,7 +594,7 @@ class DeckViewModel(
         }
     }
     
-    fun deleteBoard(boardId: Long) {
+    fun deleteBoard(boardId: Int) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -563,7 +623,7 @@ class DeckViewModel(
         }
     }
     
-    fun cloneBoard(boardId: Long, options: CloneBoardOptions) {
+    fun cloneBoard(boardId: Int, options: CloneBoardOptions) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -618,7 +678,17 @@ class DeckViewModel(
     }
     
     fun toggleShowCardCoverImages() {
-        _uiState.update { it.copy(showCardCoverImages = !it.showCardCoverImages) }
+        val newValue = !_uiState.value.showCardCoverImages
+        _uiState.update { it.copy(showCardCoverImages = newValue) }
+        
+        // If enabling cover images and we have a selected board, load the cover images
+        if (newValue) {
+            val selectedBoard = _uiState.value.selectedBoard
+            val stacks = _uiState.value.boardStacks
+            if (selectedBoard != null && stacks.isNotEmpty()) {
+                loadCardCoverImages(selectedBoard.id, stacks)
+            }
+        }
     }
     
     // Filter methods
@@ -704,7 +774,7 @@ class DeckViewModel(
         return _uiState.value.hasActiveFilters
     }
     
-    fun unarchiveBoard(boardId: Long) {
+    fun unarchiveBoard(boardId: Int) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -746,5 +816,14 @@ class DeckViewModel(
                users.isNotEmpty() || 
                status != CardFilterStatus.ALL || 
                dueDate != DueDateFilter.ALL
+    }
+    
+    /**
+     * Clear the boards cache and reload data
+     * This is useful when returning to the boards screen to ensure fresh data
+     */
+    fun refreshBoards() {
+        deckRepository.clearBoardsCache()
+        loadBoards()
     }
 }
