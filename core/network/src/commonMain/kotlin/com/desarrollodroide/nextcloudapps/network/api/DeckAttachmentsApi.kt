@@ -7,28 +7,28 @@ interface DeckAttachmentsApi {
      * Get attachments for a card
      */
     suspend fun getAttachments(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
     ): List<AttachmentDTO>
     
     /**
      * Download attachment file
      */
     suspend fun getAttachmentFile(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     ): ByteArray
     
     /**
      * Upload attachment
      */
     suspend fun uploadAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         fileName: String,
         fileData: ByteArray,
         type: String = "file"
@@ -38,10 +38,10 @@ interface DeckAttachmentsApi {
      * Update attachment
      */
     suspend fun updateAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int,
         fileName: String,
         fileData: ByteArray,
         type: String = "file"
@@ -51,19 +51,19 @@ interface DeckAttachmentsApi {
      * Delete attachment
      */
     suspend fun deleteAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     )
     
     /**
      * Restore deleted attachment
      */
     suspend fun restoreAttachment(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        attachmentId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        attachmentId: Int
     )
 }

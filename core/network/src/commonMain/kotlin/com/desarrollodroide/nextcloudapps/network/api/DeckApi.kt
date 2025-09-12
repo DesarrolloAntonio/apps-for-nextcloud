@@ -36,7 +36,7 @@ interface DeckApi {
      * @param ifNoneMatch ETag header value for conditional requests
      */
     suspend fun getBoard(
-        boardId: Long,
+        boardId: Int,
         ifNoneMatch: String? = null
     ): BoardDTO
     
@@ -48,7 +48,7 @@ interface DeckApi {
      * @param archived Whether the board is archived
      */
     suspend fun updateBoard(
-        boardId: Long,
+        boardId: Int,
         title: String? = null,
         color: String? = null,
         archived: Boolean? = null
@@ -59,7 +59,7 @@ interface DeckApi {
      * @param boardId The board ID
      */
     suspend fun deleteBoard(
-        boardId: Long
+        boardId: Int
     )
     
     /**
@@ -67,7 +67,7 @@ interface DeckApi {
      * @param boardId The board ID
      */
     suspend fun undoDeleteBoard(
-        boardId: Long
+        boardId: Int
     ): BoardDTO
     
     /**
@@ -80,7 +80,7 @@ interface DeckApi {
      * @param permissionManage Manage permission
      */
     suspend fun addAcl(
-        boardId: Long,
+        boardId: Int,
         type: Int,
         participant: String,
         permissionEdit: Boolean = false,
@@ -97,8 +97,8 @@ interface DeckApi {
      * @param permissionManage Manage permission
      */
     suspend fun updateAcl(
-        boardId: Long,
-        aclId: Long,
+        boardId: Int,
+        aclId: Int,
         permissionEdit: Boolean? = null,
         permissionShare: Boolean? = null,
         permissionManage: Boolean? = null
@@ -110,8 +110,8 @@ interface DeckApi {
      * @param aclId The ACL rule ID
      */
     suspend fun deleteAcl(
-        boardId: Long,
-        aclId: Long
+        boardId: Int,
+        aclId: Int
     )
     
     /**
@@ -121,7 +121,7 @@ interface DeckApi {
      * @param ifNoneMatch ETag header value for conditional requests
      */
     suspend fun getStacks(
-        boardId: Long,
+        boardId: Int,
         modifiedSince: String? = null,
         ifNoneMatch: String? = null
     ): List<StackDTO>
@@ -131,7 +131,7 @@ interface DeckApi {
      * @param boardId The board ID
      */
     suspend fun getArchivedStacks(
-        boardId: Long
+        boardId: Int
     ): List<StackDTO>
     
     /**
@@ -141,8 +141,8 @@ interface DeckApi {
      * @param ifNoneMatch ETag header value for conditional requests
      */
     suspend fun getStack(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         ifNoneMatch: String? = null
     ): StackDTO
     
@@ -153,7 +153,7 @@ interface DeckApi {
      * @param order Sort order
      */
     suspend fun createStack(
-        boardId: Long,
+        boardId: Int,
         title: String,
         order: Int? = null
     ): StackDTO
@@ -166,8 +166,8 @@ interface DeckApi {
      * @param order New sort order
      */
     suspend fun updateStack(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         title: String? = null,
         order: Int? = null
     ): StackDTO
@@ -178,8 +178,8 @@ interface DeckApi {
      * @param stackId The stack ID
      */
     suspend fun deleteStack(
-        boardId: Long,
-        stackId: Long
+        boardId: Int,
+        stackId: Int
     )
     
     /**
@@ -190,9 +190,9 @@ interface DeckApi {
      * @param ifNoneMatch ETag header value for conditional requests
      */
     suspend fun getCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         ifNoneMatch: String? = null
     ): CardDTO
     
@@ -207,8 +207,8 @@ interface DeckApi {
      * @param duedate Due date in ISO-8601 format
      */
     suspend fun createCard(
-        boardId: Long,
-        stackId: Long,
+        boardId: Int,
+        stackId: Int,
         title: String,
         type: String = "plain",
         description: String? = null,
@@ -229,9 +229,9 @@ interface DeckApi {
      * @param archived Whether the card is archived
      */
     suspend fun updateCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         title: String? = null,
         description: String? = null,
         type: String? = null,
@@ -247,9 +247,9 @@ interface DeckApi {
      * @param cardId The card ID
      */
     suspend fun deleteCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
     )
     
     /**
@@ -261,11 +261,11 @@ interface DeckApi {
      * @param newStackId Target stack ID (if moving to another stack)
      */
     suspend fun reorderCard(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         order: Int,
-        newStackId: Long? = null
+        newStackId: Int? = null
     ): CardDTO
     
     /**
@@ -276,9 +276,9 @@ interface DeckApi {
      * @param userId The user ID to assign
      */
     suspend fun assignUser(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         userId: String
     ): AssignedUserDTO
     
@@ -290,9 +290,9 @@ interface DeckApi {
      * @param userId The user ID to unassign
      */
     suspend fun unassignUser(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
         userId: String
     )
     
@@ -304,10 +304,10 @@ interface DeckApi {
      * @param labelId The label ID to assign
      */
     suspend fun assignLabel(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        labelId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
     )
     
     /**
@@ -318,10 +318,10 @@ interface DeckApi {
      * @param labelId The label ID to remove
      */
     suspend fun removeLabel(
-        boardId: Long,
-        stackId: Long,
-        cardId: Long,
-        labelId: Long
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
     )
     
     /**
@@ -330,8 +330,8 @@ interface DeckApi {
      * @param labelId The label ID
      */
     suspend fun getLabel(
-        boardId: Long,
-        labelId: Long
+        boardId: Int,
+        labelId: Int
     ): LabelDTO
     
     /**
@@ -341,7 +341,7 @@ interface DeckApi {
      * @param color Hexadecimal color (e.g., "31CC7C")
      */
     suspend fun createLabel(
-        boardId: Long,
+        boardId: Int,
         title: String,
         color: String
     ): LabelDTO
@@ -354,8 +354,8 @@ interface DeckApi {
      * @param color New hexadecimal color
      */
     suspend fun updateLabel(
-        boardId: Long,
-        labelId: Long,
+        boardId: Int,
+        labelId: Int,
         title: String? = null,
         color: String? = null
     ): LabelDTO
@@ -366,8 +366,8 @@ interface DeckApi {
      * @param labelId The label ID
      */
     suspend fun deleteLabel(
-        boardId: Long,
-        labelId: Long
+        boardId: Int,
+        labelId: Int
     )
     
     /**
@@ -381,7 +381,7 @@ interface DeckApi {
      * @param restoreArchivedCards Unarchive archived cards when cloning
      */
     suspend fun cloneBoard(
-        boardId: Long,
+        boardId: Int,
         withCards: Boolean = false,
         withAssignments: Boolean = false,
         withLabels: Boolean = false,
