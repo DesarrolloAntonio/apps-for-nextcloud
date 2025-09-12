@@ -16,6 +16,7 @@ kotlin {
             api(libs.bundles.ktor.common)
             implementation(libs.koin.core)
             implementation(libs.kermit)
+            api(libs.coil.network.ktor)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
