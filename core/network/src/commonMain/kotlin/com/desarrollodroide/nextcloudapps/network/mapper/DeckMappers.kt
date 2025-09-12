@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CloneBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.CloseSessionRequest
@@ -40,14 +41,20 @@ fun BoardDTO.toDomain(): Board = Board(
     owner = owner.toDomain(),
     color = color,
     archived = archived,
-    labels = labels?.map { it.toDomain() } ?: emptyList(),
-    acl = acl?.map { it.toDomain() } ?: emptyList(),
+    labels = labels.map { it.toDomain() },
+    acl = acl.map { it.toDomain() },
     permissions = permissions.toDomain(),
-    users = users?.map { it.toDomain() } ?: emptyList(),
+    users = users.map { it.toDomain() },
     shared = shared,
     deletedAt = deletedAt,
     lastModified = lastModified,
+    settings = settings.toDomain(),
     etag = etag
+)
+
+fun BoardSettingsDTO.toDomain(): BoardSettings = BoardSettings(
+    notifyDue = notifyDue,
+    calendar = calendar
 )
 
 fun OwnerDTO.toDomain(): Owner = Owner(
@@ -80,7 +87,7 @@ fun StackDTO.toDomain(): Stack = Stack(
     boardId = boardId,
     deletedAt = deletedAt,
     lastModified = lastModified,
-    cards = cards?.map { it.toDomain() } ?: emptyList(),
+    cards = cards.map { it.toDomain() },
     order = order,
     etag = etag
 )
@@ -168,7 +175,7 @@ fun CommentDTO.toDomain(): Comment = Comment(
     actorType = actorType,
     actorDisplayName = actorDisplayName,
     creationDateTime = creationDateTime,
-    mentions = mentions?.map { it.toDomain() } ?: emptyList(),
+    mentions = mentions.map { it.toDomain() },
     replyTo = replyTo?.toDomain()
 )
 
