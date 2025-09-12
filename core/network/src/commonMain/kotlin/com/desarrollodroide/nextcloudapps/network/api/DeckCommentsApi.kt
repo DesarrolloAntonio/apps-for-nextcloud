@@ -7,7 +7,7 @@ interface DeckCommentsApi {
      * Get comments for a card
      */
     suspend fun getComments(
-        cardId: Long,
+        cardId: Int,
         limit: Int = 20,
         offset: Int = 0
     ): List<CommentDTO>
@@ -16,17 +16,17 @@ interface DeckCommentsApi {
      * Create a comment
      */
     suspend fun createComment(
-        cardId: Long,
+        cardId: Int,
         message: String,
-        parentId: Long? = null
+        parentId: Int? = null
     ): CommentDTO
     
     /**
      * Update a comment
      */
     suspend fun updateComment(
-        cardId: Long,
-        commentId: Long,
+        cardId: Int,
+        commentId: Int,
         message: String
     ): CommentDTO
     
@@ -34,7 +34,7 @@ interface DeckCommentsApi {
      * Delete a comment
      */
     suspend fun deleteComment(
-        cardId: Long,
-        commentId: Long
+        cardId: Int,
+        commentId: Int
     )
 }

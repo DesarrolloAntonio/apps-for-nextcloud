@@ -14,6 +14,6 @@ interface DeckConfigApi {
     suspend fun setConfig(
         key: String,
         value: String,
-        boardId: Long? = null
+        boardId: Int? = null
     ): String
 }
