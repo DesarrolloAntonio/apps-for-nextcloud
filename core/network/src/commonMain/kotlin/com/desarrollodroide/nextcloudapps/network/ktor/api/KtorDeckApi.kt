@@ -34,7 +34,7 @@ internal class KtorDeckApi(
     private val cache = HttpCache()
     
     companion object {
-        private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.0"
+        private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
     }
     
     override suspend fun getBoards(
@@ -948,5 +948,14 @@ internal class KtorDeckApi(
         logger.d { "✅ Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})" }
         
         return clonedBoard
+    }
+    
+    override fun clearBoardsCache() {
+        val session = sessionProvider()
+        val cacheKey = "boards_${session.username}_true"
+        val cacheKeyNoDetails = "boards_${session.username}_false"
+        cache.clearKey(cacheKey)
+        cache.clearKey(cacheKeyNoDetails)
+        logger.d { "🧹 Cleared boards cache for user: ${session.username}" }
     }
 }

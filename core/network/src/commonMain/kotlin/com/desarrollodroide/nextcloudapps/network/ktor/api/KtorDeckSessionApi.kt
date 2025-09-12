@@ -26,7 +26,7 @@ internal class KtorDeckSessionApi(
     private val logger = Logger.withTag("KtorDeckSessionApi")
     
     companion object {
-        private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.0"
+        private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
     }
     
     @OptIn(ExperimentalEncodingApi::class)

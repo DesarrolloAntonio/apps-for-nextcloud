@@ -24,7 +24,7 @@ internal class KtorDeckImportApi(
     private val logger = Logger.withTag("KtorDeckImportApi")
     
     companion object {
-        private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.0"
+        private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
     }
     
     override suspend fun getImportSystems(): List<String> {
