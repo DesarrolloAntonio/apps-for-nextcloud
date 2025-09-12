@@ -77,7 +77,6 @@ kotlin {
             // Network
             implementation(libs.ktor.client.core)
             implementation(libs.coil.compose)
-            implementation(libs.coil.network.ktor)
 
             // File handling
             implementation(libs.filekit.core)

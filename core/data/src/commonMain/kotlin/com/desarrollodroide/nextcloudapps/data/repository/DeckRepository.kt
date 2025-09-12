@@ -49,4 +49,9 @@ interface DeckRepository {
         moveCardsToLeftStack: Boolean = false,
         restoreArchivedCards: Boolean = false
     ): Result<Board>
+    
+    /**
+     * Clear the cache for boards to force a fresh request on next getBoards call
+     */
+    fun clearBoardsCache()
 }

@@ -389,4 +389,8 @@ class DeckRepositoryImpl(
             Result.failure(e)
         }
     }
+    
+    override fun clearBoardsCache() {
+        deckApi.clearBoardsCache()
+    }
 }
