@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.navigation
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -10,8 +12,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsSc
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
-import org.koin.compose.viewmodel.koinViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import org.koin.compose.koinInject
 
 fun NavGraphBuilder.deckNavGraph(
     navigator: DeckNavigator
@@ -20,8 +22,10 @@ fun NavGraphBuilder.deckNavGraph(
         startDestination = NavigationRoutes.Deck.boards,
         route = NavigationRoutes.Deck.graph
     ) {
-        composable(NavigationRoutes.Deck.boards) {
-            val viewModel = koinViewModel<DeckViewModel>()
+        composable(NavigationRoutes.Deck.boards) { 
+            // Now this will get the SAME singleton instance
+            val viewModel: DeckViewModel = koinInject()
+            
             BoardListScreen(
                 viewModel = viewModel,
                 onBoardClick = { boardId ->
@@ -41,9 +45,17 @@ fun NavGraphBuilder.deckNavGraph(
             arguments = listOf(
                 navArgument("boardId") { type = NavType.IntType }
             )
-        ) { backStackEntry ->
-            val boardId = backStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-            val viewModel = koinViewModel<DeckViewModel>()
+        ) { navBackStackEntry ->
+            val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
+            
+            // This will get the SAME singleton instance with all data intact
+            val viewModel: DeckViewModel = koinInject()
+            
+            // Load the board when navigating to this screen
+            LaunchedEffect(boardId) {
+                viewModel.selectBoard(boardId)
+            }
+            
             BoardWorkspaceScreen(
                 boardId = boardId,
                 viewModel = viewModel,
@@ -58,12 +70,24 @@ fun NavGraphBuilder.deckNavGraph(
             arguments = listOf(
                 navArgument("boardId") { type = NavType.IntType }
             )
-        ) { backStackEntry ->
-            val boardId = backStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-            val viewModel = koinViewModel<DeckViewModel>()
+        ) { navBackStackEntry ->
+            val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
+            
+            // This will get the SAME singleton instance with all data intact
+            val viewModel: DeckViewModel = koinInject()
+            
+            // Load the board when navigating to this screen
+            LaunchedEffect(boardId) {
+                viewModel.selectBoard(boardId)
+            }
+            
+            // Get the board from the ViewModel
+            val uiState = viewModel.uiState.collectAsState()
+            val board = uiState.value.selectedBoard 
+                ?: uiState.value.boards.find { it.id == boardId }!!
+            
             BoardDetailsScreen(
-                boardId = boardId,
-                viewModel = viewModel,
+                board = board,
                 onBackClick = {
                     navigator.navigateUp()
                 }
@@ -75,9 +99,12 @@ fun NavGraphBuilder.deckNavGraph(
             arguments = listOf(
                 navArgument("cardId") { type = NavType.IntType }
             )
-        ) { backStackEntry ->
-            val cardId = backStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
-            val viewModel = koinViewModel<DeckViewModel>()
+        ) { navBackStackEntry ->
+            val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
+            
+            // This will get the SAME singleton instance with all data intact
+            val viewModel: DeckViewModel = koinInject()
+            
             CardDetailsScreen(
                 cardId = cardId,
                 viewModel = viewModel,

@@ -541,7 +541,7 @@ private fun parseColor(hexColor: String): Color {
     }
 }
 
-private fun formatTimestamp(timestamp: Long): String {
+private fun formatTimestamp(timestamp: Int): String {
     // For now, just return a simple format
     // In a real app, you would use kotlinx-datetime library
     // which is multiplatform compatible

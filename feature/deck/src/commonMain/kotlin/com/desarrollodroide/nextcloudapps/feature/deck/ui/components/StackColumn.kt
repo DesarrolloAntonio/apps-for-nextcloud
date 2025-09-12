@@ -29,12 +29,13 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun StackColumn(
     stack: Stack,
+    boardId: Int = 0,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
-    onCardMoved: ((card: Card, fromStackId: Long, toStackId: Long, newIndex: Int) -> Unit)? = null
+    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
 ) {
     // Keep local state for cards during drag
     var localCards by remember(stack.id) { 
@@ -77,6 +78,7 @@ fun StackColumn(
                 ReorderableCardsList(
                     cards = localCards,
                     stackId = stack.id,
+                    boardId = boardId,
                     isCompactMode = isCompactMode,
                     showCardCoverImages = showCardCoverImages,
                     onCardClick = onCardClick,
@@ -102,6 +104,7 @@ fun StackColumn(
             } else {
                 SimpleCardsList(
                     cards = localCards,
+                    boardId = boardId,
                     isCompactMode = isCompactMode,
                     showCardCoverImages = showCardCoverImages,
                     onCardClick = onCardClick
@@ -119,7 +122,8 @@ fun StackColumn(
 @Composable
 private fun ReorderableCardsList(
     cards: List<Card>,
-    stackId: Long,
+    stackId: Int,
+    boardId: Int,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
     onCardClick: (Card) -> Unit,
@@ -170,6 +174,7 @@ private fun ReorderableCardsList(
                 ) {
                     CardContent(
                         card = card,
+                        boardId = boardId,
                         isCompactMode = isCompactMode,
                         showCoverImage = showCardCoverImages,
                         onClick = if (isDragging) {{ }} else {{ onCardClick(card) }}
@@ -183,6 +188,7 @@ private fun ReorderableCardsList(
 @Composable
 private fun SimpleCardsList(
     cards: List<Card>,
+    boardId: Int,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
     onCardClick: (Card) -> Unit
@@ -194,6 +200,7 @@ private fun SimpleCardsList(
         cards.forEach { card ->
             CardContent(
                 card = card,
+                boardId = boardId,
                 isCompactMode = isCompactMode,
                 showCoverImage = showCardCoverImages,
                 onClick = { onCardClick(card) }
@@ -248,6 +255,7 @@ private fun StackHeader(
 @Composable
 private fun CardContent(
     card: Card,
+    boardId: Int,
     isCompactMode: Boolean,
     showCoverImage: Boolean,
     onClick: () -> Unit
@@ -255,11 +263,14 @@ private fun CardContent(
     if (isCompactMode) {
         CompactCardItem(
             card = card,
-            onClick = onClick
+            boardId = boardId,
+            onClick = onClick,
+            showImages = showCoverImage
         )
     } else {
         NormalCardItem(
             card = card,
+            boardId = boardId,
             showCoverImage = showCoverImage,
             onClick = onClick
         )
@@ -269,48 +280,16 @@ private fun CardContent(
 @Composable
 private fun NormalCardItem(
     card: Card,
+    boardId: Int,
     showCoverImage: Boolean,
     onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-        ) {
-            Text(
-                text = card.title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 20.sp
-            )
-
-            val description = card.description
-            if (!description.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    maxLines = 2
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            CardIndicators(card = card)
-        }
-    }
+    CardItem(
+        card = card,
+        boardId = boardId,
+        showCoverImage = showCoverImage,
+        onClick = onClick
+    )
 }
 
 @Composable

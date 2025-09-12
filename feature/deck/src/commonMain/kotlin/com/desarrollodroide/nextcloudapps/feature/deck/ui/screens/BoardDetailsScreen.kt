@@ -19,8 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -30,22 +28,16 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun BoardDetailsScreen(
-    boardId: Int,
-    viewModel: DeckViewModel,
+    board: Board,
     onBackClick: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val board = uiState.boards.find { it.id == boardId }
-    
-    board?.let {
-        BoardDetailsContent(
-            board = it,
-            onBackClick = onBackClick,
-            onShareWithUser = { /* TODO */ },
-            onDeleteLabel = { /* TODO */ },
-            onRestoreItem = { /* TODO */ }
-        )
-    }
+    BoardDetailsContent(
+        board = board,
+        onBackClick = onBackClick,
+        onShareWithUser = { /* TODO */ },
+        onDeleteLabel = { /* TODO */ },
+        onRestoreItem = { /* TODO */ }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
