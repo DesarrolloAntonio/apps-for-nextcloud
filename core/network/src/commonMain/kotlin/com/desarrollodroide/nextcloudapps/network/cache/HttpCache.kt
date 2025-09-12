@@ -37,4 +37,10 @@ class HttpCache {
         lastModifiedCache.clear()
         logger.d { "Cleared all cache entries" }
     }
+    
+    fun clearKey(key: String) {
+        etagCache.remove(key)
+        lastModifiedCache.remove(key)
+        logger.d { "Cleared cache for key: $key" }
+    }
 }

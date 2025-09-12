@@ -389,4 +389,9 @@ interface DeckApi {
         moveCardsToLeftStack: Boolean = false,
         restoreArchivedCards: Boolean = false
     ): BoardDTO
+    
+    /**
+     * Clear the cache for boards to force a fresh request
+     */
+    fun clearBoardsCache()
 }

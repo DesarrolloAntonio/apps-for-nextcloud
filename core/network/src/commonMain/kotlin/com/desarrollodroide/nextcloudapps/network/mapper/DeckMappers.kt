@@ -135,10 +135,23 @@ fun AttachmentDTO.toDomain(): Attachment = Attachment(
 )
 
 fun ExtendedDataDTO.toDomain(): ExtendedData = ExtendedData(
+    path = path,
+    fileid = fileid,
+    data = data,
     filesize = filesize,
     mimetype = mimetype,
-    info = info?.toDomain()
+    info = info?.toDomain(),
+    hasPreview = hasPreview,
+    permissions = permissions,
+    attachmentCreator = attachmentCreator?.toDomain()
 )
+
+fun AttachmentCreatorDTO.toDomain(): com.desarrollodroide.nextcloudapps.model.deck.AttachmentCreator = 
+    com.desarrollodroide.nextcloudapps.model.deck.AttachmentCreator(
+        displayName = displayName,
+        id = id,
+        email = email
+    )
 
 fun FileInfoDTO.toDomain(): FileInfo = FileInfo(
     dirname = dirname,
