@@ -33,7 +33,7 @@ fun BoardContent(
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
-    onCardMoved: ((card: Card, fromStackId: Long, toStackId: Long, newIndex: Int) -> Unit)? = null
+    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
 ) {
     if (stacks.isEmpty()) {
         EmptyStacksContent(onAddStack = onAddStack)

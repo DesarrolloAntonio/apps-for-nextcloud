@@ -32,13 +32,13 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 @Composable
 fun CardDetailsScreen(
-    cardId: Long,
+    cardId: Int,
     viewModel: DeckViewModel,
     onBackClick: () -> Unit
 ) {
     // TODO: Get card from viewModel
     // For now, using dummy data
-    val currentTime = 1700000000L // Example timestamp
+    val currentTime = 1700000000 // Example timestamp
     val card = Card(
         id = cardId,
         title = "Test1",
@@ -621,7 +621,7 @@ private fun ActivityTabContent() {
     }
 }
 
-private fun formatTimestamp(timestamp: Long): String {
+private fun formatTimestamp(timestamp: Int): String {
     // Simple mock implementation - in production, use proper date formatting
     return "7 days ago"
 }

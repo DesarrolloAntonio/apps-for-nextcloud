@@ -30,7 +30,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun BoardDetailsScreen(
-    boardId: Long,
+    boardId: Int,
     viewModel: DeckViewModel,
     onBackClick: () -> Unit
 ) {
@@ -55,7 +55,7 @@ internal fun BoardDetailsContent(
     onBackClick: () -> Unit,
     onShareWithUser: (String) -> Unit,
     onDeleteLabel: (String) -> Unit,
-    onRestoreItem: (Long) -> Unit
+    onRestoreItem: (Int) -> Unit
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
     val tabs = listOf("Share", "Labels", "Deleted items", "Activity")
@@ -319,7 +319,7 @@ private fun LabelsTabContent(
 
 @Composable
 private fun DeletedItemsTabContent(
-    onRestoreItem: (Long) -> Unit
+    onRestoreItem: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier

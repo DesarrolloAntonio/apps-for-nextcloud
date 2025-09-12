@@ -39,10 +39,10 @@ fun NavGraphBuilder.deckNavGraph(
         composable(
             route = NavigationRoutes.Deck.boardDetail,
             arguments = listOf(
-                navArgument("boardId") { type = NavType.LongType }
+                navArgument("boardId") { type = NavType.IntType }
             )
         ) { backStackEntry ->
-            val boardId = backStackEntry.savedStateHandle.get<Long>("boardId") ?: 0L
+            val boardId = backStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             val viewModel = koinViewModel<DeckViewModel>()
             BoardWorkspaceScreen(
                 boardId = boardId,
@@ -56,10 +56,10 @@ fun NavGraphBuilder.deckNavGraph(
         composable(
             route = NavigationRoutes.Deck.boardDetails,
             arguments = listOf(
-                navArgument("boardId") { type = NavType.LongType }
+                navArgument("boardId") { type = NavType.IntType }
             )
         ) { backStackEntry ->
-            val boardId = backStackEntry.savedStateHandle.get<Long>("boardId") ?: 0L
+            val boardId = backStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             val viewModel = koinViewModel<DeckViewModel>()
             BoardDetailsScreen(
                 boardId = boardId,
@@ -73,10 +73,10 @@ fun NavGraphBuilder.deckNavGraph(
         composable(
             route = NavigationRoutes.Deck.cardDetails,
             arguments = listOf(
-                navArgument("cardId") { type = NavType.LongType }
+                navArgument("cardId") { type = NavType.IntType }
             )
         ) { backStackEntry ->
-            val cardId = backStackEntry.savedStateHandle.get<Long>("cardId") ?: 0L
+            val cardId = backStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
             val viewModel = koinViewModel<DeckViewModel>()
             CardDetailsScreen(
                 cardId = cardId,

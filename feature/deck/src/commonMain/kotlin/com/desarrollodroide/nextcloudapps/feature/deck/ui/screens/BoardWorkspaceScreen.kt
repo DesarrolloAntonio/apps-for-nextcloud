@@ -28,7 +28,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Stack
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardWorkspaceScreen(
-    boardId: Long,
+    boardId: Int,
     viewModel: DeckViewModel,
     onBackClick: () -> Unit
 ) {

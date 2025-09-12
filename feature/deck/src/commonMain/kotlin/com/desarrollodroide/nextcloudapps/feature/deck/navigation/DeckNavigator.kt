@@ -1,8 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.navigation
 
 interface DeckNavigator {
-    fun navigateToBoardDetail(boardId: Long)
-    fun navigateToBoardDetails(boardId: Long)
-    fun navigateToCardDetails(cardId: Long)
+    fun navigateToBoardDetail(boardId: Int)
+    fun navigateToBoardDetails(boardId: Int)
+    fun navigateToCardDetails(cardId: Int)
     fun navigateUp()
 }
