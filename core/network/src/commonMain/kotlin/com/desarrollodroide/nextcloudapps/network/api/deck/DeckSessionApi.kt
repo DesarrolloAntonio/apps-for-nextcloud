@@ -1,6 +1,6 @@
-package com.desarrollodroide.nextcloudapps.network.api
+package com.desarrollodroide.nextcloudapps.network.api.deck
 
-import com.desarrollodroide.nextcloudapps.network.model.response.SessionDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.SessionDTO
 
 interface DeckSessionApi {
     /**

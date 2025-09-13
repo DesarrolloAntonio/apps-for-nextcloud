@@ -33,7 +33,40 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCommentRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateLabelRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
-import com.desarrollodroide.nextcloudapps.network.model.response.*
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentCreatorDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardSettingsDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloseSessionRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ConfigDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCommentRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateLabelRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateSessionRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateStackRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ExtendedDataDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.FileInfoDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.GroupLimitDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.MentionDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.SessionDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.SetConfigRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.SyncSessionRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCommentRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateLabelRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateStackRequestDTO
 
 fun BoardDTO.toDomain(): Board = Board(
     id = id,
@@ -153,7 +186,7 @@ fun ExtendedDataDTO.toDomain(): ExtendedData = ExtendedData(
     attachmentCreator = attachmentCreator?.toDomain()
 )
 
-fun AttachmentCreatorDTO.toDomain(): com.desarrollodroide.nextcloudapps.model.deck.AttachmentCreator = 
+fun AttachmentCreatorDTO.toDomain(): com.desarrollodroide.nextcloudapps.model.deck.AttachmentCreator =
     com.desarrollodroide.nextcloudapps.model.deck.AttachmentCreator(
         displayName = displayName,
         id = id,

@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.network.cache
+package com.desarrollodroide.nextcloudapps.network.cache.deck
 
 import co.touchlab.kermit.Logger
 
@@ -7,10 +7,10 @@ import co.touchlab.kermit.Logger
  * Used for conditional requests with 304 Not Modified responses
  */
 class HttpCache {
-    private val logger = Logger.withTag("HttpCache")
+    private val logger = Logger.Companion.withTag("HttpCache")
     private val etagCache = mutableMapOf<String, String>()
     private val lastModifiedCache = mutableMapOf<String, String>()
-    
+
     fun putETag(key: String, etag: String?) {
         etag?.let {
             // Keep the ETag as-is, including quotes if present
@@ -20,24 +20,24 @@ class HttpCache {
             logger.d { "Cached ETag for key $key: $etagToStore" }
         }
     }
-    
+
     fun putLastModified(key: String, lastModified: String?) {
         lastModified?.let {
             lastModifiedCache[key] = it.trim()
             logger.d { "Cached Last-Modified for key $key: $it" }
         }
     }
-    
+
     fun getETag(key: String): String? = etagCache[key]
-    
+
     fun getLastModified(key: String): String? = lastModifiedCache[key]
-    
+
     fun clear() {
         etagCache.clear()
         lastModifiedCache.clear()
         logger.d { "Cleared all cache entries" }
     }
-    
+
     fun clearKey(key: String) {
         etagCache.remove(key)
         lastModifiedCache.remove(key)

@@ -1,8 +1,9 @@
-package com.desarrollodroide.nextcloudapps.network.api
+package com.desarrollodroide.nextcloudapps.network.api.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.AppPasswordResponse
 import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import kotlinx.serialization.Serializable
 
 interface NextcloudAuthApi {
     /**
@@ -42,7 +43,7 @@ interface NextcloudAuthApi {
     ): UserInfo?
 }
 
-@kotlinx.serialization.Serializable
+@Serializable
 data class ServerStatus(
     val installed: Boolean = false,
     val maintenance: Boolean = false,
@@ -54,7 +55,7 @@ data class ServerStatus(
     val extendedSupport: Boolean = false
 )
 
-@kotlinx.serialization.Serializable
+@Serializable
 data class UserInfo(
     val id: String,
     val displayName: String? = null,

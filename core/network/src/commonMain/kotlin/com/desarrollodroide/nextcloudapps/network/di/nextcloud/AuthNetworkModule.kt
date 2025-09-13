@@ -1,7 +1,7 @@
-package com.desarrollodroide.nextcloudapps.network.di
+package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
-import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorNextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorNextcloudAuthApi
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 

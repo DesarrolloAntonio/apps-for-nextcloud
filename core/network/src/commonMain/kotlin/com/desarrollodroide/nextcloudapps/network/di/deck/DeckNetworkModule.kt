@@ -1,18 +1,19 @@
-package com.desarrollodroide.nextcloudapps.network.di
+package com.desarrollodroide.nextcloudapps.network.di.deck
 
-import com.desarrollodroide.nextcloudapps.network.api.DeckApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckAttachmentsApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckCommentsApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckConfigApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckImportApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckSessionApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckConfigApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckImportApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
+import com.desarrollodroide.nextcloudapps.network.di.nextcloud.NEXTCLOUD_CLIENT
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckAttachmentsApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckImportApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckCommentsApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckConfigApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.KtorDeckSessionApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckAttachmentsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckImportApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckConfigApi
+import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckSessionApi
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 

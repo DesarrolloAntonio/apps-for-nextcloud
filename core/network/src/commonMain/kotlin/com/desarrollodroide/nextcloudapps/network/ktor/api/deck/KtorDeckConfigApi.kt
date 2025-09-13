@@ -1,12 +1,12 @@
-package com.desarrollodroide.nextcloudapps.network.ktor.api
+package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.DeckConfigApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
-import com.desarrollodroide.nextcloudapps.network.model.response.ConfigDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.OcsResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ConfigDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.OcsResponseDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*

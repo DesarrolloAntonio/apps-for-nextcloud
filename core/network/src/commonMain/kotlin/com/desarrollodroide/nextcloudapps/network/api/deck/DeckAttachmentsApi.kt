@@ -1,6 +1,6 @@
-package com.desarrollodroide.nextcloudapps.network.api
+package com.desarrollodroide.nextcloudapps.network.api.deck
 
-import com.desarrollodroide.nextcloudapps.network.model.response.AttachmentDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
 
 interface DeckAttachmentsApi {
     /**

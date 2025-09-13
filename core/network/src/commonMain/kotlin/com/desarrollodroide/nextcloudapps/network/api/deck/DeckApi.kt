@@ -1,11 +1,11 @@
-package com.desarrollodroide.nextcloudapps.network.api
+package com.desarrollodroide.nextcloudapps.network.api.deck
 
-import com.desarrollodroide.nextcloudapps.network.model.response.BoardDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.StackDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.CardDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.LabelDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.AssignedUserDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.AclRuleDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 
 interface DeckApi {
     /**

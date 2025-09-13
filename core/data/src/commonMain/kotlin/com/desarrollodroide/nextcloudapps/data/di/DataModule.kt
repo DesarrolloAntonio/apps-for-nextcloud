@@ -7,9 +7,9 @@ import com.desarrollodroide.nextcloudapps.data.repository.DeckRepository
 import com.desarrollodroide.nextcloudapps.data.repository.DeckRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepositoryImpl
-import com.desarrollodroide.nextcloudapps.network.di.authNetworkModule
-import com.desarrollodroide.nextcloudapps.network.di.deckNetworkModule
-import com.desarrollodroide.nextcloudapps.network.di.networkModule
+import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
+import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
+import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
 import org.koin.core.qualifier.named
 import org.koin.dsl.module

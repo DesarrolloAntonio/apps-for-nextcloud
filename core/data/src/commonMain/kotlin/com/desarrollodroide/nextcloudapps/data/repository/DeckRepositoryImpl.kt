@@ -2,11 +2,11 @@ package com.desarrollodroide.nextcloudapps.data.repository
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.*
-import com.desarrollodroide.nextcloudapps.network.api.DeckApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckAttachmentsApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckCommentsApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckSessionApi
-import com.desarrollodroide.nextcloudapps.network.api.DeckConfigApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow

@@ -1,12 +1,12 @@
-package com.desarrollodroide.nextcloudapps.network.ktor.api
+package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.AppPasswordResponse
 import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
-import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
-import com.desarrollodroide.nextcloudapps.network.api.ServerStatus
-import com.desarrollodroide.nextcloudapps.network.api.UserInfo
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerStatus
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get

@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.network.di
+package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import io.ktor.client.HttpClient

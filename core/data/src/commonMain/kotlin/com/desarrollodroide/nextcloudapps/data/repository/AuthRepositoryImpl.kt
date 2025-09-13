@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.*
-import com.desarrollodroide.nextcloudapps.network.api.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineDispatcher

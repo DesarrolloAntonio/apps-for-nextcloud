@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.network.model.response
+package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
