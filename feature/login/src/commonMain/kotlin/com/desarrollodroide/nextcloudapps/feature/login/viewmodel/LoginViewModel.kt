@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
-import com.desarrollodroide.nextcloudapps.domain.usecase.LoginUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState

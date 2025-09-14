@@ -30,4 +30,15 @@ object NavigationRoutes {
         fun createBoardDetailsRoute(boardId: Int) = "deck_board_details/$boardId"
         fun createCardDetailsRoute(cardId: Int) = "deck_card_details/$cardId"
     }
+    
+    object Bookmarks {
+        const val graph = "bookmarks_graph"
+        const val list = "bookmarks_list"
+        const val add = "bookmarks_add"
+        const val edit = "bookmarks_edit/{bookmarkId}"
+        const val folders = "bookmarks_folders"
+        const val tags = "bookmarks_tags"
+        
+        fun createEditRoute(bookmarkId: Long) = "bookmarks_edit/$bookmarkId"
+    }
 }

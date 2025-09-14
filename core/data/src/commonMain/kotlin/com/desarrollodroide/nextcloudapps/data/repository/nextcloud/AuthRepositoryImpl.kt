@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository
+package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.*

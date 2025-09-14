@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.home.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.domain.usecase.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(

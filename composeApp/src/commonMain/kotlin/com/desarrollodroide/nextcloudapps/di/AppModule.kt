@@ -6,6 +6,7 @@ import coil3.network.NetworkFetcher
 import coil3.network.ktor3.asNetworkClient
 import com.desarrollodroide.nextcloudapps.data.di.dataModule
 import com.desarrollodroide.nextcloudapps.domain.di.nextcloudDomainModule
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.di.bookmarksFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.login.di.loginModule
 import com.desarrollodroide.nextcloudapps.feature.home.di.homeModule
 import com.desarrollodroide.nextcloudapps.feature.deck.di.deckFeatureModule
@@ -27,6 +28,7 @@ val appModule = module {
         loginModule,
         homeModule,
         deckFeatureModule,
+        bookmarksFeatureModule,
         settingsModule
     )
 

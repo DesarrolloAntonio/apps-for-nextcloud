@@ -53,6 +53,7 @@ kotlin {
             implementation(projects.feature.home)
             implementation(projects.feature.deck)
             implementation(projects.feature.settings)
+            implementation(projects.feature.bookmarks)
             
             // Core modules
             implementation(projects.core.model)

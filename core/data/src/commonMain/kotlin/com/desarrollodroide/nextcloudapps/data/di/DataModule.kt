@@ -1,21 +1,24 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
 import com.desarrollodroide.nextcloudapps.common.di.commonModule
-import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.repository.AuthRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.DeckRepository
-import com.desarrollodroide.nextcloudapps.data.repository.DeckRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepository
-import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
+import com.desarrollodroide.nextcloudapps.network.di.bookmarks.bookmarksNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val dataModule = module {
-    includes(commonModule, networkModule, authNetworkModule, deckNetworkModule)
+    includes(commonModule, networkModule, authNetworkModule, deckNetworkModule, bookmarksNetworkModule)
     
     single<Settings> {
         Settings()
@@ -43,6 +46,12 @@ val dataModule = module {
             attachmentsApi = get(),
             sessionApi = get(),
             configApi = get()
+        )
+    }
+    
+    single<BookmarksRepository> {
+        BookmarksRepositoryImpl(
+            bookmarksApi = get()
         )
     }
 }

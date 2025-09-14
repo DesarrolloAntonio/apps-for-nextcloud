@@ -11,7 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
-import com.desarrollodroide.nextcloudapps.data.repository.SettingsRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import org.koin.compose.koinInject
 
 private val lightScheme = lightColorScheme(
