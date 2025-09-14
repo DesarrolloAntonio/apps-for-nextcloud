@@ -1,0 +1,230 @@
+package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
+
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.*
+import kotlinx.coroutines.flow.Flow
+
+interface BookmarksRepository {
+    // Bookmark operations
+    suspend fun getBookmarks(
+        account: NextcloudAccount,
+        tags: List<String> = emptyList(),
+        folder: Int = -1,
+        url: String? = null,
+        page: Int = 0,
+        limit: Int = 10,
+        sortBy: String = "lastmodified",
+        search: List<String> = emptyList(),
+        conjunction: String = "or",
+        unavailable: Boolean? = null,
+        archived: Boolean? = null,
+        untagged: Boolean? = null,
+        duplicated: Boolean? = null
+    ): Result<List<Bookmark>>
+    
+    suspend fun createBookmark(
+        account: NextcloudAccount,
+        url: String,
+        title: String? = null,
+        description: String? = null,
+        tags: List<String> = emptyList(),
+        folders: List<Int> = emptyList()
+    ): Result<Bookmark>
+    
+    suspend fun getBookmark(
+        account: NextcloudAccount,
+        bookmarkId: Int
+    ): Result<Bookmark>
+    
+    suspend fun updateBookmark(
+        account: NextcloudAccount,
+        bookmarkId: Int,
+        request: UpdateBookmarkRequest
+    ): Result<Bookmark>
+    
+    suspend fun deleteBookmark(
+        account: NextcloudAccount,
+        bookmarkId: Int
+    ): Result<Unit>
+    
+    suspend fun getBookmarkImage(
+        account: NextcloudAccount,
+        bookmarkId: Int
+    ): Result<ByteArray>
+    
+    suspend fun getBookmarkFavicon(
+        account: NextcloudAccount,
+        bookmarkId: Int
+    ): Result<ByteArray>
+    
+    suspend fun exportBookmarks(
+        account: NextcloudAccount
+    ): Result<String>
+    
+    suspend fun clickBookmark(
+        account: NextcloudAccount,
+        url: String
+    ): Result<Unit>
+    
+    // Folder operations
+    suspend fun getFolderHierarchy(
+        account: NextcloudAccount,
+        root: Int = -1,
+        layers: Int? = null
+    ): Result<List<Folder>>
+    
+    suspend fun getFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Folder>
+    
+    suspend fun createFolder(
+        account: NextcloudAccount,
+        title: String,
+        parentFolder: Int = -1
+    ): Result<Folder>
+    
+    suspend fun updateFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+        request: UpdateFolderRequest
+    ): Result<Folder>
+    
+    suspend fun deleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit>
+    
+    suspend fun getFolderContents(
+        account: NextcloudAccount,
+        folderId: Int,
+        layers: Int = 0
+    ): Result<List<FolderWithContents>>
+    
+    suspend fun getFolderBookmarkCount(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Int>
+    
+    suspend fun getFolderChildOrder(
+        account: NextcloudAccount,
+        folderId: Int,
+        layers: Int = 0
+    ): Result<List<FolderChildOrder>>
+    
+    suspend fun setFolderChildOrder(
+        account: NextcloudAccount,
+        folderId: Int,
+        order: List<FolderChildOrder>
+    ): Result<Unit>
+    
+    suspend fun addBookmarkToFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit>
+    
+    suspend fun removeBookmarkFromFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit>
+    
+    suspend fun getFolderPublicToken(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<String>
+    
+    suspend fun createFolderPublicToken(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<String>
+    
+    suspend fun deleteFolderPublicToken(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit>
+    
+    suspend fun getFolderHash(
+        account: NextcloudAccount,
+        folderId: Int,
+        fields: List<String> = listOf("title", "url")
+    ): Result<String>
+    
+    // Tag operations
+    suspend fun getTags(
+        account: NextcloudAccount
+    ): Result<List<String>>
+    
+    suspend fun deleteTag(
+        account: NextcloudAccount,
+        tag: String
+    ): Result<Unit>
+    
+    suspend fun renameTag(
+        account: NextcloudAccount,
+        oldTag: String,
+        newTag: String
+    ): Result<Unit>
+    
+    // Share operations
+    suspend fun getFolderShares(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<List<Share>>
+    
+    suspend fun createShare(
+        account: NextcloudAccount,
+        folderId: Int,
+        participant: String,
+        type: Int,
+        canWrite: Boolean = false,
+        canShare: Boolean = false
+    ): Result<Share>
+    
+    suspend fun getShare(
+        account: NextcloudAccount,
+        shareId: Int
+    ): Result<Share>
+    
+    suspend fun updateShare(
+        account: NextcloudAccount,
+        shareId: Int,
+        canWrite: Boolean,
+        canShare: Boolean
+    ): Result<Share>
+    
+    suspend fun deleteShare(
+        account: NextcloudAccount,
+        shareId: Int
+    ): Result<Unit>
+    
+    // Flow operations for reactive UI
+    fun observeBookmarks(
+        account: NextcloudAccount,
+        folder: Int = -1
+    ): Flow<List<Bookmark>>
+    
+    fun observeFolders(
+        account: NextcloudAccount
+    ): Flow<List<Folder>>
+    
+    fun observeTags(
+        account: NextcloudAccount
+    ): Flow<List<String>>
+    
+    // Search operations
+    suspend fun searchBookmarks(
+        account: NextcloudAccount,
+        query: String,
+        tags: List<String> = emptyList(),
+        folder: Int = -1
+    ): Result<List<Bookmark>>
+    
+    // Quick bookmark creation (from share intent)
+    suspend fun quickCreateBookmark(
+        account: NextcloudAccount,
+        url: String,
+        title: String? = null
+    ): Result<Bookmark>
+}

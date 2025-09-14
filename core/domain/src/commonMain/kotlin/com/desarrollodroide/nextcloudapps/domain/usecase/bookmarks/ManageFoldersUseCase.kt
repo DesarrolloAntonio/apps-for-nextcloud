@@ -1,0 +1,156 @@
+package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
+
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.model.bookmarks.FolderChildOrder
+import com.desarrollodroide.nextcloudapps.model.bookmarks.FolderWithContents
+import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
+import kotlinx.coroutines.flow.Flow
+
+class ManageFoldersUseCase(
+    private val bookmarksRepository: BookmarksRepository
+) {
+    suspend fun getFolderHierarchy(
+        account: NextcloudAccount,
+        root: Int = -1,
+        layers: Int? = null
+    ): Result<List<Folder>> {
+        return bookmarksRepository.getFolderHierarchy(account, root, layers)
+    }
+    
+    fun observeFolders(
+        account: NextcloudAccount
+    ): Flow<List<Folder>> {
+        return bookmarksRepository.observeFolders(account)
+    }
+    
+    suspend fun getFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Folder> {
+        return bookmarksRepository.getFolder(account, folderId)
+    }
+    
+    suspend fun createFolder(
+        account: NextcloudAccount,
+        title: String,
+        parentFolder: Int = -1
+    ): Result<Folder> {
+        // Validate title
+        if (title.isBlank()) {
+            return Result.failure(IllegalArgumentException("Folder title cannot be empty"))
+        }
+        
+        if (title.length > 255) {
+            return Result.failure(IllegalArgumentException("Folder title cannot exceed 255 characters"))
+        }
+        
+        return bookmarksRepository.createFolder(account, title, parentFolder)
+    }
+    
+    suspend fun updateFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+        title: String? = null,
+        parentFolder: Int? = null
+    ): Result<Folder> {
+        // Validate title if provided
+        title?.let {
+            if (it.isBlank()) {
+                return Result.failure(IllegalArgumentException("Folder title cannot be empty"))
+            }
+            if (it.length > 255) {
+                return Result.failure(IllegalArgumentException("Folder title cannot exceed 255 characters"))
+            }
+        }
+        
+        // Prevent moving folder to itself
+        if (parentFolder == folderId) {
+            return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
+        }
+        
+        val request = UpdateFolderRequest(
+            title = title,
+            parentFolder = parentFolder
+        )
+        
+        return bookmarksRepository.updateFolder(account, folderId, request)
+    }
+    
+    suspend fun deleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> {
+        // Prevent deleting root folder
+        if (folderId == -1) {
+            return Result.failure(IllegalArgumentException("Cannot delete root folder"))
+        }
+        
+        return bookmarksRepository.deleteFolder(account, folderId)
+    }
+    
+    suspend fun getFolderContents(
+        account: NextcloudAccount,
+        folderId: Int,
+        layers: Int = 0
+    ): Result<List<FolderWithContents>> {
+        return bookmarksRepository.getFolderContents(account, folderId, layers)
+    }
+    
+    suspend fun getFolderBookmarkCount(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Int> {
+        return bookmarksRepository.getFolderBookmarkCount(account, folderId)
+    }
+    
+    suspend fun getFolderChildOrder(
+        account: NextcloudAccount,
+        folderId: Int,
+        layers: Int = 0
+    ): Result<List<FolderChildOrder>> {
+        return bookmarksRepository.getFolderChildOrder(account, folderId, layers)
+    }
+    
+    suspend fun setFolderChildOrder(
+        account: NextcloudAccount,
+        folderId: Int,
+        order: List<FolderChildOrder>
+    ): Result<Unit> {
+        return bookmarksRepository.setFolderChildOrder(account, folderId, order)
+    }
+    
+    suspend fun moveFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+        newParentId: Int
+    ): Result<Folder> {
+        // Prevent moving root folder
+        if (folderId == -1) {
+            return Result.failure(IllegalArgumentException("Cannot move root folder"))
+        }
+        
+        // Prevent moving folder to itself
+        if (folderId == newParentId) {
+            return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
+        }
+        
+        // TODO: Add check to prevent moving folder to its own descendant
+        // This would require fetching the folder hierarchy and checking
+        
+        return updateFolder(
+            account = account,
+            folderId = folderId,
+            parentFolder = newParentId
+        )
+    }
+    
+    suspend fun getFolderHash(
+        account: NextcloudAccount,
+        folderId: Int,
+        fields: List<String> = listOf("title", "url")
+    ): Result<String> {
+        return bookmarksRepository.getFolderHash(account, folderId, fields)
+    }
+}
