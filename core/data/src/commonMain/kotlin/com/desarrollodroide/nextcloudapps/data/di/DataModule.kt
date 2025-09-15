@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
 import com.desarrollodroide.nextcloudapps.common.di.commonModule
+import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepository
@@ -18,7 +19,14 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val dataModule = module {
-    includes(commonModule, networkModule, authNetworkModule, deckNetworkModule, bookmarksNetworkModule)
+    includes(
+        commonModule, 
+        networkModule, 
+        authNetworkModule, 
+        deckNetworkModule, 
+        bookmarksNetworkModule,
+        databaseModule
+    )
     
     single<Settings> {
         Settings()
@@ -45,7 +53,8 @@ val dataModule = module {
             commentsApi = get(),
             attachmentsApi = get(),
             sessionApi = get(),
-            configApi = get()
+            configApi = get(),
+            database = get()
         )
     }
     

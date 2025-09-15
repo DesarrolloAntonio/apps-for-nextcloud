@@ -1,0 +1,196 @@
+package com.desarrollodroide.nextcloudapps.data.database.mappers
+
+import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.SyncStatus
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.CardWithDetails
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.StackWithCards
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.model.deck.Permissions
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import kotlin.time.ExperimentalTime
+import kotlin.time.Clock
+
+// Board Mappers
+fun BoardEntity.toDomain(): Board = Board(
+    id = id,
+    title = title,
+    color = color,
+    archived = archived,
+    owner = Owner(
+        primaryKey = ownerUid,
+        uid = ownerUid,
+        displayname = ownerDisplayName
+    ),
+    permissions = Permissions(
+        read = permissionRead,
+        edit = permissionEdit,
+        manage = permissionManage,
+        share = permissionShare
+    ),
+    lastModified = lastModified.toInt(),
+    etag = etag,
+    shared = shared,
+    deletedAt = deletedAt,
+    labels = emptyList(),
+    acl = emptyList(),
+    users = emptyList(),
+    settings = BoardSettings(
+        notifyDue = settingsNotifyDue,
+        calendar = settingsCalendar
+    )
+)
+
+@OptIn(ExperimentalTime::class)
+fun Board.toEntity(): BoardEntity = BoardEntity(
+    id = id,
+    title = title,
+    color = color,
+    archived = archived,
+    ownerUid = owner.uid,
+    ownerDisplayName = owner.displayname,
+    lastModified = lastModified.toLong(),
+    etag = etag,
+    shared = shared,
+    deletedAt = deletedAt,
+    permissionRead = permissions.read,
+    permissionEdit = permissions.edit,
+    permissionManage = permissions.manage,
+    permissionShare = permissions.share,
+    settingsNotifyDue = settings.notifyDue,
+    settingsCalendar = settings.calendar,
+    syncStatus = SyncStatus.SYNCED,
+    cachedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
+)
+
+fun BoardWithStacks.toDomain(): Board = board.toDomain().copy(
+    labels = labels.map { it.toDomain() }
+)
+
+// Stack Mappers
+fun StackEntity.toDomain(): Stack = Stack(
+    id = id,
+    boardId = boardId,
+    title = title,
+    order = order,
+    etag = etag,
+    lastModified = lastModified.toInt(),
+    deletedAt = deletedAt,
+    cards = emptyList()
+)
+
+@OptIn(ExperimentalTime::class)
+fun Stack.toEntity(boardId: Int): StackEntity = StackEntity(
+    id = id,
+    boardId = boardId,
+    title = title,
+    order = order,
+    etag = etag,
+    lastModified = lastModified.toLong(),
+    deletedAt = deletedAt,
+    syncStatus = SyncStatus.SYNCED,
+    cachedAt = Clock.System.now().toEpochMilliseconds()
+)
+
+fun StackWithCards.toDomain(): Stack = stack.toDomain().copy(
+    cards = cards.sortedBy { it.order }.map { it.toDomain() }
+)
+
+// Card Mappers
+fun CardEntity.toDomain(): Card = Card(
+    id = id,
+    stackId = stackId,
+    title = title,
+    description = description,
+    type = type,
+    order = order,
+    archived = archived,
+    done = done,
+    duedate = duedate,
+    owner = owner,
+    lastModified = lastModified.toInt(),
+    createdAt = createdAt.toInt(),
+    deletedAt = deletedAt,
+    commentsUnread = commentsUnread,
+    attachmentCount = attachmentCount,
+    overdue = overdue,
+    etag = etag,
+    labels = null,
+    assignedUsers = null,
+    attachments = null
+)
+
+@OptIn(ExperimentalTime::class)
+fun Card.toEntity(): CardEntity = CardEntity(
+    id = id,
+    stackId = stackId,
+    title = title,
+    description = description,
+    type = type,
+    order = order,
+    archived = archived,
+    done = done,
+    duedate = duedate,
+    owner = owner,
+    lastModified = lastModified.toLong(),
+    createdAt = createdAt.toLong(),
+    deletedAt = deletedAt,
+    commentsUnread = commentsUnread,
+    attachmentCount = attachmentCount ?: 0,
+    overdue = overdue,
+    etag = etag,
+    syncStatus = SyncStatus.SYNCED,
+    cachedAt = Clock.System.now().toEpochMilliseconds()
+)
+
+fun CardWithDetails.toDomain(): Card = card.toDomain().copy(
+    labels = labels.map { it.toDomain() },
+    assignedUsers = assignedUsers.map { it.toDomain() }
+)
+
+// Label Mappers
+fun LabelEntity.toDomain(): Label = Label(
+    id = id,
+    title = title,
+    color = color,
+    boardId = boardId,
+    cardId = null
+)
+
+@OptIn(ExperimentalTime::class)
+fun Label.toEntity(boardId: Int): LabelEntity = LabelEntity(
+    id = id,
+    boardId = boardId,
+    title = title,
+    color = color,
+    etag = null,
+    lastModified = Clock.System.now().toEpochMilliseconds()
+)
+
+// AssignedUser Mappers
+fun AssignedUserEntity.toDomain(): AssignedUser = AssignedUser(
+    id = id,
+    participant = Owner(
+        primaryKey = participantPrimaryKey,
+        uid = participantUid,
+        displayname = participantDisplayName
+    ),
+    cardId = cardId
+)
+
+fun AssignedUser.toEntity(): AssignedUserEntity = AssignedUserEntity(
+    id = id,
+    cardId = cardId,
+    participantUid = participant.uid,
+    participantDisplayName = participant.displayname,
+    participantPrimaryKey = participant.primaryKey
+)

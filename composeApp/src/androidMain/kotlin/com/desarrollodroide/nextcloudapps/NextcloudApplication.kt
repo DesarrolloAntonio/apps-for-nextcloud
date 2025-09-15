@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps
 
 import android.app.Application
+import com.desarrollodroide.nextcloudapps.data.database.initDatabase
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.di.appModule
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatformActions
@@ -12,6 +13,9 @@ class NextcloudApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Initialize Room database with application context
+        initDatabase(this)
 
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 
