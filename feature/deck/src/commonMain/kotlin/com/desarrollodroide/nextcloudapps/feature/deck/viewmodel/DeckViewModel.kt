@@ -2,8 +2,8 @@ package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.desarrollodroide.nextcloudapps.data.repository.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.repository.DeckRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
