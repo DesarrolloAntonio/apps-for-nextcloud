@@ -12,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsSc
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
 import org.koin.compose.koinInject
 
@@ -23,7 +24,7 @@ fun NavGraphBuilder.deckNavGraph(
         route = NavigationRoutes.Deck.graph
     ) {
         composable(NavigationRoutes.Deck.boards) { 
-            // Now this will get the SAME singleton instance
+            // Get singleton instance - shared across screens
             val viewModel: DeckViewModel = koinInject()
             
             BoardListScreen(
@@ -48,17 +49,17 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
-            // This will get the SAME singleton instance with all data intact
-            val viewModel: DeckViewModel = koinInject()
+            // Get BoardViewModel from DI
+            val boardViewModel: BoardViewModel = koinInject()
             
             // Load the board when navigating to this screen
             LaunchedEffect(boardId) {
-                viewModel.selectBoard(boardId)
+                boardViewModel.loadBoard(boardId)
             }
             
             BoardWorkspaceScreen(
                 boardId = boardId,
-                viewModel = viewModel,
+                viewModel = boardViewModel,
                 onBackClick = {
                     navigator.navigateUp()
                 }
@@ -73,7 +74,7 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
-            // This will get the SAME singleton instance with all data intact
+            // Get singleton instance - shared across screens
             val viewModel: DeckViewModel = koinInject()
             
             // Load the board when navigating to this screen
@@ -102,7 +103,7 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
             
-            // This will get the SAME singleton instance with all data intact
+            // Get singleton instance - shared across screens
             val viewModel: DeckViewModel = koinInject()
             
             CardDetailsScreen(
