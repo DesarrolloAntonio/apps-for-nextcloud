@@ -6,6 +6,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthReposito
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
@@ -55,6 +57,12 @@ val dataModule = module {
             sessionApi = get(),
             configApi = get(),
             database = get()
+        )
+    }
+    
+    single<DeckPreferencesRepository> {
+        DeckPreferencesRepositoryImpl(
+            settings = get()
         )
     }
     
