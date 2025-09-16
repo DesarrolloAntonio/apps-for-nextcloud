@@ -33,7 +33,7 @@ fun BoardCard(
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp
@@ -78,9 +78,9 @@ fun BoardCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isArchived) 
-                        Color(0xFF757575)
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else 
-                        Color(0xFF000000)
+                        MaterialTheme.colorScheme.onSurface
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -93,14 +93,14 @@ fun BoardCard(
                         imageVector = Icons.Default.Group,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF757575)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "${board.users.size} members",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF757575)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     
                     if (isArchived) {
@@ -132,7 +132,7 @@ fun BoardCard(
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Board menu",
-                            tint = Color(0xFF757575)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     
