@@ -14,8 +14,6 @@ import io.ktor.http.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 internal class KtorDeckCommentsApi(
     private val httpClient: HttpClient,
@@ -29,13 +27,9 @@ internal class KtorDeckCommentsApi(
         private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
-    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
-        val credentials = "${session.username}:${session.appPassword}"
-        val encodedCredentials = Base64.encode(credentials.encodeToByteArray())
-        
+    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {        
         headers {
-            append(HttpHeaders.Authorization, "Basic $encodedCredentials")
+            append(HttpHeaders.Authorization, session.authHeader)
             append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
             append(HttpHeaders.Accept, ContentType.Application.Json.toString())
             append("OCS-APIRequest", "true")

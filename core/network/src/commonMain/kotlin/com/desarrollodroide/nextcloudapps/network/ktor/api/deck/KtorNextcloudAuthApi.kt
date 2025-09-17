@@ -34,6 +34,11 @@ internal class KtorNextcloudAuthApi(
     
     private val logger = Logger.withTag("KtorNextcloudAuthApi")
     
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun createBasicAuthHeader(username: String, password: String): String {
+        return "Basic " + Base64.encode("$username:$password".encodeToByteArray())
+    }
+    
     override suspend fun startLoginFlow(serverUrl: String): LoginFlowResponse {
         // Build the login flow URL similar to Cookbook
         val url = buildString {
@@ -109,7 +114,6 @@ internal class KtorNextcloudAuthApi(
         }
     }
     
-    @OptIn(ExperimentalEncodingApi::class)
     override suspend fun getAppPassword(
         serverUrl: String,
         username: String,
@@ -122,10 +126,7 @@ internal class KtorNextcloudAuthApi(
             val response = httpClient.get(url) {
                 headers {
                     append("OCS-APIRequest", "true")
-                    append(
-                        HttpHeaders.Authorization, 
-                        "Basic " + Base64.encode("$username:$password".encodeToByteArray())
-                    )
+                    append(HttpHeaders.Authorization, createBasicAuthHeader(username, password))
                     append(HttpHeaders.Accept, "application/json")
                 }
                 parameter("format", "json")
@@ -178,7 +179,6 @@ internal class KtorNextcloudAuthApi(
         }
     }
     
-    @OptIn(ExperimentalEncodingApi::class)
     override suspend fun getUserInfo(
         serverUrl: String,
         username: String,
@@ -190,10 +190,7 @@ internal class KtorNextcloudAuthApi(
             val response = httpClient.get(url) {
                 headers {
                     append("OCS-APIRequest", "true")
-                    append(
-                        HttpHeaders.Authorization, 
-                        "Basic " + Base64.encode("$username:$appPassword".encodeToByteArray())
-                    )
+                    append(HttpHeaders.Authorization, createBasicAuthHeader(username, appPassword))
                     append(HttpHeaders.Accept, "application/json")
                 }
                 parameter("format", "json")

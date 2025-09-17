@@ -6,5 +6,6 @@ package com.desarrollodroide.nextcloudapps.network.ktor
 data class SessionInfo(
     val baseUrl: String,
     val username: String,
-    val appPassword: String
+    val appPassword: String,
+    val authHeader: String
 )
