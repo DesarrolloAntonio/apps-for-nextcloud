@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*

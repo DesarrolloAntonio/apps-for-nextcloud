@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -135,7 +135,7 @@ fun BoardCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    
+
                     BoardDropdownMenu(
                         expanded = showMenu,
                         onDismiss = { showMenu = false },
