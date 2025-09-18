@@ -19,6 +19,7 @@ kotlin {
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
             implementation(libs.reorderable)
+            implementation(libs.kotlinx.datetime)
         }
         
         androidMain.dependencies {

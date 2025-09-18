@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardCard
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMenuAction
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.EmptyBoardsContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardCard
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
