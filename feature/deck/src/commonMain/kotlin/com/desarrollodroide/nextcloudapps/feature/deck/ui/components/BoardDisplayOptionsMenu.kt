@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
-fun ViewMenu(
+fun BoardDisplayOptionsMenu(
     showArchivedCards: Boolean,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,

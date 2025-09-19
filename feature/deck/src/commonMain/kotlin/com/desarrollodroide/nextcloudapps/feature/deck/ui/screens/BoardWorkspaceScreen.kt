@@ -14,29 +14,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardTabsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ViewMenu
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CardDetailDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardWorkspaceScreen(
     boardId: Int,
-    viewModel: DeckViewModel,
+    viewModel: BoardViewModel,
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val networkSession: NextcloudNetworkSession = koinInject()
+    val sessionInfo = remember { networkSession.getSessionInfo() }
+    
     var showAddStackDialog by remember { mutableStateOf(false) }
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
+    var selectedCard by remember { mutableStateOf<Card?>(null) }
     
     // Snackbar state for error messages
     val snackbarHostState = remember { SnackbarHostState() }
@@ -51,22 +58,23 @@ fun BoardWorkspaceScreen(
         }
     }
     
+    // Load the board when the screen is opened
     LaunchedEffect(boardId) {
-        viewModel.selectBoard(boardId)
+        viewModel.loadBoard(boardId)
     }
     
-    val board = uiState.selectedBoard
+    val board = uiState.board
     
     // Collect all unique tags and users from cards
-    val allTags = remember(uiState.boardStacks) {
-        uiState.boardStacks
+    val allTags = remember(uiState.stacks) {
+        uiState.stacks
             .flatMap { stack -> stack.cards }
             .flatMap { card -> card.labels ?: emptyList() }
             .distinctBy { it.id }
     }
     
-    val allUsers = remember(uiState.boardStacks) {
-        uiState.boardStacks
+    val allUsers = remember(uiState.stacks) {
+        uiState.stacks
             .flatMap { stack -> stack.cards }
             .flatMap { card -> card.assignedUsers?.map { it.participant } ?: emptyList() }
             .distinctBy { it.uid }
@@ -122,7 +130,7 @@ fun BoardWorkspaceScreen(
                     },
                     actions = {
                         // View options menu
-                        ViewMenu(
+                        BoardDisplayOptionsMenu(
                             showArchivedCards = uiState.showArchivedCards,
                             isCompactMode = uiState.isCompactMode,
                             showCardCoverImages = uiState.showCardCoverImages,
@@ -138,21 +146,6 @@ fun BoardWorkspaceScreen(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
-            },
-            floatingActionButton = {
-                // Always visible FAB - no animations based on scroll
-                if (!uiState.isLoading && board != null) {
-                    FloatingActionButton(
-                        onClick = { showAddStackDialog = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add Stack"
-                        )
-                    }
-                }
             }
         ) { paddingValues ->
             Box(
@@ -197,19 +190,16 @@ fun BoardWorkspaceScreen(
                     }
                     
                     else -> {
-                        BoardContent(
+                        BoardTabsContent(
                             board = board,
-                            stacks = uiState.boardStacks,
+                            stacks = uiState.stacks,
+                            authHeader = networkSession.getAuthHeader(),
+                            serverUrl = sessionInfo.baseUrl,
                             isCompactMode = uiState.isCompactMode,
-                            showArchivedCards = uiState.showArchivedCards,
                             showCardCoverImages = uiState.showCardCoverImages,
-                            filterByTags = uiState.filterByTags,
-                            filterByUsers = uiState.filterByUsers,
-                            filterByStatus = uiState.filterByStatus,
-                            filterByDueDate = uiState.filterByDueDate,
                             isDragDropEnabled = true,
                             onCardClick = { card ->
-                                viewModel.selectCard(card)
+                                selectedCard = card
                             },
                             onAddCard = { stack ->
                                 selectedStack = stack
@@ -250,7 +240,7 @@ fun BoardWorkspaceScreen(
         AddStackDialog(
             onDismiss = { showAddStackDialog = false },
             onAdd = { title ->
-                viewModel.createNewStack(board.id, title)
+                viewModel.createStack(title)
                 showAddStackDialog = false
             }
         )
@@ -264,7 +254,7 @@ fun BoardWorkspaceScreen(
                 selectedStack = null
             },
             onAdd = { title, description ->
-                viewModel.createNewCard(selectedStack!!.id, title, description)
+                viewModel.createCard(selectedStack!!.id, title, description)
                 showAddCardDialog = false
                 selectedStack = null
             }
@@ -272,10 +262,10 @@ fun BoardWorkspaceScreen(
     }
     
     // Show card detail if selected
-    uiState.selectedCard?.let { card ->
+    selectedCard?.let { card ->
         CardDetailDialog(
             card = card,
-            onDismiss = { viewModel.clearSelectedCard() }
+            onDismiss = { selectedCard = null }
         )
     }
 }
