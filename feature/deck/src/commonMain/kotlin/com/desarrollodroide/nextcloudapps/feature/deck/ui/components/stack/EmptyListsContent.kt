@@ -21,9 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
-
 @Composable
-fun EmptyStacksContent(
+fun EmptyListsContent(
     onAddStack: () -> Unit
 ) {
     Box(
@@ -70,9 +69,9 @@ fun EmptyStacksContent(
 
 @Preview
 @Composable
-fun EmptyStacksContentPreview() {
+fun EmptyListsContentPreview() {
     MaterialTheme {
-        EmptyStacksContent(
+        EmptyListsContent(
             onAddStack = {}
         )
     }
