@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.EmptyStacksContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.EmptyListsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.StackColumn
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -51,7 +51,7 @@ fun BoardTabsContent(
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
 ) {
     if (stacks.isEmpty()) {
-        EmptyStacksContent(onAddStack = onAddStack)
+        EmptyListsContent(onAddStack = onAddStack)
         return
     }
 
