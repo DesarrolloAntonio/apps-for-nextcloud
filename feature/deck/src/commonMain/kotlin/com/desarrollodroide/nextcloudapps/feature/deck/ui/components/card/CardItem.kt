@@ -1,0 +1,374 @@
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
+
+@Composable
+fun CardItem(
+    card: Card,
+    authHeader: String,
+    serverUrl: String,
+    boardId: Int = 0,
+    isCompact: Boolean = false,
+    showImages: Boolean = true,
+    maxImageCount: Int = 3,
+    onClick: () -> Unit
+) {
+    val imageAttachments = remember(card.attachments) {
+        AttachmentUtils.getPreviewImages(card.attachments, maxImageCount)
+    }
+    val hasImages = imageAttachments.isNotEmpty()
+
+    val isDone = !card.done.isNullOrEmpty()
+    val isArchived = card.archived
+
+    // Pre-calculate if we should show images to reserve space
+    val shouldShowImagePreview = showImages && hasImages && boardId != 0
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                isArchived -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+        ),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Box {
+            // Gradient overlay for visual depth
+            if (!isDone && !isArchived) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.02f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                )
+            }
+
+            Column {
+                // Always reserve space for images if they should be shown
+                if (shouldShowImagePreview) {
+                    ImagePreviewPlaceholder(
+                        imageAttachments = imageAttachments,
+                        card = card,
+                        boardId = boardId,
+                        serverUrl = serverUrl,
+                        authHeader = authHeader
+                    )
+                }
+
+                // Card content section
+                CardContentSection(
+                    card = card,
+                    isCompact = isCompact,
+                    isDone = isDone,
+                    isArchived = isArchived
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImagePreviewPlaceholder(
+    imageAttachments: List<Attachment>,
+    card: Card,
+    boardId: Int,
+    serverUrl: String,
+    authHeader: String
+) {
+    val imageHeight = 100  // Fixed height for all image previews
+    val imagePreviewWidth = when (imageAttachments.size) {
+        1 -> 450    // Full width for single image
+        2 -> 225    // Half width for two images
+        else -> 150 // Third width for three images
+    }
+
+    // Reserve fixed height space
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(imageHeight.dp)
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            imageAttachments.forEach { attachment ->
+                val imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
+                    serverUrl = serverUrl,
+                    boardId = boardId,
+                    stackId = card.stackId,
+                    cardId = card.id,
+                    attachmentId = attachment.id,
+                    attachment = attachment,
+                    width = imagePreviewWidth,
+                    height = imageHeight
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                ) {
+                    // Placeholder background while loading
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    )
+
+                    AuthImage(
+                        url = imageUrl,
+                        contentDescription = "Card attachment",
+                        authToken = authHeader,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        showLoadingIndicator = false, // Don't show spinner, the placeholder is enough
+                        showErrorIcon = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardContentSection(
+    card: Card,
+    isCompact: Boolean,
+    isDone: Boolean,
+    isArchived: Boolean
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = if (isCompact) 10.dp else 14.dp,
+                vertical = if (isCompact) 10.dp else 12.dp
+            )
+    ) {
+        // Title row with status icon, due date icon (in compact mode), and menu button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Status icon
+            if (isDone) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Completed",
+                    modifier = Modifier
+                        .size(18.dp)
+                        .padding(end = 8.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                )
+            }
+
+            // Card title
+            Text(
+                text = card.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = when {
+                    isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    isDone -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = if (isCompact) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 20.sp,
+                textDecoration = if (isDone) TextDecoration.LineThrough else null,
+                modifier = Modifier.weight(1f)
+            )
+
+            // Due date icon (only in compact mode) 
+            if (isCompact && card.duedate != null) {
+                val iconColor = if (isDone) {
+                    Color(0xFF4CAF50)
+                } else {
+                    val proximityLevel = remember(card.duedate) {
+                        DateUtils.getProximityLevel(card.duedate)
+                    }
+                    DateUtils.getProximityColors(proximityLevel, 1f).second
+                }
+                
+                val isToday = remember(card.duedate) {
+                    DateUtils.isToday(card.duedate)
+                }
+                
+                Icon(
+                    imageVector = if (isToday) Icons.Default.Schedule else Icons.Default.Event,
+                    contentDescription = "Due date",
+                    modifier = Modifier
+                        .size(20.dp)
+                        .padding(end = 6.dp),
+                    tint = iconColor
+                )
+            }
+
+            // Menu button
+            IconButton(
+                onClick = { /* TODO: Card options */ },
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "More options",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Indicators section
+        Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
+
+        CardIndicators(
+            card = card,
+            isDone = isDone,
+            isCompact = isCompact
+        )
+    }
+}
+
+@Preview
+@Composable
+fun CardItemCompactPreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFE3F2FD) // Azul claro para contrastar
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                CardItem(
+                    card = DeckPreviewData.sampleCard,
+                    authHeader = "Basic dummy-token",
+                    serverUrl = "https://example.com",
+                    isCompact = true,
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+fun CardItemNormalPreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFF3E5F5) // Rosa claro para contrastar
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                CardItem(
+                    card = DeckPreviewData.sampleCard,
+                    authHeader = "Basic dummy-token",
+                    serverUrl = "https://example.com",
+                    isCompact = false,
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+fun CardItemCompactSimplePreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFE8F5E8) // Verde claro para contrastar
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                CardItem(
+                    card = DeckPreviewData.sampleCardSimple,
+                    authHeader = "Basic dummy-token",
+                    serverUrl = "https://example.com",
+                    isCompact = true,
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+fun CardItemNormalSimplePreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFFFF3E0) // Naranja claro para contrastar
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                CardItem(
+                    card = DeckPreviewData.sampleCardSimple,
+                    authHeader = "Basic dummy-token",
+                    serverUrl = "https://example.com",
+                    isCompact = false,
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
