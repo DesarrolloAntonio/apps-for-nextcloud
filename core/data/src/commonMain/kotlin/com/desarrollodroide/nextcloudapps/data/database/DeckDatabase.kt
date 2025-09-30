@@ -28,7 +28,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         CardLabelCrossRef::class,
         AssignedUserEntity::class
     ],
-    version = 1,
+    version = 2, // Incremented version due to schema changes (removed locallyModified columns)
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

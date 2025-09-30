@@ -56,6 +56,28 @@ private fun RegularCardIndicatorsContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Si está completada, mostrar fecha de completado en verde con check
+        if (isDone && card.done != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Completed",
+                    modifier = Modifier.size(14.dp),
+                    tint = Color(0xFF4CAF50)
+                )
+                
+                Text(
+                    text = DateUtils.formatDueDate(card.done),
+                    fontSize = 12.sp,
+                    color = Color(0xFF4CAF50),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+        
         // Tags/Labels
         val labels = card.labels
         if (!labels.isNullOrEmpty()) {
@@ -66,7 +88,7 @@ private fun RegularCardIndicatorsContent(
         val attachmentCount = card.attachmentCount ?: 0
         val assignedUsers = card.assignedUsers
 
-        val showIndicators = card.duedate != null ||
+        val showIndicators = (!isDone && card.duedate != null) ||
                 attachmentCount > 0 ||
                 card.commentsUnread > 0 ||
                 !card.description.isNullOrBlank() ||
@@ -78,12 +100,14 @@ private fun RegularCardIndicatorsContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Due date indicator
-                card.duedate?.let { duedate ->
-                    RegularDueDateIndicator(
-                        duedate = duedate,
-                        isDone = isDone
-                    )
+                // Due date indicator (solo si no está completada)
+                if (!isDone) {
+                    card.duedate?.let { duedate ->
+                        RegularDueDateIndicator(
+                            duedate = duedate,
+                            isDone = false
+                        )
+                    }
                 }
 
                 // Description indicator (just icon, no text)
@@ -124,12 +148,38 @@ private fun CompactCardIndicatorsContent(
     isDone: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // Labels as colored rectangles - only show these in compact mode
-    val labelsList = card.labels
-    if (!labelsList.isNullOrEmpty()) {
-        CompactCardLabels(
-            labels = labelsList,
-        )
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Si está completada, mostrar fecha de completado en verde con check
+        if (isDone && card.done != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Completed",
+                    modifier = Modifier.size(12.dp),
+                    tint = Color(0xFF4CAF50)
+                )
+                
+                Text(
+                    text = DateUtils.formatDueDate(card.done),
+                    fontSize = 11.sp,
+                    color = Color(0xFF4CAF50)
+                )
+            }
+        }
+        
+        // Labels as colored rectangles - only show these in compact mode
+        val labelsList = card.labels
+        if (!labelsList.isNullOrEmpty()) {
+            CompactCardLabels(
+                labels = labelsList,
+            )
+        }
     }
 }
 

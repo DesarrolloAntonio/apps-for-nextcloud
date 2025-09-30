@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
+import com.desarrollodroide.nextcloudapps.network.serializer.BoardSettingsSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,6 +20,7 @@ data class BoardDTO(
     val activeSessions: List<SessionDTO> = emptyList(),
     val deletedAt: Int = 0,
     val lastModified: Int,
+    @Serializable(with = BoardSettingsSerializer::class)
     val settings: BoardSettingsDTO = BoardSettingsDTO(),
     @SerialName("ETag")
     val etag: String? = null

@@ -12,8 +12,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsSc
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import org.koin.compose.koinInject
 
 fun NavGraphBuilder.deckNavGraph(
@@ -25,7 +25,7 @@ fun NavGraphBuilder.deckNavGraph(
     ) {
         composable(NavigationRoutes.Deck.boards) { 
             // Get singleton instance - shared across screens
-            val viewModel: DeckViewModel = koinInject()
+            val viewModel: BoardsListViewModel = koinInject()
             
             BoardListScreen(
                 viewModel = viewModel,
@@ -49,19 +49,22 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
-            // Get BoardViewModel from DI
-            val boardViewModel: BoardViewModel = koinInject()
+            // Get BoardContentViewModel from DI
+            val boardContentViewModel: BoardContentViewModel = koinInject()
             
             // Load the board when navigating to this screen
             LaunchedEffect(boardId) {
-                boardViewModel.loadBoard(boardId)
+                boardContentViewModel.loadBoard(boardId)
             }
             
             BoardWorkspaceScreen(
                 boardId = boardId,
-                viewModel = boardViewModel,
+                boardContentViewModel = boardContentViewModel,
                 onBackClick = {
                     navigator.navigateUp()
+                },
+                onNavigateToCardDetails = { cardId ->
+                    navigator.navigateToCardDetails(cardId)
                 }
             )
         }
@@ -75,7 +78,7 @@ fun NavGraphBuilder.deckNavGraph(
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
             // Get singleton instance - shared across screens
-            val viewModel: DeckViewModel = koinInject()
+            val viewModel: BoardsListViewModel = koinInject()
             
             // Load the board when navigating to this screen
             LaunchedEffect(boardId) {
@@ -104,7 +107,7 @@ fun NavGraphBuilder.deckNavGraph(
             val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
             
             // Get singleton instance - shared across screens
-            val viewModel: DeckViewModel = koinInject()
+            val viewModel: BoardsListViewModel = koinInject()
             
             CardDetailsScreen(
                 cardId = cardId,

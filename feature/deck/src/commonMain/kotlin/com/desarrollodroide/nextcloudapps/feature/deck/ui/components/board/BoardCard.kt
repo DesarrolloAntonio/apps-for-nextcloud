@@ -23,7 +23,8 @@ fun BoardCard(
     board: Board,
     onClick: () -> Unit,
     onMenuClick: ((BoardMenuAction) -> Unit)? = null,
-    isArchived: Boolean = false
+    isArchived: Boolean = false,
+    hasPendingSync: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
     
@@ -103,6 +104,17 @@ fun BoardCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     
+                    // Pending sync indicator
+                    if (hasPendingSync) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "Not synchronized",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    
                     if (isArchived) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
@@ -158,7 +170,8 @@ fun BoardCardArchivedPreview() {
                     board = DeckPreviewData.sampleBoard,
                     onClick = {},
                     onMenuClick = {},
-                    isArchived = true
+                    isArchived = true,
+                    hasPendingSync = false
                 )
             }
         }
@@ -174,7 +187,25 @@ fun BoardCardPreview() {
                 BoardCard(
                     board = DeckPreviewData.sampleBoard,
                     onClick = {},
-                    onMenuClick = {}
+                    onMenuClick = {},
+                    hasPendingSync = false
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+fun BoardCardWithPendingSyncPreview() {
+    MaterialTheme {
+        Surface(color = Color(0xFFF3F6FF)) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                BoardCard(
+                    board = DeckPreviewData.sampleBoard,
+                    onClick = {},
+                    onMenuClick = {},
+                    hasPendingSync = true
                 )
             }
         }
@@ -189,7 +220,8 @@ fun BoardCardPreviewNoMenu() {
             Box(modifier = Modifier.padding(16.dp)) {
                 BoardCard(
                     board = DeckPreviewData.sampleBoardLongTitle,
-                    onClick = {}
+                    onClick = {},
+                    hasPendingSync = false
                 )
             }
         }
@@ -210,7 +242,8 @@ fun BoardCardPreviewWithUsers() {
                         )
                     ),
                     onClick = {},
-                    onMenuClick = {}
+                    onMenuClick = {},
+                    hasPendingSync = false
                 )
             }
         }

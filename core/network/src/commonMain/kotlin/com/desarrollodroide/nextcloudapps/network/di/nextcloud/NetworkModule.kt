@@ -31,8 +31,18 @@ val networkModule = module {
                 json(get())
             }
             install(Logging) {
-                logger = Logger.SIMPLE
-                level = LogLevel.ALL
+                logger = object : Logger {
+                    override fun log(message: String) {
+                        if (message.contains("{") || message.contains("[")) {
+                            message.chunked(3000).forEach { chunk ->
+                                println(chunk)
+                            }
+                        } else {
+                            println(message)
+                        }
+                    }
+                }
+                level = LogLevel.BODY
             }
         }
     }

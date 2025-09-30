@@ -8,29 +8,20 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BoardDao {
-    @Query("SELECT * FROM boards WHERE archived = 0 AND syncStatus != 'PENDING_DELETE' ORDER BY lastModified DESC")
+    @Query("SELECT * FROM boards WHERE archived = 0 AND syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
     fun getAllActiveBoards(): Flow<List<BoardEntity>>
     
-    @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' ORDER BY lastModified DESC")
-    fun getAllBoards(): Flow<List<BoardEntity>>
-    
-    @Query("SELECT * FROM boards WHERE archived = 1 AND syncStatus != 'PENDING_DELETE' ORDER BY lastModified DESC")
-    fun getArchivedBoards(): Flow<List<BoardEntity>>
-    
-    @Query("SELECT * FROM boards WHERE id = :boardId")
+    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     suspend fun getBoardById(boardId: Int): BoardEntity?
     
-    @Query("SELECT * FROM boards WHERE id = :boardId")
-    fun observeBoard(boardId: Int): Flow<BoardEntity?>
-    
     @Transaction
-    @Query("SELECT * FROM boards WHERE id = :boardId")
+    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     fun observeBoardWithStacks(boardId: Int): Flow<BoardWithStacks?>
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -54,12 +45,12 @@ interface BoardDao {
     @Query("SELECT * FROM boards WHERE syncStatus = :status")
     suspend fun getBoardsBySyncStatus(status: SyncStatus): List<BoardEntity>
     
+    @Query("SELECT * FROM boards WHERE syncStatus = :status")
+    fun observeBoardsBySyncStatus(status: SyncStatus): Flow<List<BoardEntity>>
+    
     @Query("UPDATE boards SET syncStatus = :status WHERE id = :boardId")
     suspend fun updateSyncStatus(boardId: Int, status: SyncStatus)
     
-    @Query("SELECT COUNT(*) FROM boards")
-    suspend fun getBoardCount(): Int
-    
-    @Query("UPDATE boards SET syncStatus = :status, locallyModified = :timestamp WHERE id = :boardId")
-    suspend fun markAsModified(boardId: Int, status: SyncStatus, timestamp: Long)
+    @Query("SELECT * FROM boards ORDER BY lastModified DESC")
+    suspend fun getAllBoardsSync(): List<BoardEntity>
 }

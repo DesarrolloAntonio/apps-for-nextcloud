@@ -2,9 +2,7 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
-import com.desarrollodroide.nextcloudapps.network.cache.deck.HttpCache
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
-import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
@@ -31,7 +29,6 @@ internal class KtorDeckApi(
 ) : DeckApi {
     
     private val logger = Logger.withTag("KtorDeckApi")
-    private val cache = HttpCache()
     
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
@@ -44,24 +41,13 @@ internal class KtorDeckApi(
     ): List<BoardDTO> {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards"
-        val cacheKey = "boards_${session.username}_$details"
 
         logger.d { "🌐 API Request - GET $url" }
-
-        // Get cached ETag if not provided
-        val etagToUse = ifNoneMatch ?: cache.getETag(cacheKey)
 
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
             headers {
                 append("OCS-APIRequest", "true")
-                modifiedSince?.let {
-                    append("If-Modified-Since", it)
-                }
-                etagToUse?.let {
-                    logger.d { "📤 Sending If-None-Match: $it" }
-                    append("If-None-Match", it)
-                }
             }
             if (details) {
                 parameter("details", true)
@@ -70,23 +56,11 @@ internal class KtorDeckApi(
 
         logger.d { "📥 Response Status: ${response.status}" }
 
-        // Check for 304 Not Modified
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            throw NotModifiedException("Boards have not been modified")
-        }
-
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
                 "Failed to fetch boards with status: ${response.status}"
             )
-        }
-
-        // Get ETag from response headers for next request
-        response.headers["ETag"]?.let { etag ->
-            cache.putETag(cacheKey, etag)
-            logger.d { "💾 Saved ETag from headers: $etag" }
         }
 
         val responseText = response.body<String>()
@@ -142,16 +116,6 @@ internal class KtorDeckApi(
         
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
-            ifNoneMatch?.let {
-                headers {
-                    append("If-None-Match", it)
-                }
-            }
-        }
-        
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            throw HttpException(304, "Not Modified")
         }
         
         if (!response.status.isSuccess()) {
@@ -333,21 +297,6 @@ internal class KtorDeckApi(
         
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
-            modifiedSince?.let {
-                headers {
-                    append("If-Modified-Since", it)
-                }
-            }
-            ifNoneMatch?.let {
-                headers {
-                    append("If-None-Match", it)
-                }
-            }
-        }
-        
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            return emptyList()
         }
         
         if (!response.status.isSuccess()) {
@@ -395,16 +344,6 @@ internal class KtorDeckApi(
         
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
-            ifNoneMatch?.let {
-                headers {
-                    append("If-None-Match", it)
-                }
-            }
-        }
-        
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            throw HttpException(304, "Not Modified")
         }
         
         if (!response.status.isSuccess()) {
@@ -509,16 +448,6 @@ internal class KtorDeckApi(
         
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
-            ifNoneMatch?.let {
-                headers {
-                    append("If-None-Match", it)
-                }
-            }
-        }
-        
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            throw HttpException(304, "Not Modified")
         }
         
         if (!response.status.isSuccess()) {
@@ -577,9 +506,11 @@ internal class KtorDeckApi(
         title: String?,
         description: String?,
         type: String?,
+        owner: String?,
         order: Int?,
         duedate: String?,
-        archived: Boolean?
+        archived: Boolean?,
+        done: String?
     ): CardDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
@@ -589,10 +520,15 @@ internal class KtorDeckApi(
             title?.let { put("title", it) }
             description?.let { put("description", it) }
             type?.let { put("type", it) }
+            owner?.let { put("owner", it) }
             order?.let { put("order", it) }
             duedate?.let { put("duedate", it) }
             archived?.let { put("archived", it) }
+            // Always include done field (can be null to unmark as done)
+            put("done", done)
         }
+        
+        logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
@@ -951,11 +887,6 @@ internal class KtorDeckApi(
     }
     
     override fun clearBoardsCache() {
-        val session = sessionProvider()
-        val cacheKey = "boards_${session.username}_true"
-        val cacheKeyNoDetails = "boards_${session.username}_false"
-        cache.clearKey(cacheKey)
-        cache.clearKey(cacheKeyNoDetails)
-        logger.d { "🧹 Cleared boards cache for user: ${session.username}" }
+        logger.d { "🧹 Cache clearing is no longer used" }
     }
 }

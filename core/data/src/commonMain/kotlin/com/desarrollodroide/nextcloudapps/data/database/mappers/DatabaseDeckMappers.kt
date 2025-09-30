@@ -5,7 +5,6 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.SyncStatus
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.CardWithDetails
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.StackWithCards
@@ -17,10 +16,10 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlin.time.ExperimentalTime
 import kotlin.time.Clock
 
-// Board Mappers
 fun BoardEntity.toDomain(): Board = Board(
     id = id,
     title = title,
@@ -37,7 +36,7 @@ fun BoardEntity.toDomain(): Board = Board(
         manage = permissionManage,
         share = permissionShare
     ),
-    lastModified = lastModified.toInt(),
+    lastModified = lastModified,
     etag = etag,
     shared = shared,
     deletedAt = deletedAt,
@@ -47,7 +46,8 @@ fun BoardEntity.toDomain(): Board = Board(
     settings = BoardSettings(
         notifyDue = settingsNotifyDue,
         calendar = settingsCalendar
-    )
+    ),
+    syncStatus = syncStatus
 )
 
 @OptIn(ExperimentalTime::class)
@@ -58,7 +58,7 @@ fun Board.toEntity(): BoardEntity = BoardEntity(
     archived = archived,
     ownerUid = owner.uid,
     ownerDisplayName = owner.displayname,
-    lastModified = lastModified.toLong(),
+    lastModified = lastModified,
     etag = etag,
     shared = shared,
     deletedAt = deletedAt,
@@ -68,7 +68,7 @@ fun Board.toEntity(): BoardEntity = BoardEntity(
     permissionShare = permissions.share,
     settingsNotifyDue = settings.notifyDue,
     settingsCalendar = settings.calendar,
-    syncStatus = SyncStatus.SYNCED,
+    syncStatus = syncStatus ?: SyncStatus.SYNCED,
     cachedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
 )
 
@@ -83,7 +83,7 @@ fun StackEntity.toDomain(): Stack = Stack(
     title = title,
     order = order,
     etag = etag,
-    lastModified = lastModified.toInt(),
+    lastModified = lastModified, // Already Long
     deletedAt = deletedAt,
     cards = emptyList()
 )
@@ -95,7 +95,7 @@ fun Stack.toEntity(boardId: Int): StackEntity = StackEntity(
     title = title,
     order = order,
     etag = etag,
-    lastModified = lastModified.toLong(),
+    lastModified = lastModified, // Already Long
     deletedAt = deletedAt,
     syncStatus = SyncStatus.SYNCED,
     cachedAt = Clock.System.now().toEpochMilliseconds()
@@ -117,8 +117,8 @@ fun CardEntity.toDomain(): Card = Card(
     done = done,
     duedate = duedate,
     owner = owner,
-    lastModified = lastModified.toInt(),
-    createdAt = createdAt.toInt(),
+    lastModified = lastModified, // Already Long
+    createdAt = createdAt, // Already Long
     deletedAt = deletedAt,
     commentsUnread = commentsUnread,
     attachmentCount = attachmentCount,
@@ -141,8 +141,8 @@ fun Card.toEntity(): CardEntity = CardEntity(
     done = done,
     duedate = duedate,
     owner = owner,
-    lastModified = lastModified.toLong(),
-    createdAt = createdAt.toLong(),
+    lastModified = lastModified, // Already Long
+    createdAt = createdAt, // Already Long
     deletedAt = deletedAt,
     commentsUnread = commentsUnread,
     attachmentCount = attachmentCount ?: 0,

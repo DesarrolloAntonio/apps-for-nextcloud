@@ -1,0 +1,90 @@
+package com.desarrollodroide.nextcloudapps.data.repository.deck.card
+
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+
+interface CardRepository {
+    suspend fun getCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
+    ): Result<Card>
+    
+    suspend fun createCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        request: CreateCardRequest
+    ): Result<Card>
+    
+    suspend fun updateCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        request: UpdateCardRequest
+    ): Result<Card>
+    
+    suspend fun deleteCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
+    ): Result<Unit>
+    
+    suspend fun reorderCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        order: Int,
+        newStackId: Int
+    ): Result<Card>
+    
+    suspend fun assignUserToCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        userId: String
+    ): Result<AssignedUser>
+    
+    suspend fun unassignUserFromCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        userId: String
+    ): Result<Unit>
+    
+    suspend fun assignLabelToCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
+    ): Result<Unit>
+    
+    suspend fun removeLabelFromCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
+    ): Result<Unit>
+    
+    // Sync-specific methods
+    suspend fun getPendingCreateCards(): List<Card>
+    suspend fun getPendingUpdateCards(): List<Card>
+    suspend fun getPendingDeleteCards(): List<Card>
+    
+    suspend fun replacePendingCard(oldId: Int, newCard: Card)
+    suspend fun markCardAsSynced(cardId: Int)
+    suspend fun deletePendingCard(cardId: Int)
+    
+    suspend fun getBoardIdForStack(stackId: Int): Int
+}

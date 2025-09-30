@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.database.converters
 
 import androidx.room.TypeConverter
-import com.desarrollodroide.nextcloudapps.data.database.entities.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 
 class DeckTypeConverters {
     @TypeConverter

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -26,9 +27,8 @@ data class StackEntity @OptIn(ExperimentalTime::class) constructor(
     val title: String,
     val order: Int,
     val etag: String?,
-    val lastModified: Long,
+    val lastModified: Long, // Unix timestamp - actual last modification time
     val deletedAt: Int,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    val syncStatus: SyncStatus = SyncStatus.SYNCED,
-    val locallyModified: Long? = null
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

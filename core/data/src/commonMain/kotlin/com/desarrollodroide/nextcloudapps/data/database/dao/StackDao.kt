@@ -8,7 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.StackWithCards
 import kotlinx.coroutines.flow.Flow
 
@@ -46,6 +46,6 @@ interface StackDao {
     @Query("SELECT * FROM stacks WHERE syncStatus = :status")
     suspend fun getStacksBySyncStatus(status: SyncStatus): List<StackEntity>
     
-    @Query("UPDATE stacks SET syncStatus = :status, locallyModified = :timestamp WHERE id = :stackId")
-    suspend fun markAsModified(stackId: Int, status: SyncStatus, timestamp: Long)
+    @Query("UPDATE stacks SET syncStatus = :status, lastModified = :timestamp WHERE id = :stackId")
+    suspend fun updateSyncStatus(stackId: Int, status: SyncStatus, timestamp: Long)
 }

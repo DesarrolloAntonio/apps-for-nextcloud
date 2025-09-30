@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -31,14 +32,13 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val done: String?,
     val duedate: String?,
     val owner: String,
-    val lastModified: Long,
-    val createdAt: Long,
+    val lastModified: Long, // Unix timestamp - actual last modification time
+    val createdAt: Long, // Unix timestamp in seconds
     val deletedAt: Int,
     val commentsUnread: Int,
     val attachmentCount: Int,
     val overdue: Int,
     val etag: String?,
-    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    val syncStatus: SyncStatus = SyncStatus.SYNCED,
-    val locallyModified: Long? = null
+    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(), // Milliseconds
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

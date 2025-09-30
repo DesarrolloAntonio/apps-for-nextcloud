@@ -19,35 +19,78 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CardDetailDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.MoveCopyCardDialog
+import org.koin.compose.koinInject
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardWorkspaceScreen(
     boardId: Int,
-    viewModel: BoardViewModel,
-    onBackClick: () -> Unit
+    boardContentViewModel: BoardContentViewModel,
+    onBackClick: () -> Unit,
+    onNavigateToCardDetails: (Int) -> Unit = {}
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by boardContentViewModel.uiState.collectAsStateWithLifecycle()
     val networkSession: NextcloudNetworkSession = koinInject()
     val sessionInfo = remember { networkSession.getSessionInfo() }
-    
+
     var showAddStackDialog by remember { mutableStateOf(false) }
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
-    var selectedCard by remember { mutableStateOf<Card?>(null) }
-    
+    var editingCard by remember { mutableStateOf<Card?>(null) }
+    var moveCopyCard by remember { mutableStateOf<Card?>(null) }
+
+    // Card menu actions implementation
+    val cardMenuActions = remember {
+        object : CardMenuActions {
+            override fun onCardDetails(card: Card) {
+                onNavigateToCardDetails(card.id)
+            }
+
+            override fun onEditTitle(card: Card) {
+                editingCard = card
+            }
+
+            override fun onAssignToMe(card: Card) {
+                boardContentViewModel.assignCurrentUserToCard(card.id, card.stackId)
+            }
+            
+            override fun onUnassignMyself(card: Card) {
+                boardContentViewModel.unassignCurrentUserFromCard(card.id, card.stackId)
+            }
+
+            override fun onToggleMarkDone(card: Card) {
+                val isDone = !card.done.isNullOrEmpty()
+                boardContentViewModel.toggleCardDone(card.id, card.stackId, isDone)
+            }
+
+            override fun onMoveCopyCard(card: Card) {
+                moveCopyCard = card
+            }
+
+            override fun onArchiveCard(card: Card) {
+                boardContentViewModel.archiveCard(card.id, card.stackId)
+            }
+
+            override fun onDeleteCard(card: Card) {
+                boardContentViewModel.deleteCard(card.id, card.stackId)
+            }
+        }
+    }
+
     // Snackbar state for error messages
     val snackbarHostState = remember { SnackbarHostState() }
-    
+
     // Show error message when it changes
     LaunchedEffect(uiState.error) {
         uiState.error?.let { errorMessage ->
@@ -57,14 +100,14 @@ fun BoardWorkspaceScreen(
             )
         }
     }
-    
+
     // Load the board when the screen is opened
     LaunchedEffect(boardId) {
-        viewModel.loadBoard(boardId)
+        boardContentViewModel.loadBoard(boardId)
     }
-    
+
     val board = uiState.board
-    
+
     // Collect all unique tags and users from cards
     val allTags = remember(uiState.stacks) {
         uiState.stacks
@@ -72,14 +115,14 @@ fun BoardWorkspaceScreen(
             .flatMap { card -> card.labels ?: emptyList() }
             .distinctBy { it.id }
     }
-    
+
     val allUsers = remember(uiState.stacks) {
         uiState.stacks
             .flatMap { stack -> stack.cards }
             .flatMap { card -> card.assignedUsers?.map { it.participant } ?: emptyList() }
             .distinctBy { it.uid }
     }
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -87,12 +130,12 @@ fun BoardWorkspaceScreen(
     ) {
         // Background gradients
         GradientBackground()
-        
+
         // Bottom gradient
         BottomGradientBackground(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
-        
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -110,7 +153,7 @@ fun BoardWorkspaceScreen(
             },
             topBar = {
                 TopAppBar(
-                    title = { 
+                    title = {
                         Text(
                             text = board?.title ?: "Board",
                             fontWeight = FontWeight.Bold,
@@ -134,10 +177,10 @@ fun BoardWorkspaceScreen(
                             showArchivedCards = uiState.showArchivedCards,
                             isCompactMode = uiState.isCompactMode,
                             showCardCoverImages = uiState.showCardCoverImages,
-                            hasActiveFilters = viewModel.hasActiveFilters(),
-                            onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
-                            onToggleCompactMode = { viewModel.toggleCompactMode() },
-                            onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
+                            hasActiveFilters = boardContentViewModel.hasActiveFilters(),
+                            onToggleArchivedCards = { boardContentViewModel.toggleShowArchivedCards() },
+                            onToggleCompactMode = { boardContentViewModel.toggleCompactMode() },
+                            onToggleCardCoverImages = { boardContentViewModel.toggleShowCardCoverImages() },
                             onOpenFilters = { showFilterPanel = true }
                         )
                     },
@@ -164,7 +207,7 @@ fun BoardWorkspaceScreen(
                             )
                         }
                     }
-                    
+
                     board == null -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -188,18 +231,19 @@ fun BoardWorkspaceScreen(
                             }
                         }
                     }
-                    
+
                     else -> {
                         BoardTabsContent(
                             board = board,
                             stacks = uiState.stacks,
                             authHeader = networkSession.getAuthHeader(),
                             serverUrl = sessionInfo.baseUrl,
+                            currentUserId = sessionInfo.username,
                             isCompactMode = uiState.isCompactMode,
                             showCardCoverImages = uiState.showCardCoverImages,
                             isDragDropEnabled = true,
                             onCardClick = { card ->
-                                selectedCard = card
+                                onNavigateToCardDetails(card.id)
                             },
                             onAddCard = { stack ->
                                 selectedStack = stack
@@ -209,12 +253,13 @@ fun BoardWorkspaceScreen(
                                 showAddStackDialog = true
                             },
                             onCardMoved = { card, fromStackId, toStackId, newIndex ->
-                                viewModel.moveCard(card, fromStackId, toStackId, newIndex)
-                            }
+                                boardContentViewModel.moveCard(card, fromStackId, toStackId, newIndex)
+                            },
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
-                
+
                 // Filter panel bottom sheet
                 FilterPanel(
                     isVisible = showFilterPanel,
@@ -224,48 +269,97 @@ fun BoardWorkspaceScreen(
                     selectedUsers = uiState.filterByUsers,
                     statusFilter = uiState.filterByStatus,
                     dueDateFilter = uiState.filterByDueDate,
-                    onToggleTag = { viewModel.toggleTagFilter(it) },
-                    onToggleUser = { viewModel.toggleUserFilter(it) },
-                    onStatusFilterChange = { viewModel.setStatusFilter(it) },
-                    onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
-                    onClearFilters = { viewModel.clearAllFilters() },
+                    onToggleTag = { boardContentViewModel.toggleTagFilter(it) },
+                    onToggleUser = { boardContentViewModel.toggleUserFilter(it) },
+                    onStatusFilterChange = { boardContentViewModel.setStatusFilter(it) },
+                    onDueDateFilterChange = { boardContentViewModel.setDueDateFilter(it) },
+                    onClearFilters = { boardContentViewModel.clearAllFilters() },
                     onDismiss = { showFilterPanel = false }
                 )
             }
         }
     }
-    
+
     // Dialogs
     if (showAddStackDialog && board != null) {
         AddStackDialog(
             onDismiss = { showAddStackDialog = false },
             onAdd = { title ->
-                viewModel.createStack(title)
+                boardContentViewModel.createStack(title)
                 showAddStackDialog = false
             }
         )
     }
-    
+
     if (showAddCardDialog && selectedStack != null) {
         AddCardDialog(
             stackTitle = selectedStack!!.title,
-            onDismiss = { 
+            onDismiss = {
                 showAddCardDialog = false
                 selectedStack = null
             },
             onAdd = { title, description ->
-                viewModel.createCard(selectedStack!!.id, title, description)
+                boardContentViewModel.createCard(selectedStack!!.id, title, description)
                 showAddCardDialog = false
                 selectedStack = null
             }
         )
     }
     
-    // Show card detail if selected
-    selectedCard?.let { card ->
-        CardDetailDialog(
+    editingCard?.let { card ->
+        EditCardTitleDialog(
+            currentTitle = card.title,
+            onDismiss = {
+                editingCard = null
+            },
+            onConfirm = { newTitle ->
+                boardContentViewModel.updateCardTitle(card, newTitle)
+                editingCard = null
+            }
+        )
+    }
+    
+    // Move/Copy card dialog
+    moveCopyCard?.let { card ->
+        var availableBoards by remember { mutableStateOf<List<Board>>(emptyList()) }
+        
+        // Load available boards when dialog opens
+        LaunchedEffect(Unit) {
+            boardContentViewModel.getAvailableBoards()
+                .collect { boards ->
+                    availableBoards = boards
+                }
+        }
+        
+        MoveCopyCardDialog(
             card = card,
-            onDismiss = { selectedCard = null }
+            currentBoardId = boardId,
+            availableBoards = availableBoards,
+            onDismiss = {
+                moveCopyCard = null
+            },
+            onMoveCard = { targetBoardId, targetStackId ->
+                boardContentViewModel.moveCardToBoard(
+                    card = card,
+                    sourceBoardId = boardId,
+                    sourceStackId = card.stackId,
+                    targetBoardId = targetBoardId,
+                    targetStackId = targetStackId
+                )
+                moveCopyCard = null
+            },
+            onCopyCard = { targetBoardId, targetStackId ->
+                boardContentViewModel.copyCardToBoard(
+                    card = card,
+                    targetBoardId = targetBoardId,
+                    targetStackId = targetStackId
+                )
+                moveCopyCard = null
+            },
+            onLoadBoardStacks = { selectedBoardId ->
+                // Load stacks for the selected board
+                boardContentViewModel.getStacksForBoard(selectedBoardId)
+            }
         )
     }
 }

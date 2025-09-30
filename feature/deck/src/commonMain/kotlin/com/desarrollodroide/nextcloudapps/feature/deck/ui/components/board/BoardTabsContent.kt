@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.EmptyListsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.StackColumn
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -42,13 +43,15 @@ fun BoardTabsContent(
     stacks: List<Stack>,
     authHeader: String,
     serverUrl: String,
+    currentUserId: String? = null,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
-    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
+    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
+    cardMenuActions: CardMenuActions? = null
 ) {
     if (stacks.isEmpty()) {
         EmptyListsContent(onAddStack = onAddStack)
@@ -87,18 +90,20 @@ fun BoardTabsContent(
                 .weight(1f)
         ) { page ->
             val stack = stacks[page]
-            
+
             StackTabContent(
                 stack = stack,
                 boardId = board.id,
                 authHeader = authHeader,
                 serverUrl = serverUrl,
+                currentUserId = currentUserId,
                 isCompactMode = isCompactMode,
                 showCardCoverImages = showCardCoverImages,
                 isDragDropEnabled = isDragDropEnabled,
                 onCardClick = onCardClick,
                 onAddCard = { onAddCard(stack) },
-                onCardMoved = onCardMoved
+                onCardMoved = onCardMoved,
+                cardMenuActions = cardMenuActions
             )
         }
     }
@@ -137,11 +142,11 @@ private fun RoundedTabs(
                         onClick = { onTabSelected(index) }
                     )
                 }
-                
+
                 // Extra padding at the end
                 Spacer(modifier = Modifier.width(8.dp))
             }
-            
+
             // Fade gradient on the right edge
             Box(
                 modifier = Modifier
@@ -162,7 +167,6 @@ private fun RoundedTabs(
 }
 
 
-
 @Composable
 private fun SimpleTab(
     text: String,
@@ -179,7 +183,7 @@ private fun SimpleTab(
         animationSpec = tween(200),
         label = "tab_background"
     )
-    
+
     val textColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.onPrimary
@@ -189,7 +193,7 @@ private fun SimpleTab(
         animationSpec = tween(200),
         label = "tab_text_color"
     )
-    
+
     Surface(
         modifier = Modifier
             .padding(3.dp)
@@ -214,7 +218,7 @@ private fun SimpleTab(
                 fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                 color = textColor
             )
-            
+
             if (count > 0) {
                 Text(
                     text = " ($count)",
@@ -233,24 +237,28 @@ private fun StackTabContent(
     boardId: Int,
     authHeader: String,
     serverUrl: String,
+    currentUserId: String? = null,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
     isDragDropEnabled: Boolean,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
-    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)?
+    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)?,
+    cardMenuActions: CardMenuActions?
 ) {
     StackColumn(
         stack = stack,
         authHeader = authHeader,
         serverUrl = serverUrl,
+        currentUserId = currentUserId,
         boardId = boardId,
         isCompactMode = isCompactMode,
         showCardCoverImages = showCardCoverImages,
         isDragDropEnabled = isDragDropEnabled,
         onCardClick = onCardClick,
         onAddCard = onAddCard,
-        onCardMoved = onCardMoved
+        onCardMoved = onCardMoved,
+        cardMenuActions = cardMenuActions
     )
 }
 

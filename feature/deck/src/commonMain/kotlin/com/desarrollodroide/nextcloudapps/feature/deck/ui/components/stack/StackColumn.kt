@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -31,22 +32,24 @@ fun StackColumn(
     stack: Stack,
     authHeader: String,
     serverUrl: String,
+    currentUserId: String? = null,
     boardId: Int = 0,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
-    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null
+    onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
+    cardMenuActions: CardMenuActions? = null
 ) {
     // Keep local state for cards during drag
     var localCards by remember(stack.id, stack.cards) {
         mutableStateOf(stack.cards.sortedBy { it.order })
     }
-    
+
     // Track the pending move to execute when drag ends
     var pendingMove by remember { mutableStateOf<Pair<Card, Int>?>(null) }
-    
+
     // Update local cards when stack changes
     LaunchedEffect(stack.cards) {
         localCards = stack.cards.sortedBy { it.order }
@@ -67,7 +70,7 @@ fun StackColumn(
             // Reorderable list with drag & drop
             val lazyListState = rememberLazyListState()
             var isDraggingAny by remember { mutableStateOf(false) }
-            
+
             val reorderableState = rememberReorderableLazyListState(
                 lazyListState = lazyListState,
                 onMove = { from, to ->
@@ -76,12 +79,12 @@ fun StackColumn(
                     val movedCard = mutableList.removeAt(from.index)
                     mutableList.add(to.index, movedCard)
                     localCards = mutableList
-                    
+
                     // Store the move info for when drag ends
                     pendingMove = movedCard to to.index
                 }
             )
-            
+
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier.fillMaxSize(),
@@ -114,7 +117,7 @@ fun StackColumn(
                                 pendingMove = null
                             }
                         }
-                        
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -133,7 +136,7 @@ fun StackColumn(
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 }
                             )
-                            
+
                             Box(
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -142,7 +145,7 @@ fun StackColumn(
                                     animationSpec = tween(200),
                                     label = "elevation"
                                 )
-                                
+
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -161,9 +164,11 @@ fun StackColumn(
                                         card = card,
                                         authHeader = authHeader,
                                         serverUrl = serverUrl,
+                                        currentUserId = currentUserId,
                                         boardId = boardId,
                                         isCompact = isCompactMode,
                                         showImages = showCardCoverImages,
+                                        cardMenuActions = cardMenuActions,
                                         onClick = {
                                             if (!isDragging) {
                                                 onCardClick(card)
@@ -200,16 +205,18 @@ fun StackColumn(
                             card = card,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
+                            currentUserId = currentUserId,
                             boardId = boardId,
                             isCompact = isCompactMode,
                             showImages = showCardCoverImages,
+                            cardMenuActions = cardMenuActions,
                             onClick = { onCardClick(card) }
                         )
                     }
                 }
             }
         }
-        
+
         // FAB positioned at bottom
         ExtendedFloatingActionButton(
             onClick = onAddCard,

@@ -9,7 +9,7 @@ data class Stack(
     val title: String,
     val boardId: Int,
     val deletedAt: Int = 0,
-    val lastModified: Int,
+    val lastModified: Long, // Changed from Int to Long
     val cards: List<Card> = emptyList(),
     val order: Int,
     @SerialName("ETag")

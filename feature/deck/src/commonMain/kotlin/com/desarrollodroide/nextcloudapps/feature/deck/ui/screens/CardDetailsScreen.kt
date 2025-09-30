@@ -22,7 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
@@ -33,12 +34,12 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 @Composable
 fun CardDetailsScreen(
     cardId: Int,
-    viewModel: DeckViewModel,
+    viewModel: BoardsListViewModel,
     onBackClick: () -> Unit
 ) {
     // TODO: Get card from viewModel
     // For now, using dummy data
-    val currentTime = 1700000000 // Example timestamp
+    val currentTime: Long = 1700000000 // Example timestamp
     val card = Card(
         id = cardId,
         title = "Test1",
@@ -197,7 +198,7 @@ internal fun CardDetailsContent(
                     )
                 ) {
                     Text(
-                        text = "Modified: ${formatTimestamp(card.lastModified)} • Created: ${formatTimestamp(card.createdAt)}",
+                        text = "Modified: ${DateUtils.formatTimestamp(card.lastModified)} • Created: ${DateUtils.formatTimestamp(card.createdAt)}",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
@@ -619,9 +620,4 @@ private fun ActivityTabContent() {
             }
         }
     }
-}
-
-private fun formatTimestamp(timestamp: Int): String {
-    // Simple mock implementation - in production, use proper date formatting
-    return "7 days ago"
 }

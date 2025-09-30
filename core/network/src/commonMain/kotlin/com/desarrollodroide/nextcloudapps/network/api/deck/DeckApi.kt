@@ -224,9 +224,11 @@ interface DeckApi {
      * @param title New title (max 255 characters)
      * @param description New markdown description
      * @param type Card type (use "plain")
+     * @param owner Card owner
      * @param order Sort order
      * @param duedate Due date in ISO-8601 format
      * @param archived Whether the card is archived
+     * @param done Done status (ISO-8601 timestamp when marked as done, null for not done)
      */
     suspend fun updateCard(
         boardId: Int,
@@ -235,9 +237,11 @@ interface DeckApi {
         title: String? = null,
         description: String? = null,
         type: String? = null,
+        owner: String? = null,
         order: Int? = null,
         duedate: String? = null,
-        archived: Boolean? = null
+        archived: Boolean? = null,
+        done: String? = null
     ): CardDTO
     
     /**

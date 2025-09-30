@@ -1,0 +1,22 @@
+package com.desarrollodroide.nextcloudapps.model.deck
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PendingSyncOperation(
+    val id: String,
+    val type: PendingSyncOperationType,
+    val title: String,
+    val description: String,
+    val entityId: Int,
+    val timestamp: Long
+)
+
+enum class PendingSyncOperationType {
+    BOARD_CREATE,
+    BOARD_UPDATE, 
+    BOARD_DELETE,
+    CARD_CREATE,
+    CARD_UPDATE,
+    CARD_DELETE
+}

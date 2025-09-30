@@ -51,10 +51,12 @@ fun CardItem(
     card: Card,
     authHeader: String,
     serverUrl: String,
+    currentUserId: String? = null,
     boardId: Int = 0,
     isCompact: Boolean = false,
     showImages: Boolean = true,
     maxImageCount: Int = 3,
+    cardMenuActions: CardMenuActions? = null,
     onClick: () -> Unit
 ) {
     val imageAttachments = remember(card.attachments) {
@@ -64,6 +66,13 @@ fun CardItem(
 
     val isDone = !card.done.isNullOrEmpty()
     val isArchived = card.archived
+    
+    // Check if current user is assigned to this card
+    val isCurrentUserAssigned = remember(card.assignedUsers, currentUserId) {
+        currentUserId?.let { userId ->
+            card.assignedUsers?.any { it.participant.uid == userId } == true
+        } ?: false
+    }
 
     // Pre-calculate if we should show images to reserve space
     val shouldShowImagePreview = showImages && hasImages && boardId != 0
@@ -75,7 +84,6 @@ fun CardItem(
         colors = CardDefaults.cardColors(
             containerColor = when {
                 isArchived -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                isDone -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                 else -> MaterialTheme.colorScheme.surfaceContainerLowest
             }
         ),
@@ -117,7 +125,9 @@ fun CardItem(
                     card = card,
                     isCompact = isCompact,
                     isDone = isDone,
-                    isArchived = isArchived
+                    isArchived = isArchived,
+                    isCurrentUserAssigned = isCurrentUserAssigned,
+                    cardMenuActions = cardMenuActions
                 )
             }
         }
@@ -195,7 +205,9 @@ private fun CardContentSection(
     card: Card,
     isCompact: Boolean,
     isDone: Boolean,
-    isArchived: Boolean
+    isArchived: Boolean,
+    isCurrentUserAssigned: Boolean,
+    cardMenuActions: CardMenuActions?
 ) {
     Column(
         modifier = Modifier
@@ -205,37 +217,22 @@ private fun CardContentSection(
                 vertical = if (isCompact) 10.dp else 12.dp
             )
     ) {
-        // Title row with status icon, due date icon (in compact mode), and menu button
+        // Title row with due date icon (in compact mode) and menu button
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Status icon
-            if (isDone) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Completed",
-                    modifier = Modifier
-                        .size(18.dp)
-                        .padding(end = 8.dp),
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                )
-            }
-
-            // Card title
             Text(
                 text = card.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when {
                     isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    isDone -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 maxLines = if (isCompact) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
                 lineHeight = 20.sp,
-                textDecoration = if (isDone) TextDecoration.LineThrough else null,
                 modifier = Modifier.weight(1f)
             )
 
@@ -249,11 +246,11 @@ private fun CardContentSection(
                     }
                     DateUtils.getProximityColors(proximityLevel, 1f).second
                 }
-                
+
                 val isToday = remember(card.duedate) {
                     DateUtils.isToday(card.duedate)
                 }
-                
+
                 Icon(
                     imageVector = if (isToday) Icons.Default.Schedule else Icons.Default.Event,
                     contentDescription = "Due date",
@@ -265,16 +262,32 @@ private fun CardContentSection(
             }
 
             // Menu button
-            IconButton(
-                onClick = { /* TODO: Card options */ },
-                modifier = Modifier.size(28.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More options",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+            if (cardMenuActions != null) {
+                CardOptionsMenu(
+                    isCardDone = isDone,
+                    isCardArchived = isArchived,
+                    isCurrentUserAssigned = isCurrentUserAssigned,
+                    onCardDetails = { cardMenuActions.onCardDetails(card) },
+                    onEditTitle = { cardMenuActions.onEditTitle(card) },
+                    onAssignToMe = { cardMenuActions.onAssignToMe(card) },
+                    onUnassignMyself = { cardMenuActions.onUnassignMyself(card) },
+                    onToggleMarkDone = { cardMenuActions.onToggleMarkDone(card) },
+                    onMoveCopyCard = { cardMenuActions.onMoveCopyCard(card) },
+                    onArchiveCard = { cardMenuActions.onArchiveCard(card) },
+                    onDeleteCard = { cardMenuActions.onDeleteCard(card) }
                 )
+            } else {
+                IconButton(
+                    onClick = { /* TODO: Card options */ },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -291,11 +304,44 @@ private fun CardContentSection(
 
 @Preview
 @Composable
+fun CardItemWithMenuPreview() {
+    MaterialTheme {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFF1F8E9)
+        ) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                CardItem(
+                    card = DeckPreviewData.sampleCard,
+                    authHeader = "Basic dummy-token",
+                    serverUrl = "https://example.com",
+                    currentUserId = "testUser",
+                    boardId = 1,
+                    isCompact = false,
+                    cardMenuActions = object : CardMenuActions {
+                        override fun onCardDetails(card: Card) = Unit
+                        override fun onEditTitle(card: Card) = Unit
+                        override fun onAssignToMe(card: Card) = Unit
+                        override fun onUnassignMyself(card: Card) = Unit
+                        override fun onToggleMarkDone(card: Card) = Unit
+                        override fun onMoveCopyCard(card: Card) = Unit
+                        override fun onArchiveCard(card: Card) = Unit
+                        override fun onDeleteCard(card: Card) = Unit
+                    },
+                    onClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
 fun CardItemCompactPreview() {
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFE3F2FD) // Azul claro para contrastar
+            color = Color(0xFFE3F2FD)
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 CardItem(
@@ -316,7 +362,7 @@ fun CardItemNormalPreview() {
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFF3E5F5) // Rosa claro para contrastar
+            color = Color(0xFFF3E5F5)
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 CardItem(
@@ -337,7 +383,7 @@ fun CardItemCompactSimplePreview() {
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFE8F5E8) // Verde claro para contrastar
+            color = Color(0xFFE8F5E8)
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 CardItem(
@@ -358,7 +404,7 @@ fun CardItemNormalSimplePreview() {
     MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFFFF3E0) // Naranja claro para contrastar
+            color = Color(0xFFFFF3E0)
         ) {
             Box(modifier = Modifier.padding(16.dp)) {
                 CardItem(

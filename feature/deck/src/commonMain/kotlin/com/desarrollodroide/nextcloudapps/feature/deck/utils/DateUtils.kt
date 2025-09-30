@@ -169,4 +169,29 @@ object DateUtils {
             dateString
         }
     }
+    
+    /**
+     * Format timestamp (Long) as date/time for display
+     * Used for lastModified, createdAt fields
+     */
+    @OptIn(ExperimentalTime::class)
+    fun formatTimestamp(timestamp: Long): String {
+        return try {
+            val instant = Instant.fromEpochSeconds(timestamp)
+            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            
+            if (localDateTime.date == today) {
+                val hour = localDateTime.hour.toString().padStart(2, '0')
+                val minute = localDateTime.minute.toString().padStart(2, '0')
+                "$hour:$minute"
+            } else {
+                val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
+                val month = localDateTime.monthNumber.toString().padStart(2, '0')
+                "$day/$month"
+            }
+        } catch (e: Exception) {
+            "Invalid date"
+        }
+    }
 }

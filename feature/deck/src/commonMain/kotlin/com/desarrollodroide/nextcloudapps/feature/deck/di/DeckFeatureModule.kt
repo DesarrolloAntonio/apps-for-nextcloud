@@ -1,25 +1,34 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.di
 
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
-    // DeckViewModel as singleton - shared between board list and board details
-    single { 
-        DeckViewModel(
-            deckRepository = get(),
-            authRepository = get()
-        ) 
-    }
-    
-    // BoardViewModel for managing a single board
-    viewModel {
-        BoardViewModel(
-            deckRepository = get(),
+    // BoardsListViewModel as singleton - shared between board list and board details
+    single {
+        BoardsListViewModel(
             authRepository = get(),
-            preferencesRepository = get()
+            createBoardUseCase = get(),
+            manageBoardUseCase = get(),
+            manageStacksUseCase = get(),
+            manageCardsUseCase = get(),
+            syncPendingOperationsUseCase = get()
+        )
+    }
+
+    // BoardContentViewModel for managing a single board
+    viewModel {
+        BoardContentViewModel(
+            authRepository = get(),
+            preferencesRepository = get(),
+            boardRepository = get(),
+            stackRepository = get(),
+            cardRepository = get(),
+            attachmentRepository = get(),
+            manageCardsUseCase = get(),
+            manageStacksUseCase = get()
         )
     }
 }

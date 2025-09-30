@@ -4,14 +4,26 @@ import com.desarrollodroide.nextcloudapps.common.di.commonModule
 import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.sync.MergeManager
+import com.desarrollodroide.nextcloudapps.data.sync.DeckMergeManager
+import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.bookmarks.bookmarksNetworkModule
@@ -49,14 +61,49 @@ val dataModule = module {
         )
     }
     
-    single<DeckRepository> {
-        DeckRepositoryImpl(
+    single<MergeManager> {
+        DeckMergeManager()
+    }
+    
+    single<SyncManager> {
+        DeckSyncManager(
             deckApi = get(),
-            commentsApi = get(),
-            attachmentsApi = get(),
-            sessionApi = get(),
-            configApi = get(),
+            boardRepository = get(),
+            cardRepository = get()
+        )
+    }
+    
+    single<BoardRepository> {
+        BoardRepositoryImpl(
+            deckApi = get(),
+            database = get(),
+            mergeManager = get()
+        )
+    }
+    
+    single<CardRepository> {
+        CardRepositoryImpl(
+            deckApi = get(),
             database = get()
+        )
+    }
+    
+    single<StackRepository> {
+        StackRepositoryImpl(
+            deckApi = get(),
+            database = get()
+        )
+    }
+    
+    single<CommentRepository> {
+        CommentRepositoryImpl(
+            commentsApi = get()
+        )
+    }
+    
+    single<AttachmentRepository> {
+        AttachmentRepositoryImpl(
+            attachmentsApi = get()
         )
     }
     

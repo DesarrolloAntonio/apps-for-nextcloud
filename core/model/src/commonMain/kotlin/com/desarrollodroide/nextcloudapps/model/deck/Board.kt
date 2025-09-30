@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.model.deck
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.ExperimentalTime
 
 @Serializable
 data class Board(
@@ -16,11 +17,33 @@ data class Board(
     val users: List<Owner> = emptyList(),
     val shared: Int = 0,
     val deletedAt: Int = 0,
-    val lastModified: Int,
+    val lastModified: Long, // Unix timestamp - represents actual last modification time
     val settings: BoardSettings = BoardSettings(),
     @SerialName("ETag")
-    val etag: String? = null
-)
+    val etag: String? = null,
+    // Sync status indicates whether lastModified is from server or local
+    val syncStatus: SyncStatus? = null
+) {
+    companion object {
+        /**
+         * Creates a local board for offline usage
+         */
+        @OptIn(ExperimentalTime::class)
+        fun createLocal(title: String, color: String): Board {
+            val currentTime = kotlin.time.Clock.System.now().epochSeconds
+            return Board(
+                id = -currentTime.toInt(),
+                title = title,
+                color = color,
+                owner = Owner("", "", ""),
+                archived = false,
+                permissions = Permissions(true, true, true, true),
+                lastModified = currentTime,
+                etag = null
+            )
+        }
+    }
+}
 
 @Serializable
 data class BoardSettings(

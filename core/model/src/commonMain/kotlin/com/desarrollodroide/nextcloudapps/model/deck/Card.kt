@@ -10,8 +10,8 @@ data class Card(
     val description: String? = null,
     val stackId: Int,
     val type: String = "plain",
-    val lastModified: Int,
-    val createdAt: Int,
+    val lastModified: Long, // Changed from Int to Long
+    val createdAt: Long, // Changed from Int to Long
     val labels: List<Label>? = null,
     val assignedUsers: List<AssignedUser>? = null,
     val attachments: List<Attachment>? = null,

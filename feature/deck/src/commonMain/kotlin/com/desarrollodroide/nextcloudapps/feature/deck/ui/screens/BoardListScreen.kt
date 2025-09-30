@@ -36,7 +36,10 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOpti
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteBoardConfirmationDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -44,23 +47,46 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun BoardListScreen(
-    viewModel: DeckViewModel,
+    viewModel: BoardsListViewModel,
     onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
     onBoardDetailsClick: (Int) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val pendingSyncOperations by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
     var showCreateBoardDialog by remember { mutableStateOf(false) }
     var editingBoard by remember { mutableStateOf<Board?>(null) }
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
     var boardToDelete by remember { mutableStateOf<Board?>(null) }
+    var showPendingSyncSheet by remember { mutableStateOf(false) }
 
     var showExportMessage by remember { mutableStateOf(false) }
     var showToggleRemindersMessage by remember { mutableStateOf(false) }
     
-    // Clear boards cache and reload when entering this screen
+    // Convert PendingSyncOperation to PendingSyncItem
+    val pendingSyncItems = remember(pendingSyncOperations) {
+        pendingSyncOperations.map { operation ->
+            PendingSyncItem(
+                type = operation.type,
+                title = operation.title,
+                description = operation.description,
+                icon = getIconForType(operation.type)
+            )
+        }
+    }
+    
+    // Create set of board IDs that have pending sync
+    val boardsWithPendingSync = remember(pendingSyncOperations) {
+        pendingSyncOperations
+            .filter { it.type.name.startsWith("BOARD_") }
+            .map { it.entityId }
+            .toSet()
+    }
+    
+    // Load boards when entering this screen
     LaunchedEffect(Unit) {
-        viewModel.refreshBoards()
+        viewModel.loadBoards()
     }
     
     DeckListBoardsContent(
@@ -69,17 +95,27 @@ fun BoardListScreen(
         isLoading = uiState.isLoading,
         error = uiState.error,
         showArchived = uiState.showArchived,
+        pendingSyncCount = pendingSyncCount,
+        boardsWithPendingSync = boardsWithPendingSync,
         showCreateBoardDialog = showCreateBoardDialog,
         editingBoard = editingBoard,
         cloningBoard = cloningBoard,
         boardToDelete = boardToDelete,
         showExportMessage = showExportMessage,
         showToggleRemindersMessage = showToggleRemindersMessage,
+        showPendingSyncSheet = showPendingSyncSheet,
+        pendingSyncItems = pendingSyncItems,
         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
         onToggleShowArchived = { viewModel.toggleShowArchived() },
         onBoardClick = onBoardClick,
         onBackClick = onBackClick,
         onAddBoardClick = { showCreateBoardDialog = true },
+        onPendingSyncClick = { showPendingSyncSheet = true },
+        onPendingSyncDismiss = { showPendingSyncSheet = false },
+        onSyncAll = { 
+            viewModel.loadBoards()
+            showPendingSyncSheet = false
+        },
         onCreateBoardDismiss = { showCreateBoardDialog = false },
         onCreateBoard = { title, color ->
             viewModel.createNewBoard(title, color)
@@ -129,17 +165,24 @@ internal fun DeckListBoardsContent(
     isLoading: Boolean,
     error: String?,
     showArchived: Boolean,
+    pendingSyncCount: Int,
+    boardsWithPendingSync: Set<Int>,
     showCreateBoardDialog: Boolean,
     editingBoard: Board?,
     cloningBoard: Board?,
     boardToDelete: Board?,
     showExportMessage: Boolean,
     showToggleRemindersMessage: Boolean,
+    showPendingSyncSheet: Boolean,
+    pendingSyncItems: List<PendingSyncItem>,
     onSearchQueryChange: (String) -> Unit,
     onToggleShowArchived: () -> Unit,
     onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
     onAddBoardClick: () -> Unit,
+    onPendingSyncClick: () -> Unit,
+    onPendingSyncDismiss: () -> Unit,
+    onSyncAll: () -> Unit,
     onCreateBoardDismiss: () -> Unit,
     onCreateBoard: (String, String) -> Unit,
     onEditBoardDismiss: () -> Unit,
@@ -203,6 +246,28 @@ internal fun DeckListBoardsContent(
                             }
                         },
                         actions = {
+                            // Pending sync count button
+                            if (pendingSyncCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(
+                                            containerColor = MaterialTheme.colorScheme.error,
+                                            contentColor = MaterialTheme.colorScheme.onError
+                                        ) {
+                                            Text(text = pendingSyncCount.toString())
+                                        }
+                                    }
+                                ) {
+                                    IconButton(onClick = onPendingSyncClick) {
+                                        Icon(
+                                            imageVector = Icons.Default.CloudSync,
+                                            contentDescription = "Pending sync",
+                                            tint = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+                                }
+                            }
+                            
                             IconButton(onClick = { /* TODO: Navigate to settings */ }) {
                                 Icon(
                                     imageVector = Icons.Default.Settings,
@@ -412,7 +477,8 @@ internal fun DeckListBoardsContent(
                                         onClick = { onBoardClick(board.id) },
                                         onMenuClick = { action ->
                                             onBoardMenuAction(board, action)
-                                        }
+                                        },
+                                        hasPendingSync = boardsWithPendingSync.contains(board.id)
                                     )
                                 }
                             }
@@ -502,7 +568,8 @@ internal fun DeckListBoardsContent(
                                                 onMenuClick = { action ->
                                                     onBoardMenuAction(board, action)
                                                 },
-                                                isArchived = true
+                                                isArchived = true,
+                                                hasPendingSync = boardsWithPendingSync.contains(board.id)
                                             )
                                         }
                                     }
@@ -594,6 +661,14 @@ internal fun DeckListBoardsContent(
             }
         )
     }
+    
+    // Pending sync sheet
+    PendingSyncSheet(
+        isVisible = showPendingSyncSheet,
+        pendingItems = pendingSyncItems,
+        onDismiss = onPendingSyncDismiss,
+        onSyncAll = onSyncAll
+    )
 }
 
 @Preview
@@ -624,17 +699,24 @@ internal fun DeckListBoardsContentPreview() {
             isLoading = false,
             error = null,
             showArchived = false,
+            pendingSyncCount = 3,
+            boardsWithPendingSync = setOf(1, 4), // Sample boards with pending sync
             showCreateBoardDialog = false,
             editingBoard = null,
             cloningBoard = null,
             boardToDelete = null,
             showExportMessage = false,
             showToggleRemindersMessage = false,
+            showPendingSyncSheet = false,
+            pendingSyncItems = emptyList(),
             onSearchQueryChange = {},
             onToggleShowArchived = {},
             onBoardClick = {},
             onBackClick = {},
             onAddBoardClick = {},
+            onPendingSyncClick = {},
+            onPendingSyncDismiss = {},
+            onSyncAll = {},
             onCreateBoardDismiss = {},
             onCreateBoard = { _, _ -> },
             onEditBoardDismiss = {},

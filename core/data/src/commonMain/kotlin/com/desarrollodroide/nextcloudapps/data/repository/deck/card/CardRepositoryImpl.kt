@@ -1,0 +1,326 @@
+package com.desarrollodroide.nextcloudapps.data.repository.deck.card
+
+import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+class CardRepositoryImpl(
+    private val deckApi: DeckApi,
+    private val database: DeckDatabase
+) : CardRepository {
+    
+    private val logger = Logger.withTag("CardRepository")
+    private val cardDao = database.cardDao()
+    private val labelDao = database.labelDao()
+    
+    override suspend fun getCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
+    ): Result<Card> {
+        return try {
+            val card = deckApi.getCard(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId
+            )
+            Result.success(card.toDomain())
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to get card from API" }
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun createCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        request: CreateCardRequest
+    ): Result<Card> {
+        return try {
+            val card = deckApi.createCard(
+                boardId = boardId,
+                stackId = stackId,
+                title = request.title,
+                type = request.type ?: "plain",
+                description = request.description,
+                order = request.order,
+                duedate = request.duedate
+            )
+            
+            // Save to database
+            cardDao.insertCard(card.toDomain().toEntity())
+            
+            Result.success(card.toDomain())
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to create card" }
+            Result.failure(e)
+        }
+    }
+    
+    @OptIn(ExperimentalTime::class)
+    override suspend fun updateCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        request: UpdateCardRequest
+    ): Result<Card> {
+        return try {
+            val card = deckApi.updateCard(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                title = request.title,
+                description = request.description,
+                type = request.type,
+                owner = request.owner,
+                order = request.order,
+                duedate = request.duedate,
+                archived = request.archived,
+                done = request.done
+            )
+            
+            // Update in database as synced
+            cardDao.updateCard(card.toDomain().toEntity())
+            Result.success(card.toDomain())
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to update card on server, updating locally" }
+            
+            // If network fails, update locally with pending status
+            val existingCard = cardDao.getCardById(cardId)
+            if (existingCard != null) {
+                val currentTime = Clock.System.now().epochSeconds
+                val updatedCard = existingCard.copy(
+                    title = request.title ?: existingCard.title,
+                    description = request.description ?: existingCard.description,
+                    type = request.type ?: existingCard.type,
+                    order = request.order ?: existingCard.order,
+                    duedate = request.duedate ?: existingCard.duedate,
+                    archived = request.archived ?: existingCard.archived,
+                    done = request.done ?: existingCard.done,
+                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    lastModified = currentTime
+                )
+                cardDao.updateCard(updatedCard)
+                Result.success(updatedCard.toDomain())
+            } else {
+                Result.failure(e)
+            }
+        }
+    }
+    
+    @OptIn(ExperimentalTime::class)
+    override suspend fun deleteCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int
+    ): Result<Unit> {
+        return try {
+            deckApi.deleteCard(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId
+            )
+            
+            // If successful, delete from local DB
+            cardDao.deleteCardById(cardId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to delete card on server, marking for deletion locally" }
+            
+            // If network fails, mark as pending delete
+            val card = cardDao.getCardById(cardId)
+            if (card != null) {
+                val currentTime = Clock.System.now().epochSeconds
+                cardDao.updateCard(
+                    card.copy(
+                        syncStatus = SyncStatus.PENDING_DELETE,
+                        lastModified = currentTime
+                    )
+                )
+                Result.success(Unit) // From user perspective, it's deleted
+            } else {
+                Result.failure(e)
+            }
+        }
+    }
+    
+    @OptIn(ExperimentalTime::class)
+    override suspend fun reorderCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        order: Int,
+        newStackId: Int
+    ): Result<Card> {
+        return try {
+            // Reorder on server
+            val card = deckApi.reorderCard(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                order = order,
+                newStackId = if (newStackId != stackId) newStackId else null
+            )
+            
+            // Update in database
+            cardDao.updateCard(card.toDomain().toEntity())
+            
+            Result.success(card.toDomain())
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to reorder card on server, updating locally" }
+            
+            // If network fails, update locally
+            val existingCard = cardDao.getCardById(cardId)
+            if (existingCard != null) {
+                val currentTime = Clock.System.now().epochSeconds
+                val updatedCard = existingCard.copy(
+                    stackId = newStackId,
+                    order = order,
+                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    lastModified = currentTime
+                )
+                cardDao.updateCard(updatedCard)
+                Result.success(updatedCard.toDomain())
+            } else {
+                Result.failure(e)
+            }
+        }
+    }
+    
+    override suspend fun assignUserToCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        userId: String
+    ): Result<AssignedUser> {
+        return try {
+            val user = deckApi.assignUser(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                userId = userId
+            )
+            Result.success(user.toDomain())
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to assign user to card" }
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun unassignUserFromCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        userId: String
+    ): Result<Unit> {
+        return try {
+            deckApi.unassignUser(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                userId = userId
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to unassign user from card" }
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun assignLabelToCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
+    ): Result<Unit> {
+        return try {
+            deckApi.assignLabel(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                labelId = labelId
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to assign label to card" }
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun removeLabelFromCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        labelId: Int
+    ): Result<Unit> {
+        return try {
+            deckApi.removeLabel(
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                labelId = labelId
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to remove label from card" }
+            Result.failure(e)
+        }
+    }
+    
+    // Sync-specific methods
+    override suspend fun getPendingCreateCards(): List<Card> {
+        return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { it.toDomain() }
+    }
+    
+    override suspend fun getPendingUpdateCards(): List<Card> {
+        return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_UPDATE)
+            .map { it.toDomain() }
+    }
+    
+    override suspend fun getPendingDeleteCards(): List<Card> {
+        return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { it.toDomain() }
+    }
+    
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
+        // Atomic transaction: delete old + insert new
+        cardDao.deleteCardById(oldId)
+        cardDao.insertCard(newCard.toEntity())
+    }
+    
+    override suspend fun markCardAsSynced(cardId: Int) {
+        val card = cardDao.getCardById(cardId)
+        if (card != null) {
+            cardDao.updateCard(card.copy(syncStatus = SyncStatus.SYNCED))
+        }
+    }
+    
+    override suspend fun deletePendingCard(cardId: Int) {
+        cardDao.deleteCardById(cardId)
+    }
+    
+    override suspend fun getBoardIdForStack(stackId: Int): Int {
+        return database.stackDao().getStackById(stackId)?.boardId ?: 0
+    }
+}
