@@ -317,7 +317,7 @@ internal fun DeckListBoardsContent(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = showFab && !isLoading && error == null,
+                    visible = showFab && error == null,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
                 ) {
@@ -340,7 +340,13 @@ internal fun DeckListBoardsContent(
                     .padding(paddingValues)
             ) {
                 when {
-                    isLoading -> {
+                    error != null -> {
+                        ErrorContent(
+                            error = error,
+                            onRetry = onRetry
+                        )
+                    }
+                    boards.isEmpty() && isLoading -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
@@ -349,13 +355,6 @@ internal fun DeckListBoardsContent(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                    }
-                    
-                    error != null -> {
-                        ErrorContent(
-                            error = error,
-                            onRetry = onRetry
-                        )
                     }
                     
                     boards.isEmpty() -> {

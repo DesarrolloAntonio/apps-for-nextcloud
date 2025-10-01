@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +45,9 @@ class BoardsListViewModel(
     private val manageCardsUseCase: ManageCardsUseCase,
     private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase
 ) : ViewModel() {
+
+    // Job para cancelar suscripción anterior
+    private var boardsObserveJob: Job? = null
 
     // Reactive filters and state
     private val _searchQuery = MutableStateFlow("")
@@ -131,32 +135,40 @@ class BoardsListViewModel(
 
     /**
      * Load all boards from the repository
-     * Starts observing boards reactively (automatically syncs on first subscription)
+     * Syncs once and then observes boards reactively
      */
     fun loadBoards() {
-        viewModelScope.launch {
-            _isLoading.value = true
+        boardsObserveJob?.cancel()
+        boardsObserveJob = viewModelScope.launch {
             _error.value = null
 
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    // Always start observing (handles duplicate subscriptions internally)
-                    launch {
-                        manageBoardUseCase.observeBoards(account)
-                            .collect { boards ->
-                                _boards.value = boards
-                                _isLoading.value = false
-                            }
+            val account = authRepository.getCurrentSession()
+            if (account == null) {
+                _error.value = "No active account found. Please login first."
+                _isLoading.value = false
+                return@launch
+            }
+
+            val observeJob = launch {
+                manageBoardUseCase.observeBoards(account)
+                    .collect { boards ->
+                        _boards.value = boards
                     }
-                } else {
-                    _error.value = "No active account found. Please login first."
-                    _isLoading.value = false
+            }
+
+            try {
+                _isLoading.value = true
+                val syncResult = manageBoardUseCase.syncBoards(account, details = false)
+                syncResult.onFailure { error ->
+                    _error.value = error.message ?: "Error syncing boards"
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
+            } finally {
                 _isLoading.value = false
             }
+
+            observeJob.join()
         }
     }
 

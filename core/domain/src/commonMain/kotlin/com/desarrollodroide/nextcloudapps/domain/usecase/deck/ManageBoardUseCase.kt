@@ -6,7 +6,6 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.onStart
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
@@ -15,18 +14,10 @@ class ManageBoardUseCase(
     
     /**
      * Observe boards reactively.
-     * Automatically syncs on first subscription via UseCase orchestration.
+     * Pure observation without side effects.
      */
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
         return boardRepository.observeBoards(account)
-            .onStart {
-                try {
-                    // Orchestrate: sync pending, then fetch from server
-                    syncBoards(account, details = false)
-                } catch (e: Exception) {
-                    // Log but don't fail the flow
-                }
-            }
     }
     
     /**
