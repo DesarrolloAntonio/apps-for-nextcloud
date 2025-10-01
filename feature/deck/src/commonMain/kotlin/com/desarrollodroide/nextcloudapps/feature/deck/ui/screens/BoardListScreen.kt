@@ -209,7 +209,9 @@ internal fun DeckListBoardsContent(
             isRefreshing = false
         }
     }
-    
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -226,6 +228,7 @@ internal fun DeckListBoardsContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 Column {
                     TopAppBar(
@@ -339,8 +342,14 @@ internal fun DeckListBoardsContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
+                LaunchedEffect(error, boards) {
+                    if (error != null && boards.isNotEmpty()) {
+                        snackbarHostState.showSnackbar(error)
+                    }
+                }
+
                 when {
-                    error != null -> {
+                    error != null && boards.isEmpty() -> {
                         ErrorContent(
                             error = error,
                             onRetry = onRetry

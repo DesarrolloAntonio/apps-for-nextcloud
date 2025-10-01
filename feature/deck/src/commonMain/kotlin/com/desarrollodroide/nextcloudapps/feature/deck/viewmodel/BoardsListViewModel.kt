@@ -341,6 +341,10 @@ class BoardsListViewModel(
                         moveCardsToLeftStack = options.moveCardsToTop,
                         restoreArchivedCards = options.archiveCards
                     )
+                        .onSuccess {
+                            loadBoards()
+                            _error.value = null
+                        }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error cloning board"
                         }
