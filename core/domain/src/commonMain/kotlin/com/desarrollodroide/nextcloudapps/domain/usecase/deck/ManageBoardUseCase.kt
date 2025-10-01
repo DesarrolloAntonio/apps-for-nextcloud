@@ -33,23 +33,23 @@ class ManageBoardUseCase(
     ): Result<Unit> {
         return try {
             // Step 1: Fetch boards from server (single API call)
-            val serverBoardsResult = boardRepository.fetchBoardsFromServer(account, details)
-            if (serverBoardsResult.isFailure) {
-                return Result.failure(
-                    serverBoardsResult.exceptionOrNull() ?: Exception("Failed to fetch boards")
-                )
-            }
-            val serverBoards = serverBoardsResult.getOrThrow()
+            val initialBoards = boardRepository.fetchBoardsFromServer(account, details)
+                .getOrElse { error -> return Result.failure(error) }
             
             // Step 2: Sync pending operations using the fetched boards
-            val syncResult = syncManager.syncPendingOperations(account, serverBoards)
+            val syncResult = syncManager.syncPendingOperations(account, initialBoards)
             if (syncResult.isFailure) {
-                // Log sync failure but continue - we still want to update local data
-                // even if some pending operations failed
+                return Result.failure(
+                    syncResult.exceptionOrNull() ?: Exception("Failed to sync pending operations")
+                )
             }
+
+            // Step 2b: Refresh boards after pending operations were applied
+            val refreshedBoards = boardRepository.fetchBoardsFromServer(account, details)
+                .getOrElse { error -> return Result.failure(error) }
             
             // Step 3: Merge server boards with local and save to database
-            val mergeResult = boardRepository.mergeAndSaveBoards(serverBoards, details)
+            val mergeResult = boardRepository.mergeAndSaveBoards(refreshedBoards, details)
             if (mergeResult.isFailure) {
                 return Result.failure(
                     mergeResult.exceptionOrNull() ?: Exception("Failed to merge boards")
