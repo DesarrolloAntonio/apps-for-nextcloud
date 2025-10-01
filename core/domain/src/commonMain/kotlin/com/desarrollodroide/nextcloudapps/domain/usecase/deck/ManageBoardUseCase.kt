@@ -25,40 +25,36 @@ class ManageBoardUseCase(
      * Acts as the true orchestrator of the sync process:
      * 1) Fetches boards from server (single API call)
      * 2) Syncs pending operations using fetched boards
-     * 3) Merges and saves to database
+     * 3) Re-fetches boards if updates were pushed
+     * 4) Merges and saves to database
      */
     suspend fun syncBoards(
         account: NextcloudAccount,
         details: Boolean = false
     ): Result<Unit> {
-        return try {
+        return runCatching {
             // Step 1: Fetch boards from server (single API call)
+            // The initial snapshot is required to correctly resolve pending creates and updates:
+            // - it lets the sync manager detect if a "new" board already exists remotely (duplicate create)
+            // - it carries lastModified information needed for conflict detection on updates.
             val initialBoards = boardRepository.fetchBoardsFromServer(account, details)
-                .getOrElse { error -> return Result.failure(error) }
-            
+                .getOrElse { throw it }
+
             // Step 2: Sync pending operations using the fetched boards
-            val syncResult = syncManager.syncPendingOperations(account, initialBoards)
-            if (syncResult.isFailure) {
-                return Result.failure(
-                    syncResult.exceptionOrNull() ?: Exception("Failed to sync pending operations")
-                )
+            val syncedCount = syncManager.syncPendingOperations(account, initialBoards)
+                .getOrElse { throw it }
+
+            // Step 2b: Refresh boards after pending operations were applied (only when changes were pushed)
+            val boardsForMerge = if (syncedCount > 0) {
+                boardRepository.fetchBoardsFromServer(account, details)
+                    .getOrElse { throw it }
+            } else {
+                initialBoards
             }
 
-            // Step 2b: Refresh boards after pending operations were applied
-            val refreshedBoards = boardRepository.fetchBoardsFromServer(account, details)
-                .getOrElse { error -> return Result.failure(error) }
-            
             // Step 3: Merge server boards with local and save to database
-            val mergeResult = boardRepository.mergeAndSaveBoards(refreshedBoards, details)
-            if (mergeResult.isFailure) {
-                return Result.failure(
-                    mergeResult.exceptionOrNull() ?: Exception("Failed to merge boards")
-                )
-            }
-            
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
+            boardRepository.mergeAndSaveBoards(boardsForMerge, details)
+                .getOrElse { throw it }
         }
     }
     
