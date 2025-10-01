@@ -860,7 +860,7 @@ internal class KtorDeckApi(
         logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.post(url) {
-            nextcloudHeaders(session)
+            nextcloudHeaders(session, includeOcsHeader = true)
             setBody(requestBody.toString())
         }
         

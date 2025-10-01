@@ -20,8 +20,6 @@ import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRep
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.sync.MergeManager
-import com.desarrollodroide.nextcloudapps.data.sync.DeckMergeManager
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
@@ -60,11 +58,7 @@ val dataModule = module {
             settings = get()
         )
     }
-    
-    single<MergeManager> {
-        DeckMergeManager()
-    }
-    
+
     single<SyncManager> {
         DeckSyncManager(
             deckApi = get(),
@@ -77,7 +71,6 @@ val dataModule = module {
         BoardRepositoryImpl(
             deckApi = get(),
             database = get(),
-            mergeManager = get()
         )
     }
     

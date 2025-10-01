@@ -4,7 +4,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
-import com.desarrollodroide.nextcloudapps.data.sync.MergeManager
+import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -18,8 +18,7 @@ import kotlin.time.ExperimentalTime
 
 class BoardRepositoryImpl(
     private val deckApi: DeckApi,
-    private val database: DeckDatabase,
-    private val mergeManager: MergeManager
+    private val database: DeckDatabase
 ) : BoardRepository {
     
     private val logger = Logger.withTag("BoardRepository")
@@ -70,7 +69,7 @@ class BoardRepositoryImpl(
             val localBoards = boardDao.getAllBoardsSync()
             
             // Merge with local changes
-            val mergedBoards = mergeManager.mergeWithLocalChanges(localBoards, remoteBoardEntities)
+            val mergedBoards = mergeBoardsWithLocalChanges(localBoards, remoteBoardEntities)
             
             // Update local database
             val mergedIds = mergedBoards.map { it.id }.toSet()
@@ -102,6 +101,150 @@ class BoardRepositoryImpl(
         } catch (e: Exception) {
             logger.e("Failed to merge and save boards", e)
             Result.failure(e)
+        }
+    }
+
+    private suspend fun mergeBoardsWithLocalChanges(
+        localBoards: List<BoardEntity>,
+        remoteBoards: List<BoardEntity>
+    ): List<BoardEntity> {
+        val localById = localBoards.associateBy { it.id }
+        val remoteById = remoteBoards.associateBy { it.id }
+        val merged = mutableListOf<BoardEntity>()
+
+        val allIds = (localById.keys + remoteById.keys).distinct()
+        for (id in allIds) {
+            val local = localById[id]
+            val remote = remoteById[id]
+
+            logger.d { "Processing board $id: local=${local?.syncStatus}, localDeletedAt=${local?.deletedAt}, remoteDeletedAt=${remote?.deletedAt}" }
+
+            when {
+                local != null && remote == null -> {
+                    handleLocalOnlyBoard(local)?.let { merged.add(it) }
+                }
+                local == null && remote != null -> {
+                    handleRemoteOnlyBoard(remote)?.let { merged.add(it) }
+                }
+                local != null && remote != null -> {
+                    handleBoardInBothPlaces(local, remote)?.let { merged.add(it) }
+                }
+            }
+        }
+
+        logger.d { "Merged ${merged.size} boards from ${localBoards.size} local and ${remoteBoards.size} remote" }
+        return merged
+    }
+
+    private fun handleLocalOnlyBoard(local: BoardEntity): BoardEntity? {
+        if (local.id < 0) {
+            return when (local.syncStatus) {
+                SyncStatus.PENDING_CREATE -> {
+                    logger.d { "Keeping local pending create for board ${local.id} (offline creation)" }
+                    local
+                }
+                else -> {
+                    logger.d { "Board ${local.id} has negative ID but not PENDING_CREATE, removing" }
+                    null
+                }
+            }
+        }
+
+        return when (local.syncStatus) {
+            SyncStatus.PENDING_CREATE -> {
+                logger.d { "Keeping local pending create for board ${local.id}" }
+                local
+            }
+            SyncStatus.PENDING_DELETE -> {
+                logger.d { "Board ${local.id} marked for deletion, not adding to merged" }
+                null
+            }
+            SyncStatus.SYNCED, SyncStatus.PENDING_UPDATE -> {
+                logger.d { "Board ${local.id} was deleted on server, removing locally" }
+                null
+            }
+        }
+    }
+
+    private fun handleRemoteOnlyBoard(remote: BoardEntity): BoardEntity? {
+        return if (remote.deletedAt > 0) {
+            logger.d { "Board ${remote.id} is deleted on server (deletedAt=${remote.deletedAt}), not adding" }
+            null
+        } else {
+            logger.d { "New board ${remote.id} from server, adding as synced" }
+            remote.copy(syncStatus = SyncStatus.SYNCED)
+        }
+    }
+
+    private fun handleBoardInBothPlaces(local: BoardEntity, remote: BoardEntity): BoardEntity? {
+        logger.d { "Board ${local.id} exists in both local and remote" }
+
+        return when {
+            local.deletedAt > 0 && remote.deletedAt > 0 -> {
+                logger.d { "Board ${local.id}: both deleted, removing from local" }
+                null
+            }
+            local.deletedAt > 0 && remote.deletedAt == 0 -> handleLocalDeletedRemoteActive(local, remote)
+            local.deletedAt == 0 && remote.deletedAt > 0 -> handleRemoteDeletedLocalActive(local, remote)
+            else -> handleNormalSync(local, remote)
+        }
+    }
+
+    private fun handleLocalDeletedRemoteActive(local: BoardEntity, remote: BoardEntity): BoardEntity? {
+        return if (local.syncStatus == SyncStatus.PENDING_DELETE) {
+            if (remote.lastModified > local.deletedAt) {
+                logger.d { "Board ${local.id}: server modified AFTER local delete, restoring board" }
+                remote.copy(syncStatus = SyncStatus.SYNCED)
+            } else {
+                logger.d { "Board ${local.id}: local delete AFTER or SAME TIME as server modification, keeping deletion" }
+                local
+            }
+        } else if (local.deletedAt > remote.lastModified) {
+            logger.d { "Board ${local.id}: local deleted after server modified, keeping deletion" }
+            local.copy(syncStatus = SyncStatus.PENDING_DELETE)
+        } else {
+            logger.d { "Board ${local.id}: server modified after local delete, restoring board" }
+            remote.copy(syncStatus = SyncStatus.SYNCED)
+        }
+    }
+
+    private fun handleRemoteDeletedLocalActive(local: BoardEntity, remote: BoardEntity): BoardEntity? {
+        return if (local.syncStatus == SyncStatus.PENDING_UPDATE && local.lastModified > remote.deletedAt) {
+            logger.d { "Board ${local.id}: local changes after server deletion, conflict!" }
+            local.copy(
+                title = "${local.title} (DELETED ON SERVER)",
+                syncStatus = SyncStatus.PENDING_UPDATE
+            )
+        } else {
+            logger.d { "Board ${local.id}: deleted on server, removing locally" }
+            null
+        }
+    }
+
+    private fun handleNormalSync(local: BoardEntity, remote: BoardEntity): BoardEntity {
+        return when (local.syncStatus) {
+            SyncStatus.PENDING_CREATE -> {
+                logger.d { "Board ${local.id}: PENDING_CREATE but exists on server, using server version" }
+                remote.copy(syncStatus = SyncStatus.SYNCED)
+            }
+            SyncStatus.PENDING_UPDATE -> {
+                logger.d { "Board ${local.id}: has pending local changes, keeping local version to preserve user edits" }
+                local
+            }
+            SyncStatus.PENDING_DELETE -> {
+                logger.d { "Board ${local.id}: marked for deletion, keeping pending delete" }
+                local
+            }
+            SyncStatus.SYNCED -> {
+                logger.d { "Board ${local.id}: both synced, comparing timestamps" }
+                if (remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
+                    logger.d { "Server version newer or deletedAt changed for board ${local.id}" }
+                    remote.copy(syncStatus = SyncStatus.SYNCED)
+                } else {
+                    logger.d { "Local version same or newer for board ${local.id}" }
+                    local
+                }
+            }
         }
     }
     
