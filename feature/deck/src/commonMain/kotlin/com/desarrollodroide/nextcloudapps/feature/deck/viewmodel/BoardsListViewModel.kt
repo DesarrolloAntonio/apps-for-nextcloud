@@ -107,20 +107,8 @@ class BoardsListViewModel(
         @Suppress("UNCHECKED_CAST")
         val error = values[5] as String?
 
-        // Apply filters
-        val filteredBoards = boards.filter { board ->
-            // Search filter
-            val matchesSearch = searchQuery.isEmpty() ||
-                board.title.contains(searchQuery, ignoreCase = true)
-
-            // Archive filter
-            val matchesArchiveFilter = showArchived || !board.archived
-
-            matchesSearch && matchesArchiveFilter
-        }
-
         DeckUiState(
-            boards = filteredBoards,
+            boards = boards,
             selectedBoard = selectedBoard,
             isLoading = isLoading,
             error = error,

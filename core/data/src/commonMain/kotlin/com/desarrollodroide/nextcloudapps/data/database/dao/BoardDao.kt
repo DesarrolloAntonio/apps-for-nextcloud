@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BoardDao {
-    @Query("SELECT * FROM boards WHERE archived = 0 AND syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
-    fun getAllActiveBoards(): Flow<List<BoardEntity>>
+    @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
+    fun observeBoards(): Flow<List<BoardEntity>>
     
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     suspend fun getBoardById(boardId: Int): BoardEntity?

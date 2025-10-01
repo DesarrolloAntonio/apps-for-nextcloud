@@ -252,7 +252,7 @@ class BoardRepositoryImpl(
     private val boardLabelsCache = mutableMapOf<Int, List<com.desarrollodroide.nextcloudapps.model.deck.Label>>()
     
     override fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
-        return boardDao.getAllActiveBoards()
+        return boardDao.observeBoards()
             .map { entities -> entities.map { it.toDomain() } }
     }
     

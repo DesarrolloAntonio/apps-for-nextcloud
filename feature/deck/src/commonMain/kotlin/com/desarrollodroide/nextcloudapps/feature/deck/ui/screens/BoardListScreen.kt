@@ -342,20 +342,31 @@ internal fun DeckListBoardsContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                LaunchedEffect(error, boards) {
-                    if (error != null && boards.isNotEmpty()) {
+                val filteredBoards = if (searchQuery.isBlank()) {
+                    boards
+                } else {
+                    boards.filter { board ->
+                        board.title.contains(searchQuery, ignoreCase = true)
+                    }
+                }
+
+                val activeBoards = filteredBoards.filter { !it.archived }
+                val archivedBoards = filteredBoards.filter { it.archived }
+
+                LaunchedEffect(error, filteredBoards) {
+                    if (error != null && filteredBoards.isNotEmpty()) {
                         snackbarHostState.showSnackbar(error)
                     }
                 }
 
                 when {
-                    error != null && boards.isEmpty() -> {
+                    error != null && filteredBoards.isEmpty() -> {
                         ErrorContent(
                             error = error,
                             onRetry = onRetry
                         )
                     }
-                    boards.isEmpty() && isLoading -> {
+                    filteredBoards.isEmpty() && isLoading -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
@@ -365,18 +376,14 @@ internal fun DeckListBoardsContent(
                             )
                         }
                     }
-                    
-                    boards.isEmpty() -> {
+
+                    filteredBoards.isEmpty() -> {
                         EmptyBoardsContent(
                             onCreateBoard = onAddBoardClick
                         )
                     }
-                    
+
                     else -> {
-                        // Separate active and archived boards
-                        val activeBoards = boards.filter { !it.archived }
-                        val archivedBoards = boards.filter { it.archived }
-                        
                         // Create a LazyListState to track scroll
                         val listState = rememberLazyListState()
                         
@@ -465,19 +472,7 @@ internal fun DeckListBoardsContent(
                                 items = activeBoards,
                                 key = { it.id }
                             ) { board ->
-                                val isVisible = remember(searchQuery, board) {
-                                    searchQuery.isEmpty() || 
-                                    board.title.contains(searchQuery, ignoreCase = true)
-                                }
-                                
-                                AnimatedVisibility(
-                                    visible = isVisible,
-                                    enter = fadeIn() + slideInVertically(
-                                        initialOffsetY = { -it / 4 }
-                                    ),
-                                    exit = fadeOut() + slideOutVertically(
-                                        targetOffsetY = { -it / 4 }
-                                    ),
+                                Column(
                                     modifier = Modifier.padding(bottom = 12.dp)
                                 ) {
                                     BoardCard(
@@ -550,36 +545,29 @@ internal fun DeckListBoardsContent(
                                 }
                                 
                                 // Show archived boards if expanded
-                                if (showArchived) {
-                                    items(
-                                        items = archivedBoards,
-                                        key = { it.id }
-                                    ) { board ->
-                                        val isVisible = remember(searchQuery, board) {
-                                            searchQuery.isEmpty() || 
-                                            board.title.contains(searchQuery, ignoreCase = true)
-                                        }
-                                        
-                                        AnimatedVisibility(
-                                            visible = isVisible,
-                                            enter = fadeIn() + slideInVertically(
-                                                initialOffsetY = { -it / 4 }
-                                            ),
-                                            exit = fadeOut() + slideOutVertically(
-                                                targetOffsetY = { -it / 4 }
-                                            ),
-                                            modifier = Modifier.padding(bottom = 12.dp)
-                                        ) {
-                                            BoardCard(
-                                                board = board,
-                                                onClick = { onBoardClick(board.id) },
-                                                onMenuClick = { action ->
-                                                    onBoardMenuAction(board, action)
-                                                },
-                                                isArchived = true,
-                                                hasPendingSync = boardsWithPendingSync.contains(board.id)
-                                            )
-                                        }
+                                items(
+                                    items = archivedBoards,
+                                    key = { it.id }
+                                ) { board ->
+                                    AnimatedVisibility(
+                                        visible = showArchived,
+                                        enter = fadeIn() + slideInVertically(
+                                            initialOffsetY = { -it / 4 }
+                                        ),
+                                        exit = fadeOut() + slideOutVertically(
+                                            targetOffsetY = { -it / 4 }
+                                        ),
+                                        modifier = Modifier.padding(bottom = 12.dp)
+                                    ) {
+                                        BoardCard(
+                                            board = board,
+                                            onClick = { onBoardClick(board.id) },
+                                            onMenuClick = { action ->
+                                                onBoardMenuAction(board, action)
+                                            },
+                                            isArchived = true,
+                                            hasPendingSync = boardsWithPendingSync.contains(board.id)
+                                        )
                                     }
                                 }
                             }

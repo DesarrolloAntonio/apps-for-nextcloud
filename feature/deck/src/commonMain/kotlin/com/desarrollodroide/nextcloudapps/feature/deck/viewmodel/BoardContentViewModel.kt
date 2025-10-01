@@ -765,7 +765,7 @@ class BoardContentViewModel(
             if (account != null) {
                 boardRepository.observeBoards(account)
                     .collect { boards ->
-                        emit(boards)
+                        emit(boards.filter { !it.archived })
                     }
             } else {
                 emit(emptyList())
