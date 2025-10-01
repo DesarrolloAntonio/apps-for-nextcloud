@@ -5,7 +5,6 @@ import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.sync.MergeManager
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -119,38 +118,6 @@ class BoardRepositoryImpl(
             .map { it?.toDomain() }
     }
     
-    /**
-     * Legacy sync method for backward compatibility
-     * Now just calls the separated methods
-     */
-    override suspend fun syncBoards(account: NextcloudAccount, details: Boolean): Result<Unit> {
-        return try {
-            val serverBoardsResult = fetchBoardsFromServer(account, details)
-            if (serverBoardsResult.isFailure) {
-                return serverBoardsResult.map { }
-            }
-            
-            val serverBoards = serverBoardsResult.getOrThrow()
-            mergeAndSaveBoards(serverBoards, details)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-    
-    /**
-     * This overload with SyncManager is deprecated - UseCase now orchestrates
-     * Kept for backward compatibility but delegates to the simple version
-     */
-    override suspend fun syncBoards(
-        account: NextcloudAccount, 
-        details: Boolean,
-        syncManager: SyncManager?
-    ): Result<Unit> {
-        // Just delegate to the simple version
-        // SyncManager orchestration is now handled by UseCase
-        return syncBoards(account, details)
-    }
-
     @OptIn(ExperimentalTime::class)
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board> {
         return try {

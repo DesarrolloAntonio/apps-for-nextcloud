@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
@@ -10,9 +9,6 @@ interface BoardRepository {
     // Core operations
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>>
     fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?>
-    suspend fun syncBoards(account: NextcloudAccount, details: Boolean): Result<Unit>
-    suspend fun syncBoards(account: NextcloudAccount, details: Boolean, syncManager: SyncManager?): Result<Unit>
-    
     // Separated sync operations for clean architecture
     suspend fun fetchBoardsFromServer(account: NextcloudAccount, details: Boolean): Result<List<Board>>
     suspend fun mergeAndSaveBoards(serverBoards: List<Board>, details: Boolean): Result<Unit>
