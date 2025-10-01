@@ -12,12 +12,13 @@ interface SyncManager {
     /**
      * Sync all pending operations with the server
      * @param account The Nextcloud account
-     * @param serverBoards Optional list of current server boards. If not provided, will fetch from API.
+     * @param serverBoards Optional mutable snapshot of current server boards. If provided it will be mutated in place;
+     *                     if null, the implementation will fetch a fresh snapshot from the API.
      * @return Result with the number of successfully synced operations
      */
     suspend fun syncPendingOperations(
-        account: NextcloudAccount, 
-        serverBoards: List<Board>? = null
+        account: NextcloudAccount,
+        serverBoards: MutableList<Board>? = null
     ): Result<Int>
     
     /**

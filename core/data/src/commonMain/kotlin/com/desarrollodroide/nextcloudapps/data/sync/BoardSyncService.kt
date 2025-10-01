@@ -30,42 +30,40 @@ class BoardSyncService(
     
     override suspend fun syncPendingOperations(
         account: NextcloudAccount,
-        serverBoards: List<Board>?
+        serverBoards: MutableList<Board>?
     ): Result<Int> {
         var synced = 0
-        
-        try {
+
+        return runCatching {
             // Use provided boards or fetch from server
-            val currentServerBoards = serverBoards ?: run {
-                val boardDTOs = deckApi.getBoards(details = false)
-                boardDTOs.map { boardDTO -> boardDTO.toDomain() }
-            }
-            
+            val currentServerBoards = serverBoards ?: deckApi.getBoards(details = false)
+                .map { it.toDomain() }
+                .toMutableList()
+
             // Sync pending boards
             synced += syncPendingBoards(currentServerBoards)
-            
+
             // Sync pending cards
             synced += syncPendingCards()
-            
-            return Result.success(synced)
-        } catch (e: Exception) {
-            logger.e("Sync failed: ${e.message}", e)
-            return Result.failure(e)
+
+            synced
+        }.onFailure { error ->
+            logger.e("Sync failed: ${error.message}", error)
         }
     }
     
-    private suspend fun syncPendingBoards(serverBoards: List<Board>): Int {
+    private suspend fun syncPendingBoards(serverBoards: MutableList<Board>): Int {
         var synced = 0
         
         // Sync PENDING_CREATE boards
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
                 // Check if a board with same title already exists on server
-                val existsOnServer = serverBoards.any { 
-                    it.title == board.title && it.color == board.color 
+                val existingServerBoard = serverBoards.firstOrNull {
+                    it.title == board.title && it.color == board.color
                 }
                 
-                if (existsOnServer) {
+                if (existingServerBoard != null) {
                     // Board already exists on server, just remove the local pending one
                     boardRepository.deletePendingBoard(board.id)
                     synced++
@@ -77,6 +75,7 @@ class BoardSyncService(
                     val created = createdDTO.toDomain()
                     // Replace pending board with synced one (atomic)
                     boardRepository.replacePendingBoard(board.id, created)
+                    serverBoards.add(created)
                     synced++
                 }
             } catch (e: Exception) {
@@ -96,6 +95,10 @@ class BoardSyncService(
                         // Server changed after we last synced, discard local changes
                         logger.d { "Board ${localBoard.id}: server modified after local sync, discarding local changes" }
                         boardRepository.replacePendingBoard(localBoard.id, serverBoard)
+                        val index = serverBoards.indexOfFirst { it.id == localBoard.id }
+                        if (index >= 0) {
+                            serverBoards[index] = serverBoard
+                        }
                         synced++
                     } else {
                         // Server hasn't changed since we last synced, safe to push local changes
@@ -107,6 +110,10 @@ class BoardSyncService(
                             archived = localBoard.archived
                         )
                         boardRepository.markBoardAsSynced(localBoard.id)
+                        val index = serverBoards.indexOfFirst { it.id == localBoard.id }
+                        if (index >= 0) {
+                            serverBoards[index] = localBoard
+                        }
                         synced++
                     }
                 } else {
@@ -125,6 +132,7 @@ class BoardSyncService(
             try {
                 deckApi.deleteBoard(boardId = board.id)
                 boardRepository.deletePendingBoard(board.id)
+                serverBoards.removeAll { it.id == board.id }
                 synced++
             } catch (e: Exception) {
                 logger.e("Failed to delete board ${board.id}", e)

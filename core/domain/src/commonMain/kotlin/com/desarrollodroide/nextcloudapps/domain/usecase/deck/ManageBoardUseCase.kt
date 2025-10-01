@@ -24,9 +24,8 @@ class ManageBoardUseCase(
      * Sync boards with server.
      * Acts as the true orchestrator of the sync process:
      * 1) Fetches boards from server (single API call)
-     * 2) Syncs pending operations using fetched boards
-     * 3) Re-fetches boards if updates were pushed
-     * 4) Merges and saves to database
+     * 2) Syncs pending operations mutating the snapshot in place
+     * 3) Merges the updated snapshot into the local database
      */
     suspend fun syncBoards(
         account: NextcloudAccount,
@@ -39,21 +38,14 @@ class ManageBoardUseCase(
             // - it carries lastModified information needed for conflict detection on updates.
             val initialBoards = boardRepository.fetchBoardsFromServer(account, details)
                 .getOrElse { throw it }
+            val serverSnapshot = initialBoards.toMutableList()
 
-            // Step 2: Sync pending operations using the fetched boards
-            val syncedCount = syncManager.syncPendingOperations(account, initialBoards)
+            // Step 2: Sync pending operations using the fetched boards (mutates the snapshot in place)
+            syncManager.syncPendingOperations(account, serverSnapshot)
                 .getOrElse { throw it }
 
-            // Step 2b: Refresh boards after pending operations were applied (only when changes were pushed)
-            val boardsForMerge = if (syncedCount > 0) {
-                boardRepository.fetchBoardsFromServer(account, details)
-                    .getOrElse { throw it }
-            } else {
-                initialBoards
-            }
-
-            // Step 3: Merge server boards with local and save to database
-            boardRepository.mergeAndSaveBoards(boardsForMerge, details)
+            // Step 3: Merge server boards with local and save to database using the updated snapshot
+            boardRepository.mergeAndSaveBoards(serverSnapshot, details)
                 .getOrElse { throw it }
         }
     }
