@@ -19,8 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
@@ -155,128 +158,6 @@ internal fun BoardDetailsContent(
 }
 
 @Composable
-private fun ShareTabContent(
-    board: Board,
-    onShareWithUser: (String) -> Unit
-) {
-    var shareText by remember { mutableStateOf("") }
-    
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Text(
-            text = "Share board with a user, group or circle",
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        
-        // Share input field
-        OutlinedTextField(
-            value = shareText,
-            onValueChange = { shareText = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            placeholder = { Text("Name or email") },
-            trailingIcon = {
-                IconButton(
-                    onClick = { 
-                        if (shareText.isNotBlank()) {
-                            onShareWithUser(shareText)
-                            shareText = ""
-                        }
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "Share"
-                    )
-                }
-            },
-            singleLine = true,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                unfocusedIndicatorColor = Color.Transparent
-            )
-        )
-        
-        // Shared users list
-        if (board.users.isNotEmpty()) {
-            Text(
-                text = "Shared with",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            
-            LazyColumn {
-                items(board.users) { user ->
-                    SharedUserItem(user = user)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SharedUserItem(user: Owner) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // User avatar
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = user.displayname?.firstOrNull()?.uppercase() ?: "U",
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            // User name
-            Text(
-                text = user.displayname ?: user.uid,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            
-            // Remove button
-            IconButton(onClick = { /* TODO: Remove user */ }) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Remove user",
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun LabelsTabContent(
     onDeleteLabel: (String) -> Unit
 ) {
@@ -378,36 +259,7 @@ private fun ActivityTabContent() {
 fun BoardDetailsContentPreview() {
     MaterialTheme {
         BoardDetailsContent(
-            board = Board(
-                id = 1,
-                title = "Personal",
-                owner = Owner(
-                    uid = "user1",
-                    displayname = "Marta",
-                    primaryKey = "user1"
-                ),
-                color = "#0082c9",
-                archived = false,
-                labels = emptyList(),
-                acl = emptyList(),
-                permissions = Permissions(
-                    read = true,
-                    edit = true,
-                    manage = true,
-                    share = true
-                ),
-                users = listOf(
-                    Owner(
-                        uid = "user1", 
-                        displayname = "Marta",
-                        primaryKey = "user1"
-                    )
-                ),
-                shared = 1,
-                deletedAt = 0,
-                lastModified = 0,
-                etag = ""
-            ),
+            board = DeckPreviewData.sampleBoard,
             onBackClick = {},
             onShareWithUser = {},
             onDeleteLabel = {},
