@@ -22,6 +22,47 @@ internal object DeckPreviewData {
         displayname = "Bob Johnson"
     )
     
+    val sampleAclUser = AclRule(
+        id = 1,
+        participant = sampleOwner2,
+        type = 0, // User
+        boardId = 1,
+        permissionEdit = true,
+        permissionShare = false,
+        permissionManage = false,
+        owner = false
+    )
+    
+    val sampleAclGroup = AclRule(
+        id = 2,
+        participant = Owner(
+            primaryKey = "developers",
+            uid = "developers",
+            displayname = "Developers Group"
+        ),
+        type = 1, // Group
+        boardId = 1,
+        permissionEdit = true,
+        permissionShare = true,
+        permissionManage = false,
+        owner = false
+    )
+    
+    val sampleAclCircle = AclRule(
+        id = 3,
+        participant = Owner(
+            primaryKey = "project-team",
+            uid = "project-team",
+            displayname = "Project Team"
+        ),
+        type = 7, // Circle
+        boardId = 1,
+        permissionEdit = true,
+        permissionShare = false,
+        permissionManage = true,
+        owner = false
+    )
+    
     val samplePermissions = Permissions(
         read = true,
         edit = true,
@@ -43,12 +84,12 @@ internal object DeckPreviewData {
         color = "#0082c9",
         archived = false,
         labels = emptyList(),
-        acl = emptyList(),
+        acl = listOf(sampleAclUser, sampleAclGroup, sampleAclCircle),
         permissions = samplePermissions,
         users = emptyList(),
         shared = 3,
         deletedAt = 0,
-        lastModified = 1704067200, // Fixed timestamp for preview
+        lastModified = 1704067200,
         etag = "etag123"
     )
     
