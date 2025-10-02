@@ -1,13 +1,16 @@
 package com.desarrollodroide.nextcloudapps.data.database.mappers
 
+import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.CardWithDetails
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.StackWithCards
+import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
@@ -193,4 +196,39 @@ fun AssignedUser.toEntity(): AssignedUserEntity = AssignedUserEntity(
     participantUid = participant.uid,
     participantDisplayName = participant.displayname,
     participantPrimaryKey = participant.primaryKey
+)
+
+fun AclRuleEntity.toDomain(): AclRule =
+    AclRule(
+        id = id,
+        participant = Owner(
+            primaryKey = participantPrimaryKey,
+            uid = participantUid,
+            displayname = participantDisplayname
+        ),
+        type = type,
+        boardId = boardId,
+        permissionEdit = permissionEdit,
+        permissionShare = permissionShare,
+        permissionManage = permissionManage,
+        owner = owner
+    )
+
+fun AclRule.toEntity(): AclRuleEntity =
+    AclRuleEntity(
+        id = id,
+        boardId = boardId,
+        participantPrimaryKey = participant.primaryKey,
+        participantUid = participant.uid,
+        participantDisplayname = participant.displayname,
+        participantType = null,
+        type = type,
+        permissionEdit = permissionEdit,
+        permissionShare = permissionShare,
+        permissionManage = permissionManage,
+        owner = owner
+    )
+
+fun BoardWithAcl.toDomain(): Board = board.toDomain().copy(
+    acl = acl.map { it.toDomain() }
 )
