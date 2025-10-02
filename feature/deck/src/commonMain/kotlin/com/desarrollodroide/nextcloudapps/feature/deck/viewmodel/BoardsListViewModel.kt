@@ -167,20 +167,17 @@ class BoardsListViewModel(
         viewModelScope.launch {
             val account = authRepository.getCurrentSession()
             if (account != null) {
-                // Try to find in current boards first
-                val board = _boards.value.find { it.id == boardId }
-                if (board != null) {
-                    _selectedBoard.value = board
-                } else {
-                    // Load from repository if not found
-                    manageBoardUseCase.getBoard(account, boardId)
-                        .onSuccess { loadedBoard ->
-                            _selectedBoard.value = loadedBoard
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error loading board"
+                launch {
+                    manageBoardUseCase.observeBoard(account, boardId)
+                        .collect { board ->
+                            _selectedBoard.value = board
                         }
                 }
+                
+                manageBoardUseCase.refreshBoard(account, boardId)
+                    .onFailure { error ->
+                        _error.value = error.message ?: "Error loading board"
+                    }
             }
         }
     }
