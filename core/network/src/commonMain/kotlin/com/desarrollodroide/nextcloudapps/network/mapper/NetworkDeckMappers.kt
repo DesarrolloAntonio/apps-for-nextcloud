@@ -9,7 +9,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CloneBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.CloseSessionRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
-import com.desarrollodroide.nextcloudapps.model.deck.ConfigResponse
 import com.desarrollodroide.nextcloudapps.model.deck.CreateBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCommentRequest
@@ -19,14 +18,12 @@ import com.desarrollodroide.nextcloudapps.model.deck.CreateStackRequest
 import com.desarrollodroide.nextcloudapps.model.deck.ExtendedData
 import com.desarrollodroide.nextcloudapps.model.deck.FileInfo
 import com.desarrollodroide.nextcloudapps.model.deck.Label
-import com.desarrollodroide.nextcloudapps.model.deck.GroupLimit
 import com.desarrollodroide.nextcloudapps.model.deck.Mention
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.ReorderCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SessionResponse
-import com.desarrollodroide.nextcloudapps.model.deck.SetConfigRequest
 import com.desarrollodroide.nextcloudapps.model.deck.SyncSessionRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
@@ -43,7 +40,6 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloseSessionRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.ConfigDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCommentRequestDTO
@@ -52,14 +48,12 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateSess
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateStackRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.ExtendedDataDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.FileInfoDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.GroupLimitDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.MentionDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.SessionDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.SetConfigRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.SyncSessionRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
@@ -218,19 +212,6 @@ fun MentionDTO.toDomain(): Mention = Mention(
     mentionDisplayName = mentionDisplayName
 )
 
-// Config mappers
-fun ConfigDTO.toDomain(): ConfigResponse = ConfigResponse(
-    calendar = calendar,
-    cardDetailsInModal = cardDetailsInModal,
-    cardIdBadge = cardIdBadge,
-    groupLimit = groupLimit?.map { it.toDomain() } ?: emptyList()
-)
-
-fun GroupLimitDTO.toDomain(): GroupLimit = GroupLimit(
-    id = id,
-    displayname = displayname
-)
-
 fun SessionDTO.toDomain(): SessionResponse = SessionResponse(
     token = token
 )
@@ -309,11 +290,7 @@ fun UpdateLabelRequest.toDTO(): UpdateLabelRequestDTO = UpdateLabelRequestDTO(
     color = color
 )
 
-// Session and Config request mappers
-fun SetConfigRequest.toDTO(): SetConfigRequestDTO = SetConfigRequestDTO(
-    value = value
-)
-
+// Session request mappers
 fun CreateSessionRequest.toDTO(): CreateSessionRequestDTO = CreateSessionRequestDTO(
     boardId = boardId
 )

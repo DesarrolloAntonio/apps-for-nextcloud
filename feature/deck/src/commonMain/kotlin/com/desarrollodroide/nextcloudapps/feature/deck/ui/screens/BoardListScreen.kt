@@ -60,9 +60,6 @@ fun BoardListScreen(
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
     var boardToDelete by remember { mutableStateOf<Board?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
-
-    var showExportMessage by remember { mutableStateOf(false) }
-    var showToggleRemindersMessage by remember { mutableStateOf(false) }
     
     // Convert PendingSyncOperation to PendingSyncItem
     val pendingSyncItems = remember(pendingSyncOperations) {
@@ -101,8 +98,6 @@ fun BoardListScreen(
         editingBoard = editingBoard,
         cloningBoard = cloningBoard,
         boardToDelete = boardToDelete,
-        showExportMessage = showExportMessage,
-        showToggleRemindersMessage = showToggleRemindersMessage,
         showPendingSyncSheet = showPendingSyncSheet,
         pendingSyncItems = pendingSyncItems,
         onSearchQueryChange = { viewModel.updateSearchQuery(it) },
@@ -138,20 +133,16 @@ fun BoardListScreen(
             }
             boardToDelete = null
         },
-        onExportMessageDismiss = { showExportMessage = false },
-        onToggleRemindersMessageDismiss = { showToggleRemindersMessage = false },
         onRetry = { viewModel.loadBoards() },
         onBoardMenuAction = { board, action ->
             when (action) {
-                BoardMenuAction.Details -> onBoardClick(board.id) // Navigate to BoardWorkspaceScreen
-                BoardMenuAction.ShowDetails -> onBoardDetailsClick(board.id) // Navigate to BoardDetailsScreen
+                BoardMenuAction.Details -> onBoardClick(board.id)
+                BoardMenuAction.ShowDetails -> onBoardDetailsClick(board.id)
                 BoardMenuAction.Edit -> editingBoard = board
                 BoardMenuAction.Clone -> cloningBoard = board
                 BoardMenuAction.Archive -> viewModel.archiveBoard(board.id)
                 BoardMenuAction.Unarchive -> viewModel.unarchiveBoard(board.id)
                 BoardMenuAction.Delete -> boardToDelete = board
-                BoardMenuAction.Export -> showExportMessage = true
-                BoardMenuAction.ToggleReminders -> showToggleRemindersMessage = true
             }
         }
     )
@@ -171,8 +162,6 @@ internal fun DeckListBoardsContent(
     editingBoard: Board?,
     cloningBoard: Board?,
     boardToDelete: Board?,
-    showExportMessage: Boolean,
-    showToggleRemindersMessage: Boolean,
     showPendingSyncSheet: Boolean,
     pendingSyncItems: List<PendingSyncItem>,
     onSearchQueryChange: (String) -> Unit,
@@ -191,8 +180,6 @@ internal fun DeckListBoardsContent(
     onCloneBoard: (Board, CloneBoardOptions) -> Unit,
     onDeleteBoardDismiss: () -> Unit,
     onDeleteBoardConfirm: () -> Unit,
-    onExportMessageDismiss: () -> Unit,
-    onToggleRemindersMessageDismiss: () -> Unit,
     onRetry: () -> Unit,
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit
 ) {
@@ -614,50 +601,6 @@ internal fun DeckListBoardsContent(
         )
     }
     
-    if (showExportMessage) {
-        AlertDialog(
-            onDismissRequest = onExportMessageDismiss,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Export Board") },
-            text = { 
-                Text("Board export functionality will be available in a future update. This feature will allow you to export your board data in various formats.")
-            },
-            confirmButton = {
-                TextButton(onClick = onExportMessageDismiss) {
-                    Text("OK")
-                }
-            }
-        )
-    }
-    
-    if (showToggleRemindersMessage) {
-        AlertDialog(
-            onDismissRequest = onToggleRemindersMessageDismiss,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.NotificationsOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = { Text("Due Date Reminders") },
-            text = { 
-                Text("Due date reminder settings will be available in a future update. This feature will allow you to manage notifications for card due dates.")
-            },
-            confirmButton = {
-                TextButton(onClick = onToggleRemindersMessageDismiss) {
-                    Text("OK")
-                }
-            }
-        )
-    }
-    
     // Pending sync sheet
     PendingSyncSheet(
         isVisible = showPendingSyncSheet,
@@ -696,13 +639,11 @@ internal fun DeckListBoardsContentPreview() {
             error = null,
             showArchived = false,
             pendingSyncCount = 3,
-            boardsWithPendingSync = setOf(1, 4), // Sample boards with pending sync
+            boardsWithPendingSync = setOf(1, 4),
             showCreateBoardDialog = false,
             editingBoard = null,
             cloningBoard = null,
             boardToDelete = null,
-            showExportMessage = false,
-            showToggleRemindersMessage = false,
             showPendingSyncSheet = false,
             pendingSyncItems = emptyList(),
             onSearchQueryChange = {},
@@ -721,8 +662,6 @@ internal fun DeckListBoardsContentPreview() {
             onCloneBoard = { _, _ -> },
             onDeleteBoardDismiss = {},
             onDeleteBoardConfirm = {},
-            onExportMessageDismiss = {},
-            onToggleRemindersMessageDismiss = {},
             onRetry = {},
             onBoardMenuAction = { _, _ -> }
         )

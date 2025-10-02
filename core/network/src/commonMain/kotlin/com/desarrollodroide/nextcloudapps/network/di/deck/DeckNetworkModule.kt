@@ -3,7 +3,6 @@ package com.desarrollodroide.nextcloudapps.network.di.deck
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
-import com.desarrollodroide.nextcloudapps.network.api.deck.DeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckImportApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.NEXTCLOUD_CLIENT
@@ -12,7 +11,6 @@ import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckImportApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckCommentsApi
-import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckConfigApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckSessionApi
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -56,13 +54,5 @@ val deckNetworkModule = module {
             httpClient = get(named(NEXTCLOUD_CLIENT)),
             sessionProvider = { networkSession.requireSession() }
         )
-    }
-
-    single<DeckConfigApi> {
-        val networkSession = get<NextcloudNetworkSession>()
-        KtorDeckConfigApi(
-            httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
-        ) 
     }
 }

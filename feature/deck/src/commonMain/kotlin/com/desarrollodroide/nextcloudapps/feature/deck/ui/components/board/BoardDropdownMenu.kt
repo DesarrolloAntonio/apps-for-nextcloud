@@ -24,8 +24,6 @@ enum class BoardMenuAction {
     Clone,
     Archive,
     Unarchive,
-    Export,
-    ToggleReminders,
     Delete
 }
 
@@ -52,7 +50,7 @@ fun BoardDropdownMenu(
                 )
         ) {
             // Menu items
-            val menuItems = getMenuItems(isArchived)
+            val menuItems = getMenuItems(isArchived = isArchived)
             menuItems.forEach { item ->
                 MenuItemContent(
                     item = item,
@@ -132,7 +130,9 @@ private data class MenuItem(
 )
 
 @Composable
-private fun getMenuItems(isArchived: Boolean): List<MenuItem> = if (isArchived) {
+private fun getMenuItems(
+    isArchived: Boolean
+): List<MenuItem> = if (isArchived) {
     // Simplified menu for archived boards
     listOf(
         MenuItem(
@@ -194,18 +194,6 @@ private fun getMenuItems(isArchived: Boolean): List<MenuItem> = if (isArchived) 
             icon = Icons.Default.Archive,
             iconBackgroundColor = Color(0xFFFF9800),
             action = BoardMenuAction.Archive
-        ),
-        MenuItem(
-            text = "Export board",
-            icon = Icons.Default.Download,
-            iconBackgroundColor = Color(0xFF9C27B0),
-            action = BoardMenuAction.Export
-        ),
-        MenuItem(
-            text = "Disable due date reminders",
-            icon = Icons.Default.NotificationsOff,
-            iconBackgroundColor = Color(0xFF607D8B),
-            action = BoardMenuAction.ToggleReminders
         ),
         MenuItem(
             text = "Delete board",
