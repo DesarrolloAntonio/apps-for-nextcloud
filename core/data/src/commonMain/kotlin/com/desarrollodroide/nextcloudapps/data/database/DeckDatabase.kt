@@ -6,10 +6,12 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.desarrollodroide.nextcloudapps.data.database.converters.DeckTypeConverters
+import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -26,9 +28,10 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         LabelEntity::class,
         CommentEntity::class,
         CardLabelCrossRef::class,
-        AssignedUserEntity::class
+        AssignedUserEntity::class,
+        AclRuleEntity::class
     ],
-    version = 2, // Incremented version due to schema changes (removed locallyModified columns)
+    version = 3,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)
@@ -38,6 +41,7 @@ abstract class DeckDatabase : RoomDatabase() {
     abstract fun stackDao(): StackDao
     abstract fun cardDao(): CardDao
     abstract fun labelDao(): LabelDao
+    abstract fun aclRuleDao(): AclRuleDao
 }
 
 // The Room compiler generates the `actual` implementations.

@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
 import kotlinx.coroutines.flow.Flow
 
@@ -19,6 +20,10 @@ interface BoardDao {
     
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     suspend fun getBoardById(boardId: Int): BoardEntity?
+    
+    @Transaction
+    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
+    fun observeBoardWithAcl(boardId: Int): Flow<BoardWithAcl?>
     
     @Transaction
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
