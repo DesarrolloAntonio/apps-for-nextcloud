@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -111,6 +112,7 @@ fun BoardTabsContent(
                 isDragDropEnabled = isDragDropEnabled,
                 onCardClick = onCardClick,
                 onAddCard = { onAddCard(stack) },
+                onAddStack = onAddStack,
                 onCardMoved = onCardMoved,
                 cardMenuActions = cardMenuActions
             )
@@ -197,7 +199,10 @@ private fun StackTab(
         } else {
             Color.Transparent
         },
-        animationSpec = tween(200),
+        animationSpec = tween(
+            durationMillis = 400,
+            easing = FastOutSlowInEasing
+        ),
         label = "tab_background"
     )
 
@@ -207,14 +212,24 @@ private fun StackTab(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(200),
+        animationSpec = tween(
+            durationMillis = 400,
+            easing = FastOutSlowInEasing
+        ),
         label = "tab_text_color"
     )
 
     Surface(
         modifier = Modifier
             .padding(3.dp)
-            .clip(RoundedCornerShape(24.dp)),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            ),
         shape = RoundedCornerShape(24.dp),
         color = backgroundColor
     ) {
@@ -225,12 +240,7 @@ private fun StackTab(
                     indication = ripple(bounded = true),
                     onClick = onClick
                 )
-                .padding(
-                    start = 16.dp,
-                    end = if (isSelected) 8.dp else 16.dp,
-                    top = 10.dp,
-                    bottom = 10.dp
-                ),
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -250,60 +260,68 @@ private fun StackTab(
                 )
             }
 
-            if (isSelected) {
-                Spacer(modifier = Modifier.width(8.dp))
-                
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Stack options",
-                            tint = textColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Rename") },
-                            onClick = {
-                                showMenu = false
-                                onRenameStack()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Edit, contentDescription = null)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Archive all cards") },
-                            onClick = {
-                                showMenu = false
-                                onArchiveAllCards()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Archive, contentDescription = null)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete list") },
-                            onClick = {
-                                showMenu = false
-                                onDeleteStack()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, contentDescription = null)
-                            },
-                            colors = MenuDefaults.itemColors(
-                                textColor = MaterialTheme.colorScheme.error,
-                                leadingIconColor = MaterialTheme.colorScheme.error
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Stack options",
+                                tint = textColor,
+                                modifier = Modifier.size(20.dp)
                             )
-                        )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Rename") },
+                                onClick = {
+                                    showMenu = false
+                                    onRenameStack()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Archive all cards") },
+                                onClick = {
+                                    showMenu = false
+                                    onArchiveAllCards()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Archive, contentDescription = null)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete list") },
+                                onClick = {
+                                    showMenu = false
+                                    onDeleteStack()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                },
+                                colors = MenuDefaults.itemColors(
+                                    textColor = MaterialTheme.colorScheme.error,
+                                    leadingIconColor = MaterialTheme.colorScheme.error
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -323,6 +341,7 @@ private fun StackTabContent(
     isDragDropEnabled: Boolean,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
+    onAddStack: () -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)?,
     cardMenuActions: CardMenuActions?
 ) {
@@ -337,6 +356,7 @@ private fun StackTabContent(
         isDragDropEnabled = isDragDropEnabled,
         onCardClick = onCardClick,
         onAddCard = onAddCard,
+        onAddStack = onAddStack,
         onCardMoved = onCardMoved,
         cardMenuActions = cardMenuActions
     )
