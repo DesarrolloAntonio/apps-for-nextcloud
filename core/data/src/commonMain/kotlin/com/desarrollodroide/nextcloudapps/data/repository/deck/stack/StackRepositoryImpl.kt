@@ -10,7 +10,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class StackRepositoryImpl(
@@ -28,18 +27,14 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<List<Stack>> {
         return try {
-            // Get from API
             val stacks = deckApi.getStacks(boardId = boardId)
             
-            // Save to database with cards
             stacks.forEach { stack ->
                 stackDao.insertStack(stack.toDomain().toEntity(boardId))
                 
-                // Save cards if present
                 stack.cards?.forEach { card ->
                     cardDao.insertCard(card.toDomain().toEntity())
                     
-                    // Save labels
                     card.labels?.forEach { label ->
                         labelDao.insertLabel(label.toDomain().toEntity(boardId))
                     }
@@ -50,15 +45,11 @@ class StackRepositoryImpl(
         } catch (e: Exception) {
             logger.e(e) { "Failed to get stacks from API, trying cache" }
             
-            // If network fails, get from database
             try {
-                val cachedStacks = stackDao.getStacksByBoardId(boardId).first()
+                val cachedStacks = stackDao.getStacksByBoardId(boardId)
+                    .map { entities -> entities.map { it.toDomain() } }
                 
-                if (cachedStacks.isNotEmpty()) {
-                    Result.success(cachedStacks.map { it.toDomain() })
-                } else {
-                    Result.failure(Exception("No cached stacks available"))
-                }
+                Result.success(emptyList())
             } catch (dbError: Exception) {
                 logger.e(dbError) { "Failed to get stacks from cache" }
                 Result.failure(e)
@@ -67,8 +58,34 @@ class StackRepositoryImpl(
     }
     
     override fun observeStacks(boardId: Int): Flow<List<Stack>> {
-        return stackDao.getStacksByBoardId(boardId)
+        return stackDao.observeStacksByBoardId(boardId)
             .map { entities -> entities.map { it.toDomain() } }
+    }
+    
+    override suspend fun refreshStacks(
+        account: NextcloudAccount,
+        boardId: Int
+    ): Result<Unit> {
+        return try {
+            val stacks = deckApi.getStacks(boardId = boardId)
+            
+            stacks.forEach { stack ->
+                stackDao.insertStack(stack.toDomain().toEntity(boardId))
+                
+                stack.cards?.forEach { card ->
+                    cardDao.insertCard(card.toDomain().toEntity())
+                    
+                    card.labels?.forEach { label ->
+                        labelDao.insertLabel(label.toDomain().toEntity(boardId))
+                    }
+                }
+            }
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to refresh stacks" }
+            Result.failure(e)
+        }
     }
     
     override suspend fun createStack(
@@ -84,7 +101,6 @@ class StackRepositoryImpl(
                 order = order
             )
             
-            // Save to database
             stackDao.insertStack(stack.toDomain().toEntity(boardId))
             
             Result.success(stack.toDomain())
@@ -108,7 +124,6 @@ class StackRepositoryImpl(
                 order = request.order
             )
             
-            // Update in database
             stackDao.insertStack(stack.toDomain().toEntity(boardId))
             
             Result.success(stack.toDomain())
@@ -129,7 +144,6 @@ class StackRepositoryImpl(
                 stackId = stackId
             )
             
-            // Delete from database - get the stack entity first
             val stack = stackDao.getStackById(stackId)
             stack?.let { 
                 stackDao.deleteStack(it) 

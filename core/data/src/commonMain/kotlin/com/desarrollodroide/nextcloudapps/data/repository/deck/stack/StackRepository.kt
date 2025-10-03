@@ -15,6 +15,11 @@ interface StackRepository {
         boardId: Int
     ): Flow<List<Stack>>
 
+    suspend fun refreshStacks(
+        account: NextcloudAccount,
+        boardId: Int
+    ): Result<Unit>
+
     suspend fun createStack(
         account: NextcloudAccount,
         boardId: Int,

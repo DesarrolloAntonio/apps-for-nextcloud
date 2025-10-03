@@ -5,8 +5,6 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 @Entity(
     tableName = "stacks",
@@ -18,17 +16,16 @@ import kotlin.time.ExperimentalTime
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("boardId")]
+    indices = [Index(value = ["boardId"])]
 )
-data class StackEntity @OptIn(ExperimentalTime::class) constructor(
-    @PrimaryKey 
-    val id: Int,
-    val boardId: Int,
+data class StackEntity(
+    @PrimaryKey val id: Int,
     val title: String,
+    val boardId: Int,
+    val deletedAt: Int = 0,
+    val lastModified: Long,
     val order: Int,
-    val etag: String?,
-    val lastModified: Long, // Unix timestamp - actual last modification time
-    val deletedAt: Int,
-    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    val syncStatus: SyncStatus = SyncStatus.SYNCED
+    val etag: String? = null,
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
+    val cachedAt: Long = 0
 )
