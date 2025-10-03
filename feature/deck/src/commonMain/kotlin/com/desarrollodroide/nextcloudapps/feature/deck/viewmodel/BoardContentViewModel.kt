@@ -126,18 +126,73 @@ class BoardContentViewModel(
 
     /**
      * Load a board by its ID
+     * 
+     * TODO: IMPLEMENTAR REACTIVIDAD COMPLETA CON STACKS
+     * ARQUITECTURA INCONSISTENTE ACTUAL:
+     * - Board: ✅ Reactivo (observeBoard) → UI se actualiza automáticamente
+     * - Stacks: ❌ No reactivo (getStacks) → requiere loadStacksAndCards() manual
+     * 
+     * PROBLEMA:
+     * - Después de cada operación (createStack, createCard, deleteCard) debemos llamar
+     *   loadStacksAndCards() manualmente porque Stacks no observa cambios en BD
+     * - Si otro proceso/usuario modifica stacks, esta pantalla NO se actualiza automáticamente
+     * 
+     * SOLUCIÓN IDEAL:
+     * 1. Implementar stackRepository.observeStacks(account, boardId): Flow<List<Stack>>
+     * 2. Implementar stackRepository.refreshStacks(account, boardId): Result<Unit>
+     * 3. En loadBoard(), observar stacks de forma reactiva:
+     *    launch {
+     *        stackRepository.observeStacks(account, boardId)
+     *            .collect { stacks -> _stacks.value = stacks }
+     *    }
+     * 4. refreshStacks() solo actualiza BD desde servidor (no retorna datos)
+     * 5. ELIMINAR todas las llamadas manuales a loadStacksAndCards()
+     * 
+     * BENEFICIOS:
+     * - UI siempre sincronizada con BD automáticamente
+     * - Menos código - no más loadStacksAndCards() por todos lados
+     * - Arquitectura consistente (todo reactivo)
+     * - Actualizaciones en tiempo real si otro proceso modifica la BD
+     * 
+     * NOTA: Los stacks YA vienen en GET /boards?details=true (ver BoardRepositoryImpl TODO)
+     * Si implementamos guardar stacks desde esa respuesta, observeStacks sería trivial
      */
     fun loadBoard(boardId: Int) {
-        if (_boardId.value == boardId && _board.value != null) {
-            // Board already loaded
+        if (_boardId.value == boardId) {
             return
         }
 
         _boardId.value = boardId
-        loadBoardDetails()
+        
+        viewModelScope.launch {
+            val account = authRepository.getCurrentSession()
+            if (account != null) {
+                boardRepository.observeBoard(account, boardId)
+                    .collect { board ->
+                        _board.value = board
+                    }
+            }
+        }
+        
+        refreshBoard()
+        loadStacksAndCards()
     }
 
-    private fun loadBoardDetails() {
+    private fun refreshBoard() {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            val account = authRepository.getCurrentSession()
+            if (account != null) {
+                boardRepository.refreshBoard(account, boardId)
+                    .onFailure { error ->
+                        println("BoardContentViewModel: Error refreshing board: ${error.message}")
+                    }
+            }
+        }
+    }
+
+    private fun loadStacksAndCards() {
         val boardId = _boardId.value ?: return
 
         viewModelScope.launch {
@@ -147,25 +202,13 @@ class BoardContentViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    // Load board details
-                    boardRepository.getBoard(account, boardId)
-                        .onSuccess { board ->
-                            _board.value = board
-                        }
-                        .onFailure { error ->
-                            println("BoardContentViewModel: Error loading board: ${error.message}")
-                        }
-
-                    // Load stacks with cards
                     stackRepository.getStacks(account, boardId)
                         .onSuccess { stacks ->
-                            // Ensure cards are sorted by order
                             val sortedStacks = stacks.map { stack ->
                                 stack.copy(cards = stack.cards.sortedBy { it.order })
                             }
                             _stacks.value = sortedStacks
 
-                            // Load card cover images if enabled
                             if (showCardCoverImages.value) {
                                 loadCardCoverImages(boardId, sortedStacks)
                             }
@@ -377,7 +420,8 @@ class BoardContentViewModel(
                 if (account != null) {
                     manageStacksUseCase.createStack(account, boardId, title)
                         .onSuccess {
-                            loadBoardDetails()
+                            refreshBoard()
+                            loadStacksAndCards()
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating stack"
@@ -407,7 +451,7 @@ class BoardContentViewModel(
                         description = description
                     )
                         .onSuccess {
-                            loadBoardDetails()
+                            loadStacksAndCards()
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating card"
@@ -443,9 +487,8 @@ class BoardContentViewModel(
                         }
                         .onFailure { error ->
                             _error.value = "Failed to move card. Reverting..."
-                            // Reload to restore correct state
                             delay(500)
-                            loadBoardDetails()
+                            loadStacksAndCards()
                             delay(2000)
                             _error.value = null
                         }
@@ -453,7 +496,7 @@ class BoardContentViewModel(
             } catch (e: Exception) {
                 _error.value = "Error: ${e.message}. Reverting..."
                 delay(500)
-                loadBoardDetails()
+                loadStacksAndCards()
                 delay(2000)
                 _error.value = null
             }
@@ -472,7 +515,7 @@ class BoardContentViewModel(
                 if (account != null) {
                     manageCardsUseCase.deleteCard(account, boardId, stackId, cardId)
                         .onSuccess {
-                            loadBoardDetails()
+                            loadStacksAndCards()
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting card"
@@ -825,9 +868,8 @@ class BoardContentViewModel(
                             stackId = sourceStackId,
                             cardId = card.id
                         ).onSuccess {
-                            // If we're moving within the same board, reload
                             if (sourceBoardId == _boardId.value) {
-                                loadBoardDetails()
+                                loadStacksAndCards()
                             }
                             _error.value = null
                         }.onFailure { error ->
