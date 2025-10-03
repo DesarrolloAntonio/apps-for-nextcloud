@@ -1,8 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.EmptyCardsContent
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.EmptyCardsContent
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
@@ -39,6 +45,7 @@ fun StackColumn(
     isDragDropEnabled: Boolean = true,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
+    onAddStack: () -> Unit = {},
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
     cardMenuActions: CardMenuActions? = null
 ) {
@@ -217,25 +224,92 @@ fun StackColumn(
             }
         }
 
-        // FAB positioned at bottom
-        ExtendedFloatingActionButton(
-            onClick = onAddCard,
+        // Expandable FAB Menu
+        var fabExpanded by remember { mutableStateOf(false) }
+
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(16.dp)
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Add card"
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Add Card",
-                fontWeight = FontWeight.Medium
-            )
+            // Menu items (shown when expanded)
+            AnimatedVisibility(
+                visible = fabExpanded,
+                enter = fadeIn(animationSpec = tween(200)) + 
+                        slideInVertically(
+                            animationSpec = tween(200),
+                            initialOffsetY = { it / 2 }
+                        ),
+                exit = fadeOut(animationSpec = tween(150)) + 
+                       slideOutVertically(
+                           animationSpec = tween(150),
+                           targetOffsetY = { it / 2 }
+                       )
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Add List option
+                    SmallFloatingActionButton(
+                        onClick = {
+                            fabExpanded = false
+                            onAddStack()
+                        },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add list"
+                            )
+                            Text("Add List", fontWeight = FontWeight.Medium)
+                        }
+                    }
+
+                    // Add Card option
+                    SmallFloatingActionButton(
+                        onClick = {
+                            fabExpanded = false
+                            onAddCard()
+                        },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add card"
+                            )
+                            Text("Add Card", fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+
+            // Main FAB
+            FloatingActionButton(
+                onClick = { fabExpanded = !fabExpanded },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(
+                    imageVector = if (fabExpanded) Icons.Default.Close else Icons.Default.Add,
+                    contentDescription = if (fabExpanded) "Close menu" else "Add"
+                )
+            }
         }
     }
 }
