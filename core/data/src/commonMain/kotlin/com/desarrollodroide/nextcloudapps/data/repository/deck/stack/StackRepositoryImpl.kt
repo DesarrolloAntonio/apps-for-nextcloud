@@ -47,9 +47,13 @@ class StackRepositoryImpl(
             
             try {
                 val cachedStacks = stackDao.getStacksByBoardId(boardId)
-                    .map { entities -> entities.map { it.toDomain() } }
+                    .map { it.toDomain() }
                 
-                Result.success(emptyList())
+                if (cachedStacks.isNotEmpty()) {
+                    Result.success(cachedStacks)
+                } else {
+                    Result.failure(Exception("No cached stacks available"))
+                }
             } catch (dbError: Exception) {
                 logger.e(dbError) { "Failed to get stacks from cache" }
                 Result.failure(e)
@@ -59,7 +63,13 @@ class StackRepositoryImpl(
     
     override fun observeStacks(boardId: Int): Flow<List<Stack>> {
         return stackDao.observeStacksByBoardId(boardId)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { stackEntities -> 
+                stackEntities.map { stackEntity ->
+                    val cards = cardDao.getCardsByStackId(stackEntity.id)
+                        .map { it.toDomain() }
+                    stackEntity.toDomain().copy(cards = cards)
+                }
+            }
     }
     
     override suspend fun refreshStacks(

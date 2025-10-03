@@ -754,6 +754,84 @@ class BoardContentViewModel(
         _error.value = null
     }
 
+    // ===== STACK OPERATIONS =====
+
+    fun renameStack(stackId: Int, newTitle: String) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    manageStacksUseCase.updateStack(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId,
+                        title = newTitle
+                    )
+                        .onSuccess {
+                            refreshStacks()
+                        }
+                        .onFailure { error ->
+                            _error.value = error.message ?: "Error renaming stack"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun archiveAllCardsInStack(stackId: Int) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    val stack = _stacks.value.find { it.id == stackId }
+                    if (stack != null) {
+                        stack.cards.forEach { card ->
+                            if (!card.archived) {
+                                manageCardsUseCase.archiveCard(
+                                    account = account,
+                                    boardId = boardId,
+                                    stackId = stackId,
+                                    cardId = card.id,
+                                    currentTitle = card.title
+                                )
+                            }
+                        }
+                        refreshStacks()
+                    }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun deleteStack(stackId: Int) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    manageStacksUseCase.deleteStack(account, boardId, stackId)
+                        .onSuccess {
+                            refreshStacks()
+                        }
+                        .onFailure { error ->
+                            _error.value = error.message ?: "Error deleting stack"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
     // ===== MOVE/COPY CARD BETWEEN BOARDS =====
     
     /**

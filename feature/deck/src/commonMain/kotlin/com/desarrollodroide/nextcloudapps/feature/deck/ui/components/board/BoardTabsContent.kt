@@ -7,6 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ripple
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,6 +56,9 @@ fun BoardTabsContent(
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
+    onRenameStack: (Stack) -> Unit,
+    onArchiveAllCards: (Stack) -> Unit,
+    onDeleteStack: (Stack) -> Unit,
     cardMenuActions: CardMenuActions? = null
 ) {
     if (stacks.isEmpty()) {
@@ -70,7 +78,6 @@ fun BoardTabsContent(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Spectacular Tabs
         RoundedTabs(
             stacks = stacks,
             selectedTabIndex = selectedTabIndex,
@@ -79,10 +86,12 @@ fun BoardTabsContent(
                 scope.launch {
                     pagerState.animateScrollToPage(index)
                 }
-            }
+            },
+            onRenameStack = onRenameStack,
+            onArchiveAllCards = onArchiveAllCards,
+            onDeleteStack = onDeleteStack
         )
 
-        // Content with HorizontalPager
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -114,18 +123,20 @@ fun BoardTabsContent(
 private fun RoundedTabs(
     stacks: List<Stack>,
     selectedTabIndex: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    onRenameStack: (Stack) -> Unit,
+    onArchiveAllCards: (Stack) -> Unit,
+    onDeleteStack: (Stack) -> Unit
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp),
-        //shadowElevation = 1.dp
+        shape = RoundedCornerShape(28.dp)
     ) {
         Box(
-            modifier = Modifier.height(IntrinsicSize.Min) // Fix: Use intrinsic height
+            modifier = Modifier.height(IntrinsicSize.Min)
         ) {
             Row(
                 modifier = Modifier
@@ -135,24 +146,25 @@ private fun RoundedTabs(
                 horizontalArrangement = Arrangement.Start
             ) {
                 stacks.forEachIndexed { index, stack ->
-                    SimpleTab(
-                        text = stack.title,
+                    StackTab(
+                        stack = stack,
                         count = stack.cards.size,
                         isSelected = selectedTabIndex == index,
-                        onClick = { onTabSelected(index) }
+                        onClick = { onTabSelected(index) },
+                        onRenameStack = { onRenameStack(stack) },
+                        onArchiveAllCards = { onArchiveAllCards(stack) },
+                        onDeleteStack = { onDeleteStack(stack) }
                     )
                 }
 
-                // Extra padding at the end
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // Fade gradient on the right edge
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .width(30.dp)
-                    .fillMaxHeight() // Now this fills only the intrinsic height
+                    .fillMaxHeight()
                     .background(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
@@ -168,12 +180,17 @@ private fun RoundedTabs(
 
 
 @Composable
-private fun SimpleTab(
-    text: String,
+private fun StackTab(
+    stack: Stack,
     count: Int,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRenameStack: () -> Unit,
+    onArchiveAllCards: () -> Unit,
+    onDeleteStack: () -> Unit
 ) {
+    var showMenu by remember { mutableStateOf(false) }
+
     val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primary
@@ -197,23 +214,28 @@ private fun SimpleTab(
     Surface(
         modifier = Modifier
             .padding(3.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true),
-                onClick = onClick
-            ),
+            .clip(RoundedCornerShape(24.dp)),
         shape = RoundedCornerShape(24.dp),
         color = backgroundColor
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = true),
+                    onClick = onClick
+                )
+                .padding(
+                    start = 16.dp,
+                    end = if (isSelected) 8.dp else 16.dp,
+                    top = 10.dp,
+                    bottom = 10.dp
+                ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = text,
+                text = stack.title,
                 fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                 color = textColor
@@ -226,6 +248,64 @@ private fun SimpleTab(
                     fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                     color = textColor.copy(alpha = 0.9f)
                 )
+            }
+
+            if (isSelected) {
+                Spacer(modifier = Modifier.width(8.dp))
+                
+                Box {
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Stack options",
+                            tint = textColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = {
+                                showMenu = false
+                                onRenameStack()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Edit, contentDescription = null)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Archive all cards") },
+                            onClick = {
+                                showMenu = false
+                                onArchiveAllCards()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Archive, contentDescription = null)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete list") },
+                            onClick = {
+                                showMenu = false
+                                onDeleteStack()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Delete, contentDescription = null)
+                            },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.error,
+                                leadingIconColor = MaterialTheme.colorScheme.error
+                            )
+                        )
+                    }
+                }
             }
         }
     }
@@ -281,7 +361,10 @@ private fun RoundedTabsPreview() {
             RoundedTabs(
                 stacks = sampleStacks,
                 selectedTabIndex = 0,
-                onTabSelected = { }
+                onTabSelected = { },
+                onRenameStack = { },
+                onArchiveAllCards = { },
+                onDeleteStack = { }
             )
         }
     }

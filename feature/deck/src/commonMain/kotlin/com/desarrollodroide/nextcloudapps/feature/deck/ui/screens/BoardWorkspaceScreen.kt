@@ -21,6 +21,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.MoveCopyCardDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameStackDialog
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteStackConfirmationDialog
 import org.koin.compose.koinInject
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -49,6 +51,8 @@ fun BoardWorkspaceScreen(
     var showFilterPanel by remember { mutableStateOf(false) }
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
+    var renamingStack by remember { mutableStateOf<Stack?>(null) }
+    var deletingStack by remember { mutableStateOf<Stack?>(null) }
 
     // Card menu actions implementation
     val cardMenuActions = remember {
@@ -255,6 +259,15 @@ fun BoardWorkspaceScreen(
                             onCardMoved = { card, fromStackId, toStackId, newIndex ->
                                 boardContentViewModel.moveCard(card, fromStackId, toStackId, newIndex)
                             },
+                            onRenameStack = { stack ->
+                                renamingStack = stack
+                            },
+                            onArchiveAllCards = { stack ->
+                                boardContentViewModel.archiveAllCardsInStack(stack.id)
+                            },
+                            onDeleteStack = { stack ->
+                                deletingStack = stack
+                            },
                             cardMenuActions = cardMenuActions
                         )
                     }
@@ -359,6 +372,34 @@ fun BoardWorkspaceScreen(
             onLoadBoardStacks = { selectedBoardId ->
                 // Load stacks for the selected board
                 boardContentViewModel.getStacksForBoard(selectedBoardId)
+            }
+        )
+    }
+    
+    // Rename stack dialog
+    renamingStack?.let { stack ->
+        RenameStackDialog(
+            currentTitle = stack.title,
+            onDismiss = {
+                renamingStack = null
+            },
+            onConfirm = { newTitle ->
+                boardContentViewModel.renameStack(stack.id, newTitle)
+                renamingStack = null
+            }
+        )
+    }
+    
+    // Delete stack confirmation dialog
+    deletingStack?.let { stack ->
+        DeleteStackConfirmationDialog(
+            stackTitle = stack.title,
+            onDismiss = {
+                deletingStack = null
+            },
+            onConfirm = {
+                boardContentViewModel.deleteStack(stack.id)
+                deletingStack = null
             }
         )
     }
