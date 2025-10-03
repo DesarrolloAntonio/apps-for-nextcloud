@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,31 +25,86 @@ class BoardRepositoryImpl(
     private val logger = Logger.withTag("BoardRepository")
     private val boardDao = database.boardDao()
     private val labelDao = database.labelDao()
+    private val aclRuleDao = database.aclRuleDao()
+    
+    private suspend fun saveBoardWithDetails(
+        board: BoardEntity,
+        acl: List<com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity>,
+        labels: List<com.desarrollodroide.nextcloudapps.model.deck.Label>
+    ) {
+        boardDao.insertBoard(board)
+        
+        aclRuleDao.deleteAclRulesByBoardId(board.id)
+        if (acl.isNotEmpty()) {
+            aclRuleDao.insertAclRules(acl)
+        }
+        
+        if (labels.isNotEmpty()) {
+            labelDao.insertLabels(labels.map { it.toEntity(board.id) })
+        }
+    }
+    
+    // TODO: IMPLEMENTAR SINCRONIZACIÓN COMPLETA DE ENTITIES RELACIONADAS
+    // 
+    // ✅ Ya implementado con details=true:
+    //    - Boards (estructura principal)
+    //    - Labels (etiquetas de cada board)
+    //    - ACL (reglas de permisos)
+    //    - Stacks (columnas/listas) ← CONFIRMADO en código fuente y respuesta real
+    //    - Users (usuarios con acceso)
+    //    - Settings (configuración de notificaciones)
+    //    - ActiveSessions (sesiones activas)
+    //
+    // ❌ Pendiente de implementar:
+    //    1. Cards (tarjetas dentro de stacks)
+    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards
+    //       - Necesita: CardDao, CardEntity, Card model, mappers
+    //
+    //    2. Assignments (asignaciones de usuarios a cards)
+    //       - Ya viene incluido en Card si usamos details en cards
+    //       - Necesita: AssignmentDao, AssignmentEntity, Assignment model
+    //
+    //    3. Comments (comentarios en cards)
+    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/comments
+    //       - Necesita: CommentDao, CommentEntity, Comment model
+    //
+    //    4. Attachments (archivos adjuntos en cards)
+    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/attachments
+    //       - Necesita: AttachmentDao, AttachmentEntity, Attachment model
+    //
+    // 📋 Próximos pasos (MAÑANA):
+    //    1. Crear entidades de base de datos (CardEntity, AssignmentEntity, etc.)
+    //    2. Crear DAOs con operaciones CRUD
+    //    3. Implementar mappers bidireccionales (Entity ↔ Domain)
+    //    4. Añadir lógica de merge con conflict resolution
+    //    5. Implementar cascade delete (board → stacks → cards → comments/attachments)
+    //    6. Añadir índices y foreign keys apropiados
+    //
+    // 🔍 Nota sobre Stacks:
+    //    - Los stacks YA vienen en la respuesta de GET /boards?details=true
+    //    - Cada board incluye un array "stacks" con todas sus columnas
+    //    - Solo falta crear StackEntity, StackDao y procesar el array en mergeAndSaveBoards()
     
     /**
-     * Fetch boards from server without any processing
-     * Just returns the domain boards from the API
+     * Fetch boards from server without any processing.
+     * Always fetches with details=true to get ACL, labels, stacks, users, and settings.
+     * Returns null if data hasn't changed (304 Not Modified)
      */
-    override suspend fun fetchBoardsFromServer(
-        account: NextcloudAccount,
-        details: Boolean
-    ): Result<List<Board>> {
+    override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
-            val remoteBoards = deckApi.getBoards(details = details)
+            val remoteBoards = deckApi.getBoards(details = true)
             val remoteBoardDomains = remoteBoards.map { it.toDomain() }
             
-            // If details were requested, store labels temporarily
-            // (they'll be saved when mergeAndSaveBoards is called)
-            if (details) {
-                remoteBoards.forEach { board ->
-                    board.labels?.let { labels ->
-                        // Store in a temporary map for later use
-                        boardLabelsCache[board.id] = labels.map { it.toDomain() }
-                    }
+            remoteBoards.forEach { board ->
+                board.labels?.let { labels ->
+                    boardLabelsCache[board.id] = labels.map { it.toDomain() }
                 }
             }
             
             Result.success(remoteBoardDomains)
+        } catch (e: NotModifiedException) {
+            logger.d { "Boards not modified (304), using cached data" }
+            Result.failure(e)
         } catch (e: Exception) {
             logger.e("Failed to fetch boards from server", e)
             Result.failure(e)
@@ -56,22 +112,24 @@ class BoardRepositoryImpl(
     }
     
     /**
-     * Merge server boards with local data and save to database
-     * This method handles the merge logic and database updates
+     * Merge server boards with local data and save to database.
+     * Saves boards with their ACL rules atomically.
      */
-    override suspend fun mergeAndSaveBoards(
-        serverBoards: List<Board>,
-        details: Boolean
-    ): Result<Unit> {
+    override suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit> {
         return try {
-            // Convert to entities
+            // TODO: GUARDAR STACKS QUE VIENEN EN LA RESPUESTA
+            // Los stacks ya vienen en serverBoards cuando se usa details=true en fetchBoardsFromServer()
+            // Actualmente se están descartando. Deberíamos:
+            // 1. Extraer board.stacks de cada serverBoard
+            // 2. Guardarlos en StackDao (con merge similar al de boards)
+            // 3. Esto evitaría la llamada separada a getStacks() en StackRepository
+            // Ver: serverBoards[i].stacks contiene List<Stack>
+            
             val remoteBoardEntities = serverBoards.map { it.toEntity() }
             val localBoards = boardDao.getAllBoardsSync()
             
-            // Merge with local changes
             val mergedBoards = mergeBoardsWithLocalChanges(localBoards, remoteBoardEntities)
             
-            // Update local database
             val mergedIds = mergedBoards.map { it.id }.toSet()
             val localIds = localBoards.map { it.id }.toSet()
             val toDelete = localIds - mergedIds
@@ -81,21 +139,18 @@ class BoardRepositoryImpl(
             toDelete.forEach { boardId ->
                 logger.d { "Deleting board $boardId (not in server response)" }
                 boardDao.deleteBoardById(boardId)
+                aclRuleDao.deleteAclRulesByBoardId(boardId)
             }
             
-            boardDao.insertBoards(mergedBoards)
-            
-            // Handle labels if details were requested
-            if (details) {
-                val mergedBoardIds = mergedBoards.map { it.id }.toSet()
-                mergedBoardIds.forEach { boardId ->
-                    boardLabelsCache[boardId]?.let { labels ->
-                        labelDao.insertLabels(labels.map { it.toEntity(boardId) })
-                    }
-                }
-                // Clear cache after use
-                boardLabelsCache.clear()
+            mergedBoards.forEach { boardEntity ->
+                val serverBoard = serverBoards.find { it.id == boardEntity.id }
+                val aclToSave = serverBoard?.acl?.map { it.toEntity() } ?: emptyList()
+                val labelsToSave = boardLabelsCache[boardEntity.id] ?: emptyList()
+                
+                saveBoardWithDetails(boardEntity, aclToSave, labelsToSave)
             }
+            
+            boardLabelsCache.clear()
             
             Result.success(Unit)
         } catch (e: Exception) {
@@ -251,13 +306,27 @@ class BoardRepositoryImpl(
     // Temporary cache for labels when fetching with details
     private val boardLabelsCache = mutableMapOf<Int, List<com.desarrollodroide.nextcloudapps.model.deck.Label>>()
     
+    override suspend fun hasPendingOperations(): Boolean {
+        val pendingCreate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE).isNotEmpty()
+        val pendingUpdate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_UPDATE).isNotEmpty()
+        val pendingDelete = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_DELETE).isNotEmpty()
+        
+        val hasPending = pendingCreate || pendingUpdate || pendingDelete
+        
+        if (hasPending) {
+            logger.d { "⚠️ Found pending operations (create=$pendingCreate, update=$pendingUpdate, delete=$pendingDelete)" }
+        }
+        
+        return hasPending
+    }
+    
     override fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
         return boardDao.observeBoards()
             .map { entities -> entities.map { it.toDomain() } }
     }
     
     override fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?> {
-        return boardDao.observeBoardWithStacks(boardId)
+        return boardDao.observeBoardWithAcl(boardId)
             .map { it?.toDomain() }
     }
     
@@ -310,12 +379,17 @@ class BoardRepositoryImpl(
     }
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Result<Board> {
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
         return try {
-            val board = deckApi.getBoard(boardId = boardId)
+            // TODO: GUARDAR STACKS QUE VIENEN EN LA RESPUESTA
+            // El board que retorna getBoard() también incluye stacks cuando se usa details implícito
+            // Ver: boardDTO.stacks contiene List<StackDTO>
+            // Deberíamos guardarlos en StackDao para evitar llamada separada a getStacks()
+            
+            val boardDTO = deckApi.getBoard(boardId = boardId)
             
             val currentTime = Clock.System.now().epochSeconds
-            val fixedBoard = board.toDomain().let { domainBoard ->
+            val board = boardDTO.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
                     domainBoard.copy(lastModified = currentTime)
                 } else {
@@ -324,23 +398,21 @@ class BoardRepositoryImpl(
             }
             
             val existingBoard = boardDao.getBoardById(boardId)
-            val boardEntity = if (existingBoard?.syncStatus == SyncStatus.PENDING_UPDATE ||
-                                   existingBoard?.syncStatus == SyncStatus.PENDING_DELETE) {
-                existingBoard
-            } else {
-                fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
+            if (existingBoard?.syncStatus != SyncStatus.PENDING_UPDATE &&
+                existingBoard?.syncStatus != SyncStatus.PENDING_DELETE) {
+                
+                boardDao.insertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+                
+                aclRuleDao.deleteAclRulesByBoardId(boardId)
+                if (board.acl.isNotEmpty()) {
+                    aclRuleDao.insertAclRules(board.acl.map { it.toEntity() })
+                }
             }
             
-            boardDao.insertBoard(boardEntity)
-            
-            Result.success(boardEntity.toDomain())
+            Result.success(Unit)
         } catch (e: Exception) {
-            val cachedBoard = boardDao.getBoardById(boardId)
-            if (cachedBoard != null) {
-                Result.success(cachedBoard.toDomain())
-            } else {
-                Result.failure(e)
-            }
+            logger.e("Failed to refresh board from server", e)
+            Result.failure(e)
         }
     }
 
@@ -443,6 +515,7 @@ class BoardRepositoryImpl(
     
     override suspend fun clearLocalCache() {
         boardDao.deleteAllBoards()
+        aclRuleDao.deleteAllAclRules()
     }
     
     // Sync-specific methods

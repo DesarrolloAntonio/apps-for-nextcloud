@@ -42,7 +42,7 @@ val networkModule = module {
                         }
                     }
                 }
-                level = LogLevel.BODY
+                level = LogLevel.ALL
             }
         }
     }

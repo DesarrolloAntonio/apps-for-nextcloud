@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckImportApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
+import com.desarrollodroide.nextcloudapps.network.cache.deck.HttpCache
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.NEXTCLOUD_CLIENT
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckApi
@@ -16,11 +17,14 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val deckNetworkModule = module {
+    single { HttpCache() }
+    
     single<DeckApi> {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            cache = get()
         )
     }
 

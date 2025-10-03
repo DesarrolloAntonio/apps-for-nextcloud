@@ -6,16 +6,22 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.flow.Flow
 
 interface BoardRepository {
-    // Core operations
+    // Core operations - Reactive (SSOT)
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>>
     fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?>
+    
     // Separated sync operations for clean architecture
-    suspend fun fetchBoardsFromServer(account: NextcloudAccount, details: Boolean): Result<List<Board>>
-    suspend fun mergeAndSaveBoards(serverBoards: List<Board>, details: Boolean): Result<Unit>
+    suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>>
+    suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit>
+    
+    // Refresh operations - Update cache from server
+    suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit>
+    
+    // Check if there are pending operations
+    suspend fun hasPendingOperations(): Boolean
     
     // CRUD operations
     suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board>
-    suspend fun getBoard(account: NextcloudAccount, boardId: Int): Result<Board>
     suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board>
     suspend fun deleteBoard(account: NextcloudAccount, boardId: Int): Result<Unit>
     suspend fun cloneBoard(

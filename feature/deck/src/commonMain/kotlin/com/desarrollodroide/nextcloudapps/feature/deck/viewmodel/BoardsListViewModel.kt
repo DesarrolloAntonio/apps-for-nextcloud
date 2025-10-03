@@ -146,7 +146,7 @@ class BoardsListViewModel(
 
             try {
                 _isLoading.value = true
-                val syncResult = manageBoardUseCase.syncBoards(account, details = false)
+                val syncResult = manageBoardUseCase.syncBoards(account)
                 syncResult.onFailure { error ->
                     _error.value = error.message ?: "Error syncing boards"
                 }
@@ -361,7 +361,7 @@ class BoardsListViewModel(
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
                     manageBoardUseCase.clearBoardsCache()
-                    manageBoardUseCase.syncBoards(account, details = true)
+                    manageBoardUseCase.syncBoards(account)
                         .onSuccess {
                             _error.value = null
                         }
@@ -408,7 +408,7 @@ class BoardsListViewModel(
                     }
 
                     // Trigger sync
-                    manageBoardUseCase.syncBoards(account, details = true)
+                    manageBoardUseCase.syncBoards(account)
                 }
 
                 _error.value = "Database cleaned successfully"

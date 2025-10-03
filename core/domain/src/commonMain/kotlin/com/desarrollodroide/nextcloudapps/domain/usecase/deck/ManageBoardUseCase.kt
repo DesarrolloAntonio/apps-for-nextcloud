@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -12,6 +13,8 @@ class ManageBoardUseCase(
     private val syncManager: SyncManager
 ) {
     
+    private val logger = Logger.withTag("ManageBoardUseCase")
+    
     /**
      * Observe boards reactively.
      * Pure observation without side effects.
@@ -21,43 +24,58 @@ class ManageBoardUseCase(
     }
     
     /**
-     * Sync boards with server.
-     * Acts as the true orchestrator of the sync process:
-     * 1) Fetches boards from server (single API call)
-     * 2) Syncs pending operations mutating the snapshot in place
-     * 3) Merges the updated snapshot into the local database
+     * Observe a single board reactively.
+     * Pure observation without side effects.
      */
-    suspend fun syncBoards(
-        account: NextcloudAccount,
-        details: Boolean = false
-    ): Result<Unit> {
+    fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?> {
+        return boardRepository.observeBoard(account, boardId)
+    }
+    
+    /**
+     * Sync boards with server.
+     * Always fetches with details=true to get ACL and labels.
+     * Uses ETags to avoid unnecessary data transfer when boards haven't changed.
+     * 
+     * IMPORTANT: ETags are NOT used if there are pending operations, because we need
+     * fresh server data to properly sync and resolve conflicts.
+     */
+    suspend fun syncBoards(account: NextcloudAccount): Result<Unit> {
         return runCatching {
-            // Step 1: Fetch boards from server (single API call)
-            // The initial snapshot is required to correctly resolve pending creates and updates:
-            // - it lets the sync manager detect if a "new" board already exists remotely (duplicate create)
-            // - it carries lastModified information needed for conflict detection on updates.
-            val initialBoards = boardRepository.fetchBoardsFromServer(account, details)
-                .getOrElse { throw it }
+            val hasPendingOperations = boardRepository.hasPendingOperations()
+            
+            if (hasPendingOperations) {
+                logger.d { "🔄 Pending operations detected - clearing ETag cache to force full sync" }
+                boardRepository.clearBoardsCache()
+            } else {
+                logger.d { "✅ No pending operations - ETags will be used if available" }
+            }
+            
+            val initialBoards = boardRepository.fetchBoardsFromServer(account)
+                .getOrElse { error ->
+                    if (error is com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException) {
+                        logger.d { "📦 Boards not modified (304) - using cached data" }
+                        return Result.success(Unit)
+                    }
+                    throw error
+                }
             val serverSnapshot = initialBoards.toMutableList()
 
-            // Step 2: Sync pending operations using the fetched boards (mutates the snapshot in place)
             syncManager.syncPendingOperations(account, serverSnapshot)
                 .getOrElse { throw it }
 
-            // Step 3: Merge server boards with local and save to database using the updated snapshot
-            boardRepository.mergeAndSaveBoards(serverSnapshot, details)
+            boardRepository.mergeAndSaveBoards(serverSnapshot)
                 .getOrElse { throw it }
         }
     }
     
     /**
-     * Get a single board
+     * Refresh a single board from server
      */
-    suspend fun getBoard(
+    suspend fun refreshBoard(
         account: NextcloudAccount,
         boardId: Int
-    ): Result<Board> {
-        return boardRepository.getBoard(account, boardId)
+    ): Result<Unit> {
+        return boardRepository.refreshBoard(account, boardId)
     }
     
     /**

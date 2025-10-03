@@ -27,11 +27,11 @@ import kotlinx.serialization.json.put
 internal class KtorDeckApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
+    private val cache: HttpCache,
     private val json: Json = defaultJson
 ) : DeckApi {
     
     private val logger = Logger.withTag("KtorDeckApi")
-    private val cache = HttpCache()
     
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"

@@ -5,9 +5,38 @@ import co.touchlab.kermit.Logger
 /**
  * Simple cache for ETags and Last-Modified headers
  * Used for conditional requests with 304 Not Modified responses
+ * 
+ * TODO: PERSISTIR ETAGS EN BASE DE DATOS O DATASTORE
+ * PROBLEMA ACTUAL:
+ * - Los ETags se guardan solo en memoria (mutableMapOf)
+ * - Se pierden al cerrar/reiniciar la aplicación
+ * - Primera request después de reiniciar → sin ETag → 200 OK (descarga completa innecesaria)
+ * 
+ * SOLUCIÓN RECOMENDADA:
+ * 1. Opción simple: Usar DataStore para persistir key-value de ETags
+ *    - Ventaja: Implementación rápida, ideal para cache simple
+ *    - Desventaja: Sin índices ni consultas complejas
+ * 
+ * 2. Opción robusta: Crear HttpCacheEntity en base de datos
+ *    @Entity(tableName = "http_cache")
+ *    data class HttpCacheEntity(
+ *        @PrimaryKey val key: String,
+ *        val etag: String?,
+ *        val lastModified: String?,
+ *        val timestamp: Long  // Para limpiar cache vieja
+ *    )
+ *    - Ventaja: Más control, TTL automático, consultas eficientes
+ *    - Desventaja: Más código, necesita DAO
+ * 
+ * IMPACTO:
+ * - Con persistencia: Solo descarga cuando hay cambios reales en servidor
+ * - Sin persistencia: Descarga completa en cada inicio de app (actual)
+ * 
+ * NOTA: Considerar TTL (time-to-live) para limpiar ETags antiguos (ej: 7 días)
  */
 class HttpCache {
     private val logger = Logger.Companion.withTag("HttpCache")
+    // TODO: Reemplazar con DataStore o base de datos para persistencia
     private val etagCache = mutableMapOf<String, String>()
     private val lastModifiedCache = mutableMapOf<String, String>()
 
