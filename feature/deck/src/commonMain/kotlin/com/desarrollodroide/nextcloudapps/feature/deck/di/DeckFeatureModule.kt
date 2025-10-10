@@ -28,7 +28,8 @@ val deckFeatureModule = module {
             cardRepository = get(),
             attachmentRepository = get(),
             manageCardsUseCase = get(),
-            manageStacksUseCase = get()
+            manageStacksUseCase = get(),
+            syncPendingOperationsUseCase = get()
         )
     }
 }
