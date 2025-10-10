@@ -108,7 +108,7 @@ fun BoardListScreen(
         onPendingSyncClick = { showPendingSyncSheet = true },
         onPendingSyncDismiss = { showPendingSyncSheet = false },
         onSyncAll = { 
-            viewModel.loadBoards()
+            viewModel.syncAll()
             showPendingSyncSheet = false
         },
         onCreateBoardDismiss = { showCreateBoardDialog = false },

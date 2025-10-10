@@ -378,6 +378,36 @@ class BoardsListViewModel(
             }
         }
     }
+    
+    /**
+     * Sync all pending operations
+     */
+    fun syncAll() {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    syncPendingOperationsUseCase.syncPendingOperations(account)
+                        .onSuccess { syncedCount ->
+                            // Reload boards after sync
+                            manageBoardUseCase.syncBoards(account)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Sync failed: ${error.message}"
+                        }
+                } else {
+                    _error.value = "No active account found"
+                }
+            } catch (e: Exception) {
+                _error.value = "Error syncing: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
 
     /**
      * Clean local database - USE ONLY FOR DEBUGGING
