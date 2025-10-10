@@ -12,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -43,6 +44,7 @@ class CardRepositoryImpl(
         }
     }
     
+    @OptIn(ExperimentalTime::class)
     override suspend fun createCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -60,13 +62,54 @@ class CardRepositoryImpl(
                 duedate = request.duedate
             )
             
-            // Save to database
-            cardDao.insertCard(card.toDomain().toEntity())
+            // Remove any pending create for this card
+            val pendingCards = cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
+            pendingCards.filter { 
+                it.title == request.title && it.stackId == stackId 
+            }.forEach { pendingCard ->
+                cardDao.deleteCardById(pendingCard.id)
+            }
+            
+            // Save to database as synced
+            val syncedEntity = card.toDomain().toEntity().copy(syncStatus = SyncStatus.SYNCED)
+            cardDao.insertCard(syncedEntity)
             
             Result.success(card.toDomain())
         } catch (e: Exception) {
-            logger.e(e) { "Failed to create card" }
-            Result.failure(e)
+            logger.e(e) { "Failed to create card online, creating offline" }
+            try {
+                val currentTime = Clock.System.now().epochSeconds
+                val localCard = Card(
+                    id = -currentTime.toInt(),
+                    stackId = stackId,
+                    title = request.title,
+                    description = request.description,
+                    type = request.type ?: "plain",
+                    order = request.order,
+                    archived = false,
+                    done = null,
+                    duedate = request.duedate,
+                    owner = account.username,
+                    lastModified = currentTime,
+                    createdAt = currentTime,
+                    deletedAt = 0,
+                    commentsUnread = 0,
+                    attachmentCount = 0,
+                    overdue = 0,
+                    etag = null,
+                    labels = null,
+                    assignedUsers = null,
+                    attachments = null
+                )
+                
+                val localEntity = localCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE)
+                cardDao.insertCard(localEntity)
+                
+                Result.success(localCard)
+            } catch (dbError: Exception) {
+                logger.e(dbError) { "Failed to create card offline" }
+                Result.failure(e)
+            }
         }
     }
     
@@ -301,6 +344,21 @@ class CardRepositoryImpl(
     override suspend fun getPendingDeleteCards(): List<Card> {
         return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_DELETE)
             .map { it.toDomain() }
+    }
+    
+    override fun observePendingCreateCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { cards -> cards.map { it.toDomain() } }
+    }
+    
+    override fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_UPDATE)
+            .map { cards -> cards.map { it.toDomain() } }
+    }
+    
+    override fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { cards -> cards.map { it.toDomain() } }
     }
     
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {

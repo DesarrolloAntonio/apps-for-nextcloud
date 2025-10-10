@@ -18,6 +18,9 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE stackId = :stackId ORDER BY `order` ASC")
     suspend fun getCardsByStackId(stackId: Int): List<CardEntity>
     
+    @Query("SELECT cards.* FROM cards INNER JOIN stacks ON cards.stackId = stacks.id WHERE stacks.boardId = :boardId")
+    fun observeCardsByBoardId(boardId: Int): Flow<List<CardEntity>>
+    
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCard(card: CardEntity)
     

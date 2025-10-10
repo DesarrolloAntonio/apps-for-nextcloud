@@ -85,21 +85,10 @@ class BoardRepositoryImpl(
     //    - Cada board incluye un array "stacks" con todas sus columnas
     //    - Solo falta crear StackEntity, StackDao y procesar el array en mergeAndSaveBoards()
     
-    /**
-     * Fetch boards from server without any processing.
-     * Always fetches with details=true to get ACL, labels, stacks, users, and settings.
-     * Returns null if data hasn't changed (304 Not Modified)
-     */
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
             val remoteBoards = deckApi.getBoards(details = true)
             val remoteBoardDomains = remoteBoards.map { it.toDomain() }
-            
-            remoteBoards.forEach { board ->
-                board.labels?.let { labels ->
-                    boardLabelsCache[board.id] = labels.map { it.toDomain() }
-                }
-            }
             
             Result.success(remoteBoardDomains)
         } catch (e: NotModifiedException) {
@@ -113,18 +102,10 @@ class BoardRepositoryImpl(
     
     /**
      * Merge server boards with local data and save to database.
-     * Saves boards with their ACL rules atomically.
+     * Saves boards with their ACL rules, labels, and stacks atomically.
      */
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit> {
         return try {
-            // TODO: GUARDAR STACKS QUE VIENEN EN LA RESPUESTA
-            // Los stacks ya vienen en serverBoards cuando se usa details=true en fetchBoardsFromServer()
-            // Actualmente se están descartando. Deberíamos:
-            // 1. Extraer board.stacks de cada serverBoard
-            // 2. Guardarlos en StackDao (con merge similar al de boards)
-            // 3. Esto evitaría la llamada separada a getStacks() en StackRepository
-            // Ver: serverBoards[i].stacks contiene List<Stack>
-            
             val remoteBoardEntities = serverBoards.map { it.toEntity() }
             val localBoards = boardDao.getAllBoardsSync()
             
@@ -145,12 +126,25 @@ class BoardRepositoryImpl(
             mergedBoards.forEach { boardEntity ->
                 val serverBoard = serverBoards.find { it.id == boardEntity.id }
                 val aclToSave = serverBoard?.acl?.map { it.toEntity() } ?: emptyList()
-                val labelsToSave = boardLabelsCache[boardEntity.id] ?: emptyList()
+                val labelsToSave = serverBoard?.labels ?: emptyList()
                 
                 saveBoardWithDetails(boardEntity, aclToSave, labelsToSave)
+                
+                serverBoard?.stacks?.let { stacks ->
+                    if (stacks.isNotEmpty()) {
+                        logger.d { "💾 Saving ${stacks.size} stacks for board ${boardEntity.id}" }
+                        val stackDao = database.stackDao()
+                        stacks.forEach { stack ->
+                            try {
+                                stackDao.insertStack(stack.toEntity(boardEntity.id))
+                                logger.d { "  ✅ Saved stack: ${stack.title} (id=${stack.id})" }
+                            } catch (e: Exception) {
+                                logger.e(e) { "  ❌ Failed to save stack ${stack.title}" }
+                            }
+                        }
+                    }
+                }
             }
-            
-            boardLabelsCache.clear()
             
             Result.success(Unit)
         } catch (e: Exception) {
@@ -302,9 +296,6 @@ class BoardRepositoryImpl(
             }
         }
     }
-    
-    // Temporary cache for labels when fetching with details
-    private val boardLabelsCache = mutableMapOf<Int, List<com.desarrollodroide.nextcloudapps.model.deck.Label>>()
     
     override suspend fun hasPendingOperations(): Boolean {
         val pendingCreate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE).isNotEmpty()

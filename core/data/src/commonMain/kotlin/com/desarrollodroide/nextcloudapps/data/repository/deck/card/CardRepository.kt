@@ -82,6 +82,10 @@ interface CardRepository {
     suspend fun getPendingUpdateCards(): List<Card>
     suspend fun getPendingDeleteCards(): List<Card>
     
+    fun observePendingCreateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
+    fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
+    fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>>
+    
     suspend fun replacePendingCard(oldId: Int, newCard: Card)
     suspend fun markCardAsSynced(cardId: Int)
     suspend fun deletePendingCard(cardId: Int)
