@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import kotlinx.coroutines.flow.Flow
 
 interface StackRepository {
+    // Fetch and observe
     suspend fun getStacks(
         account: NextcloudAccount,
         boardId: Int
@@ -20,6 +21,7 @@ interface StackRepository {
         boardId: Int
     ): Result<Unit>
 
+    // CRUD operations
     suspend fun createStack(
         account: NextcloudAccount,
         boardId: Int,
@@ -39,4 +41,19 @@ interface StackRepository {
         boardId: Int,
         stackId: Int
     ): Result<Unit>
+    
+    // Sync-specific methods for offline support
+    suspend fun hasPendingOperations(boardId: Int): Boolean
+    
+    suspend fun getPendingCreateStacks(boardId: Int): List<Stack>
+    suspend fun getPendingUpdateStacks(boardId: Int): List<Stack>
+    suspend fun getPendingDeleteStacks(boardId: Int): List<Stack>
+    
+    fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>>
+    fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>>
+    fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>>
+    
+    suspend fun markStackAsSynced(stackId: Int)
+    suspend fun replacePendingStack(oldId: Int, newStack: Stack)
+    suspend fun deletePendingStack(stackId: Int)
 }

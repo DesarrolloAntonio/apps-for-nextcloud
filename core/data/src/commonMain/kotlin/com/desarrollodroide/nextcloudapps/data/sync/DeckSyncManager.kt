@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -12,20 +14,14 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/**
- * Implementation of SyncManager that manages synchronization of offline changes with the server
- */
 class DeckSyncManager(
     private val deckApi: DeckApi,
     private val boardRepository: BoardRepository,
+    private val stackRepository: StackRepository,
     private val cardRepository: CardRepository
 ) : SyncManager {
     private val logger = Logger.withTag("DeckSyncManager")
     
-    /**
-     * Sync all pending operations with the server
-     * @param serverBoards Optional list of current server boards. If not provided, will fetch from API.
-     */
     override suspend fun syncPendingOperations(
         account: NextcloudAccount,
         serverBoards: MutableList<Board>?
@@ -33,15 +29,12 @@ class DeckSyncManager(
         var synced = 0
 
         return runCatching {
-            // Use provided boards or fetch from server
             val currentServerBoards = serverBoards ?: deckApi.getBoards(details = false)
                 .map { it.toDomain() }
                 .toMutableList()
 
-            // Sync pending boards
             synced += syncPendingBoards(currentServerBoards)
-
-            // Sync pending cards
+            synced += syncPendingStacks(currentServerBoards)
             synced += syncPendingCards()
 
             synced
@@ -53,16 +46,13 @@ class DeckSyncManager(
     private suspend fun syncPendingBoards(serverBoards: MutableList<Board>): Int {
         var synced = 0
         
-        // Sync PENDING_CREATE boards
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
-                // Check if a board with same title already exists on server
                 val existingServerBoard = serverBoards.firstOrNull { 
                     it.title == board.title && it.color == board.color 
                 }
                 
                 if (existingServerBoard != null) {
-                    // Board already exists on server, just remove the local pending one
                     boardRepository.deletePendingBoard(board.id)
                     synced++
                 } else {
@@ -71,7 +61,6 @@ class DeckSyncManager(
                         color = board.color
                     )
                     val created = createdDTO.toDomain()
-                    // Replace pending board with synced one (atomic)
                     boardRepository.replacePendingBoard(board.id, created)
                     serverBoards.add(created)
                     synced++
@@ -81,17 +70,13 @@ class DeckSyncManager(
             }
         }
         
-        // Sync PENDING_UPDATE boards
         boardRepository.getPendingUpdateBoards().forEach { localBoard ->
             try {
-                // Get fresh server version
                 val serverBoard = serverBoards.find { it.id == localBoard.id }
                 
                 if (serverBoard != null) {
-                    // Compare server's lastModified with local's lastModified
                     if (serverBoard.lastModified > localBoard.lastModified) {
-                        // Server changed after we last synced, discard local changes
-                        logger.d { "Board ${localBoard.id}: server modified after local sync (server: ${serverBoard.lastModified} > local: ${localBoard.lastModified}), discarding local changes" }
+                        logger.d { "Board ${localBoard.id}: server modified after local sync, discarding local changes" }
                         boardRepository.replacePendingBoard(localBoard.id, serverBoard)
                         val index = serverBoards.indexOfFirst { it.id == localBoard.id }
                         if (index >= 0) {
@@ -99,8 +84,7 @@ class DeckSyncManager(
                         }
                         synced++
                     } else {
-                        // Server hasn't changed since we last synced, safe to push local changes
-                        logger.d { "Board ${localBoard.id}: server unchanged since local sync, pushing local changes" }
+                        logger.d { "Board ${localBoard.id}: server unchanged, pushing local changes" }
                         deckApi.updateBoard(
                             boardId = localBoard.id,
                             title = localBoard.title,
@@ -115,8 +99,7 @@ class DeckSyncManager(
                         synced++
                     }
                 } else {
-                    // Board doesn't exist on server, discard local changes
-                    logger.d { "Board ${localBoard.id}: doesn't exist on server, discarding local changes" }
+                    logger.d { "Board ${localBoard.id}: doesn't exist on server, discarding" }
                     boardRepository.deletePendingBoard(localBoard.id)
                     synced++
                 }
@@ -125,7 +108,6 @@ class DeckSyncManager(
             }
         }
         
-        // Sync PENDING_DELETE boards
         boardRepository.getPendingDeleteBoards().forEach { board ->
             try {
                 deckApi.deleteBoard(boardId = board.id)
@@ -140,10 +122,60 @@ class DeckSyncManager(
         return synced
     }
     
+    private suspend fun syncPendingStacks(serverBoards: List<Board>): Int {
+        var synced = 0
+        
+        serverBoards.forEach { board ->
+            stackRepository.getPendingCreateStacks(board.id).forEach { stack ->
+                try {
+                    val createdDTO = deckApi.createStack(
+                        boardId = board.id,
+                        title = stack.title,
+                        order = stack.order
+                    )
+                    val created = createdDTO.toDomain()
+                    stackRepository.replacePendingStack(stack.id, created)
+                    synced++
+                } catch (e: Exception) {
+                    logger.e("Failed to sync stack ${stack.id}: ${e.message}", e)
+                }
+            }
+            
+            stackRepository.getPendingUpdateStacks(board.id).forEach { localStack ->
+                try {
+                    deckApi.updateStack(
+                        boardId = board.id,
+                        stackId = localStack.id,
+                        title = localStack.title,
+                        order = localStack.order
+                    )
+                    stackRepository.markStackAsSynced(localStack.id)
+                    synced++
+                } catch (e: Exception) {
+                    logger.e("Failed to update stack ${localStack.id}", e)
+                }
+            }
+            
+            stackRepository.getPendingDeleteStacks(board.id).forEach { stack ->
+                try {
+                    deckApi.deleteStack(
+                        boardId = board.id,
+                        stackId = stack.id
+                    )
+                    stackRepository.deletePendingStack(stack.id)
+                    synced++
+                } catch (e: Exception) {
+                    logger.e("Failed to delete stack ${stack.id}", e)
+                }
+            }
+        }
+
+        return synced
+    }
+    
     private suspend fun syncPendingCards(): Int {
         var synced = 0
         
-        // Sync PENDING_CREATE cards
         cardRepository.getPendingCreateCards().forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
@@ -164,7 +196,6 @@ class DeckSyncManager(
             }
         }
         
-        // Sync PENDING_UPDATE cards
         cardRepository.getPendingUpdateCards().forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
@@ -188,7 +219,6 @@ class DeckSyncManager(
             }
         }
         
-        // Sync PENDING_DELETE cards
         cardRepository.getPendingDeleteCards().forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
@@ -207,56 +237,89 @@ class DeckSyncManager(
         return synced
     }
     
-    
-    /**
-     * Get count of pending sync operations
-     */
     override suspend fun getPendingSyncCount(): Int {
         val pendingBoards = boardRepository.getPendingCreateBoards().size +
                 boardRepository.getPendingUpdateBoards().size +
                 boardRepository.getPendingDeleteBoards().size
         
+        val allBoards = boardRepository.getPendingCreateBoards() + 
+                       boardRepository.getPendingUpdateBoards() + 
+                       boardRepository.getPendingDeleteBoards()
+        
+        var pendingStacks = 0
+        allBoards.forEach { board ->
+            pendingStacks += stackRepository.getPendingCreateStacks(board.id).size +
+                            stackRepository.getPendingUpdateStacks(board.id).size +
+                            stackRepository.getPendingDeleteStacks(board.id).size
+        }
+        
         val pendingCards = cardRepository.getPendingCreateCards().size +
                 cardRepository.getPendingUpdateCards().size +
                 cardRepository.getPendingDeleteCards().size
         
-        return pendingBoards + pendingCards
+        return pendingBoards + pendingStacks + pendingCards
     }
     
-    /**
-     * Observe count of pending sync operations
-     */
     override fun observePendingSyncCount(): Flow<Int> {
         return combine(
             boardRepository.observePendingCreateBoards(),
             boardRepository.observePendingUpdateBoards(),
-            boardRepository.observePendingDeleteBoards()
-        ) { create, update, delete ->
-            create.size + update.size + delete.size
+            boardRepository.observePendingDeleteBoards(),
+            cardRepository.observePendingCreateCards(),
+            cardRepository.observePendingUpdateCards(),
+            cardRepository.observePendingDeleteCards()
+        ) { arrays: Array<*> ->
+            val createBoards = arrays[0] as List<*>
+            val updateBoards = arrays[1] as List<*>
+            val deleteBoards = arrays[2] as List<*>
+            val createCards = arrays[3] as List<*>
+            val updateCards = arrays[4] as List<*>
+            val deleteCards = arrays[5] as List<*>
+            
+            createBoards.size + updateBoards.size + deleteBoards.size +
+            createCards.size + updateCards.size + deleteCards.size
         }
     }
     
-    /**
-     * Observe pending sync operations with details
-     */
     override fun observePendingSyncItems(): Flow<List<PendingSyncOperation>> {
         return combine(
             boardRepository.observePendingCreateBoards(),
             boardRepository.observePendingUpdateBoards(),
-            boardRepository.observePendingDeleteBoards()
-        ) { create, update, delete ->
-            buildPendingSyncOperationsList(create, update, delete)
+            boardRepository.observePendingDeleteBoards(),
+            cardRepository.observePendingCreateCards(),
+            cardRepository.observePendingUpdateCards(),
+            cardRepository.observePendingDeleteCards()
+        ) { arrays: Array<*> ->
+            @Suppress("UNCHECKED_CAST")
+            val createBoards = arrays[0] as List<Board>
+            @Suppress("UNCHECKED_CAST")
+            val updateBoards = arrays[1] as List<Board>
+            @Suppress("UNCHECKED_CAST")
+            val deleteBoards = arrays[2] as List<Board>
+            @Suppress("UNCHECKED_CAST")
+            val createCards = arrays[3] as List<Card>
+            @Suppress("UNCHECKED_CAST")
+            val updateCards = arrays[4] as List<Card>
+            @Suppress("UNCHECKED_CAST")
+            val deleteCards = arrays[5] as List<Card>
+            
+            buildPendingSyncOperationsList(
+                createBoards, updateBoards, deleteBoards,
+                createCards, updateCards, deleteCards
+            )
         }
     }
     
     private fun buildPendingSyncOperationsList(
         createBoards: List<Board>,
         updateBoards: List<Board>,
-        deleteBoards: List<Board>
+        deleteBoards: List<Board>,
+        createCards: List<Card>,
+        updateCards: List<Card>,
+        deleteCards: List<Card>
     ): List<PendingSyncOperation> {
         val operations = mutableListOf<PendingSyncOperation>()
         
-        // Board operations
         createBoards.forEach { board ->
             operations.add(PendingSyncOperation(
                 id = "board_create_${board.id}",
@@ -290,7 +353,39 @@ class DeckSyncManager(
             ))
         }
         
-        // Sort by timestamp (most recent first)
+        createCards.forEach { card ->
+            operations.add(PendingSyncOperation(
+                id = "card_create_${card.id}",
+                type = PendingSyncOperationType.CARD_CREATE,
+                title = "Create card: ${card.title}",
+                description = "Creating new card",
+                entityId = card.id,
+                timestamp = card.lastModified
+            ))
+        }
+        
+        updateCards.forEach { card ->
+            operations.add(PendingSyncOperation(
+                id = "card_update_${card.id}",
+                type = PendingSyncOperationType.CARD_UPDATE,
+                title = "Update card: ${card.title}",
+                description = "Saving changes to card",
+                entityId = card.id,
+                timestamp = card.lastModified
+            ))
+        }
+        
+        deleteCards.forEach { card ->
+            operations.add(PendingSyncOperation(
+                id = "card_delete_${card.id}",
+                type = PendingSyncOperationType.CARD_DELETE,
+                title = "Delete card: ${card.title}",
+                description = "Removing card from server",
+                entityId = card.id,
+                timestamp = card.lastModified
+            ))
+        }
+        
         return operations.sortedByDescending { it.timestamp }
     }
 }

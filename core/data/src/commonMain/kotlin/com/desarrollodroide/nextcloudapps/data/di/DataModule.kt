@@ -63,6 +63,7 @@ val dataModule = module {
         DeckSyncManager(
             deckApi = get(),
             boardRepository = get(),
+            stackRepository = get(),
             cardRepository = get()
         )
     }
