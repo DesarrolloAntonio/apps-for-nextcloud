@@ -73,6 +73,7 @@ fun BoardDTO.toDomain(): Board = Board(
     permissions = permissions.toDomain(),
     users = users.map { it.toDomain() },
     shared = shared,
+    stacks = stacks.map { it.toDomain() },
     deletedAt = deletedAt,
     lastModified = lastModified.toLong(), // Convert Int to Long
     settings = settings.toDomain(),

@@ -16,6 +16,7 @@ data class Board(
     val permissions: Permissions,
     val users: List<Owner> = emptyList(),
     val shared: Int = 0,
+    val stacks: List<Stack> = emptyList(),
     val deletedAt: Int = 0,
     val lastModified: Long, // Unix timestamp - represents actual last modification time
     val settings: BoardSettings = BoardSettings(),
