@@ -1,0 +1,280 @@
+package com.desarrollodroide.nextcloudapps.data.sync
+
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.model.deck.Permissions
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardSettingsDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+
+// Test utilities and helper functions
+fun createTestAccount() = NextcloudAccount(
+    id = "test-id",
+    serverUrl = "https://test.com",
+    username = "testuser",
+    displayName = "Test User",
+    email = "test@test.com",
+    appPassword = "testtoken",
+    avatarUrl = null,
+    isActive = true
+)
+
+fun createTestBoard(
+    id: Int,
+    title: String = "Test Board",
+    color: String = "0000FF",
+    lastModified: Long = 1000L,
+    syncStatus: SyncStatus = SyncStatus.SYNCED
+): Board = Board(
+    id = id,
+    title = title,
+    color = color,
+    archived = false,
+    owner = Owner(
+        primaryKey = "user1",
+        uid = "user1",
+        displayname = "User 1"
+    ),
+    permissions = Permissions(
+        read = true,
+        edit = true,
+        manage = false,
+        share = false
+    ),
+    lastModified = lastModified,
+    etag = "etag$id",
+    shared = 0,
+    deletedAt = 0,
+    labels = emptyList(),
+    acl = emptyList(),
+    users = emptyList(),
+    settings = BoardSettings(
+        notifyDue = "all",
+        calendar = false
+    ),
+    syncStatus = syncStatus
+)
+
+fun createTestBoardDTO(
+    id: Int,
+    title: String = "Test Board",
+    lastModified: Int = 1000
+): BoardDTO = BoardDTO(
+    id = id,
+    title = title,
+    color = "0000FF",
+    archived = false,
+    owner = OwnerDTO(
+        primaryKey = "user1",
+        uid = "user1",
+        displayname = "User 1",
+        type = 0
+    ),
+    permissions = PermissionsDTO(
+        read = true,
+        edit = true,
+        manage = false,
+        share = false
+    ),
+    lastModified = lastModified,
+    etag = "etag$id",
+    shared = 0,
+    deletedAt = 0,
+    labels = emptyList(),
+    acl = emptyList(),
+    users = emptyList(),
+    stacks = emptyList(),
+    settings = BoardSettingsDTO(
+        notifyDue = "all",
+        calendar = false
+    )
+)
+
+fun createTestStack(
+    id: Int,
+    boardId: Int,
+    title: String = "Test Stack",
+    order: Int = 0
+): Stack = Stack(
+    id = id,
+    boardId = boardId,
+    title = title,
+    order = order,
+    etag = "etag$id",
+    lastModified = 1000L,
+    deletedAt = 0,
+    cards = emptyList()
+)
+
+fun createTestCard(
+    id: Int,
+    stackId: Int,
+    title: String = "Test Card",
+    description: String = "",
+    order: Int = 0,
+    duedate: String? = null,
+    archived: Boolean = false,
+    done: String? = null
+): Card = Card(
+    id = id,
+    stackId = stackId,
+    title = title,
+    description = description,
+    type = "plain",
+    order = order,
+    archived = archived,
+    done = done,
+    duedate = duedate,
+    owner = "user1",
+    lastModified = 1000L,
+    createdAt = 1000L,
+    deletedAt = 0,
+    commentsUnread = 0,
+    attachmentCount = 0,
+    overdue = if (duedate != null) 1 else 0,
+    etag = "etag$id",
+    labels = null,
+    assignedUsers = null,
+    attachments = null
+)
+
+// Base Fake Repositories with common functionality
+open class BaseFakeBoardRepository : BoardRepository {
+    val pendingCreateBoards = mutableListOf<Board>()
+    val pendingUpdateBoards = mutableListOf<Board>()
+    val pendingDeleteBoards = mutableListOf<Board>()
+    val replacedBoards = mutableListOf<Pair<Int, Board>>()
+    val syncedBoardIds = mutableListOf<Int>()
+    val deletedBoardIds = mutableListOf<Int>()
+    
+    override suspend fun getPendingCreateBoards() = pendingCreateBoards
+    override suspend fun getPendingUpdateBoards() = pendingUpdateBoards
+    override suspend fun getPendingDeleteBoards() = pendingDeleteBoards
+    
+    override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
+        replacedBoards.add(oldId to newBoard)
+    }
+    
+    override suspend fun markBoardAsSynced(boardId: Int) {
+        syncedBoardIds.add(boardId)
+    }
+    
+    override suspend fun deletePendingBoard(boardId: Int) {
+        deletedBoardIds.add(boardId)
+    }
+    
+    override fun observePendingCreateBoards() = flowOf(pendingCreateBoards)
+    override fun observePendingUpdateBoards() = flowOf(pendingUpdateBoards)
+    override fun observePendingDeleteBoards() = flowOf(pendingDeleteBoards)
+    
+    override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
+    override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf(null)
+    override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
+    override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+    override suspend fun hasPendingOperations() = false
+    override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = Result.failure<Board>(NotImplementedError())
+    override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
+    override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<Board>(NotImplementedError())
+    override fun clearBoardsCache() {}
+    override suspend fun clearLocalCache() {}
+}
+
+open class BaseFakeStackRepository : StackRepository {
+    val pendingCreateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
+    val pendingUpdateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
+    val pendingDeleteStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
+    val replacedStacks = mutableListOf<Pair<Int, Stack>>()
+    val syncedStackIds = mutableListOf<Int>()
+    val deletedStackIds = mutableListOf<Int>()
+    
+    override suspend fun getPendingCreateStacks(boardId: Int) = pendingCreateStacksByBoard[boardId] ?: emptyList()
+    override suspend fun getPendingUpdateStacks(boardId: Int) = pendingUpdateStacksByBoard[boardId] ?: emptyList()
+    override suspend fun getPendingDeleteStacks(boardId: Int) = pendingDeleteStacksByBoard[boardId] ?: emptyList()
+    
+    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
+        replacedStacks.add(oldId to newStack)
+    }
+    
+    override suspend fun markStackAsSynced(stackId: Int) {
+        syncedStackIds.add(stackId)
+    }
+    
+    override suspend fun deletePendingStack(stackId: Int) {
+        deletedStackIds.add(stackId)
+    }
+    
+    override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = Result.success(emptyList<Stack>())
+    override fun observeStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+    override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = Result.failure<Stack>(NotImplementedError())
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = Result.failure<Stack>(NotImplementedError())
+    override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun hasPendingOperations(boardId: Int) = false
+    override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
+}
+
+open class BaseFakeCardRepository : CardRepository {
+    val pendingCreateCards = mutableListOf<Card>()
+    val pendingUpdateCards = mutableListOf<Card>()
+    val pendingDeleteCards = mutableListOf<Card>()
+    val boardIdByStackId = mutableMapOf<Int, Int>()
+    val replacedCards = mutableListOf<Pair<Int, Card>>()
+    val syncedCardIds = mutableListOf<Int>()
+    val deletedCardIds = mutableListOf<Int>()
+    
+    override suspend fun getPendingCreateCards() = pendingCreateCards
+    override suspend fun getPendingUpdateCards() = pendingUpdateCards
+    override suspend fun getPendingDeleteCards() = pendingDeleteCards
+    override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
+    
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
+        replacedCards.add(oldId to newCard)
+    }
+    
+    override suspend fun markCardAsSynced(cardId: Int) {
+        syncedCardIds.add(cardId)
+    }
+    
+    override suspend fun deletePendingCard(cardId: Int) {
+        deletedCardIds.add(cardId)
+    }
+    
+    override fun observePendingCreateCards() = flowOf(pendingCreateCards)
+    override fun observePendingUpdateCards() = flowOf(pendingUpdateCards)
+    override fun observePendingDeleteCards() = flowOf(pendingDeleteCards)
+    
+    override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
+    override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
+    override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<AssignedUser>(NotImplementedError())
+    override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+}
+
+// Custom exceptions for error testing
+class NetworkTimeoutException : Exception("Network timeout")
+class UnauthorizedException : Exception("401 Unauthorized")
+class ServerErrorException : Exception("500 Server Error")

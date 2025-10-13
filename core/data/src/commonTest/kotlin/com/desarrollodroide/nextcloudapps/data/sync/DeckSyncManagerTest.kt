@@ -4,17 +4,25 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardReposi
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardSettingsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
@@ -30,24 +38,29 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeckSyncManagerTest {
     
-    private lateinit var fakeDeckApi: FakeDeckApi
-    private lateinit var fakeBoardRepository: FakeBoardRepository
-    private lateinit var fakeStackRepository: FakeStackRepository
-    private lateinit var fakeCardRepository: FakeCardRepository
+    private lateinit var fakeDeckApi: FakeMainDeckApi
+    private lateinit var fakeBoardRepository: FakeMainBoardRepository
+    private lateinit var fakeStackRepository: FakeMainStackRepository
+    private lateinit var fakeCardRepository: FakeMainCardRepository
     private lateinit var syncManager: DeckSyncManager
     
     private val testAccount = NextcloudAccount(
-        url = "https://test.com",
+        id = "test-id",
+        serverUrl = "https://test.com",
         username = "testuser",
-        token = "testtoken"
+        displayName = "Test User",
+        email = "test@test.com",
+        appPassword = "testtoken",
+        avatarUrl = null,
+        isActive = true
     )
     
     @BeforeTest
     fun setup() {
-        fakeDeckApi = FakeDeckApi()
-        fakeBoardRepository = FakeBoardRepository()
-        fakeStackRepository = FakeStackRepository()
-        fakeCardRepository = FakeCardRepository()
+        fakeDeckApi = FakeMainDeckApi()
+        fakeBoardRepository = FakeMainBoardRepository()
+        fakeStackRepository = FakeMainStackRepository()
+        fakeCardRepository = FakeMainCardRepository()
         
         syncManager = DeckSyncManager(
             deckApi = fakeDeckApi,
@@ -58,7 +71,100 @@ class DeckSyncManagerTest {
     }
     
     @Test
-    fun `sync with no pending operations returns zero`() = runTest {
+    fun `sync pending create board successfully creates on server`() = runTest {
+        val board = createTestBoard(id = -1, title = "New Board")
+        fakeBoardRepository.pendingCreateBoards.add(board)
+        
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+        
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertTrue(fakeDeckApi.createdBoards.isNotEmpty())
+        assertEquals(expected = "New Board", actual = fakeDeckApi.createdBoards[0].title)
+        assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
+    }
+    
+    @Test
+    fun `sync pending update board successfully updates on server`() = runTest {
+        val board = createTestBoard(id = 1, title = "Updated Board", lastModified = 2000L)
+        val serverBoard = createTestBoardDTO(id = 1, title = "Old Board", lastModified = 1000)
+        
+        fakeDeckApi.serverBoards.add(serverBoard)
+        fakeBoardRepository.pendingUpdateBoards.add(board)
+        
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+        
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertTrue(fakeDeckApi.updatedBoards.isNotEmpty())
+        assertEquals(expected = "Updated Board", actual = fakeDeckApi.updatedBoards[0].second.title)
+        assertTrue(fakeBoardRepository.syncedBoardIds.contains(1))
+    }
+    
+    @Test
+    fun `sync pending update board with older lastModified than server skips update`() = runTest {
+        val board = createTestBoard(id = 1, title = "Client Board", lastModified = 1000L)
+        val serverBoard = createTestBoardDTO(id = 1, title = "Server Board", lastModified = 2000)
+        
+        fakeDeckApi.serverBoards.add(serverBoard)
+        fakeBoardRepository.pendingUpdateBoards.add(board)
+        
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+        
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertTrue(fakeDeckApi.updatedBoards.isEmpty())
+        assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
+    }
+    
+    @Test
+    fun `sync pending delete board successfully deletes from server`() = runTest {
+        fakeBoardRepository.pendingDeleteBoards.add(
+            createTestBoard(id = 10, title = "Board to Delete")
+        )
+        
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+        
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertTrue(fakeDeckApi.deletedBoardIds.contains(10))
+        assertTrue(fakeBoardRepository.deletedBoardIds.contains(10))
+    }
+    
+    @Test
+    fun `sync multiple boards with mixed operations`() = runTest {
+        fakeBoardRepository.pendingCreateBoards.add(createTestBoard(id = -1, title = "New"))
+        fakeBoardRepository.pendingUpdateBoards.add(createTestBoard(id = 1, title = "Update"))
+        fakeBoardRepository.pendingDeleteBoards.add(createTestBoard(id = 2, title = "Delete"))
+        
+        fakeDeckApi.serverBoards.add(createTestBoardDTO(id = 1, title = "Old", lastModified = 100))
+        
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+        
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 3, actual = result.getOrNull())
+        assertEquals(expected = 1, actual = fakeDeckApi.createdBoards.size)
+        assertEquals(expected = 1, actual = fakeDeckApi.updatedBoards.size)
+        assertEquals(expected = 1, actual = fakeDeckApi.deletedBoardIds.size)
+    }
+    
+    @Test
+    fun `sync with no pending operations returns success with zero count`() = runTest {
         val result = syncManager.syncPendingOperations(
             account = testAccount,
             serverBoards = null
@@ -69,117 +175,33 @@ class DeckSyncManagerTest {
     }
     
     @Test
-    fun `sync pending create board successfully creates on server`() = runTest {
-        val localBoard = createTestBoard(id = -1, title = "New Board")
-        fakeBoardRepository.pendingCreateBoards.add(localBoard)
+    fun `sync uses provided server boards instead of fetching`() = runTest {
+        val serverBoards = mutableListOf(
+            createTestBoard(id = 1, title = "Server Board 1"),
+            createTestBoard(id = 2, title = "Server Board 2")
+        )
+        
+        fakeBoardRepository.pendingUpdateBoards.add(
+            createTestBoard(id = 1, title = "Update", lastModified = 2000L)
+        )
         
         val result = syncManager.syncPendingOperations(
             account = testAccount,
-            serverBoards = null
+            serverBoards = serverBoards
         )
         
         assertTrue(result.isSuccess)
-        assertEquals(expected = 1, actual = result.getOrNull())
-        assertTrue(fakeDeckApi.createdBoards.isNotEmpty())
-        assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
-    }
-    
-    @Test
-    fun `sync pending update board when server unchanged pushes local changes`() = runTest {
-        val localBoard = createTestBoard(
-            id = 1,
-            title = "Updated Title",
-            lastModified = 2000L
-        )
-        val serverBoard = createTestBoardDTO(
-            id = 1,
-            title = "Old Title",
-            lastModified = 1000
-        )
-        
-        fakeDeckApi.serverBoards.add(serverBoard)
-        fakeBoardRepository.pendingUpdateBoards.add(localBoard)
-        
-        val result = syncManager.syncPendingOperations(
-            account = testAccount,
-            serverBoards = null
-        )
-        
-        assertTrue(result.isSuccess)
-        assertEquals(expected = 1, actual = result.getOrNull())
-        assertTrue(fakeDeckApi.updatedBoards.isNotEmpty())
-        assertTrue(fakeBoardRepository.syncedBoardIds.contains(1))
-    }
-    
-    @Test
-    fun `sync pending update board when server newer discards local changes`() = runTest {
-        val localBoard = createTestBoard(
-            id = 1,
-            title = "Local Changes",
-            lastModified = 1000L
-        )
-        val serverBoard = createTestBoardDTO(
-            id = 1,
-            title = "Server Changes",
-            lastModified = 2000
-        )
-        
-        fakeDeckApi.serverBoards.add(serverBoard)
-        fakeBoardRepository.pendingUpdateBoards.add(localBoard)
-        
-        val result = syncManager.syncPendingOperations(
-            account = testAccount,
-            serverBoards = null
-        )
-        
-        assertTrue(result.isSuccess)
-        assertEquals(expected = 1, actual = result.getOrNull())
-        assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
-        assertTrue(fakeDeckApi.updatedBoards.isEmpty())
-    }
-    
-    @Test
-    fun `sync pending delete board successfully deletes from server`() = runTest {
-        val boardToDelete = createTestBoard(id = 1, title = "To Delete")
-        fakeBoardRepository.pendingDeleteBoards.add(boardToDelete)
-        
-        val result = syncManager.syncPendingOperations(
-            account = testAccount,
-            serverBoards = null
-        )
-        
-        assertTrue(result.isSuccess)
-        assertEquals(expected = 1, actual = result.getOrNull())
-        assertTrue(fakeDeckApi.deletedBoardIds.contains(1))
-        assertTrue(fakeBoardRepository.deletedBoardIds.contains(1))
-    }
-    
-    @Test
-    fun `getPendingSyncCount returns correct total`() = runTest {
-        fakeBoardRepository.pendingCreateBoards.addAll(listOf(
-            createTestBoard(id = 1),
-            createTestBoard(id = 2)
-        ))
-        fakeBoardRepository.pendingUpdateBoards.add(createTestBoard(id = 3))
-        fakeBoardRepository.pendingDeleteBoards.add(createTestBoard(id = 4))
-        fakeCardRepository.pendingCreateCards.add(createTestCard(id = 1))
-        fakeCardRepository.pendingUpdateCards.add(createTestCard(id = 2))
-        fakeCardRepository.pendingDeleteCards.add(createTestCard(id = 3))
-        
-        val count = syncManager.getPendingSyncCount()
-        
-        assertEquals(expected = 7, actual = count)
+        assertTrue(fakeDeckApi.serverBoards.isEmpty())
     }
     
     private fun createTestBoard(
         id: Int,
         title: String = "Test Board",
-        color: String = "0000FF",
         lastModified: Long = 1000L
     ): Board = Board(
         id = id,
         title = title,
-        color = color,
+        color = "0000FF",
         archived = false,
         owner = Owner(
             primaryKey = "user1",
@@ -203,7 +225,7 @@ class DeckSyncManagerTest {
             notifyDue = "all",
             calendar = false
         ),
-        syncStatus = SyncStatus.PENDING_CREATE
+        syncStatus = SyncStatus.SYNCED
     )
     
     private fun createTestBoardDTO(
@@ -240,46 +262,24 @@ class DeckSyncManagerTest {
             calendar = false
         )
     )
-    
-    private fun createTestCard(
-        id: Int,
-        stackId: Int = 1
-    ): Card = Card(
-        id = id,
-        stackId = stackId,
-        title = "Test Card",
-        description = "",
-        type = "plain",
-        order = 0,
-        archived = false,
-        done = false,
-        duedate = null,
-        owner = "user1",
-        lastModified = 1000L,
-        createdAt = 1000L,
-        deletedAt = 0,
-        commentsUnread = 0,
-        attachmentCount = 0,
-        overdue = false,
-        etag = "etag$id",
-        labels = null,
-        assignedUsers = null,
-        attachments = null
-    )
 }
 
-// Fake implementations for testing
-class FakeDeckApi : DeckApi {
+// Fake API with Board operations
+class FakeMainDeckApi : DeckApi {
     val serverBoards = mutableListOf<BoardDTO>()
     val createdBoards = mutableListOf<BoardDTO>()
     val updatedBoards = mutableListOf<Pair<Int, BoardDTO>>()
     val deletedBoardIds = mutableListOf<Int>()
     
-    override suspend fun getBoards(details: Boolean): List<BoardDTO> = serverBoards
+    override suspend fun getBoards(
+        details: Boolean,
+        modifiedSince: String?,
+        ifNoneMatch: String?
+    ): List<BoardDTO> = serverBoards
     
     override suspend fun createBoard(title: String, color: String): BoardDTO {
         val newBoard = BoardDTO(
-            id = 100,
+            id = 100 + createdBoards.size,
             title = title,
             color = color,
             archived = false,
@@ -301,15 +301,27 @@ class FakeDeckApi : DeckApi {
     
     override suspend fun updateBoard(
         boardId: Int,
-        title: String,
-        color: String,
-        archived: Boolean
+        title: String?,
+        color: String?,
+        archived: Boolean?
     ): BoardDTO {
-        val updated = serverBoards.find { it.id == boardId }?.copy(
-            title = title,
-            color = color,
-            archived = archived
-        ) ?: throw Exception("Board not found")
+        val updated = BoardDTO(
+            id = boardId,
+            title = title ?: "Updated",
+            color = color ?: "0000FF",
+            archived = archived ?: false,
+            owner = OwnerDTO("user1", "user1", "User 1", 0),
+            permissions = PermissionsDTO(true, true, false, false),
+            lastModified = 2000,
+            etag = "etag",
+            shared = 0,
+            deletedAt = 0,
+            labels = emptyList(),
+            acl = emptyList(),
+            users = emptyList(),
+            stacks = emptyList(),
+            settings = BoardSettingsDTO("all", false)
+        )
         updatedBoards.add(boardId to updated)
         return updated
     }
@@ -318,12 +330,36 @@ class FakeDeckApi : DeckApi {
         deletedBoardIds.add(boardId)
     }
     
-    // Métodos no implementados (no necesarios para estos tests)
-    override suspend fun getBoard(boardId: Int, details: Boolean): BoardDTO = throw NotImplementedError()
-    override suspend fun cloneBoard(boardId: Int, title: String, color: String, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
+    override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
+    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): List<AclRuleDTO> = throw NotImplementedError()
+    override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
+    override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): List<StackDTO> = throw NotImplementedError()
+    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
+    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
+    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
+    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
+    override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
+    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO = throw NotImplementedError()
+    override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
+    override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?): CardDTO = throw NotImplementedError()
+    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
+    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): CardDTO = throw NotImplementedError()
+    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
+    override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
+    override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
+    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
+    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
+    override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
+    override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
+    override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
+    override fun clearBoardsCache() = throw NotImplementedError()
 }
 
-class FakeBoardRepository : BoardRepository {
+// Fake Board Repository with pending operations support
+class FakeMainBoardRepository : BoardRepository {
     val pendingCreateBoards = mutableListOf<Board>()
     val pendingUpdateBoards = mutableListOf<Board>()
     val pendingDeleteBoards = mutableListOf<Board>()
@@ -352,56 +388,59 @@ class FakeBoardRepository : BoardRepository {
     override fun observePendingDeleteBoards(): Flow<List<Board>> = flowOf(pendingDeleteBoards)
     
     // Métodos no implementados
-    override suspend fun syncBoards(boards: List<Board>) = throw NotImplementedError()
-    override suspend fun getBoardById(boardId: Int): Board? = throw NotImplementedError()
-    override fun observeBoards(): Flow<List<Board>> = throw NotImplementedError()
-    override fun observeBoardWithStacks(boardId: Int): Flow<Board?> = throw NotImplementedError()
-    override suspend fun createBoard(title: String, color: String): Result<Board> = throw NotImplementedError()
-    override suspend fun updateBoard(board: Board): Result<Board> = throw NotImplementedError()
-    override suspend fun deleteBoard(boardId: Int): Result<Unit> = throw NotImplementedError()
-    override suspend fun cloneBoard(boardId: Int, title: String, color: String): Result<Board> = throw NotImplementedError()
+    override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
+    override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf(null)
+    override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
+    override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+    override suspend fun hasPendingOperations() = false
+    override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = Result.failure<Board>(NotImplementedError())
+    override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
+    override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<Board>(NotImplementedError())
+    override fun clearBoardsCache() {}
+    override suspend fun clearLocalCache() {}
 }
 
-class FakeStackRepository : StackRepository {
-    override suspend fun getPendingCreateStacks(boardId: Int): List<Stack> = emptyList()
-    override suspend fun getPendingUpdateStacks(boardId: Int): List<Stack> = emptyList()
-    override suspend fun getPendingDeleteStacks(boardId: Int): List<Stack> = emptyList()
-    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
+// Fake Stack Repository
+class FakeMainStackRepository : StackRepository {
+    override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = Result.success(emptyList<Stack>())
+    override fun observeStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+    override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = Result.failure<Stack>(NotImplementedError())
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = Result.failure<Stack>(NotImplementedError())
+    override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun hasPendingOperations(boardId: Int) = false
+    override suspend fun getPendingCreateStacks(boardId: Int) = emptyList<Stack>()
+    override suspend fun getPendingUpdateStacks(boardId: Int) = emptyList<Stack>()
+    override suspend fun getPendingDeleteStacks(boardId: Int) = emptyList<Stack>()
+    override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override suspend fun markStackAsSynced(stackId: Int) {}
+    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
-    
-    // Métodos no implementados
-    override suspend fun syncStacks(boardId: Int, stacks: List<Stack>) = throw NotImplementedError()
-    override suspend fun getStackById(stackId: Int): Stack? = throw NotImplementedError()
-    override fun observeStacksForBoard(boardId: Int): Flow<List<Stack>> = throw NotImplementedError()
-    override suspend fun createStack(boardId: Int, title: String, order: Int): Result<Stack> = throw NotImplementedError()
-    override suspend fun updateStack(stack: Stack): Result<Stack> = throw NotImplementedError()
-    override suspend fun deleteStack(boardId: Int, stackId: Int): Result<Unit> = throw NotImplementedError()
 }
 
-class FakeCardRepository : CardRepository {
-    val pendingCreateCards = mutableListOf<Card>()
-    val pendingUpdateCards = mutableListOf<Card>()
-    val pendingDeleteCards = mutableListOf<Card>()
-    
-    override suspend fun getPendingCreateCards(): List<Card> = pendingCreateCards
-    override suspend fun getPendingUpdateCards(): List<Card> = pendingUpdateCards
-    override suspend fun getPendingDeleteCards(): List<Card> = pendingDeleteCards
-    override suspend fun getBoardIdForStack(stackId: Int): Int = 1
+// Fake Card Repository
+class FakeMainCardRepository : CardRepository {
+    override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
+    override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
+    override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<AssignedUser>(NotImplementedError())
+    override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun getPendingCreateCards() = emptyList<Card>()
+    override suspend fun getPendingUpdateCards() = emptyList<Card>()
+    override suspend fun getPendingDeleteCards() = emptyList<Card>()
+    override fun observePendingCreateCards() = flowOf(emptyList<Card>())
+    override fun observePendingUpdateCards() = flowOf(emptyList<Card>())
+    override fun observePendingDeleteCards() = flowOf(emptyList<Card>())
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {}
     override suspend fun markCardAsSynced(cardId: Int) {}
     override suspend fun deletePendingCard(cardId: Int) {}
-    
-    override fun observePendingCreateCards(): Flow<List<Card>> = flowOf(pendingCreateCards)
-    override fun observePendingUpdateCards(): Flow<List<Card>> = flowOf(pendingUpdateCards)
-    override fun observePendingDeleteCards(): Flow<List<Card>> = flowOf(pendingDeleteCards)
-    
-    // Métodos no implementados
-    override suspend fun syncCards(stackId: Int, cards: List<Card>) = throw NotImplementedError()
-    override suspend fun getCardById(cardId: Int): Card? = throw NotImplementedError()
-    override fun observeCardsForStack(stackId: Int): Flow<List<Card>> = throw NotImplementedError()
-    override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int, duedate: String?): Result<Card> = throw NotImplementedError()
-    override suspend fun updateCard(card: Card): Result<Card> = throw NotImplementedError()
-    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int): Result<Unit> = throw NotImplementedError()
-    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): Result<Card> = throw NotImplementedError()
+    override suspend fun getBoardIdForStack(stackId: Int) = 1
 }

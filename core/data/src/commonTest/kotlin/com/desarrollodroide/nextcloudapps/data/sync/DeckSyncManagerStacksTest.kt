@@ -1,12 +1,20 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
@@ -18,6 +26,8 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,23 +38,28 @@ import kotlin.test.assertTrue
 class DeckSyncManagerStacksTest {
     
     private lateinit var fakeStackDeckApi: FakeStackDeckApi
-    private lateinit var fakeBoardRepository: FakeBoardRepository
-    private lateinit var fakeStackRepository: FakeStackRepository
-    private lateinit var fakeCardRepository: FakeCardRepository
+    private lateinit var fakeBoardRepository: BaseFakeBoardRepository
+    private lateinit var fakeStackRepository: FakeStackStackRepository
+    private lateinit var fakeCardRepository: BaseFakeCardRepository
     private lateinit var syncManager: DeckSyncManager
     
     private val testAccount = NextcloudAccount(
-        url = "https://test.com",
+        id = "test-id",
+        serverUrl = "https://test.com",
         username = "testuser",
-        token = "testtoken"
+        displayName = "Test User",
+        email = "test@test.com",
+        appPassword = "testtoken",
+        avatarUrl = null,
+        isActive = true
     )
     
     @BeforeTest
     fun setup() {
         fakeStackDeckApi = FakeStackDeckApi()
-        fakeBoardRepository = FakeBoardRepository()
-        fakeStackRepository = FakeStackRepository()
-        fakeCardRepository = FakeCardRepository()
+        fakeBoardRepository = BaseFakeBoardRepository()
+        fakeStackRepository = FakeStackStackRepository()
+        fakeCardRepository = BaseFakeCardRepository()
         
         syncManager = DeckSyncManager(
             deckApi = fakeStackDeckApi,
@@ -216,89 +231,6 @@ class DeckSyncManagerStacksTest {
         assertTrue(fakeStackDeckApi.createdStacks.isNotEmpty())
         assertEquals(expected = 42, actual = fakeStackDeckApi.createdStacks[0].order)
     }
-    
-    private fun createTestBoard(
-        id: Int,
-        title: String = "Test Board"
-    ): Board = Board(
-        id = id,
-        title = title,
-        color = "0000FF",
-        archived = false,
-        owner = Owner(
-            primaryKey = "user1",
-            uid = "user1",
-            displayname = "User 1"
-        ),
-        permissions = Permissions(
-            read = true,
-            edit = true,
-            manage = false,
-            share = false
-        ),
-        lastModified = 1000L,
-        etag = "etag$id",
-        shared = 0,
-        deletedAt = 0,
-        labels = emptyList(),
-        acl = emptyList(),
-        users = emptyList(),
-        settings = BoardSettings(
-            notifyDue = "all",
-            calendar = false
-        ),
-        syncStatus = SyncStatus.SYNCED
-    )
-    
-    private fun createTestBoardDTO(
-        id: Int,
-        title: String = "Test Board"
-    ): BoardDTO = BoardDTO(
-        id = id,
-        title = title,
-        color = "0000FF",
-        archived = false,
-        owner = OwnerDTO(
-            primaryKey = "user1",
-            uid = "user1",
-            displayname = "User 1",
-            type = 0
-        ),
-        permissions = PermissionsDTO(
-            read = true,
-            edit = true,
-            manage = false,
-            share = false
-        ),
-        lastModified = 1000,
-        etag = "etag$id",
-        shared = 0,
-        deletedAt = 0,
-        labels = emptyList(),
-        acl = emptyList(),
-        users = emptyList(),
-        stacks = emptyList(),
-        settings = BoardSettingsDTO(
-            notifyDue = "all",
-            calendar = false
-        )
-    )
-    
-    private fun createTestStack(
-        id: Int,
-        boardId: Int,
-        title: String = "Test Stack",
-        order: Int = 0
-    ): Stack = Stack(
-        id = id,
-        boardId = boardId,
-        title = title,
-        order = order,
-        etag = "etag$id",
-        lastModified = 1000L,
-        deletedAt = 0,
-        cards = emptyList()
-    )
 }
 
 // Extended Fake API with Stack operations
@@ -375,40 +307,6 @@ class FakeStackDeckApi : DeckApi {
     override fun clearBoardsCache() = throw NotImplementedError()
 }
 
-// Extended Fake Stack Repository
-class FakeStackRepository : StackRepository {
-    val pendingCreateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
-    val pendingUpdateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
-    val pendingDeleteStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
-    val replacedStacks = mutableListOf<Pair<Int, Stack>>()
-    val syncedStackIds = mutableListOf<Int>()
-    val deletedStackIds = mutableListOf<Int>()
-    
-    override suspend fun getPendingCreateStacks(boardId: Int): List<Stack> =
-        pendingCreateStacksByBoard[boardId] ?: emptyList()
-    
-    override suspend fun getPendingUpdateStacks(boardId: Int): List<Stack> =
-        pendingUpdateStacksByBoard[boardId] ?: emptyList()
-    
-    override suspend fun getPendingDeleteStacks(boardId: Int): List<Stack> =
-        pendingDeleteStacksByBoard[boardId] ?: emptyList()
-    
-    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
-        replacedStacks.add(oldId to newStack)
-    }
-    
-    override suspend fun markStackAsSynced(stackId: Int) {
-        syncedStackIds.add(stackId)
-    }
-    
-    override suspend fun deletePendingStack(stackId: Int) {
-        deletedStackIds.add(stackId)
-    }
-    
-    override suspend fun syncStacks(boardId: Int, stacks: List<Stack>) = throw NotImplementedError()
-    override suspend fun getStackById(stackId: Int): Stack? = throw NotImplementedError()
-    override fun observeStacksForBoard(boardId: Int): kotlinx.coroutines.flow.Flow<List<Stack>> = throw NotImplementedError()
-    override suspend fun createStack(boardId: Int, title: String, order: Int): Result<Stack> = throw NotImplementedError()
-    override suspend fun updateStack(stack: Stack): Result<Stack> = throw NotImplementedError()
-    override suspend fun deleteStack(boardId: Int, stackId: Int): Result<Unit> = throw NotImplementedError()
-}
+// Extended Fake Stack Repository for stack-specific tests
+class FakeStackStackRepository : BaseFakeStackRepository()
+

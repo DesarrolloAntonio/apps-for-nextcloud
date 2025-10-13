@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
@@ -15,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
@@ -231,4 +233,30 @@ fun AclRule.toEntity(): AclRuleEntity =
 
 fun BoardWithAcl.toDomain(): Board = board.toDomain().copy(
     acl = acl.map { it.toDomain() }
+)
+
+// Comment Mappers
+fun CommentEntity.toDomain(): Comment = Comment(
+    id = id,
+    objectId = cardId,
+    message = message,
+    actorId = actorId,
+    actorType = actorType,
+    actorDisplayName = actorDisplayName,
+    creationDateTime = creationDateTime,
+    mentions = emptyList(),
+    replyTo = null
+)
+
+@OptIn(ExperimentalTime::class)
+fun Comment.toEntity(): CommentEntity = CommentEntity(
+    id = id,
+    cardId = objectId,
+    message = message,
+    actorId = actorId,
+    actorType = actorType,
+    actorDisplayName = actorDisplayName,
+    creationDateTime = creationDateTime,
+    replyTo = replyTo?.id,
+    cachedAt = Clock.System.now().toEpochMilliseconds()
 )

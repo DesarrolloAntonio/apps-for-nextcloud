@@ -1,7 +1,5 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
@@ -21,23 +19,19 @@ import kotlin.test.assertTrue
 class DeckSyncManagerCardsTest {
     
     private lateinit var fakeCardDeckApi: FakeCardDeckApi
-    private lateinit var fakeBoardRepository: FakeBoardRepository
-    private lateinit var fakeStackRepository: FakeStackRepository
-    private lateinit var fakeCardRepository: FakeCardRepository
+    private lateinit var fakeBoardRepository: BaseFakeBoardRepository
+    private lateinit var fakeStackRepository: BaseFakeStackRepository
+    private lateinit var fakeCardRepository: BaseFakeCardRepository
     private lateinit var syncManager: DeckSyncManager
     
-    private val testAccount = NextcloudAccount(
-        url = "https://test.com",
-        username = "testuser",
-        token = "testtoken"
-    )
+    private val testAccount = createTestAccount()
     
     @BeforeTest
     fun setup() {
         fakeCardDeckApi = FakeCardDeckApi()
-        fakeBoardRepository = FakeBoardRepository()
-        fakeStackRepository = FakeStackRepository()
-        fakeCardRepository = FakeCardRepository()
+        fakeBoardRepository = BaseFakeBoardRepository()
+        fakeStackRepository = BaseFakeStackRepository()
+        fakeCardRepository = BaseFakeCardRepository()
         
         syncManager = DeckSyncManager(
             deckApi = fakeCardDeckApi,
@@ -274,7 +268,7 @@ class DeckSyncManagerCardsTest {
             id = 100,
             stackId = 1,
             title = "Done Card",
-            done = true
+            done = "2025-01-01T00:00:00Z"
         )
         
         fakeCardRepository.pendingUpdateCards.add(card)
@@ -289,38 +283,6 @@ class DeckSyncManagerCardsTest {
         assertTrue(fakeCardDeckApi.updatedCards.isNotEmpty())
         assertEquals(expected = true, actual = fakeCardDeckApi.lastUpdatedDone)
     }
-    
-    private fun createTestCard(
-        id: Int,
-        stackId: Int,
-        title: String = "Test Card",
-        description: String = "",
-        order: Int = 0,
-        duedate: String? = null,
-        archived: Boolean = false,
-        done: Boolean = false
-    ): Card = Card(
-        id = id,
-        stackId = stackId,
-        title = title,
-        description = description,
-        type = "plain",
-        order = order,
-        archived = archived,
-        done = done,
-        duedate = duedate,
-        owner = "user1",
-        lastModified = 1000L,
-        createdAt = 1000L,
-        deletedAt = 0,
-        commentsUnread = 0,
-        attachmentCount = 0,
-        overdue = false,
-        etag = "etag$id",
-        labels = null,
-        assignedUsers = null,
-        attachments = null
-    )
 }
 
 // Fake API with Card operations
@@ -369,7 +331,7 @@ class FakeCardDeckApi : DeckApi {
             duedate = duedate,
             deletedAt = 0,
             commentsUnread = 0,
-            overdue = false,
+            overdue = 0,
             etag = "etag"
         )
         createdCards.add(newCard)
@@ -411,7 +373,7 @@ class FakeCardDeckApi : DeckApi {
             duedate = duedate,
             deletedAt = 0,
             commentsUnread = 0,
-            overdue = false,
+            overdue = 0,
             etag = "etag"
         )
         updatedCards.add(cardId to updatedCard)
@@ -449,50 +411,4 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
     override fun clearBoardsCache() = throw NotImplementedError()
-}
-
-// Extended Fake Card Repository
-class FakeCardRepository : CardRepository {
-    val pendingCreateCards = mutableListOf<Card>()
-    val pendingUpdateCards = mutableListOf<Card>()
-    val pendingDeleteCards = mutableListOf<Card>()
-    val boardIdByStackId = mutableMapOf<Int, Int>()
-    val replacedCards = mutableListOf<Pair<Int, Card>>()
-    val syncedCardIds = mutableListOf<Int>()
-    val deletedCardIds = mutableListOf<Int>()
-    
-    override suspend fun getPendingCreateCards(): List<Card> = pendingCreateCards
-    override suspend fun getPendingUpdateCards(): List<Card> = pendingUpdateCards
-    override suspend fun getPendingDeleteCards(): List<Card> = pendingDeleteCards
-    override suspend fun getBoardIdForStack(stackId: Int): Int = boardIdByStackId[stackId] ?: 1
-    
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
-        replacedCards.add(oldId to newCard)
-    }
-    
-    override suspend fun markCardAsSynced(cardId: Int) {
-        syncedCardIds.add(cardId)
-    }
-    
-    override suspend fun deletePendingCard(cardId: Int) {
-        deletedCardIds.add(cardId)
-    }
-    
-    override fun observePendingCreateCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
-        kotlinx.coroutines.flow.flowOf(pendingCreateCards)
-    
-    override fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
-        kotlinx.coroutines.flow.flowOf(pendingUpdateCards)
-    
-    override fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
-        kotlinx.coroutines.flow.flowOf(pendingDeleteCards)
-    
-    // Métodos no implementados
-    override suspend fun syncCards(stackId: Int, cards: List<Card>) = throw NotImplementedError()
-    override suspend fun getCardById(cardId: Int): Card? = throw NotImplementedError()
-    override fun observeCardsForStack(stackId: Int): kotlinx.coroutines.flow.Flow<List<Card>> = throw NotImplementedError()
-    override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int, duedate: String?): Result<Card> = throw NotImplementedError()
-    override suspend fun updateCard(card: Card): Result<Card> = throw NotImplementedError()
-    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int): Result<Unit> = throw NotImplementedError()
-    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): Result<Card> = throw NotImplementedError()
 }

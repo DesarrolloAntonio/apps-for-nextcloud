@@ -1,26 +1,17 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
-import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
-import com.desarrollodroide.nextcloudapps.model.deck.Permissions
-import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardSettingsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,23 +22,19 @@ import kotlin.test.assertTrue
 class DeckSyncManagerErrorTest {
     
     private lateinit var errorDeckApi: ErrorDeckApi
-    private lateinit var fakeBoardRepository: FakeBoardRepository
-    private lateinit var fakeStackRepository: FakeStackRepository
-    private lateinit var fakeCardRepository: FakeCardRepository
+    private lateinit var fakeBoardRepository: BaseFakeBoardRepository
+    private lateinit var fakeStackRepository: BaseFakeStackRepository
+    private lateinit var fakeCardRepository: BaseFakeCardRepository
     private lateinit var syncManager: DeckSyncManager
     
-    private val testAccount = NextcloudAccount(
-        url = "https://test.com",
-        username = "testuser",
-        token = "testtoken"
-    )
+    private val testAccount = createTestAccount()
     
     @BeforeTest
     fun setup() {
         errorDeckApi = ErrorDeckApi()
-        fakeBoardRepository = FakeBoardRepository()
-        fakeStackRepository = FakeStackRepository()
-        fakeCardRepository = FakeCardRepository()
+        fakeBoardRepository = BaseFakeBoardRepository()
+        fakeStackRepository = BaseFakeStackRepository()
+        fakeCardRepository = BaseFakeCardRepository()
         
         syncManager = DeckSyncManager(
             deckApi = errorDeckApi,
@@ -200,7 +187,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync partial success returns count of successful operations`() = runTest {
-        val boards = (1..5).map { createTestBoard(id = -it, title = "Board $it") }
+        val boards = (1..5).map { createTestBoard(id = -it, title = "Board $it", syncStatus = SyncStatus.PENDING_CREATE) }
         fakeBoardRepository.pendingCreateBoards.addAll(boards)
         
         errorDeckApi.failOnTitle = "Board 3"
@@ -214,82 +201,7 @@ class DeckSyncManagerErrorTest {
         assertEquals(expected = 4, actual = result.getOrNull())
         assertEquals(expected = 4, actual = errorDeckApi.createdBoards.size)
     }
-    
-    private fun createTestBoard(
-        id: Int,
-        title: String = "Test Board",
-        color: String = "0000FF",
-        lastModified: Long = 1000L
-    ): Board = Board(
-        id = id,
-        title = title,
-        color = color,
-        archived = false,
-        owner = Owner(
-            primaryKey = "user1",
-            uid = "user1",
-            displayname = "User 1"
-        ),
-        permissions = Permissions(
-            read = true,
-            edit = true,
-            manage = false,
-            share = false
-        ),
-        lastModified = lastModified,
-        etag = "etag$id",
-        shared = 0,
-        deletedAt = 0,
-        labels = emptyList(),
-        acl = emptyList(),
-        users = emptyList(),
-        settings = BoardSettings(
-            notifyDue = "all",
-            calendar = false
-        ),
-        syncStatus = SyncStatus.PENDING_CREATE
-    )
-    
-    private fun createTestBoardDTO(
-        id: Int,
-        title: String = "Test Board",
-        lastModified: Int = 1000
-    ): BoardDTO = BoardDTO(
-        id = id,
-        title = title,
-        color = "0000FF",
-        archived = false,
-        owner = OwnerDTO(
-            primaryKey = "user1",
-            uid = "user1",
-            displayname = "User 1",
-            type = 0
-        ),
-        permissions = PermissionsDTO(
-            read = true,
-            edit = true,
-            manage = false,
-            share = false
-        ),
-        lastModified = lastModified,
-        etag = "etag$id",
-        shared = 0,
-        deletedAt = 0,
-        labels = emptyList(),
-        acl = emptyList(),
-        users = emptyList(),
-        stacks = emptyList(),
-        settings = BoardSettingsDTO(
-            notifyDue = "all",
-            calendar = false
-        )
-    )
 }
-
-// Custom exceptions para simular errores
-class NetworkTimeoutException : Exception("Network timeout")
-class UnauthorizedException : Exception("401 Unauthorized")
-class ServerErrorException : Exception("500 Server Error")
 
 // Fake API que puede simular errores
 class ErrorDeckApi : DeckApi {
@@ -308,7 +220,11 @@ class ErrorDeckApi : DeckApi {
     var failOnBoardId: Int? = null
     var failDeleteOnBoardId: Int? = null
     
-    override suspend fun getBoards(details: Boolean): List<BoardDTO> {
+    override suspend fun getBoards(
+        details: Boolean,
+        modifiedSince: String?,
+        ifNoneMatch: String?
+    ): List<BoardDTO> {
         if (shouldFailGetBoards) throw Exception("Failed to get boards")
         if (shouldTimeout) throw NetworkTimeoutException()
         if (shouldReturn401) throw UnauthorizedException()
@@ -346,9 +262,9 @@ class ErrorDeckApi : DeckApi {
     
     override suspend fun updateBoard(
         boardId: Int,
-        title: String,
-        color: String,
-        archived: Boolean
+        title: String?,
+        color: String?,
+        archived: Boolean?
     ): BoardDTO {
         if (shouldTimeout) throw NetworkTimeoutException()
         if (shouldReturn401) throw UnauthorizedException()
@@ -357,9 +273,9 @@ class ErrorDeckApi : DeckApi {
         if (failOnBoardId == boardId) throw Exception("Failed to update board: $boardId")
         
         val updated = serverBoards.find { it.id == boardId }?.copy(
-            title = title,
-            color = color,
-            archived = archived
+            title = title ?: "",
+            color = color ?: "",
+            archived = archived ?: false
         ) ?: throw Exception("Board not found")
         updatedBoards.add(boardId to updated)
         return updated
@@ -375,6 +291,30 @@ class ErrorDeckApi : DeckApi {
         deletedBoardIds.add(boardId)
     }
     
-    override suspend fun getBoard(boardId: Int, details: Boolean): BoardDTO = throw NotImplementedError()
-    override suspend fun cloneBoard(boardId: Int, title: String, color: String, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
+    override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
+    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): List<AclRuleDTO> = throw NotImplementedError()
+    override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
+    override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): List<StackDTO> = throw NotImplementedError()
+    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
+    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
+    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
+    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
+    override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
+    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO = throw NotImplementedError()
+    override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
+    override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?): CardDTO = throw NotImplementedError()
+    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
+    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): CardDTO = throw NotImplementedError()
+    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
+    override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
+    override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
+    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
+    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
+    override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
+    override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
+    override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
+    override fun clearBoardsCache() = throw NotImplementedError()
 }
