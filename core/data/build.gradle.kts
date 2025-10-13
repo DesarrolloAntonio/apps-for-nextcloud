@@ -23,10 +23,6 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
-        androidUnitTest.dependencies {
-            implementation(libs.androidx.test.core)
-            implementation(libs.robolectric)
-        }
         androidInstrumentedTest.dependencies {
             implementation(libs.androidx.test.junit)
             implementation(libs.androidx.test.runner)

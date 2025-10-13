@@ -46,7 +46,6 @@ reorderable = "3.0.0"
 room = "2.8.0"
 ksp = "2.2.10-2.0.2"
 sqlite = "2.6.0"
-robolectric = "4.13"
 
 [libraries]
 androidx-emoji2-bundled = { module = "androidx.emoji2:emoji2-bundled", version.ref = "emoji2-emojipicker" }
@@ -118,7 +117,6 @@ androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
-robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [bundles]
 ktor-common = ["ktor-client-core", "ktor-client-json", "ktor-client-logging", "ktor-client-serialization", "ktor-client-content-negotiation", "ktor-serialization-kotlinx-json"]
