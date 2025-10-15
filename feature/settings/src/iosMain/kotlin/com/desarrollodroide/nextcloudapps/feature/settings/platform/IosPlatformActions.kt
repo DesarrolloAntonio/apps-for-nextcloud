@@ -7,7 +7,7 @@ import platform.Foundation.NSBundle
 class IosPlatformActions : PlatformActions {
     
     override fun openAppSettings() {
-        val settingsUrl = NSURL(string = UIApplication.openSettingsURLString)
+        val settingsUrl = NSURL(string = "app-settings:")
         if (settingsUrl != null && UIApplication.sharedApplication.canOpenURL(settingsUrl)) {
             UIApplication.sharedApplication.openURL(settingsUrl)
         }
