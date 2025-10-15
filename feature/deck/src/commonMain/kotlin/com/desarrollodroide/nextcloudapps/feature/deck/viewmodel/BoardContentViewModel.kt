@@ -2,27 +2,41 @@ package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ToggleOfflineBoardUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
-import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
-import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.delay
-import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel responsible for managing the content of a single board.
@@ -30,14 +44,17 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.Attach
  * Also handles move/copy operations between boards.
  */
 class BoardContentViewModel(
-    private val authRepository: AuthRepository,
     private val preferencesRepository: DeckPreferencesRepository,
     private val boardRepository: BoardRepository,
     private val stackRepository: StackRepository,
     private val cardRepository: CardRepository,
-    private val attachmentRepository: AttachmentRepository,
+    private val authRepository: AuthRepository,
+    private val loadBoardUseCase: LoadBoardUseCase,
+    private val toggleOfflineBoardUseCase: ToggleOfflineBoardUseCase,
+    private val loadCardImagesUseCase: LoadCardImagesUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
-    private val manageStacksUseCase: ManageStacksUseCase
+    private val manageStacksUseCase: ManageStacksUseCase,
+    private val syncPendingOperationsUseCase: com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
 ) : ViewModel() {
     
     private val logger = Logger.withTag("BoardContentViewModel")
@@ -47,12 +64,79 @@ class BoardContentViewModel(
     private val _stacks = MutableStateFlow<List<Stack>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
+    private val _isDownloadingOffline = MutableStateFlow(false)
+    
+    val isDownloadingOffline: StateFlow<Boolean> = _isDownloadingOffline.asStateFlow()
 
     // Filter states
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
     private val _filterByDueDate = MutableStateFlow(DueDateFilter.ALL)
+    
+    val isAvailableOffline: StateFlow<Boolean> = _boardId.flatMapLatest { boardId ->
+        if (boardId == null) {
+            flowOf(false)
+        } else {
+            preferencesRepository.observeOfflineBoards()
+                .map { offlineBoards -> boardId in offlineBoards }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+    
+    // Pending sync count for current board only
+    val pendingSyncCount: StateFlow<Int> = _boardId.flatMapLatest { boardId ->
+        if (boardId == null) {
+            flowOf(0)
+        } else {
+            combine(
+                stackRepository.observePendingCreateStacks(boardId),
+                stackRepository.observePendingUpdateStacks(boardId),
+                stackRepository.observePendingDeleteStacks(boardId),
+                cardRepository.observePendingCreateCards(),
+                cardRepository.observePendingUpdateCards(),
+                cardRepository.observePendingDeleteCards()
+            ) { arrays: Array<*> ->
+                @Suppress("UNCHECKED_CAST")
+                val createStacks = arrays[0] as List<Stack>
+                @Suppress("UNCHECKED_CAST")
+                val updateStacks = arrays[1] as List<Stack>
+                @Suppress("UNCHECKED_CAST")
+                val deleteStacks = arrays[2] as List<Stack>
+                @Suppress("UNCHECKED_CAST")
+                val createCards = arrays[3] as List<Card>
+                @Suppress("UNCHECKED_CAST")
+                val updateCards = arrays[4] as List<Card>
+                @Suppress("UNCHECKED_CAST")
+                val deleteCards = arrays[5] as List<Card>
+                
+                // Filter cards by this board's stacks
+                val boardStackIds = _stacks.value.map { it.id }.toSet()
+                val boardCreateCards = createCards.filter { it.stackId in boardStackIds }
+                val boardUpdateCards = updateCards.filter { it.stackId in boardStackIds }
+                val boardDeleteCards = deleteCards.filter { it.stackId in boardStackIds }
+                
+                createStacks.size + updateStacks.size + deleteStacks.size +
+                boardCreateCards.size + boardUpdateCards.size + boardDeleteCards.size
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 0
+    )
+    
+    // Pending sync items - usar el mismo patrón que BoardsListViewModel
+    val pendingSyncItems: StateFlow<List<com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation>> = 
+        syncPendingOperationsUseCase.observePendingSyncItems()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
 
     // Get preferences from repository
     private val showArchivedCards = preferencesRepository.getShowArchivedCards()
@@ -125,108 +209,97 @@ class BoardContentViewModel(
     )
 
     fun loadBoard(boardId: Int) {
-        if (_boardId.value == boardId) {
-            return
-        }
-
+        if (_boardId.value == boardId) return
+        
         _boardId.value = boardId
         
         viewModelScope.launch {
             val account = authRepository.getCurrentSession()
             if (account != null) {
+                // 1. Observar BD (muestra cache inmediatamente)
                 launch {
                     boardRepository.observeBoard(account, boardId)
-                        .collect { board ->
-                            _board.value = board
+                        .collect { board -> 
+                            logger.d { "📋 Board observed: ${board?.title}" }
+                            _board.value = board 
                         }
                 }
                 
                 launch {
                     stackRepository.observeStacks(boardId)
                         .collect { stacks ->
+                            logger.d { "📚 Stacks observed: ${stacks.size} stacks" }
+                            
                             val sortedStacks = stacks.map { stack ->
                                 stack.copy(cards = stack.cards.sortedBy { it.order })
                             }
                             _stacks.value = sortedStacks
                             
                             if (showCardCoverImages.value) {
-                                loadCardCoverImages(boardId, sortedStacks)
+                                sortedStacks.forEach { stack ->
+                                    loadImagesForStack(stack.id)
+                                }
                             }
                         }
                 }
-            }
-        }
-        
-        refreshBoard()
-        refreshStacks()
-    }
-
-    private fun refreshBoard() {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            val account = authRepository.getCurrentSession()
-            if (account != null) {
-                boardRepository.refreshBoard(account, boardId)
-                    .onFailure { error ->
-                        logger.e(error) { "Error refreshing board" }
-                    }
-            }
-        }
-    }
-
-    private fun refreshStacks() {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    stackRepository.refreshStacks(account, boardId)
+                
+                // 2. Refresh en background usando Use Case
+                launch { 
+                    _isLoading.value = true
+                    logger.d { "🔄 Starting refresh for board $boardId" }
+                    
+                    loadBoardUseCase(boardId)
                         .onFailure { error ->
-                            _error.value = error.message ?: "Error loading board details"
+                            // Solo mostrar error si NO hay datos en cache
+                            if (_stacks.value.isEmpty()) {
+                                _error.value = error.message
+                                logger.e(error) { "Error loading board (no cache available)" }
+                            } else {
+                                logger.w { "Refresh failed but cache available: ${error.message}" }
+                            }
                         }
+                    
+                    logger.d { "✅ Refresh completed for board $boardId" }
+                    _isLoading.value = false
                 }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
             }
         }
     }
-
-    private fun loadCardCoverImages(boardId: Int, stacks: List<Stack>) {
+    
+    fun loadImagesForStack(stackId: Int) {
+        if (!showCardCoverImages.value) return
+        
+        val boardId = _boardId.value ?: return
+        val stack = _stacks.value.find { it.id == stackId } ?: return
+        
         viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession() ?: return@launch
-
-                val cardsWithAttachments = stacks.flatMap { stack ->
-                    stack.cards.filter { it.attachmentCount ?: 0 > 0 }
-                        .map { card -> Triple(stack.id, card, card.attachmentCount ?: 0) }
-                }
-
-                if (cardsWithAttachments.isEmpty()) return@launch
-
-                cardsWithAttachments.forEach { (stackId, card, _) ->
-                    attachmentRepository.getAttachments(account, boardId, stackId, card.id)
-                        .onSuccess { attachments ->
-                            val imageAttachments = attachments.filter { attachment ->
-                                attachment.extendedData?.mimetype?.startsWith("image/") == true
-                            }
-
-                            if (imageAttachments.isNotEmpty()) {
-                                updateCardInStacks(card.copy(attachments = imageAttachments))
+            loadCardImagesUseCase(boardId, stackId, stack.cards)
+                .onSuccess { attachmentsByCard ->
+                    if (attachmentsByCard.isNotEmpty()) {
+                        _stacks.update { stacks ->
+                            stacks.map { s ->
+                                if (s.id == stackId) {
+                                    s.copy(
+                                        cards = s.cards.map { card ->
+                                            attachmentsByCard[card.id]?.let { attachments ->
+                                                card.copy(attachments = attachments)
+                                            } ?: card
+                                        }
+                                    )
+                                } else {
+                                    s
+                                }
                             }
                         }
+                    }
                 }
-            } catch (e: Exception) {
-                println("BoardContentViewModel: Error loading card cover images: ${e.message}")
-            }
+                .onFailure { error ->
+                    logger.w { "Failed to load images for stack $stackId: ${error.message}" }
+                }
         }
     }
+
+
 
     /**
      * Update a specific card in the local stacks state
@@ -297,9 +370,31 @@ class BoardContentViewModel(
         filterByDueDate: DueDateFilter
     ): List<Card> {
         return cards.filter { card ->
-            // Filter by archived status
-            if (!showArchived && card.archived) {
-                return@filter false
+            // Filter by status first (takes priority)
+            when (filterByStatus) {
+                CardFilterStatus.ACTIVE -> {
+                    if (!card.done.isNullOrEmpty() || card.archived) {
+                        return@filter false
+                    }
+                }
+
+                CardFilterStatus.COMPLETED -> {
+                    if (card.done.isNullOrEmpty() || card.archived) {
+                        return@filter false
+                    }
+                }
+
+                CardFilterStatus.ARCHIVED -> {
+                    if (!card.archived) {
+                        return@filter false
+                    }
+                }
+
+                CardFilterStatus.ALL -> {
+                    if (!showArchived && card.archived) {
+                        return@filter false
+                    }
+                }
             }
 
             // Filter by tags
@@ -318,31 +413,6 @@ class BoardContentViewModel(
                 val filterUserUids = filterByUsers.map { it.uid }.toSet()
                 if (!cardUserUids.any { it in filterUserUids }) {
                     return@filter false
-                }
-            }
-
-            // Filter by status
-            when (filterByStatus) {
-                CardFilterStatus.ACTIVE -> {
-                    if (!card.done.isNullOrEmpty()) {
-                        return@filter false
-                    }
-                }
-
-                CardFilterStatus.COMPLETED -> {
-                    if (card.done.isNullOrEmpty()) {
-                        return@filter false
-                    }
-                }
-
-                CardFilterStatus.ARCHIVED -> {
-                    if (!card.archived) {
-                        return@filter false
-                    }
-                }
-
-                CardFilterStatus.ALL -> {
-                    // No filtering needed
                 }
             }
 
@@ -386,10 +456,13 @@ class BoardContentViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    manageStacksUseCase.createStack(account, boardId, title)
+                    manageStacksUseCase.createStack(
+                        account = account,
+                        boardId = boardId,
+                        title = title
+                    )
                         .onSuccess {
-                            refreshBoard()
-                            refreshStacks()
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating stack"
@@ -416,7 +489,7 @@ class BoardContentViewModel(
                         description = description
                     )
                         .onSuccess {
-                            refreshStacks()
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating card"
@@ -447,19 +520,12 @@ class BoardContentViewModel(
                             _error.value = null
                         }
                         .onFailure { error ->
-                            _error.value = "Failed to move card. Reverting..."
-                            delay(500)
-                            refreshStacks()
-                            delay(2000)
-                            _error.value = null
+                            // No revertir - el cambio ya se guardó localmente en el repository
+                            logger.w { "Move card failed but saved locally: ${error.message}" }
                         }
                 }
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}. Reverting..."
-                delay(500)
-                refreshStacks()
-                delay(2000)
-                _error.value = null
+                logger.e(e) { "Error moving card: ${e.message}" }
             }
         }
     }
@@ -471,9 +537,14 @@ class BoardContentViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    manageCardsUseCase.deleteCard(account, boardId, stackId, cardId)
+                    manageCardsUseCase.deleteCard(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId,
+                        cardId = cardId
+                    )
                         .onSuccess {
-                            refreshStacks()
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting card"
@@ -500,16 +571,7 @@ class BoardContentViewModel(
 
     fun toggleShowCardCoverImages() {
         viewModelScope.launch {
-            val newValue = !showCardCoverImages.value
-            preferencesRepository.setShowCardCoverImages(newValue)
-
-            if (newValue) {
-                _boardId.value?.let { boardId ->
-                    if (_stacks.value.isNotEmpty()) {
-                        loadCardCoverImages(boardId, _stacks.value)
-                    }
-                }
-            }
+            preferencesRepository.setShowCardCoverImages(!showCardCoverImages.value)
         }
     }
 
@@ -753,6 +815,13 @@ class BoardContentViewModel(
     fun clearError() {
         _error.value = null
     }
+    
+    fun syncCurrentBoard() {
+        val boardId = _boardId.value ?: return
+        viewModelScope.launch {
+            loadBoardUseCase(boardId)
+        }
+    }
 
     // ===== STACK OPERATIONS =====
 
@@ -770,7 +839,7 @@ class BoardContentViewModel(
                         title = newTitle
                     )
                         .onSuccess {
-                            refreshStacks()
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error renaming stack"
@@ -802,7 +871,7 @@ class BoardContentViewModel(
                                 )
                             }
                         }
-                        refreshStacks()
+                        loadBoardUseCase(boardId)
                     }
                 }
             } catch (e: Exception) {
@@ -818,9 +887,13 @@ class BoardContentViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    manageStacksUseCase.deleteStack(account, boardId, stackId)
+                    manageStacksUseCase.deleteStack(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId
+                    )
                         .onSuccess {
-                            refreshStacks()
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting stack"
@@ -900,7 +973,7 @@ class BoardContentViewModel(
                             cardId = card.id
                         ).onSuccess {
                             if (sourceBoardId == _boardId.value) {
-                                refreshStacks()
+                                loadBoardUseCase(sourceBoardId)
                             }
                             _error.value = null
                         }.onFailure { error ->
@@ -948,6 +1021,51 @@ class BoardContentViewModel(
             } catch (e: Exception) {
                 _error.value = "Error copying card: ${e.message}"
             }
+        }
+    }
+    fun syncAll() {
+        val boardId = _boardId.value ?: return
+        
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    syncPendingOperationsUseCase.syncPendingOperations(account)
+                        .onSuccess { syncedCount ->
+                            logger.d { "✅ Synced $syncedCount operations" }
+                            loadBoardUseCase(boardId)
+                        }
+                        .onFailure { error ->
+                            logger.e(error) { "❌ Sync failed" }
+                            _error.value = "Sync failed: ${error.message}"
+                        }
+                } else {
+                    _error.value = "No active account found"
+                }
+            } catch (e: Exception) {
+                _error.value = "Error syncing: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    fun toggleOfflineAvailability() {
+        val boardId = _boardId.value ?: return
+        
+        viewModelScope.launch {
+            _isDownloadingOffline.value = true
+            
+            toggleOfflineBoardUseCase(boardId, isAvailableOffline.value)
+                .onFailure { error ->
+                    _error.value = error.message
+                    logger.e(error) { "Failed to toggle offline availability" }
+                }
+            
+            _isDownloadingOffline.value = false
         }
     }
 }
