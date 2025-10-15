@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.CreateBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
@@ -43,7 +44,8 @@ class BoardsListViewModel(
     private val manageBoardUseCase: ManageBoardUseCase,
     private val manageStacksUseCase: ManageStacksUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
-    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase
+    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase,
+    private val preferencesRepository: DeckPreferencesRepository
 ) : ViewModel() {
 
     // Job para cancelar suscripción anterior
@@ -83,6 +85,13 @@ class BoardsListViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
+        )
+    
+    val offlineBoards: StateFlow<Set<Int>> = preferencesRepository.observeOfflineBoards()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
         )
 
     // Combined UI State - using array approach to avoid type inference issues
