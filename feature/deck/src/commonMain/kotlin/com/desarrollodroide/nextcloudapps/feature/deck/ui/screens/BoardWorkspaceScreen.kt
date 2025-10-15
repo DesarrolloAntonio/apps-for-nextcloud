@@ -25,6 +25,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameStackDia
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteStackConfirmationDialog
 import org.koin.compose.koinInject
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
@@ -42,6 +45,10 @@ fun BoardWorkspaceScreen(
     onNavigateToCardDetails: (Int) -> Unit = {}
 ) {
     val uiState by boardContentViewModel.uiState.collectAsStateWithLifecycle()
+    val pendingSyncCount by boardContentViewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val pendingSyncItems by boardContentViewModel.pendingSyncItems.collectAsStateWithLifecycle()
+    val isAvailableOffline by boardContentViewModel.isAvailableOffline.collectAsStateWithLifecycle()
+    val isDownloadingOffline by boardContentViewModel.isDownloadingOffline.collectAsStateWithLifecycle()
     val networkSession: NextcloudNetworkSession = koinInject()
     val sessionInfo = remember { networkSession.getSessionInfo() }
 
@@ -53,6 +60,7 @@ fun BoardWorkspaceScreen(
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
     var deletingStack by remember { mutableStateOf<Stack?>(null) }
+    var showPendingSyncSheet by remember { mutableStateOf(false) }
 
     // Card menu actions implementation
     val cardMenuActions = remember {
@@ -176,6 +184,59 @@ fun BoardWorkspaceScreen(
                         }
                     },
                     actions = {
+                        if (isDownloadingOffline) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .size(24.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        } else {
+                            IconButton(
+                                onClick = { boardContentViewModel.toggleOfflineAvailability() }
+                            ) {
+                                Icon(
+                                    imageVector = if (isAvailableOffline) {
+                                        Icons.Default.CloudDone
+                                    } else {
+                                        Icons.Default.CloudDownload
+                                    },
+                                    contentDescription = if (isAvailableOffline) {
+                                        "Remove offline download"
+                                    } else {
+                                        "Download for offline"
+                                    },
+                                    tint = if (isAvailableOffline) {
+                                        Color(0xFF4CAF50)
+                                    } else {
+                                        MaterialTheme.colorScheme.onBackground
+                                    }
+                                )
+                            }
+                        }
+                        
+                        if (pendingSyncCount > 0) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ) {
+                                        Text(text = pendingSyncCount.toString())
+                                    }
+                                }
+                            ) {
+                                IconButton(onClick = { showPendingSyncSheet = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudSync,
+                                        contentDescription = "Sync pending changes",
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                            }
+                        }
+                        
                         // View options menu
                         BoardDisplayOptionsMenu(
                             showArchivedCards = uiState.showArchivedCards,
@@ -268,7 +329,10 @@ fun BoardWorkspaceScreen(
                             onDeleteStack = { stack ->
                                 deletingStack = stack
                             },
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            onLoadStackImages = { stackId ->
+                                boardContentViewModel.loadImagesForStack(stackId)
+                            }
                         )
                     }
                 }
@@ -289,6 +353,30 @@ fun BoardWorkspaceScreen(
                     onClearFilters = { boardContentViewModel.clearAllFilters() },
                     onDismiss = { showFilterPanel = false }
                 )
+                
+                // Pending sync sheet
+                if (showPendingSyncSheet) {
+                    val displayItems = remember(pendingSyncItems) {
+                        pendingSyncItems.map { operation ->
+                            PendingSyncItem(
+                                type = operation.type,
+                                title = operation.title,
+                                description = operation.description,
+                                icon = getIconForType(operation.type)
+                            )
+                        }
+                    }
+                    
+                    PendingSyncSheet(
+                        isVisible = showPendingSyncSheet,
+                        pendingItems = displayItems,
+                        onDismiss = { showPendingSyncSheet = false },
+                        onSyncAll = { 
+                            boardContentViewModel.syncAll()
+                            showPendingSyncSheet = false
+                        }
+                    )
+                }
             }
         }
     }
@@ -334,15 +422,8 @@ fun BoardWorkspaceScreen(
     
     // Move/Copy card dialog
     moveCopyCard?.let { card ->
-        var availableBoards by remember { mutableStateOf<List<Board>>(emptyList()) }
-        
-        // Load available boards when dialog opens
-        LaunchedEffect(Unit) {
-            boardContentViewModel.getAvailableBoards()
-                .collect { boards ->
-                    availableBoards = boards
-                }
-        }
+        val availableBoards by boardContentViewModel.getAvailableBoards()
+            .collectAsStateWithLifecycle(initialValue = emptyList())
         
         MoveCopyCardDialog(
             card = card,

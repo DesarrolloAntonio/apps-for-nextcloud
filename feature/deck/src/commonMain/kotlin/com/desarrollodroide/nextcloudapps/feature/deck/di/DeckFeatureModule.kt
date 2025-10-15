@@ -14,19 +14,22 @@ val deckFeatureModule = module {
             manageBoardUseCase = get(),
             manageStacksUseCase = get(),
             manageCardsUseCase = get(),
-            syncPendingOperationsUseCase = get()
+            syncPendingOperationsUseCase = get(),
+            preferencesRepository = get()
         )
     }
 
     // BoardContentViewModel for managing a single board
     viewModel {
         BoardContentViewModel(
-            authRepository = get(),
             preferencesRepository = get(),
             boardRepository = get(),
             stackRepository = get(),
             cardRepository = get(),
-            attachmentRepository = get(),
+            authRepository = get(),
+            loadBoardUseCase = get(),
+            toggleOfflineBoardUseCase = get(),
+            loadCardImagesUseCase = get(),
             manageCardsUseCase = get(),
             manageStacksUseCase = get(),
             syncPendingOperationsUseCase = get()

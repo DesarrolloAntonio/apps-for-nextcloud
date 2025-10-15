@@ -60,7 +60,8 @@ fun BoardTabsContent(
     onRenameStack: (Stack) -> Unit,
     onArchiveAllCards: (Stack) -> Unit,
     onDeleteStack: (Stack) -> Unit,
-    cardMenuActions: CardMenuActions? = null
+    cardMenuActions: CardMenuActions? = null,
+    onLoadStackImages: ((stackId: Int) -> Unit)? = null
 ) {
     if (stacks.isEmpty()) {
         EmptyListsContent(onAddStack = onAddStack)
@@ -74,6 +75,14 @@ fun BoardTabsContent(
     // Sync tab selection with pager
     LaunchedEffect(pagerState.currentPage) {
         selectedTabIndex = pagerState.currentPage
+    }
+    
+    // Load attachments when page changes
+    LaunchedEffect(pagerState.currentPage, stacks) {
+        if (stacks.isNotEmpty() && pagerState.currentPage < stacks.size) {
+            val currentStack = stacks[pagerState.currentPage]
+            onLoadStackImages?.invoke(currentStack.id)
+        }
     }
 
     Column(
