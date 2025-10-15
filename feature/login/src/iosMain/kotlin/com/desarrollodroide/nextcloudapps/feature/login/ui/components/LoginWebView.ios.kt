@@ -1,13 +1,18 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
+import platform.CoreGraphics.CGRectZero
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
 
-// TODO: Implement with WKWebView
+@OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun LoginWebView(
     url: String,
@@ -16,10 +21,29 @@ actual fun LoginWebView(
     onPageFinished: (String) -> Unit,
     onError: (String) -> Unit
 ) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("WebView not yet implemented for iOS\nURL: $url")
-    }
+    UIKitView(
+        factory = {
+            WKWebView(
+                frame = CGRectZero.readValue(),
+                configuration = WKWebViewConfiguration()
+            ).apply {
+                val nsUrl = NSURL(string = url)
+                val request = NSURLRequest(uRL = nsUrl)
+                loadRequest(request)
+            }
+        },
+        modifier = modifier,
+        update = { webView ->
+            val currentUrl = webView.URL?.absoluteString
+            if (currentUrl != url) {
+                val nsUrl = NSURL(string = url)
+                val request = NSURLRequest(uRL = nsUrl)
+                webView.loadRequest(request)
+            }
+        },
+        properties = UIKitInteropProperties(
+            isInteractive = true,
+            isNativeAccessibilityEnabled = true
+        )
+    )
 }
