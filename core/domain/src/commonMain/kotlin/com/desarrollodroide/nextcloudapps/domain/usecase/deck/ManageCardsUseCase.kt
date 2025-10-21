@@ -27,7 +27,8 @@ class ManageCardsUseCase(
         val request = CreateCardRequest(
             title = title,
             description = description,
-            order = 999
+            order = 999,
+            duedate = dueDate
         )
 
         return cardRepository.createCard(account, boardId, stackId, request)
@@ -61,7 +62,8 @@ class ManageCardsUseCase(
             type = "plain",
             owner = account.username,
             archived = archived,
-            done = done
+            done = done,
+            duedate = dueDate
         )
 
         println("ManageCardsUseCase: updateCard - request = $request")

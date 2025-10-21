@@ -16,6 +16,9 @@ enum class PendingSyncOperationType {
     BOARD_CREATE,
     BOARD_UPDATE, 
     BOARD_DELETE,
+    STACK_CREATE,
+    STACK_UPDATE,
+    STACK_DELETE,
     CARD_CREATE,
     CARD_UPDATE,
     CARD_DELETE
