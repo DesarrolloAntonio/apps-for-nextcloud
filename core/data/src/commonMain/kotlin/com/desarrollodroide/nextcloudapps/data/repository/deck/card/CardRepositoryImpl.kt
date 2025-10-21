@@ -379,6 +379,11 @@ class CardRepositoryImpl(
     }
     
     override suspend fun getBoardIdForStack(stackId: Int): Int {
-        return database.stackDao().getStackById(stackId)?.boardId ?: 0
+        val boardId = database.stackDao().getStackById(stackId)?.boardId
+        if (boardId == null || boardId <= 0) {
+            logger.e { "Stack $stackId not found or has invalid boardId, cannot sync card" }
+            throw IllegalStateException("Stack $stackId not found or has invalid boardId")
+        }
+        return boardId
     }
 }

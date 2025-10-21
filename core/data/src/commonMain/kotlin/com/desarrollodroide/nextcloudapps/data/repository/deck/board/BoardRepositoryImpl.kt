@@ -527,7 +527,17 @@ class BoardRepositoryImpl(
     
     @OptIn(ExperimentalTime::class)
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
-        // Atomic transaction: delete old + insert new
+        // CRITICAL: Update child stacks to use new board ID BEFORE deleting old board
+        // to prevent CASCADE DELETE from destroying user's offline work
+        val stackDao = database.stackDao()
+        val stacksToUpdate = stackDao.getStacksByBoardId(oldId)
+        
+        stacksToUpdate.forEach { stack ->
+            val updatedStack = stack.copy(boardId = newBoard.id)
+            stackDao.insertStack(updatedStack)
+        }
+        
+        // Now safe to delete old board (children already point to new ID)
         boardDao.deleteBoardById(oldId)
         boardDao.insertBoard(newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
     }

@@ -471,6 +471,16 @@ class StackRepositoryImpl(
     }
     
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
+        // CRITICAL: Update child cards to use new stack ID BEFORE deleting old stack
+        // to prevent CASCADE DELETE from destroying user's offline work
+        val cardsToUpdate = cardDao.getCardsByStackId(oldId)
+        
+        cardsToUpdate.forEach { card ->
+            val updatedCard = card.copy(stackId = newStack.id)
+            cardDao.insertCard(updatedCard)
+        }
+        
+        // Now safe to delete old stack (children already point to new ID)
         stackDao.deleteStackById(oldId)
         stackDao.insertStack(
             newStack.toEntity(newStack.boardId).copy(
