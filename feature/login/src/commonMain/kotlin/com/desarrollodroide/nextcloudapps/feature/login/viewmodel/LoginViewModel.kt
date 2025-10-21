@@ -300,49 +300,46 @@ class LoginViewModel(
         token: String,
         serverUrl: String
     ) {
-        try {
-            val response = loginUseCase.pollLoginFlow(pollEndpoint, token)
-            
-            if (response != null) {
-                logger.d { "Poll successful! Got credentials for: ${response.loginName}" }
+        while (_loginFormState.value.isPolling) {
+            try {
+                val response = loginUseCase.pollLoginFlow(pollEndpoint, token)
                 
-                val result = loginUseCase.completeLoginFlow(response, serverUrl)
-                
-                when (result) {
-                    is AuthResult.Success -> {
-                        loginUseCase.saveSession(result.account)
-                        
-                        if (!_manualLoginState.value.rememberSession) {
-                            loginUseCase.clearSavedCredentials()
+                if (response != null) {
+                    logger.d { "Poll successful! Got credentials for: ${response.loginName}" }
+                    
+                    val result = loginUseCase.completeLoginFlow(response, serverUrl)
+                    
+                    when (result) {
+                        is AuthResult.Success -> {
+                            loginUseCase.saveSession(result.account)
+                            
+                            if (!_manualLoginState.value.rememberSession) {
+                                loginUseCase.clearSavedCredentials()
+                            }
+                            
+                            handleLoginSuccess(result.account)
+                            _loginFormState.update { it.copy(isPolling = false) }
+                            return
                         }
-                        
-                        handleLoginSuccess(result.account)
-                        _loginFormState.update { it.copy(isPolling = false) }
+                        is AuthResult.Error -> {
+                            logger.e { "Failed to complete login flow: ${result.message}" }
+                            _uiState.update { LoginUiState.Error(result.message) }
+                            _loginFormState.update { it.copy(isPolling = false) }
+                            return
+                        }
+                        is AuthResult.Requires2FA -> {
+                            _loginFormState.update { it.copy(isPolling = false) }
+                            return
+                        }
                     }
-                    is AuthResult.Error -> {
-                        logger.e { "Failed to complete login flow: ${result.message}" }
-                        _uiState.update { LoginUiState.Error(result.message) }
-                        _loginFormState.update { it.copy(isPolling = false) }
-                    }
-                    is AuthResult.Requires2FA -> {
-                        _loginFormState.update { it.copy(isPolling = false) }
-                    }
+                } else {
+                    logger.d { "Poll returned null, user hasn't completed login yet" }
                 }
-            } else {
-                logger.d { "Poll returned null, user hasn't completed login yet" }
-                
-                delay(POLL_DELAY)
-                if (_loginFormState.value.isPolling) {
-                    pollLoginServer(pollEndpoint, token, serverUrl)
-                }
+            } catch (e: Exception) {
+                logger.e(e) { "Error during polling: ${e.message}" }
             }
-        } catch (e: Exception) {
-            logger.e(e) { "Error during polling: ${e.message}" }
             
             delay(POLL_DELAY)
-            if (_loginFormState.value.isPolling) {
-                pollLoginServer(pollEndpoint, token, serverUrl)
-            }
         }
     }
 
