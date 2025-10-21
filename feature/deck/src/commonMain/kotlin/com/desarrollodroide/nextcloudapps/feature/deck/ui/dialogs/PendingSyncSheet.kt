@@ -218,6 +218,9 @@ private fun getTypeColor(type: PendingSyncOperationType): androidx.compose.ui.gr
         PendingSyncOperationType.BOARD_CREATE -> MaterialTheme.colorScheme.primary
         PendingSyncOperationType.BOARD_UPDATE -> MaterialTheme.colorScheme.secondary
         PendingSyncOperationType.BOARD_DELETE -> MaterialTheme.colorScheme.error
+        PendingSyncOperationType.STACK_CREATE -> MaterialTheme.colorScheme.primary
+        PendingSyncOperationType.STACK_UPDATE -> MaterialTheme.colorScheme.secondary
+        PendingSyncOperationType.STACK_DELETE -> MaterialTheme.colorScheme.error
         PendingSyncOperationType.CARD_CREATE -> MaterialTheme.colorScheme.tertiary
         PendingSyncOperationType.CARD_UPDATE -> MaterialTheme.colorScheme.secondary
         PendingSyncOperationType.CARD_DELETE -> MaterialTheme.colorScheme.error
@@ -229,6 +232,9 @@ fun getIconForType(type: PendingSyncOperationType): ImageVector {
         PendingSyncOperationType.BOARD_CREATE -> Icons.Default.Add
         PendingSyncOperationType.BOARD_UPDATE -> Icons.Default.Edit
         PendingSyncOperationType.BOARD_DELETE -> Icons.Default.Delete
+        PendingSyncOperationType.STACK_CREATE -> Icons.Default.Add
+        PendingSyncOperationType.STACK_UPDATE -> Icons.Default.Edit
+        PendingSyncOperationType.STACK_DELETE -> Icons.Default.Delete
         PendingSyncOperationType.CARD_CREATE -> Icons.Default.PostAdd
         PendingSyncOperationType.CARD_UPDATE -> Icons.Default.Edit
         PendingSyncOperationType.CARD_DELETE -> Icons.Default.Delete

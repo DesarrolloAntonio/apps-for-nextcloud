@@ -72,16 +72,17 @@ fun BoardTabsContent(
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { stacks.size })
 
-    // Sync tab selection with pager
     LaunchedEffect(pagerState.currentPage) {
         selectedTabIndex = pagerState.currentPage
     }
     
-    // Load attachments when page changes
-    LaunchedEffect(pagerState.currentPage, stacks) {
-        if (stacks.isNotEmpty() && pagerState.currentPage < stacks.size) {
-            val currentStack = stacks[pagerState.currentPage]
-            onLoadStackImages?.invoke(currentStack.id)
+    val currentStackId = remember(pagerState.currentPage, stacks) {
+        stacks.getOrNull(pagerState.currentPage)?.id
+    }
+
+    LaunchedEffect(currentStackId) {
+        currentStackId?.let { stackId ->
+            onLoadStackImages?.invoke(stackId)
         }
     }
 
