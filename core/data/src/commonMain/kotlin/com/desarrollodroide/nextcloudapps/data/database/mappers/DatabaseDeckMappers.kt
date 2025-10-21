@@ -232,7 +232,11 @@ fun AclRule.toEntity(): AclRuleEntity =
     )
 
 fun BoardWithAcl.toDomain(): Board = board.toDomain().copy(
-    acl = acl.map { it.toDomain() }
+    acl = acl.map { it.toDomain() },
+    users = buildList {
+        add(board.toDomain().owner)
+        addAll(acl.map { it.toDomain().participant })
+    }.distinctBy { it.uid }
 )
 
 // Comment Mappers

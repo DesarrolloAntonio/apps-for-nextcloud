@@ -312,8 +312,8 @@ class BoardRepositoryImpl(
     }
     
     override fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
-        return boardDao.observeBoards()
-            .map { entities -> entities.map { it.toDomain() } }
+        return boardDao.observeBoardsWithAcl()
+            .map { boardsWithAcl -> boardsWithAcl.map { it.toDomain() } }
     }
     
     override fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?> {

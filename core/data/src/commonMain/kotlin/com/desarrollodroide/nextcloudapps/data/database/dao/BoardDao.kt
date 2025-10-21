@@ -18,6 +18,10 @@ interface BoardDao {
     @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
     fun observeBoards(): Flow<List<BoardEntity>>
     
+    @Transaction
+    @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
+    fun observeBoardsWithAcl(): Flow<List<BoardWithAcl>>
+    
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     suspend fun getBoardById(boardId: Int): BoardEntity?
     
