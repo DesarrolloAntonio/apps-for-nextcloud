@@ -218,4 +218,58 @@ class ManageBoardUseCase(
     suspend fun clearLocalCache() {
         boardRepository.clearLocalCache()
     }
+    
+    suspend fun shareBoard(
+        account: NextcloudAccount,
+        boardId: Int,
+        userName: String
+    ): Result<Unit> {
+        return boardRepository.shareBoard(
+            account = account,
+            boardId = boardId,
+            userName = userName
+        )
+    }
+    
+    suspend fun removeUserFromBoard(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int
+    ): Result<Unit> {
+        return boardRepository.removeUserFromBoard(
+            account = account,
+            boardId = boardId,
+            aclId = aclId
+        )
+    }
+    
+    suspend fun updateBoardPermissions(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int,
+        canEdit: Boolean,
+        canShare: Boolean,
+        canManage: Boolean
+    ): Result<Unit> {
+        return boardRepository.updateBoardPermissions(
+            account = account,
+            boardId = boardId,
+            aclId = aclId,
+            canEdit = canEdit,
+            canShare = canShare,
+            canManage = canManage
+        )
+    }
+    
+    suspend fun transferBoardOwnership(
+        account: NextcloudAccount,
+        boardId: Int,
+        newOwnerUid: String
+    ): Result<Unit> {
+        return boardRepository.transferBoardOwnership(
+            account = account,
+            boardId = boardId,
+            newOwnerUid = newOwnerUid
+        )
+    }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
@@ -28,16 +29,30 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import org.koin.compose.koinInject
 
 @Composable
 fun BoardDetailsScreen(
     board: Board,
     onBackClick: () -> Unit
 ) {
+    val viewModel: BoardsListViewModel = koinInject()
+    
     BoardDetailsContent(
         board = board,
         onBackClick = onBackClick,
-        onShareWithUser = { /* TODO */ },
+        onShareWithUser = { userName ->
+            viewModel.shareBoard(board.id, userName)
+        },
+        onRemoveUser = { acl ->
+            viewModel.removeUserFromBoard(board.id, acl.id)
+        },
+        onUpdatePermissions = { acl, canEdit, canShare, canManage ->
+            viewModel.updateBoardPermissions(board.id, acl.id, canEdit, canShare, canManage)
+        },
+        onTransferOwnership = { acl ->
+            viewModel.transferBoardOwnership(board.id, acl.participant.uid)
+        },
         onDeleteLabel = { /* TODO */ },
         onRestoreItem = { /* TODO */ }
     )
@@ -49,6 +64,9 @@ internal fun BoardDetailsContent(
     board: Board,
     onBackClick: () -> Unit,
     onShareWithUser: (String) -> Unit,
+    onRemoveUser: (AclRule) -> Unit,
+    onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
+    onTransferOwnership: (AclRule) -> Unit,
     onDeleteLabel: (String) -> Unit,
     onRestoreItem: (Int) -> Unit
 ) {
@@ -142,7 +160,10 @@ internal fun BoardDetailsContent(
                 when (selectedTabIndex) {
                     0 -> ShareTabContent(
                         board = board,
-                        onShareWithUser = onShareWithUser
+                        onShareWithUser = onShareWithUser,
+                        onRemoveUser = onRemoveUser,
+                        onUpdatePermissions = onUpdatePermissions,
+                        onTransferOwnership = onTransferOwnership
                     )
                     1 -> LabelsTabContent(
                         onDeleteLabel = onDeleteLabel
@@ -262,6 +283,9 @@ fun BoardDetailsContentPreview() {
             board = DeckPreviewData.sampleBoard,
             onBackClick = {},
             onShareWithUser = {},
+            onRemoveUser = {},
+            onUpdatePermissions = { _, _, _, _ -> },
+            onTransferOwnership = {},
             onDeleteLabel = {},
             onRestoreItem = {}
         )

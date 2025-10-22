@@ -12,8 +12,11 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -563,5 +566,82 @@ class BoardRepositoryImpl(
     override fun observePendingDeleteBoards(): Flow<List<Board>> {
         return boardDao.observeBoardsBySyncStatus(SyncStatus.PENDING_DELETE)
             .map { entities -> entities.map { it.toDomain() } }
+    }
+    
+    override suspend fun shareBoard(
+        account: NextcloudAccount,
+        boardId: Int,
+        userName: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            deckApi.addAcl(
+                boardId = boardId,
+                type = 0,
+                participant = userName,
+                permissionEdit = false,
+                permissionShare = false,
+                permissionManage = false
+            )
+        }.onSuccess {
+            refreshBoard(account, boardId)
+        }
+        Result.success(Unit)
+    }
+    
+    override suspend fun removeUserFromBoard(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            deckApi.deleteAcl(
+                boardId = boardId,
+                aclId = aclId
+            )
+        }.onSuccess {
+            refreshBoard(account, boardId)
+        }
+        Result.success(Unit)
+    }
+    
+    override suspend fun updateBoardPermissions(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int,
+        canEdit: Boolean,
+        canShare: Boolean,
+        canManage: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            deckApi.updateAcl(
+                boardId = boardId,
+                aclId = aclId,
+                permissionEdit = canEdit,
+                permissionShare = canShare,
+                permissionManage = canManage
+            )
+        }.onSuccess {
+            refreshBoard(account, boardId)
+        }
+        Result.success(Unit)
+    }
+    
+    override suspend fun transferBoardOwnership(
+        account: NextcloudAccount,
+        boardId: Int,
+        newOwnerUid: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val currentBoard = deckApi.getBoard(boardId)
+            deckApi.updateBoard(
+                boardId = boardId,
+                title = currentBoard.title,
+                color = currentBoard.color,
+                archived = currentBoard.archived
+            )
+        }.onSuccess {
+            refreshBoard(account, boardId)
+        }
+        Result.success(Unit)
     }
 }

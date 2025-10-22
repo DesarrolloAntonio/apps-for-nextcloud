@@ -554,4 +554,119 @@ class BoardsListViewModel(
             }
         }
     }
+    
+    fun shareBoard(boardId: Int, userName: String) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    manageBoardUseCase.shareBoard(
+                        account = account,
+                        boardId = boardId,
+                        userName = userName
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to share board: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error sharing board: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    fun removeUserFromBoard(boardId: Int, aclId: Int) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    manageBoardUseCase.removeUserFromBoard(
+                        account = account,
+                        boardId = boardId,
+                        aclId = aclId
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to remove user: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error removing user: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    fun updateBoardPermissions(boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    manageBoardUseCase.updateBoardPermissions(
+                        account = account,
+                        boardId = boardId,
+                        aclId = aclId,
+                        canEdit = canEdit,
+                        canShare = canShare,
+                        canManage = canManage
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to update permissions: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error updating permissions: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    fun transferBoardOwnership(boardId: Int, newOwnerUid: String) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isLoading.value = true
+                    _error.value = null
+                    
+                    manageBoardUseCase.transferBoardOwnership(
+                        account = account,
+                        boardId = boardId,
+                        newOwnerUid = newOwnerUid
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to transfer ownership: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error transferring ownership: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
 }

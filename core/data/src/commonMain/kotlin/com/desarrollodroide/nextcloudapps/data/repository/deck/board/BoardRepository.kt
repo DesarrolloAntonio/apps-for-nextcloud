@@ -51,4 +51,9 @@ interface BoardRepository {
     fun observePendingCreateBoards(): Flow<List<Board>>
     fun observePendingUpdateBoards(): Flow<List<Board>>
     fun observePendingDeleteBoards(): Flow<List<Board>>
+    
+    suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit>
+    suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit>
+    suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean): Result<Unit>
+    suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit>
 }
