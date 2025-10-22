@@ -77,21 +77,17 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
-            // Get singleton instance - shared across screens
             val viewModel: BoardsListViewModel = koinInject()
             
-            // Load the board when navigating to this screen
             LaunchedEffect(boardId) {
                 viewModel.selectBoard(boardId)
             }
             
-            // Get the board from the ViewModel
             val uiState = viewModel.uiState.collectAsState()
-            val board = uiState.value.selectedBoard 
-                ?: uiState.value.boards.find { it.id == boardId }!!
             
             BoardDetailsScreen(
-                board = board,
+                board = uiState.value.selectedBoard 
+                    ?: uiState.value.boards.find { it.id == boardId }!!,
                 onBackClick = {
                     navigator.navigateUp()
                 }

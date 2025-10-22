@@ -616,9 +616,6 @@ class BoardsListViewModel(
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-                    
                     manageBoardUseCase.updateBoardPermissions(
                         account = account,
                         boardId = boardId,
@@ -628,7 +625,7 @@ class BoardsListViewModel(
                         canManage = canManage
                     )
                         .onSuccess {
-                            selectBoard(boardId)
+                            // NO llames a selectBoard - deja que el flow reactive actualice
                         }
                         .onFailure { error ->
                             _error.value = "Failed to update permissions: ${error.message}"
@@ -636,8 +633,6 @@ class BoardsListViewModel(
                 }
             } catch (e: Exception) {
                 _error.value = "Error updating permissions: ${e.message}"
-            } finally {
-                _isLoading.value = false
             }
         }
     }
