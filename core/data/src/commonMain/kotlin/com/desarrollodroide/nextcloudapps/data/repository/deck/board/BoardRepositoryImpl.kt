@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -15,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -324,6 +326,12 @@ class BoardRepositoryImpl(
             .map { it?.toDomain() }
     }
     
+    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
+        val board = boardDao.getBoardById(boardId) ?: return null
+        val acl = aclRuleDao.getAclRulesByBoardId(boardId)
+        return BoardWithAcl(board, acl).toDomain()
+    }
+    
     @OptIn(ExperimentalTime::class)
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board> {
         return try {
@@ -375,11 +383,6 @@ class BoardRepositoryImpl(
     @OptIn(ExperimentalTime::class)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
         return try {
-            // TODO: GUARDAR STACKS QUE VIENEN EN LA RESPUESTA
-            // El board que retorna getBoard() también incluye stacks cuando se usa details implícito
-            // Ver: boardDTO.stacks contiene List<StackDTO>
-            // Deberíamos guardarlos en StackDao para evitar llamada separada a getStacks()
-            
             val boardDTO = deckApi.getBoard(boardId = boardId)
             
             val currentTime = Clock.System.now().epochSeconds

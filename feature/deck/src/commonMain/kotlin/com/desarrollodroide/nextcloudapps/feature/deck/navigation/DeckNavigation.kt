@@ -1,19 +1,19 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.navigation
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardWorkspaceScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardWorkspaceScreen
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.koinInject
 
 fun NavGraphBuilder.deckNavGraph(
@@ -24,7 +24,6 @@ fun NavGraphBuilder.deckNavGraph(
         route = NavigationRoutes.Deck.graph
     ) {
         composable(NavigationRoutes.Deck.boards) { 
-            // Get singleton instance - shared across screens
             val viewModel: BoardsListViewModel = koinInject()
             
             BoardListScreen(
@@ -49,10 +48,8 @@ fun NavGraphBuilder.deckNavGraph(
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
             
-            // Get BoardContentViewModel from DI
             val boardContentViewModel: BoardContentViewModel = koinInject()
             
-            // Load the board when navigating to this screen
             LaunchedEffect(boardId) {
                 boardContentViewModel.loadBoard(boardId)
             }
@@ -86,7 +83,7 @@ fun NavGraphBuilder.deckNavGraph(
             val uiState = viewModel.uiState.collectAsState()
             
             BoardDetailsScreen(
-                board = uiState.value.selectedBoard 
+                board = uiState.value.selectedBoard
                     ?: uiState.value.boards.find { it.id == boardId }!!,
                 onBackClick = {
                     navigator.navigateUp()

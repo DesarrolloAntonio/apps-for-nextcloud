@@ -10,6 +10,9 @@ interface BoardRepository {
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>>
     fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?>
     
+    // One-time read operations (no reactive updates)
+    suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board?
+    
     // Separated sync operations for clean architecture
     suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>>
     suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit>

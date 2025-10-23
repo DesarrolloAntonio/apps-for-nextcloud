@@ -169,25 +169,34 @@ class BoardsListViewModel(
         }
     }
 
+    private var selectBoardJob: Job? = null
+    
     /**
      * Select a board (used by BoardDetailsScreen)
+     * Simple: fetch from server, save to Room, read from Room once
      */
     fun selectBoard(boardId: Int) {
-        viewModelScope.launch {
+        selectBoardJob?.cancel()
+        
+        selectBoardJob = viewModelScope.launch {
             val account = authRepository.getCurrentSession()
-            if (account != null) {
-                launch {
-                    manageBoardUseCase.observeBoard(account, boardId)
-                        .collect { board ->
-                            _selectedBoard.value = board
-                        }
-                }
-                
-                manageBoardUseCase.refreshBoard(account, boardId)
-                    .onFailure { error ->
-                        _error.value = error.message ?: "Error loading board"
-                    }
+            if (account == null) {
+                _error.value = "No active account found"
+                return@launch
             }
+            
+            _isLoading.value = true
+            _error.value = null
+            
+            manageBoardUseCase.refreshBoard(account, boardId)
+                .onFailure { error ->
+                    _error.value = error.message ?: "Error loading board"
+                }
+            
+            val board = manageBoardUseCase.getBoard(account, boardId)
+            _selectedBoard.value = board
+            
+            _isLoading.value = false
         }
     }
 
@@ -625,7 +634,7 @@ class BoardsListViewModel(
                         canManage = canManage
                     )
                         .onSuccess {
-                            // NO llames a selectBoard - deja que el flow reactive actualice
+                            selectBoard(boardId)
                         }
                         .onFailure { error ->
                             _error.value = "Failed to update permissions: ${error.message}"

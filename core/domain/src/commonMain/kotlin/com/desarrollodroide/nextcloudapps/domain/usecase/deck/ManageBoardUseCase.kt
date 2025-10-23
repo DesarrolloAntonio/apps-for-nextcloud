@@ -32,6 +32,14 @@ class ManageBoardUseCase(
     }
     
     /**
+     * Get a single board (one-time read from Room).
+     * No reactive updates.
+     */
+    suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
+        return boardRepository.getBoard(account, boardId)
+    }
+    
+    /**
      * Sync boards with server.
      * Always fetches with details=true to get ACL and labels.
      * Uses ETags to avoid unnecessary data transfer when boards haven't changed.

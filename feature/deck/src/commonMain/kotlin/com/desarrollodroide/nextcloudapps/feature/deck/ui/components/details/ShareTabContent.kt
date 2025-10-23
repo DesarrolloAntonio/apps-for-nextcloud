@@ -28,7 +28,9 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,6 +79,28 @@ fun ShareTabContent(
     onTransferOwnership: (AclRule) -> Unit
 ) {
     var shareText by remember { mutableStateOf("") }
+    var showUserDropdown by remember { mutableStateOf(false) }
+    
+    val availableUsers = remember(board) {
+        buildList {
+            add(board.owner.uid to (board.owner.displayname ?: board.owner.uid))
+            board.acl.forEach { acl ->
+                val displayName = acl.participant.displayname ?: acl.participant.uid
+                add(acl.participant.uid to displayName)
+            }
+        }.distinctBy { it.first }
+    }
+    
+    val filteredUsers = remember(shareText, availableUsers) {
+        if (shareText.isBlank()) {
+            availableUsers
+        } else {
+            availableUsers.filter { (uid, displayName) ->
+                displayName.contains(shareText, ignoreCase = true) ||
+                uid.contains(shareText, ignoreCase = true)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -93,42 +117,108 @@ fun ShareTabContent(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            OutlinedTextField(
-                value = shareText,
-                onValueChange = { shareText = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                placeholder = { 
-                    Text(
-                        text = "Name or email",
-                        fontSize = 15.sp
-                    )
-                },
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            if (shareText.isNotBlank()) {
-                                onShareWithUser(shareText)
-                                shareText = ""
+            Box {
+                OutlinedTextField(
+                    value = shareText,
+                    onValueChange = { 
+                        shareText = it
+                        showUserDropdown = it.isNotEmpty() || filteredUsers.isNotEmpty()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    placeholder = { 
+                        Text(
+                            text = "Name or email",
+                            fontSize = 15.sp
+                        )
+                    },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                showUserDropdown = !showUserDropdown
                             }
+                        ) {
+                            Icon(
+                                imageVector = if (showUserDropdown) 
+                                    Icons.Default.KeyboardArrowUp 
+                                else 
+                                    Icons.Default.ArrowDropDown,
+                                contentDescription = if (showUserDropdown) "Hide users" else "Show users"
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = "Share"
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    )
+                )
+                
+                DropdownMenu(
+                    expanded = showUserDropdown && filteredUsers.isNotEmpty(),
+                    onDismissRequest = { showUserDropdown = false },
+                    modifier = Modifier.fillMaxWidth(0.9f)
+                ) {
+                    filteredUsers.forEach { (uid, displayName) ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(getUserColor(uid)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = displayName.firstOrNull()?.uppercase() ?: "U",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                    
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    
+                                    Column {
+                                        Text(
+                                            text = displayName,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (uid != displayName) {
+                                            Text(
+                                                text = uid,
+                                                fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            onClick = {
+                                onShareWithUser(uid)
+                                shareText = ""
+                                showUserDropdown = false
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.PersonAdd,
+                                    contentDescription = "Add user",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         )
                     }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                )
-            )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
         }
