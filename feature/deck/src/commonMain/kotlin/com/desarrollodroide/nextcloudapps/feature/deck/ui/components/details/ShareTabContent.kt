@@ -1,13 +1,9 @@
-@file:OptIn(ExperimentalTime::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,23 +21,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -49,8 +42,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,44 +56,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareTabContent(
     board: Board,
     onShareWithUser: (String) -> Unit,
     onRemoveUser: (AclRule) -> Unit,
     onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
-    onTransferOwnership: (AclRule) -> Unit
+    onTransferOwnership: (AclRule) -> Unit,
+    searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
+    onSearchUsers: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    isSearchingUsers: Boolean
 ) {
-    var shareText by remember { mutableStateOf("") }
-    var showUserDropdown by remember { mutableStateOf(false) }
-    
-    val availableUsers = remember(board) {
-        buildList {
-            add(board.owner.uid to (board.owner.displayname ?: board.owner.uid))
+    var showAddUserSheet by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+
+    val alreadySharedUids = remember(board) {
+        buildSet {
+            add(board.owner.uid)
             board.acl.forEach { acl ->
-                val displayName = acl.participant.displayname ?: acl.participant.uid
-                add(acl.participant.uid to displayName)
+                add(acl.participant.uid)
             }
-        }.distinctBy { it.first }
+        }
     }
-    
-    val filteredUsers = remember(shareText, availableUsers) {
-        if (shareText.isBlank()) {
-            availableUsers
-        } else {
-            availableUsers.filter { (uid, displayName) ->
-                displayName.contains(shareText, ignoreCase = true) ||
-                uid.contains(shareText, ignoreCase = true)
-            }
+
+    val filteredUsers = remember(searchedUsers, alreadySharedUids) {
+        searchedUsers.filter { user ->
+            !alreadySharedUids.contains(user.username)
+        }
+    }
+
+    LaunchedEffect(searchText) {
+        if (searchText.length >= 2) {
+            kotlinx.coroutines.delay(300)
+            onSearchUsers(searchText)
         }
     }
 
@@ -117,107 +117,23 @@ fun ShareTabContent(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            Box {
-                OutlinedTextField(
-                    value = shareText,
-                    onValueChange = { 
-                        shareText = it
-                        showUserDropdown = it.isNotEmpty() || filteredUsers.isNotEmpty()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    placeholder = { 
-                        Text(
-                            text = "Name or email",
-                            fontSize = 15.sp
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                showUserDropdown = !showUserDropdown
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (showUserDropdown) 
-                                    Icons.Default.KeyboardArrowUp 
-                                else 
-                                    Icons.Default.ArrowDropDown,
-                                contentDescription = if (showUserDropdown) "Hide users" else "Show users"
-                            )
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    )
+            Button(
+                onClick = { showAddUserSheet = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                
-                DropdownMenu(
-                    expanded = showUserDropdown && filteredUsers.isNotEmpty(),
-                    onDismissRequest = { showUserDropdown = false },
-                    modifier = Modifier.fillMaxWidth(0.9f)
-                ) {
-                    filteredUsers.forEach { (uid, displayName) ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(getUserColor(uid)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = displayName.firstOrNull()?.uppercase() ?: "U",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
-                                    
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    
-                                    Column {
-                                        Text(
-                                            text = displayName,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        if (uid != displayName) {
-                                            Text(
-                                                text = uid,
-                                                fontSize = 13.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            onClick = {
-                                onShareWithUser(uid)
-                                shareText = ""
-                                showUserDropdown = false
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.PersonAdd,
-                                    contentDescription = "Add user",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        )
-                    }
-                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PersonAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add user")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -249,10 +165,11 @@ fun ShareTabContent(
                 SharedUserItem(
                     acl = acl,
                     onRemove = { onRemoveUser(acl) },
-                    onUpdatePermissions = { canEdit, canShare, canManage -> 
+                    onUpdatePermissions = { canEdit, canShare, canManage ->
                         onUpdatePermissions(acl, canEdit, canShare, canManage)
                     },
-                    onTransferOwnership = { onTransferOwnership(acl) }
+                    onTransferOwnership = { onTransferOwnership(acl) },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -275,6 +192,160 @@ fun ShareTabContent(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showAddUserSheet) {
+        val sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true
+        )
+
+        ModalBottomSheet(
+            onDismissRequest = {
+                showAddUserSheet = false
+                searchText = ""
+                onClearSearch()
+            },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize()
+                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
+            ) {
+                Text(
+                    text = "Add user",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    placeholder = {
+                        Text("Search by name or email")
+                    },
+                    trailingIcon = {
+                        if (isSearchingUsers) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    },
+                    singleLine = true
+                )
+
+                if (searchText.length < 2) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Type at least 2 characters to search",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                } else if (filteredUsers.isEmpty() && !isSearchingUsers) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No users found",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(filteredUsers) { user ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                onClick = {
+                                    onShareWithUser(user.username)
+                                    showAddUserSheet = false
+                                    searchText = ""
+                                    onClearSearch()
+                                },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                        alpha = 0.5f
+                                    )
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(getUserColor(user.username)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = user.displayName.firstOrNull()?.uppercase()
+                                                ?: "U",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(12.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = user.displayName,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (user.email != null) {
+                                            Text(
+                                                text = user.email ?: "",
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    if (isSearchingUsers) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.PersonAdd,
+                                            contentDescription = "Add user",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -341,24 +412,25 @@ private fun SharedUserItem(
     acl: AclRule,
     onRemove: () -> Unit,
     onUpdatePermissions: (canEdit: Boolean, canShare: Boolean, canManage: Boolean) -> Unit,
-    onTransferOwnership: () -> Unit
+    onTransferOwnership: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     var showTransferDialog by remember { mutableStateOf(false) }
     var isUpdatingShare by remember { mutableStateOf(false) }
     var isUpdatingManage by remember { mutableStateOf(false) }
     val isGroup = acl.type == 1
-    
+
     LaunchedEffect(acl.permissionShare) {
         isUpdatingShare = false
     }
-    
+
     LaunchedEffect(acl.permissionManage) {
         isUpdatingManage = false
     }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -432,8 +504,12 @@ private fun SharedUserItem(
                 ) {
                     Checkbox(
                         checked = acl.permissionEdit,
-                        onCheckedChange = { 
-                            onUpdatePermissions(!acl.permissionEdit, acl.permissionShare, acl.permissionManage)
+                        onCheckedChange = {
+                            onUpdatePermissions(
+                                !acl.permissionEdit,
+                                acl.permissionShare,
+                                acl.permissionManage
+                            )
                         }
                     )
 
@@ -457,8 +533,13 @@ private fun SharedUserItem(
     }
 
     if (showBottomSheet) {
+        val optionsSheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true
+        )
+
         ModalBottomSheet(
             onDismissRequest = { showBottomSheet = false },
+            sheetState = optionsSheetState,
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         ) {
@@ -497,16 +578,17 @@ private fun SharedUserItem(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = acl.participant.displayname?.firstOrNull()?.uppercase() ?: "U",
+                                text = acl.participant.displayname?.firstOrNull()?.uppercase()
+                                    ?: "U",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 24.sp
                             )
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.width(16.dp))
-                    
+
                     Column {
                         Text(
                             text = acl.participant.displayname ?: acl.participant.uid,
@@ -520,7 +602,7 @@ private fun SharedUserItem(
                         )
                     }
                 }
-                
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -549,16 +631,20 @@ private fun SharedUserItem(
                                 } else {
                                     Checkbox(
                                         checked = acl.permissionShare,
-                                        onCheckedChange = { 
+                                        onCheckedChange = {
                                             isUpdatingShare = true
-                                            onUpdatePermissions(acl.permissionEdit, !acl.permissionShare, acl.permissionManage)
+                                            onUpdatePermissions(
+                                                acl.permissionEdit,
+                                                !acl.permissionShare,
+                                                acl.permissionManage
+                                            )
                                         }
                                     )
                                 }
                             }
-                            
+
                             Spacer(modifier = Modifier.width(12.dp))
-                            
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Can share",
@@ -572,12 +658,12 @@ private fun SharedUserItem(
                                 )
                             }
                         }
-                        
+
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
-                        
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -596,16 +682,20 @@ private fun SharedUserItem(
                                 } else {
                                     Checkbox(
                                         checked = acl.permissionManage,
-                                        onCheckedChange = { 
+                                        onCheckedChange = {
                                             isUpdatingManage = true
-                                            onUpdatePermissions(acl.permissionEdit, acl.permissionShare, !acl.permissionManage)
+                                            onUpdatePermissions(
+                                                acl.permissionEdit,
+                                                acl.permissionShare,
+                                                !acl.permissionManage
+                                            )
                                         }
                                     )
                                 }
                             }
-                            
+
                             Spacer(modifier = Modifier.width(12.dp))
-                            
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Can manage",
@@ -621,10 +711,10 @@ private fun SharedUserItem(
                         }
                     }
                 }
-                
+
                 if (!isGroup) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -648,9 +738,9 @@ private fun SharedUserItem(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
                             )
-                            
+
                             Spacer(modifier = Modifier.width(12.dp))
-                            
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Transfer ownership",
@@ -664,7 +754,7 @@ private fun SharedUserItem(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            
+
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
@@ -674,9 +764,9 @@ private fun SharedUserItem(
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -700,9 +790,9 @@ private fun SharedUserItem(
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(24.dp)
                         )
-                        
+
                         Spacer(modifier = Modifier.width(12.dp))
-                        
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Remove user",
@@ -726,7 +816,7 @@ private fun SharedUserItem(
         AlertDialog(
             onDismissRequest = { showTransferDialog = false },
             title = { Text("Transfer the board") },
-            text = { 
+            text = {
                 Text("Are you sure you want to transfer the board to ${acl.participant.displayname ?: acl.participant.uid}?")
             },
             dismissButton = {
