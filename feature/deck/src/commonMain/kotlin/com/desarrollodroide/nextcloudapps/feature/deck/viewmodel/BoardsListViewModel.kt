@@ -9,7 +9,9 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
+import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
@@ -27,11 +29,13 @@ import kotlinx.coroutines.launch
  */
 data class DeckUiState(
     val boards: List<Board> = emptyList(),
-    val selectedBoard: Board? = null, // Used by BoardDetailsScreen
+    val selectedBoard: Board? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val searchQuery: String = "",
-    val showArchived: Boolean = false // Show archived boards
+    val showArchived: Boolean = false,
+    val searchedUsers: List<User> = emptyList(),
+    val isSearchingUsers: Boolean = false
 )
 
 /**
@@ -45,33 +49,25 @@ class BoardsListViewModel(
     private val manageStacksUseCase: ManageStacksUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase,
-    private val preferencesRepository: DeckPreferencesRepository
+    private val preferencesRepository: DeckPreferencesRepository,
+    private val searchUsersUseCase: SearchUsersUseCase
 ) : ViewModel() {
 
-    // Job para cancelar suscripción anterior
     private var boardsObserveJob: Job? = null
 
-    // Reactive filters and state
     private val _searchQuery = MutableStateFlow("")
     private val _showArchived = MutableStateFlow(false)
     private val _selectedBoard = MutableStateFlow<Board?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
-
-    // Reactive boards from repository
     private val _boards = MutableStateFlow<List<Board>>(emptyList())
+    private val _searchedUsers = MutableStateFlow<List<User>>(emptyList())
+    private val _isSearchingUsers = MutableStateFlow(false)
 
     init {
-        // Initialize reactive boards flow when account is available
-        // Don't start immediately, wait for explicit loadBoards() call
 
-        // TODO: COMMENTED OUT AFTER TESTING - Clean database on startup
-        // viewModelScope.launch {
-        //     cleanLocalDatabase()
-        // }
     }
 
-    // Reactive pending sync count - simplified for now
     val pendingSyncCount: StateFlow<Int> = syncPendingOperationsUseCase.observePendingSyncCount()
         .stateIn(
             scope = viewModelScope,
@@ -79,14 +75,14 @@ class BoardsListViewModel(
             initialValue = 0
         )
 
-    // Reactive pending sync items - simplified for now
-    val pendingSyncItems: StateFlow<List<PendingSyncOperation>> = syncPendingOperationsUseCase.observePendingSyncItems()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-    
+    val pendingSyncItems: StateFlow<List<PendingSyncOperation>> =
+        syncPendingOperationsUseCase.observePendingSyncItems()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+
     val offlineBoards: StateFlow<Set<Int>> = preferencesRepository.observeOfflineBoards()
         .stateIn(
             scope = viewModelScope,
@@ -94,27 +90,39 @@ class BoardsListViewModel(
             initialValue = emptySet()
         )
 
-    // Combined UI State - using array approach to avoid type inference issues
     val uiState: StateFlow<DeckUiState> = combine(
         _boards,
         _selectedBoard,
         _searchQuery,
         _showArchived,
         _isLoading,
-        _error
+        _error,
+        _searchedUsers,
+        _isSearchingUsers
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val boards = values[0] as List<Board>
+
         @Suppress("UNCHECKED_CAST")
         val selectedBoard = values[1] as Board?
+
         @Suppress("UNCHECKED_CAST")
         val searchQuery = values[2] as String
+
         @Suppress("UNCHECKED_CAST")
         val showArchived = values[3] as Boolean
+
         @Suppress("UNCHECKED_CAST")
         val isLoading = values[4] as Boolean
+
         @Suppress("UNCHECKED_CAST")
         val error = values[5] as String?
+
+        @Suppress("UNCHECKED_CAST")
+        val searchedUsers = values[6] as List<User>
+
+        @Suppress("UNCHECKED_CAST")
+        val isSearchingUsers = values[7] as Boolean
 
         DeckUiState(
             boards = boards,
@@ -122,7 +130,9 @@ class BoardsListViewModel(
             isLoading = isLoading,
             error = error,
             searchQuery = searchQuery,
-            showArchived = showArchived
+            showArchived = showArchived,
+            searchedUsers = searchedUsers,
+            isSearchingUsers = isSearchingUsers
         )
     }.stateIn(
         scope = viewModelScope,
@@ -170,32 +180,32 @@ class BoardsListViewModel(
     }
 
     private var selectBoardJob: Job? = null
-    
+
     /**
      * Select a board (used by BoardDetailsScreen)
      * Simple: fetch from server, save to Room, read from Room once
      */
     fun selectBoard(boardId: Int) {
         selectBoardJob?.cancel()
-        
+
         selectBoardJob = viewModelScope.launch {
             val account = authRepository.getCurrentSession()
             if (account == null) {
                 _error.value = "No active account found"
                 return@launch
             }
-            
+
             _isLoading.value = true
             _error.value = null
-            
+
             manageBoardUseCase.refreshBoard(account, boardId)
                 .onFailure { error ->
                     _error.value = error.message ?: "Error loading board"
                 }
-            
+
             val board = manageBoardUseCase.getBoard(account, boardId)
             _selectedBoard.value = board
-            
+
             _isLoading.value = false
         }
     }
@@ -374,7 +384,7 @@ class BoardsListViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
-            
+
             try {
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
@@ -396,7 +406,7 @@ class BoardsListViewModel(
             }
         }
     }
-    
+
     /**
      * Sync all pending operations
      */
@@ -407,7 +417,7 @@ class BoardsListViewModel(
                 if (account != null) {
                     _isLoading.value = true
                     _error.value = null
-                    
+
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
                             // Reload boards after sync
@@ -496,7 +506,11 @@ class BoardsListViewModel(
     /**
      * Move a card to another board/stack
      */
-    fun moveCardToBoard(card: com.desarrollodroide.nextcloudapps.model.deck.Card, targetBoardId: Int, targetStackId: Int) {
+    fun moveCardToBoard(
+        card: com.desarrollodroide.nextcloudapps.model.deck.Card,
+        targetBoardId: Int,
+        targetStackId: Int
+    ) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -523,7 +537,8 @@ class BoardsListViewModel(
                             // Delete from source - Note: This needs source boardId
                             // For now we'll skip the delete to avoid errors
                             // TODO: Pass source board ID as parameter
-                            _error.value = "Card moved successfully (original not deleted - needs source board ID)"
+                            _error.value =
+                                "Card moved successfully (original not deleted - needs source board ID)"
                         }
                         .onFailure { error ->
                             _error.value = "Failed to move card: ${error.message}"
@@ -563,7 +578,7 @@ class BoardsListViewModel(
             }
         }
     }
-    
+
     fun shareBoard(boardId: Int, userName: String) {
         viewModelScope.launch {
             try {
@@ -571,7 +586,7 @@ class BoardsListViewModel(
                 if (account != null) {
                     _isLoading.value = true
                     _error.value = null
-                    
+
                     manageBoardUseCase.shareBoard(
                         account = account,
                         boardId = boardId,
@@ -591,7 +606,7 @@ class BoardsListViewModel(
             }
         }
     }
-    
+
     fun removeUserFromBoard(boardId: Int, aclId: Int) {
         viewModelScope.launch {
             try {
@@ -599,7 +614,7 @@ class BoardsListViewModel(
                 if (account != null) {
                     _isLoading.value = true
                     _error.value = null
-                    
+
                     manageBoardUseCase.removeUserFromBoard(
                         account = account,
                         boardId = boardId,
@@ -619,8 +634,14 @@ class BoardsListViewModel(
             }
         }
     }
-    
-    fun updateBoardPermissions(boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) {
+
+    fun updateBoardPermissions(
+        boardId: Int,
+        aclId: Int,
+        canEdit: Boolean,
+        canShare: Boolean,
+        canManage: Boolean
+    ) {
         viewModelScope.launch {
             try {
                 val account = authRepository.getCurrentSession()
@@ -645,7 +666,7 @@ class BoardsListViewModel(
             }
         }
     }
-    
+
     fun transferBoardOwnership(boardId: Int, newOwnerUid: String) {
         viewModelScope.launch {
             try {
@@ -653,7 +674,7 @@ class BoardsListViewModel(
                 if (account != null) {
                     _isLoading.value = true
                     _error.value = null
-                    
+
                     manageBoardUseCase.transferBoardOwnership(
                         account = account,
                         boardId = boardId,
@@ -672,5 +693,44 @@ class BoardsListViewModel(
                 _isLoading.value = false
             }
         }
+    }
+
+    fun searchUsers(query: String) {
+        viewModelScope.launch {
+            try {
+                if (query.length < 2) {
+                    return@launch
+                }
+
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    _isSearchingUsers.value = true
+
+                    searchUsersUseCase(
+                        account = account,
+                        query = query,
+                        limit = 10
+                    )
+                        .onSuccess { users ->
+                            _searchedUsers.value = users
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to search users: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error searching users: ${e.message}"
+            } finally {
+                _isSearchingUsers.value = false
+            }
+        }
+    }
+
+    fun clearUserSearch() {
+        _searchedUsers.value = emptyList()
+    }
+
+    fun clearSelectedBoard() {
+        _selectedBoard.value = null
     }
 }
