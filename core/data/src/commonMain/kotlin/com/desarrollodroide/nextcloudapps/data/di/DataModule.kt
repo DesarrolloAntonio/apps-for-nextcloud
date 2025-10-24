@@ -20,6 +20,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRep
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.UserRepository
+import com.desarrollodroide.nextcloudapps.data.repository.UserRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
@@ -110,6 +112,12 @@ val dataModule = module {
     single<BookmarksRepository> {
         BookmarksRepositoryImpl(
             bookmarksApi = get()
+        )
+    }
+    
+    single<UserRepository> {
+        UserRepositoryImpl(
+            userApi = get()
         )
     }
 }
