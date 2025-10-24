@@ -59,7 +59,7 @@ class LoginViewModel(
                         val user = User(
                             id = currentSession.id,
                             username = currentSession.username,
-                            displayName = currentSession.displayName,
+                            displayName = currentSession.displayName ?: currentSession.username,
                             email = currentSession.email,
                             avatarUrl = currentSession.avatarUrl
                         )
@@ -357,7 +357,7 @@ class LoginViewModel(
         val user = User(
             id = account.id,
             username = account.username,
-            displayName = account.displayName,
+            displayName = account.displayName ?: account.username,
             email = account.email,
             avatarUrl = account.avatarUrl
         )
