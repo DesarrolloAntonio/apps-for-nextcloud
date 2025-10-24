@@ -6,7 +6,6 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
-    // BoardsListViewModel as singleton - shared between board list and board details
     single {
         BoardsListViewModel(
             authRepository = get(),
@@ -15,11 +14,11 @@ val deckFeatureModule = module {
             manageStacksUseCase = get(),
             manageCardsUseCase = get(),
             syncPendingOperationsUseCase = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            searchUsersUseCase = get()
         )
     }
 
-    // BoardContentViewModel for managing a single board
     viewModel {
         BoardContentViewModel(
             preferencesRepository = get(),
