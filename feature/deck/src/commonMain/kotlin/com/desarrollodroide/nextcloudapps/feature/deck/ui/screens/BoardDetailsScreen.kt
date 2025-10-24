@@ -32,7 +32,7 @@ fun BoardDetailsScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(board.id) {
-        viewModel.selectBoard(board.id)
+        viewModel.initializeSelectedBoard(board)
     }
 
     DisposableEffect(Unit) {
@@ -41,17 +41,7 @@ fun BoardDetailsScreen(
         }
     }
 
-    val currentBoard = uiState.selectedBoard
-
-    if (currentBoard == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-        return
-    }
+    val currentBoard = uiState.selectedBoard ?: board
 
     BoardDetailsContent(
         board = currentBoard,
@@ -105,10 +95,8 @@ internal fun BoardDetailsContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradients
         GradientBackground()
 
-        // Bottom gradient
         BottomGradientBackground(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
@@ -155,7 +143,6 @@ internal fun BoardDetailsContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // Tab Row
                 TabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = Color.Transparent,
@@ -202,7 +189,6 @@ internal fun BoardDetailsContent(
                     }
                 }
 
-                // Tab Content
                 when (selectedTabIndex) {
                     0 -> ShareTabContent(
                         board = board,

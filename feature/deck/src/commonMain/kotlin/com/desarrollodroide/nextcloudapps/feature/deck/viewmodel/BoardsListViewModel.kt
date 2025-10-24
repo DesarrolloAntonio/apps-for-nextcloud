@@ -733,4 +733,8 @@ class BoardsListViewModel(
     fun clearSelectedBoard() {
         _selectedBoard.value = null
     }
+
+    fun initializeSelectedBoard(board: Board) {
+        _selectedBoard.value = board
+    }
 }
