@@ -2,9 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
@@ -13,12 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
@@ -26,8 +20,6 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackgrou
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
-import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
 
@@ -37,9 +29,32 @@ fun BoardDetailsScreen(
     onBackClick: () -> Unit
 ) {
     val viewModel: BoardsListViewModel = koinInject()
-    
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(board.id) {
+        viewModel.selectBoard(board.id)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.clearSelectedBoard()
+        }
+    }
+
+    val currentBoard = uiState.selectedBoard
+
+    if (currentBoard == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
     BoardDetailsContent(
-        board = board,
+        board = currentBoard,
         onBackClick = onBackClick,
         onShareWithUser = { userName ->
             viewModel.shareBoard(board.id, userName)
@@ -54,7 +69,15 @@ fun BoardDetailsScreen(
             viewModel.transferBoardOwnership(board.id, acl.participant.uid)
         },
         onDeleteLabel = { /* TODO */ },
-        onRestoreItem = { /* TODO */ }
+        onRestoreItem = { /* TODO */ },
+        searchedUsers = uiState.searchedUsers,
+        onSearchUsers = { query ->
+            viewModel.searchUsers(query)
+        },
+        onClearSearch = {
+            viewModel.clearUserSearch()
+        },
+        isSearchingUsers = uiState.isSearchingUsers
     )
 }
 
@@ -68,11 +91,15 @@ internal fun BoardDetailsContent(
     onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
     onTransferOwnership: (AclRule) -> Unit,
     onDeleteLabel: (String) -> Unit,
-    onRestoreItem: (Int) -> Unit
+    onRestoreItem: (Int) -> Unit,
+    searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
+    onSearchUsers: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    isSearchingUsers: Boolean
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
     val tabs = listOf("Share", "Labels", "Deleted items", "Activity")
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -80,12 +107,12 @@ internal fun BoardDetailsContent(
     ) {
         // Background gradients
         GradientBackground()
-        
+
         // Bottom gradient
         BottomGradientBackground(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
-        
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -138,7 +165,7 @@ internal fun BoardDetailsContent(
                         Tab(
                             selected = selectedTabIndex == index,
                             onClick = { selectedTabIndex = index },
-                            text = { 
+                            text = {
                                 Text(
                                     text = title,
                                     fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal
@@ -146,16 +173,35 @@ internal fun BoardDetailsContent(
                             },
                             icon = {
                                 when (index) {
-                                    0 -> Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    1 -> Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    2 -> Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    3 -> Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    0 -> Icon(
+                                        Icons.Default.Share,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+
+                                    1 -> Icon(
+                                        Icons.AutoMirrored.Filled.Label,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+
+                                    2 -> Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+
+                                    3 -> Icon(
+                                        Icons.Default.History,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         )
                     }
                 }
-                
+
                 // Tab Content
                 when (selectedTabIndex) {
                     0 -> ShareTabContent(
@@ -163,14 +209,21 @@ internal fun BoardDetailsContent(
                         onShareWithUser = onShareWithUser,
                         onRemoveUser = onRemoveUser,
                         onUpdatePermissions = onUpdatePermissions,
-                        onTransferOwnership = onTransferOwnership
+                        onTransferOwnership = onTransferOwnership,
+                        searchedUsers = searchedUsers,
+                        onSearchUsers = onSearchUsers,
+                        onClearSearch = onClearSearch,
+                        isSearchingUsers = isSearchingUsers
                     )
+
                     1 -> LabelsTabContent(
                         onDeleteLabel = onDeleteLabel
                     )
+
                     2 -> DeletedItemsTabContent(
                         onRestoreItem = onRestoreItem
                     )
+
                     3 -> ActivityTabContent()
                 }
             }
@@ -287,7 +340,11 @@ fun BoardDetailsContentPreview() {
             onUpdatePermissions = { _, _, _, _ -> },
             onTransferOwnership = {},
             onDeleteLabel = {},
-            onRestoreItem = {}
+            onRestoreItem = {},
+            searchedUsers = emptyList(),
+            onSearchUsers = {},
+            onClearSearch = {},
+            isSearchingUsers = false
         )
     }
 }
