@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 data class User(
     val id: String,
     val username: String,
+    val displayName: String,
     val email: String? = null,
-    val displayName: String? = null,
     val avatarUrl: String? = null
 )

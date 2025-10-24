@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
 import com.desarrollodroide.nextcloudapps.network.serializer.BoardSettingsSerializer
+import com.desarrollodroide.nextcloudapps.network.serializer.AclRuleDTOSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -12,6 +13,7 @@ data class BoardDTO(
     val color: String,
     val archived: Boolean = false,
     val labels: List<LabelDTO> = emptyList(),
+    @Serializable(with = AclRuleDTOSerializer::class)
     val acl: List<AclRuleDTO> = emptyList(),
     val permissions: PermissionsDTO,
     val users: List<OwnerDTO> = emptyList(),

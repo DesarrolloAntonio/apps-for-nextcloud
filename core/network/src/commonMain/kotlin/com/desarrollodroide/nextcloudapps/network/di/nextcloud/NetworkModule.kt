@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
@@ -53,5 +55,13 @@ val networkModule = module {
     
     single {
         NextcloudNetworkSession()
+    }
+    
+    single<NextcloudUserApi> {
+        val networkSession = get<NextcloudNetworkSession>()
+        KtorNextcloudUserApi(
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = { networkSession.requireSession() }
+        )
     }
 }
