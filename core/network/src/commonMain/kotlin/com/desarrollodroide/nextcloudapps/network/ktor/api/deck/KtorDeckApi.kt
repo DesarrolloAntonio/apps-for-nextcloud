@@ -596,17 +596,16 @@ internal class KtorDeckApi(
         cardId: Int,
         order: Int,
         newStackId: Int?
-    ): CardDTO {
+    ): List<CardDTO> {
         val session = sessionProvider()
-        
-        // Use the web endpoint that actually works
-        val url = "${session.baseUrl}/apps/deck/cards/$cardId/reorder"
+        val targetStackId = newStackId ?: stackId
+        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$targetStackId/cards/$cardId/reorder"
         logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Reordering card $cardId to position $order in stack ${newStackId ?: stackId}" }
+        logger.d { "Reordering card $cardId to position $order in stack $targetStackId" }
         
         val requestBody = buildJsonObject {
             put("order", order)
-            put("stackId", newStackId ?: stackId)
+            put("stackId", targetStackId)
         }
         
         logger.d { "📤 Request body: $requestBody" }
@@ -626,15 +625,9 @@ internal class KtorDeckApi(
             )
         }
         
-        // The API returns an array of affected cards
         val cards = json.decodeFromString<List<ReorderCardResponseDTO>>(responseText)
         
-        // Find the card we just moved and convert to CardDTO
-        val reorderedCard = cards.find { it.id == cardId.toInt() }?.toCardDTO()
-            ?: cards.firstOrNull()?.toCardDTO()
-            ?: throw IllegalStateException("No card found in reorder response")
-            
-        return reorderedCard
+        return cards.map { it.toCardDTO() }
     }
     
     override suspend fun assignUser(
@@ -861,7 +854,7 @@ internal class KtorDeckApi(
         restoreArchivedCards: Boolean
     ): BoardDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}/apps/deck/boards/$boardId/clone"
+        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/clone"
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Cloning board $boardId with options:" }
         logger.d { "  - withCards: $withCards" }
@@ -883,7 +876,7 @@ internal class KtorDeckApi(
         logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.post(url) {
-            nextcloudHeaders(session, includeOcsHeader = true)
+            nextcloudHeaders(session)
             setBody(requestBody.toString())
         }
         

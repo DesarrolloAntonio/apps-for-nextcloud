@@ -43,7 +43,7 @@ interface CardRepository {
         cardId: Int,
         order: Int,
         newStackId: Int
-    ): Result<Card>
+    ): Result<List<Card>>
     
     suspend fun assignUserToCard(
         account: NextcloudAccount,

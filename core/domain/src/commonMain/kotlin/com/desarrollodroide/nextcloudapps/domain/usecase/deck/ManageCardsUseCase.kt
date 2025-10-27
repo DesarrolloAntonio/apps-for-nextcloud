@@ -95,7 +95,9 @@ class ManageCardsUseCase(
             cardId = cardId,
             order = position,
             newStackId = newStackId
-        )
+        ).map { cards ->
+            cards.find { it.id == cardId } ?: cards.first()
+        }
     }
 
     suspend fun assignUser(

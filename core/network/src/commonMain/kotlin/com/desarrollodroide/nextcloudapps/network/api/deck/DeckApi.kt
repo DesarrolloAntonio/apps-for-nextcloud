@@ -270,7 +270,7 @@ interface DeckApi {
         cardId: Int,
         order: Int,
         newStackId: Int? = null
-    ): CardDTO
+    ): List<CardDTO>
     
     /**
      * Assign user to card

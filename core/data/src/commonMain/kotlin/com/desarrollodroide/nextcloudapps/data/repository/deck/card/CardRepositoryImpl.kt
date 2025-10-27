@@ -210,10 +210,9 @@ class CardRepositoryImpl(
         cardId: Int,
         order: Int,
         newStackId: Int
-    ): Result<Card> {
+    ): Result<List<Card>> {
         return try {
-            // Reorder on server
-            val card = deckApi.reorderCard(
+            val cards = deckApi.reorderCard(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
@@ -221,14 +220,14 @@ class CardRepositoryImpl(
                 newStackId = if (newStackId != stackId) newStackId else null
             )
             
-            // Update in database
-            cardDao.updateCard(card.toDomain().toEntity())
+            cards.forEach { card ->
+                cardDao.updateCard(card.toDomain().toEntity())
+            }
             
-            Result.success(card.toDomain())
+            Result.success(cards.map { it.toDomain() })
         } catch (e: Exception) {
             logger.w(e) { "Failed to reorder card on server, updating locally" }
             
-            // If network fails, update locally
             val existingCard = cardDao.getCardById(cardId)
             if (existingCard != null) {
                 val currentTime = Clock.System.now().epochSeconds
@@ -239,7 +238,7 @@ class CardRepositoryImpl(
                     lastModified = currentTime
                 )
                 cardDao.updateCard(updatedCard)
-                Result.success(updatedCard.toDomain())
+                Result.success(listOf(updatedCard.toDomain()))
             } else {
                 Result.failure(e)
             }
