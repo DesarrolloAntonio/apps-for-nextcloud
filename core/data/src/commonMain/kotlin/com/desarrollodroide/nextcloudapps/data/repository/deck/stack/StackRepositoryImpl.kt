@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -63,7 +64,18 @@ class StackRepositoryImpl(
         ) { stackEntities, _ ->
             logger.d { "🗄️ DB emitted ${stackEntities.size} stack entities for board $boardId" }
             stackEntities.map { stackEntity ->
-                val cards = cardDao.getCardsByStackId(stackEntity.id).map { it.toDomain() }
+                val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
+                val cards = cardEntities.map { cardEntity ->
+                    val labels = labelDao.getLabelsForCard(cardEntity.id).map { it.toDomain() }
+                    val assignedUsers = database.assignedUserDao()
+                        .getAssignedUsersForCard(cardEntity.id)
+                        .map { it.toDomain() }
+                    
+                    cardEntity.toDomain().copy(
+                        labels = labels.takeIf { it.isNotEmpty() },
+                        assignedUsers = assignedUsers.takeIf { it.isNotEmpty() }
+                    )
+                }
                 logger.d { "  Stack ${stackEntity.title}: ${cards.size} cards" }
                 stackEntity.toDomain().copy(cards = cards)
             }
@@ -106,11 +118,35 @@ class StackRepositoryImpl(
             stackDao.insertStack(stackEntity)
         }
         
-        // Save cards for each remote stack
+        // Save cards for each remote stack with their relationships
         remoteStacks.forEach { remoteStack ->
             remoteStack.cards.forEach { card ->
                 try {
                     cardDao.insertCard(card.toEntity())
+                    
+                    // Save labels and card-label relationships
+                    card.labels?.forEach { label ->
+                        try {
+                            labelDao.insertLabel(label.toEntity(boardId))
+                            labelDao.insertCardLabelCrossRef(
+                                CardLabelCrossRef(
+                                    cardId = card.id,
+                                    labelId = label.id
+                                )
+                            )
+                        } catch (e: Exception) {
+                            logger.w(e) { "Failed to save label for card ${card.id}" }
+                        }
+                    }
+                    
+                    // Save assigned users
+                    card.assignedUsers?.forEach { assignedUser ->
+                        try {
+                            database.assignedUserDao().insertAssignedUser(assignedUser.toEntity())
+                        } catch (e: Exception) {
+                            logger.w(e) { "Failed to save assigned user for card ${card.id}" }
+                        }
+                    }
                 } catch (e: Exception) {
                     logger.e(e) { "Failed to save card ${card.title}" }
                 }
@@ -388,12 +424,30 @@ class StackRepositoryImpl(
                     cardDao.insertCard(cardDto.toDomain().toEntity())
                     totalCards++
                     
-                    // Then insert labels (they reference board)
+                    // Save labels (they reference board)
                     cardDto.labels?.forEach { labelDto ->
                         try {
                             labelDao.insertLabel(labelDto.toDomain().toEntity(boardId))
+                            // Save card-label relationship
+                            labelDao.insertCardLabelCrossRef(
+                                CardLabelCrossRef(
+                                    cardId = cardDto.id,
+                                    labelId = labelDto.id
+                                )
+                            )
                         } catch (e: Exception) {
                             logger.w(e) { "Failed to insert label ${labelDto.title}" }
+                        }
+                    }
+                    
+                    // Save assigned users
+                    cardDto.assignedUsers?.forEach { assignedUserDto ->
+                        try {
+                            database.assignedUserDao().insertAssignedUser(
+                                assignedUserDto.toDomain().toEntity()
+                            )
+                        } catch (e: Exception) {
+                            logger.w(e) { "Failed to insert assigned user" }
                         }
                     }
                 } catch (e: Exception) {

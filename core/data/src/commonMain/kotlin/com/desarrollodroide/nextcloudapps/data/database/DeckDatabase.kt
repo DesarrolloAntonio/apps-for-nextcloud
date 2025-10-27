@@ -7,6 +7,7 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.desarrollodroide.nextcloudapps.data.database.converters.DeckTypeConverters
 import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
@@ -42,6 +43,7 @@ abstract class DeckDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
     abstract fun labelDao(): LabelDao
     abstract fun aclRuleDao(): AclRuleDao
+    abstract fun assignedUserDao(): AssignedUserDao
 }
 
 // The Room compiler generates the `actual` implementations.

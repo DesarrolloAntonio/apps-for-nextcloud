@@ -13,6 +13,13 @@ interface LabelDao {
     @Query("SELECT * FROM labels WHERE boardId = :boardId")
     fun getLabelsByBoardId(boardId: Int): Flow<List<LabelEntity>>
     
+    @Query("""
+        SELECT labels.* FROM labels
+        INNER JOIN card_label_cross_ref ON labels.id = card_label_cross_ref.labelId
+        WHERE card_label_cross_ref.cardId = :cardId
+    """)
+    suspend fun getLabelsForCard(cardId: Int): List<LabelEntity>
+    
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLabel(label: LabelEntity)
     

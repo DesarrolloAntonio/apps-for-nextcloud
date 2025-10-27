@@ -234,6 +234,12 @@ class BoardContentViewModel(
                     logger.d { "🔄 Starting refresh for board $boardId" }
                     
                     loadBoardUseCase(boardId)
+                        .onSuccess {
+                            if (isAvailableOffline.value) {
+                                logger.d { "📥 Board is offline-enabled, updating offline content" }
+                                stackRepository.refreshStacks(account, boardId)
+                            }
+                        }
                         .onFailure { error ->
                             if (_stacks.value.isEmpty()) {
                                 _error.value = error.message
