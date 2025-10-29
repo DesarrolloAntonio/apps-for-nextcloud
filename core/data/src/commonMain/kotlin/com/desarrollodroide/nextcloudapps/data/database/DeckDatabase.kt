@@ -32,7 +32,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         AssignedUserEntity::class,
         AclRuleEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

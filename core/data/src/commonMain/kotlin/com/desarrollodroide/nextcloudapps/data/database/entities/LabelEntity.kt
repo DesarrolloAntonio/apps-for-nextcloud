@@ -14,7 +14,7 @@ import kotlin.time.ExperimentalTime
             entity = BoardEntity::class,
             parentColumns = ["id"],
             childColumns = ["boardId"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.NO_ACTION
         )
     ],
     indices = [Index("boardId")]
@@ -44,7 +44,7 @@ data class LabelEntity @OptIn(ExperimentalTime::class) constructor(
             entity = LabelEntity::class,
             parentColumns = ["id"],
             childColumns = ["labelId"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.NO_ACTION
         )
     ],
     indices = [Index("cardId"), Index("labelId")]

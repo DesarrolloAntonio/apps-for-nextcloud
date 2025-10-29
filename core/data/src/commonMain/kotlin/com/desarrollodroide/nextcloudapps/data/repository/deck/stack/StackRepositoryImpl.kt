@@ -1,12 +1,17 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
+import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
@@ -14,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 class StackRepositoryImpl(
@@ -34,7 +40,6 @@ class StackRepositoryImpl(
             val stacks = deckApi.getStacks(boardId = boardId)
             saveStacksToDatabase(stacks, boardId)
             
-            // SSOT: Return from database, not from API
             val savedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
             Result.success(savedStacks)
         } catch (e: Exception) {
@@ -55,14 +60,10 @@ class StackRepositoryImpl(
     }
     
     override fun observeStacks(boardId: Int): Flow<List<Stack>> {
-        logger.d { "👀 Starting to observe stacks for board $boardId" }
-        
-        // Combine both stack changes AND card changes to trigger updates
         return combine(
             stackDao.observeStacksByBoardId(boardId),
             cardDao.observeCardsByBoardId(boardId)
         ) { stackEntities, _ ->
-            logger.d { "🗄️ DB emitted ${stackEntities.size} stack entities for board $boardId" }
             stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
@@ -76,7 +77,6 @@ class StackRepositoryImpl(
                         assignedUsers = assignedUsers.takeIf { it.isNotEmpty() }
                     )
                 }
-                logger.d { "  Stack ${stackEntity.title}: ${cards.size} cards" }
                 stackEntity.toDomain().copy(cards = cards)
             }
         }
@@ -87,19 +87,12 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<Unit> {
         return try {
-            logger.d { "🔄 Refreshing stacks for board $boardId from API" }
             val stacksDTO = deckApi.getStacks(boardId = boardId)
-            logger.d { "✅ Got ${stacksDTO.size} stacks from API for board $boardId" }
-            
             val remoteStacks = stacksDTO.map { it.toDomain() }
-            
-            // Merge with local changes
             mergeAndSaveStacks(remoteStacks, boardId)
-            
-            logger.d { "💾 Merge and save completed for board $boardId" }
             Result.success(Unit)
         } catch (e: Exception) {
-            logger.e(e) { "❌ Failed to refresh stacks for board $boardId" }
+            logger.e(e) { "Failed to refresh stacks for board $boardId" }
             Result.failure(e)
         }
     }
@@ -108,71 +101,39 @@ class StackRepositoryImpl(
         remoteStacks: List<Stack>,
         boardId: Int
     ) {
-        val remoteStackEntities = remoteStacks.map { it.toEntity(boardId) }
-        val localStacks = stackDao.getStacksByBoardId(boardId)
-        
-        val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
-        
-        // PRIMERO: Save merged stacks (insert/update)
-        mergedStacks.forEach { stackEntity ->
-            stackDao.insertStack(stackEntity)
-        }
-        
-        // Save cards for each remote stack with their relationships
-        remoteStacks.forEach { remoteStack ->
-            remoteStack.cards.forEach { card ->
-                try {
-                    cardDao.insertCard(card.toEntity())
-                    
-                    // Save labels and card-label relationships
-                    card.labels?.forEach { label ->
-                        try {
-                            labelDao.insertLabel(label.toEntity(boardId))
-                            labelDao.insertCardLabelCrossRef(
-                                CardLabelCrossRef(
-                                    cardId = card.id,
-                                    labelId = label.id
-                                )
-                            )
-                        } catch (e: Exception) {
-                            logger.w(e) { "Failed to save label for card ${card.id}" }
-                        }
-                    }
-                    
-                    // Save assigned users
-                    card.assignedUsers?.forEach { assignedUser ->
-                        try {
-                            database.assignedUserDao().insertAssignedUser(assignedUser.toEntity())
-                        } catch (e: Exception) {
-                            logger.w(e) { "Failed to save assigned user for card ${card.id}" }
-                        }
-                    }
-                } catch (e: Exception) {
-                    logger.e(e) { "Failed to save card ${card.title}" }
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                val remoteStackEntities = remoteStacks.map { it.toEntity(boardId) }
+                val localStacks = stackDao.getStacksByBoardId(boardId)
+                
+                val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
+                
+                mergedStacks.forEach { stackEntity ->
+                    stackDao.insertStack(stackEntity)
+                }
+                
+                remoteStacks.forEach { remoteStack ->
+                    saveCardsWithRelations(remoteStack.cards, boardId)
+                }
+                
+                val mergedIds = mergedStacks.map { it.id }.toSet()
+                val localIds = localStacks.map { it.id }.toSet()
+                val toDelete = localIds - mergedIds
+                
+                toDelete.forEach { stackId ->
+                    stackDao.deleteStackById(stackId)
                 }
             }
-        }
-        
-        // DESPUÉS: Delete stacks that are no longer on server (ahora que los nuevos ya están guardados)
-        val mergedIds = mergedStacks.map { it.id }.toSet()
-        val localIds = localStacks.map { it.id }.toSet()
-        val toDelete = localIds - mergedIds
-        
-        logger.d { "Stacks to delete for board $boardId: $toDelete" }
-        
-        toDelete.forEach { stackId ->
-            logger.d { "Deleting stack $stackId (not in server response)" }
-            stackDao.deleteStackById(stackId)
         }
     }
     
     private fun mergeStacksWithLocalChanges(
-        localStacks: List<com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity>,
-        remoteStacks: List<com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity>
-    ): List<com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity> {
+        localStacks: List<StackEntity>,
+        remoteStacks: List<StackEntity>
+    ): List<StackEntity> {
         val localById = localStacks.associateBy { it.id }
         val remoteById = remoteStacks.associateBy { it.id }
-        val merged = mutableListOf<com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity>()
+        val merged = mutableListOf<StackEntity>()
         
         val allIds = (localById.keys + remoteById.keys).distinct()
         
@@ -193,78 +154,45 @@ class StackRepositoryImpl(
             }
         }
         
-        logger.d { "Merged ${merged.size} stacks from ${localStacks.size} local and ${remoteStacks.size} remote" }
         return merged
     }
     
-    private fun handleLocalOnlyStack(
-        local: com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
-    ): com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity? {
+    private fun handleLocalOnlyStack(local: StackEntity): StackEntity? {
         if (local.id < 0) {
             return when (local.syncStatus) {
-                com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE -> {
-                    logger.d { "Keeping local pending create for stack ${local.id}" }
-                    local
-                }
-                else -> {
-                    logger.d { "Stack ${local.id} has negative ID but not PENDING_CREATE, removing" }
-                    null
-                }
+                SyncStatus.PENDING_CREATE -> local
+                else -> null
             }
         }
         
         return when (local.syncStatus) {
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE -> {
-                logger.d { "Keeping local pending create for stack ${local.id}" }
-                local
-            }
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE -> {
-                logger.d { "Stack ${local.id} marked for deletion" }
-                null
-            }
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED,
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE -> {
-                logger.d { "Stack ${local.id} was deleted on server, removing locally" }
-                null
-            }
+            SyncStatus.PENDING_CREATE -> local
+            SyncStatus.PENDING_DELETE -> null
+            SyncStatus.SYNCED,
+            SyncStatus.PENDING_UPDATE -> null
         }
     }
     
-    private fun handleRemoteOnlyStack(
-        remote: com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
-    ): com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity? {
+    private fun handleRemoteOnlyStack(remote: StackEntity): StackEntity? {
         return if (remote.deletedAt > 0) {
-            logger.d { "Stack ${remote.id} is deleted on server (deletedAt=${remote.deletedAt})" }
             null
         } else {
-            logger.d { "New stack ${remote.id} from server" }
-            remote.copy(syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED)
+            remote.copy(syncStatus = SyncStatus.SYNCED)
         }
     }
     
     private fun handleStackInBothPlaces(
-        local: com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity,
-        remote: com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
-    ): com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity? {
+        local: StackEntity,
+        remote: StackEntity
+    ): StackEntity? {
         return when (local.syncStatus) {
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE -> {
-                logger.d { "Stack ${local.id}: PENDING_CREATE but exists on server, using server version" }
-                remote.copy(syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED)
-            }
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE -> {
-                logger.d { "Stack ${local.id}: has pending local changes, keeping local version" }
-                local
-            }
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE -> {
-                logger.d { "Stack ${local.id}: marked for deletion, keeping pending delete" }
-                local
-            }
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED -> {
+            SyncStatus.PENDING_CREATE -> remote.copy(syncStatus = SyncStatus.SYNCED)
+            SyncStatus.PENDING_UPDATE -> local
+            SyncStatus.PENDING_DELETE -> local
+            SyncStatus.SYNCED -> {
                 if (remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
-                    logger.d { "Server version newer for stack ${local.id}" }
-                    remote.copy(syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED)
+                    remote.copy(syncStatus = SyncStatus.SYNCED)
                 } else {
-                    logger.d { "Local version same or newer for stack ${local.id}" }
                     local
                 }
             }
@@ -285,9 +213,7 @@ class StackRepositoryImpl(
                 order = order
             )
             
-            val pendingStacks = stackDao.getStacksBySyncStatus(
-                com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE
-            )
+            val pendingStacks = stackDao.getStacksBySyncStatus(SyncStatus.PENDING_CREATE)
             pendingStacks.filter { 
                 it.title == title && it.boardId == boardId 
             }.forEach { pendingStack ->
@@ -295,7 +221,7 @@ class StackRepositoryImpl(
             }
             
             val syncedEntity = stack.toDomain().toEntity(boardId).copy(
-                syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED
+                syncStatus = SyncStatus.SYNCED
             )
             stackDao.insertStack(syncedEntity)
             
@@ -303,7 +229,7 @@ class StackRepositoryImpl(
         } catch (e: Exception) {
             logger.e(e) { "Failed to create stack online, creating offline" }
             try {
-                val currentTime = kotlin.time.Clock.System.now().epochSeconds
+                val currentTime = Clock.System.now().epochSeconds
                 val localStack = Stack(
                     id = -currentTime.toInt(),
                     boardId = boardId,
@@ -316,7 +242,7 @@ class StackRepositoryImpl(
                 )
                 
                 val localEntity = localStack.toEntity(boardId).copy(
-                    syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE
+                    syncStatus = SyncStatus.PENDING_CREATE
                 )
                 
                 stackDao.insertStack(localEntity)
@@ -344,7 +270,7 @@ class StackRepositoryImpl(
             )
             
             val syncedEntity = stack.toDomain().toEntity(boardId).copy(
-                syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED
+                syncStatus = SyncStatus.SYNCED
             )
             stackDao.insertStack(syncedEntity)
             
@@ -353,11 +279,11 @@ class StackRepositoryImpl(
             logger.e(e) { "Failed to update stack online, updating offline" }
             val existingStack = stackDao.getStackById(stackId)
             if (existingStack != null) {
-                val currentTime = kotlin.time.Clock.System.now().epochSeconds
+                val currentTime = Clock.System.now().epochSeconds
                 val updatedStack = existingStack.copy(
                     title = request.title ?: existingStack.title,
                     order = request.order ?: existingStack.order,
-                    syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE,
+                    syncStatus = SyncStatus.PENDING_UPDATE,
                     lastModified = currentTime
                 )
                 stackDao.insertStack(updatedStack)
@@ -385,9 +311,9 @@ class StackRepositoryImpl(
             logger.e(e) { "Failed to delete stack online, marking for deletion" }
             val existingStack = stackDao.getStackById(stackId)
             if (existingStack != null) {
-                val currentTime = kotlin.time.Clock.System.now().epochSeconds
+                val currentTime = Clock.System.now().epochSeconds
                 val deletedStack = existingStack.copy(
-                    syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE,
+                    syncStatus = SyncStatus.PENDING_DELETE,
                     deletedAt = currentTime.toInt(),
                     lastModified = currentTime
                 )
@@ -399,134 +325,102 @@ class StackRepositoryImpl(
         }
     }
     
-    // Private helper: Save stacks to database (similar to BoardRepository.saveBoardWithDetails)
     private suspend fun saveStacksToDatabase(
         stacks: List<StackDTO>,
         boardId: Int
     ) {
-        logger.d { "💾 Saving ${stacks.size} stacks to database for board $boardId" }
-        
-        // Insert stacks first to respect FOREIGN KEY constraints
         stacks.forEach { stackDto ->
-            try {
-                stackDao.insertStack(stackDto.toDomain().toEntity(boardId))
-                logger.d { "  ✅ Inserted stack: ${stackDto.title} (id=${stackDto.id})" }
-            } catch (e: Exception) {
-                logger.e(e) { "  ❌ Failed to insert stack ${stackDto.title}" }
-            }
+            stackDao.insertStack(stackDto.toDomain().toEntity(boardId))
         }
         
-        // Then insert cards (they reference stacks)
-        var totalCards = 0
         stacks.forEach { stackDto ->
-            stackDto.cards?.forEach { cardDto ->
-                try {
-                    cardDao.insertCard(cardDto.toDomain().toEntity())
-                    totalCards++
-                    
-                    // Save labels (they reference board)
-                    cardDto.labels?.forEach { labelDto ->
-                        try {
-                            labelDao.insertLabel(labelDto.toDomain().toEntity(boardId))
-                            // Save card-label relationship
-                            labelDao.insertCardLabelCrossRef(
-                                CardLabelCrossRef(
-                                    cardId = cardDto.id,
-                                    labelId = labelDto.id
-                                )
-                            )
-                        } catch (e: Exception) {
-                            logger.w(e) { "Failed to insert label ${labelDto.title}" }
-                        }
-                    }
-                    
-                    // Save assigned users
-                    cardDto.assignedUsers?.forEach { assignedUserDto ->
-                        try {
-                            database.assignedUserDao().insertAssignedUser(
-                                assignedUserDto.toDomain().toEntity()
-                            )
-                        } catch (e: Exception) {
-                            logger.w(e) { "Failed to insert assigned user" }
-                        }
-                    }
-                } catch (e: Exception) {
-                    logger.e(e) { "  ❌ Failed to insert card ${cardDto.title}" }
-                }
+            stackDto.cards?.let { cards ->
+                saveCardsWithRelations(cards.map { it.toDomain() }, boardId)
             }
         }
-        
-        logger.d { "✅ Saved $totalCards total cards across ${stacks.size} stacks" }
     }
     
-    // Sync-specific methods
+    private suspend fun saveCardsWithRelations(cards: List<Card>, boardId: Int) {
+        cards.forEach { card ->
+            try {
+                cardDao.insertCard(card.toEntity())
+                labelDao.deleteCardLabelsByCardId(card.id)
+                
+                card.labels?.forEach { label ->
+                    try {
+                        labelDao.insertLabel(label.toEntity(boardId))
+                        labelDao.insertCardLabelCrossRef(
+                            CardLabelCrossRef(
+                                cardId = card.id,
+                                labelId = label.id
+                            )
+                        )
+                        logger.d { "✅ Inserted label ${label.id} for card ${card.id}" }
+                    } catch (e: Exception) {
+                        logger.e(e) { "❌ Failed to insert label ${label.id} (${label.title}) for card ${card.id}" }
+                    }
+                }
+                
+                card.assignedUsers?.forEach { assignedUser ->
+                    try {
+                        database.assignedUserDao().insertAssignedUser(assignedUser.toEntity())
+                    } catch (e: Exception) {
+                        logger.w(e) { "Failed to insert assigned user" }
+                    }
+                }
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to save card ${card.title}" }
+            }
+        }
+    }
+    
     override suspend fun hasPendingOperations(boardId: Int): Boolean {
-        val allStacks = stackDao.getStacksByBoardId(boardId)
-        val pendingCreate = allStacks.any { 
-            it.syncStatus == com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE 
-        }
-        val pendingUpdate = allStacks.any { 
-            it.syncStatus == com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE 
-        }
-        val pendingDelete = allStacks.any { 
-            it.syncStatus == com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE 
-        }
-        
-        return pendingCreate || pendingUpdate || pendingDelete
+        return stackDao.getStacksByBoardId(boardId)
+            .any { it.syncStatus != SyncStatus.SYNCED }
     }
     
     override suspend fun getPendingCreateStacks(boardId: Int): List<Stack> {
-        return stackDao.getStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE
-        ).filter { it.boardId == boardId }.map { it.toDomain() }
+        return getPendingStacks(boardId, SyncStatus.PENDING_CREATE)
     }
     
     override suspend fun getPendingUpdateStacks(boardId: Int): List<Stack> {
-        return stackDao.getStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE
-        ).filter { it.boardId == boardId }.map { it.toDomain() }
+        return getPendingStacks(boardId, SyncStatus.PENDING_UPDATE)
     }
     
     override suspend fun getPendingDeleteStacks(boardId: Int): List<Stack> {
-        return stackDao.getStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE
-        ).filter { it.boardId == boardId }.map { it.toDomain() }
+        return getPendingStacks(boardId, SyncStatus.PENDING_DELETE)
     }
     
     override fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>> {
-        return stackDao.observeStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_CREATE
-        ).map { stacks -> 
-            stacks.filter { it.boardId == boardId }.map { it.toDomain() }
-        }
+        return observePendingStacks(boardId, SyncStatus.PENDING_CREATE)
     }
     
     override fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>> {
-        return stackDao.observeStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_UPDATE
-        ).map { stacks -> 
-            stacks.filter { it.boardId == boardId }.map { it.toDomain() }
-        }
+        return observePendingStacks(boardId, SyncStatus.PENDING_UPDATE)
     }
     
     override fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>> {
-        return stackDao.observeStacksBySyncStatus(
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.PENDING_DELETE
-        ).map { stacks -> 
-            stacks.filter { it.boardId == boardId }.map { it.toDomain() }
-        }
+        return observePendingStacks(boardId, SyncStatus.PENDING_DELETE)
+    }
+    
+    private suspend fun getPendingStacks(boardId: Int, status: SyncStatus): List<Stack> {
+        return stackDao.getStacksBySyncStatus(status)
+            .filter { it.boardId == boardId }
+            .map { it.toDomain() }
+    }
+    
+    private fun observePendingStacks(boardId: Int, status: SyncStatus): Flow<List<Stack>> {
+        return stackDao.observeStacksBySyncStatus(status)
+            .map { stacks ->
+                stacks.filter { it.boardId == boardId }.map { it.toDomain() }
+            }
     }
     
     override suspend fun markStackAsSynced(stackId: Int) {
-        stackDao.updateSyncStatus(
-            stackId,
-            com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED
-        )
+        stackDao.updateSyncStatus(stackId, SyncStatus.SYNCED)
     }
     
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
-        // CRITICAL: Update child cards to use new stack ID BEFORE deleting old stack
-        // to prevent CASCADE DELETE from destroying user's offline work
         val cardsToUpdate = cardDao.getCardsByStackId(oldId)
         
         cardsToUpdate.forEach { card ->
@@ -534,11 +428,10 @@ class StackRepositoryImpl(
             cardDao.insertCard(updatedCard)
         }
         
-        // Now safe to delete old stack (children already point to new ID)
         stackDao.deleteStackById(oldId)
         stackDao.insertStack(
             newStack.toEntity(newStack.boardId).copy(
-                syncStatus = com.desarrollodroide.nextcloudapps.model.deck.SyncStatus.SYNCED
+                syncStatus = SyncStatus.SYNCED
             )
         )
     }

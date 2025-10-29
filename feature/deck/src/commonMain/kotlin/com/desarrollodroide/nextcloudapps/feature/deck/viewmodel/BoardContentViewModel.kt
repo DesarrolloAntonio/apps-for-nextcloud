@@ -209,13 +209,25 @@ class BoardContentViewModel(
         viewModelScope.launch {
             val account = authRepository.getCurrentSession()
             if (account != null) {
-                launch {
-                    boardRepository.observeBoard(account, boardId)
-                        .collect { board -> 
-                            logger.d { "📋 Board observed: ${board?.title}" }
-                            _board.value = board 
+                _isLoading.value = true
+                logger.d { "🔄 Starting refresh for board $boardId" }
+                
+                loadBoardUseCase(boardId)
+                    .onSuccess {
+                        if (isAvailableOffline.value) {
+                            logger.d { "📥 Board is offline-enabled, updating offline content" }
+                            stackRepository.refreshStacks(account, boardId)
                         }
-                }
+                    }
+                    .onFailure { error ->
+                        _error.value = error.message
+                        logger.e(error) { "Error loading board" }
+                    }
+                
+                logger.d { "✅ Refresh completed for board $boardId" }
+                _isLoading.value = false
+                
+                _board.value = boardRepository.getBoard(account, boardId)
                 
                 launch {
                     stackRepository.observeStacks(boardId)
@@ -227,30 +239,6 @@ class BoardContentViewModel(
                             }
                             _stacks.value = sortedStacks
                         }
-                }
-                
-                launch { 
-                    _isLoading.value = true
-                    logger.d { "🔄 Starting refresh for board $boardId" }
-                    
-                    loadBoardUseCase(boardId)
-                        .onSuccess {
-                            if (isAvailableOffline.value) {
-                                logger.d { "📥 Board is offline-enabled, updating offline content" }
-                                stackRepository.refreshStacks(account, boardId)
-                            }
-                        }
-                        .onFailure { error ->
-                            if (_stacks.value.isEmpty()) {
-                                _error.value = error.message
-                                logger.e(error) { "Error loading board (no cache available)" }
-                            } else {
-                                logger.w { "Refresh failed but cache available: ${error.message}" }
-                            }
-                        }
-                    
-                    logger.d { "✅ Refresh completed for board $boardId" }
-                    _isLoading.value = false
                 }
             }
         }
