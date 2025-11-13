@@ -511,8 +511,12 @@ class BoardRepositoryImpl(
     }
     
     override suspend fun clearLocalCache() {
+        logger.d { "Clearing all local Deck database cache" }
+        
+        labelDao.deleteAllLabels()
         boardDao.deleteAllBoards()
-        aclRuleDao.deleteAllAclRules()
+        
+        logger.d { "All Deck tables cleared successfully (cascade delete handled foreign keys)" }
     }
     
     // Sync-specific methods

@@ -2,27 +2,31 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 
 class SessionUseCase(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val boardRepository: BoardRepository
 ) {
     private val logger = Logger.withTag("SessionUseCase")
-    
+
     suspend fun getCurrentSession(): NextcloudAccount? {
         return authRepository.getCurrentSession()
     }
-    
+
     suspend fun validateSession(): Boolean {
         val isValid = authRepository.validateSession()
         logger.d { "Session validation result: $isValid" }
         return isValid
     }
-    
+
     suspend fun logout() {
         logger.d { "Logging out user" }
         authRepository.clearSession()
+        boardRepository.clearLocalCache()
+        logger.d { "Local boards cache cleared" }
     }
     
     suspend fun clearPersistedSession() {
