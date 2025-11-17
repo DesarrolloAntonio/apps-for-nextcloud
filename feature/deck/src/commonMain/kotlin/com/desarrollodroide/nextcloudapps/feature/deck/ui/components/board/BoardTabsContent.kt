@@ -4,11 +4,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -148,14 +145,18 @@ private fun RoundedTabs(
         shape = RoundedCornerShape(28.dp)
     ) {
         Box(
-            modifier = Modifier.height(IntrinsicSize.Min)
+            modifier = Modifier.height(56.dp)
         ) {
-            Row(
+            ScrollableTabRow(
+                selectedTabIndex = selectedTabIndex,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(2.dp),
-                horizontalArrangement = Arrangement.Start
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                edgePadding = 0.dp,
+                indicator = {},
+                divider = {}
             ) {
                 stacks.forEachIndexed { index, stack ->
                     StackTab(
