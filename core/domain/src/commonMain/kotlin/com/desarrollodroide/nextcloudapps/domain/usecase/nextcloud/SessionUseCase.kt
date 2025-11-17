@@ -26,7 +26,8 @@ class SessionUseCase(
         logger.d { "Logging out user" }
         authRepository.clearSession()
         boardRepository.clearLocalCache()
-        logger.d { "Local boards cache cleared" }
+        boardRepository.clearBoardsCache()
+        logger.d { "Local boards cache and ETags cleared" }
     }
     
     suspend fun clearPersistedSession() {

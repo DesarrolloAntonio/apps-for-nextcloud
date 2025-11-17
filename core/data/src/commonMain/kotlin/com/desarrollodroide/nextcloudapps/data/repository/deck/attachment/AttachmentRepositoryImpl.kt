@@ -1,13 +1,16 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.attachment
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 
 class AttachmentRepositoryImpl(
-    private val attachmentsApi: DeckAttachmentsApi
+    private val attachmentsApi: DeckAttachmentsApi,
+    private val database: DeckDatabase
 ) : AttachmentRepository {
     
     private val logger = Logger.withTag("AttachmentRepository")
@@ -24,7 +27,17 @@ class AttachmentRepositoryImpl(
                 stackId = stackId,
                 cardId = cardId
             )
-            Result.success(attachments.map { it.toDomain() })
+            val domainAttachments = attachments.map { it.toDomain() }
+            
+            domainAttachments.forEach { attachment ->
+                try {
+                    database.attachmentDao().insertAttachment(attachment.toEntity())
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to save attachment ${attachment.id} to DB" }
+                }
+            }
+            
+            Result.success(domainAttachments)
         } catch (e: Exception) {
             logger.e(e) { "Failed to get attachments for card $cardId" }
             Result.failure(e)

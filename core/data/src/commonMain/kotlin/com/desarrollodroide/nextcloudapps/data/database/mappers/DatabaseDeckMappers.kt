@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.database.mappers
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
@@ -13,10 +14,12 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.relations.CardW
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.StackWithCards
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.deck.ExtendedData
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
@@ -263,4 +266,46 @@ fun Comment.toEntity(): CommentEntity = CommentEntity(
     creationDateTime = creationDateTime,
     replyTo = replyTo?.id,
     cachedAt = Clock.System.now().toEpochMilliseconds()
+)
+
+fun AttachmentEntity.toDomain(): Attachment = Attachment(
+    id = id,
+    cardId = cardId,
+    type = type,
+    data = data,
+    lastModified = lastModified,
+    createdAt = createdAt,
+    createdBy = createdBy,
+    deletedAt = deletedAt,
+    extendedData = if (extendedDataFilesize != null) {
+        ExtendedData(
+            path = extendedDataPath,
+            fileid = extendedDataFileid,
+            data = extendedDataData,
+            filesize = extendedDataFilesize,
+            mimetype = extendedDataMimetype ?: "",
+            info = null,
+            hasPreview = extendedDataHasPreview,
+            permissions = extendedDataPermissions,
+            attachmentCreator = null
+        )
+    } else null
+)
+
+fun Attachment.toEntity(): AttachmentEntity = AttachmentEntity(
+    id = id,
+    cardId = cardId,
+    type = type,
+    data = data,
+    lastModified = lastModified,
+    createdAt = createdAt,
+    createdBy = createdBy,
+    deletedAt = deletedAt,
+    extendedDataPath = extendedData?.path,
+    extendedDataFileid = extendedData?.fileid,
+    extendedDataData = extendedData?.data,
+    extendedDataFilesize = extendedData?.filesize,
+    extendedDataMimetype = extendedData?.mimetype,
+    extendedDataHasPreview = extendedData?.hasPreview,
+    extendedDataPermissions = extendedData?.permissions
 )

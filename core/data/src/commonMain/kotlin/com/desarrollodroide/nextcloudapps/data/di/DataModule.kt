@@ -87,6 +87,7 @@ val dataModule = module {
     single<StackRepository> {
         StackRepositoryImpl(
             deckApi = get(),
+            attachmentsApi = get(),
             database = get()
         )
     }
@@ -99,7 +100,8 @@ val dataModule = module {
     
     single<AttachmentRepository> {
         AttachmentRepositoryImpl(
-            attachmentsApi = get()
+            attachmentsApi = get(),
+            database = get()
         )
     }
     

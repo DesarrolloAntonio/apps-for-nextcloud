@@ -8,12 +8,14 @@ import androidx.room.TypeConverters
 import com.desarrollodroide.nextcloudapps.data.database.converters.DeckTypeConverters
 import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.AttachmentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
@@ -30,9 +32,10 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         CommentEntity::class,
         CardLabelCrossRef::class,
         AssignedUserEntity::class,
-        AclRuleEntity::class
+        AclRuleEntity::class,
+        AttachmentEntity::class
     ],
-    version = 4,
+    version = 1,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)
@@ -44,6 +47,7 @@ abstract class DeckDatabase : RoomDatabase() {
     abstract fun labelDao(): LabelDao
     abstract fun aclRuleDao(): AclRuleDao
     abstract fun assignedUserDao(): AssignedUserDao
+    abstract fun attachmentDao(): AttachmentDao
 }
 
 // The Room compiler generates the `actual` implementations.
