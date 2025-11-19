@@ -24,7 +24,8 @@ val deckNetworkModule = module {
         KtorDeckApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
             sessionProvider = { networkSession.requireSession() },
-            cache = get()
+            cache = get(),
+            json = get()
         )
     }
 
@@ -32,7 +33,8 @@ val deckNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckCommentsApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 
@@ -40,7 +42,8 @@ val deckNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckAttachmentsApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 
@@ -48,7 +51,8 @@ val deckNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckImportApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 
@@ -56,7 +60,8 @@ val deckNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckSessionApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 }

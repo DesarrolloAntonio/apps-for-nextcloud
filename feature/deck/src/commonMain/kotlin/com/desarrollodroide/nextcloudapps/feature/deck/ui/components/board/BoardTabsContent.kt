@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -83,46 +85,144 @@ fun BoardTabsContent(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        RoundedTabs(
-            stacks = stacks,
-            selectedTabIndex = selectedTabIndex,
-            onTabSelected = { index ->
-                selectedTabIndex = index
-                scope.launch {
-                    pagerState.animateScrollToPage(index)
-                }
-            },
-            onRenameStack = onRenameStack,
-            onArchiveAllCards = onArchiveAllCards,
-            onDeleteStack = onDeleteStack
-        )
+    val currentStack = remember(pagerState.currentPage, stacks) {
+        stacks.getOrNull(pagerState.currentPage)
+    }
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) { page ->
-            val stack = stacks[page]
-
-            StackTabContent(
-                stack = stack,
-                boardId = board.id,
-                authHeader = authHeader,
-                serverUrl = serverUrl,
-                currentUserId = currentUserId,
-                isCompactMode = isCompactMode,
-                showCardCoverImages = showCardCoverImages,
-                isDragDropEnabled = isDragDropEnabled,
-                onCardClick = onCardClick,
-                onAddCard = { onAddCard(stack) },
-                onAddStack = onAddStack,
-                onCardMoved = onCardMoved,
-                cardMenuActions = cardMenuActions
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            RoundedTabs(
+                stacks = stacks,
+                selectedTabIndex = selectedTabIndex,
+                onTabSelected = { index ->
+                    selectedTabIndex = index
+                    scope.launch {
+                        pagerState.animateScrollToPage(index)
+                    }
+                },
+                onRenameStack = onRenameStack,
+                onArchiveAllCards = onArchiveAllCards,
+                onDeleteStack = onDeleteStack
             )
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { page ->
+                val stack = stacks[page]
+
+                StackTabContent(
+                    stack = stack,
+                    boardId = board.id,
+                    authHeader = authHeader,
+                    serverUrl = serverUrl,
+                    currentUserId = currentUserId,
+                    isCompactMode = isCompactMode,
+                    showCardCoverImages = showCardCoverImages,
+                    isDragDropEnabled = isDragDropEnabled,
+                    onCardClick = onCardClick,
+                    onAddCard = { onAddCard(stack) },
+                    onAddStack = onAddStack,
+                    onCardMoved = onCardMoved,
+                    cardMenuActions = cardMenuActions
+                )
+            }
+        }
+
+        // Expandable FAB Menu - Fixed position
+        var fabExpanded by remember { mutableStateOf(false) }
+
+        currentStack?.let { stack ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AnimatedVisibility(
+                    visible = fabExpanded,
+                    enter = fadeIn(animationSpec = tween(200)) + 
+                            slideInVertically(
+                                animationSpec = tween(200),
+                                initialOffsetY = { it / 2 }
+                            ),
+                    exit = fadeOut(animationSpec = tween(150)) + 
+                           slideOutVertically(
+                               animationSpec = tween(150),
+                               targetOffsetY = { it / 2 }
+                           )
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                fabExpanded = false
+                                onAddStack()
+                            },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add list"
+                                )
+                                Text(
+                                    text = "Add List",
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+
+                        SmallFloatingActionButton(
+                            onClick = {
+                                fabExpanded = false
+                                onAddCard(stack)
+                            },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add card"
+                                )
+                                Text(
+                                    text = "Add Card",
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FloatingActionButton(
+                    onClick = { fabExpanded = !fabExpanded },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(
+                        imageVector = if (fabExpanded) Icons.Default.Close else Icons.Default.Add,
+                        contentDescription = if (fabExpanded) "Close menu" else "Add"
+                    )
+                }
+            }
         }
     }
 }
@@ -367,7 +467,6 @@ private fun StackTabContent(
         isDragDropEnabled = isDragDropEnabled,
         onCardClick = onCardClick,
         onAddCard = onAddCard,
-        onAddStack = onAddStack,
         onCardMoved = onCardMoved,
         cardMenuActions = cardMenuActions
     )

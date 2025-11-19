@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
 import io.ktor.client.HttpClient
@@ -17,7 +16,7 @@ import kotlinx.serialization.json.Json
 internal class KtorBookmarksApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
-    private val json: Json = defaultJson
+    private val json: Json
 ) : BookmarksApi {
     
     private val logger = Logger.withTag("KtorBookmarksApi")

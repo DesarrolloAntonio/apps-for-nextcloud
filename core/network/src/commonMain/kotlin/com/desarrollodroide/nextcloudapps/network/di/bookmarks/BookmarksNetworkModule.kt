@@ -12,7 +12,8 @@ val bookmarksNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorBookmarksApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 }

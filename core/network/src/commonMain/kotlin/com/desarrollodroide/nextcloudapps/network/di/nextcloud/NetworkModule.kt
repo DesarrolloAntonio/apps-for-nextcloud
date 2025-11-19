@@ -61,7 +61,8 @@ val networkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorNextcloudUserApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            sessionProvider = { networkSession.requireSession() }
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
         )
     }
 }

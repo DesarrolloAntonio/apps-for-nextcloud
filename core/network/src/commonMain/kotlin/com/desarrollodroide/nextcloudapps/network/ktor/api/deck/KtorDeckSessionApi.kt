@@ -4,21 +4,21 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OcsResponseDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.SessionDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.http.*
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloseSessionRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateSessionRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.SyncSessionRequestDTO
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 internal class KtorDeckSessionApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
-    private val json: Json = defaultJson
+    private val json: Json
 ) : DeckSessionApi {
     
     private val logger = Logger.withTag("KtorDeckSessionApi")
@@ -43,13 +43,13 @@ internal class KtorDeckSessionApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Creating session for board: $boardId" }
         
-        val requestBody = buildJsonObject {
-            put("boardId", boardId)
-        }
+        val requestBody = CreateSessionRequestDTO(
+            boardId = boardId
+        )
         
         val response = httpClient.put(url) {
             ocsHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -79,14 +79,14 @@ internal class KtorDeckSessionApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Syncing session for board: $boardId" }
         
-        val requestBody = buildJsonObject {
-            put("boardId", boardId)
-            put("token", token)
-        }
+        val requestBody = SyncSessionRequestDTO(
+            boardId = boardId,
+            token = token
+        )
         
         val response = httpClient.post(url) {
             ocsHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -110,14 +110,14 @@ internal class KtorDeckSessionApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Closing session for board: $boardId" }
         
-        val requestBody = buildJsonObject {
-            put("boardId", boardId)
-            put("token", token)
-        }
+        val requestBody = SyncSessionRequestDTO(
+            boardId = boardId,
+            token = token
+        )
         
         val response = httpClient.post(url) {
             ocsHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {

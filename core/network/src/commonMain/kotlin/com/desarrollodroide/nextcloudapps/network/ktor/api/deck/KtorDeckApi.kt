@@ -6,7 +6,6 @@ import com.desarrollodroide.nextcloudapps.network.cache.deck.HttpCache
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
@@ -20,15 +19,27 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.http.*
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AddAclRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignLabelRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignUserRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateLabelRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateStackRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateAclRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateLabelRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateStackRequestDTO
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 internal class KtorDeckApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
     private val cache: HttpCache,
-    private val json: Json = defaultJson
+    private val json: Json
 ) : DeckApi {
     
     private val logger = Logger.withTag("KtorDeckApi")
@@ -102,14 +113,14 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating board: $title" }
         
-        val requestBody = buildJsonObject {
-            put("title", title)
-            put("color", color)
-        }
+        val requestBody = CreateBoardRequestDTO(
+            title = title,
+            color = color
+        )
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -162,15 +173,15 @@ internal class KtorDeckApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
         logger.d { "🌐 API Request - PUT $url" }
         
-        val requestBody = buildJsonObject {
-            title?.let { put("title", it) }
-            color?.let { put("color", it) }
-            archived?.let { put("archived", it) }
-        }
+        val requestBody = UpdateBoardRequestDTO(
+            title = title,
+            color = color,
+            archived = archived
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -235,17 +246,17 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Adding ACL rule for participant: $participant" }
         
-        val requestBody = buildJsonObject {
-            put("type", type)
-            put("participant", participant)
-            put("permissionEdit", permissionEdit)
-            put("permissionShare", permissionShare)
-            put("permissionManage", permissionManage)
-        }
+        val requestBody = AddAclRequestDTO(
+            type = type,
+            participant = participant,
+            permissionEdit = permissionEdit,
+            permissionShare = permissionShare,
+            permissionManage = permissionManage
+        )
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -270,15 +281,15 @@ internal class KtorDeckApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl/$aclId"
         logger.d { "🌐 API Request - PUT $url" }
         
-        val requestBody = buildJsonObject {
-            permissionEdit?.let { put("permissionEdit", it) }
-            permissionShare?.let { put("permissionShare", it) }
-            permissionManage?.let { put("permissionManage", it) }
-        }
+        val requestBody = UpdateAclRequestDTO(
+            permissionEdit = permissionEdit,
+            permissionShare = permissionShare,
+            permissionManage = permissionManage
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -390,14 +401,14 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating stack: $title" }
         
-        val requestBody = buildJsonObject {
-            put("title", title)
-            put("order", order ?: 999)
-        }
+        val requestBody = CreateStackRequestDTO(
+            title = title,
+            order = order ?: 999
+        )
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -421,14 +432,14 @@ internal class KtorDeckApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId"
         logger.d { "🌐 API Request - PUT $url" }
         
-        val requestBody = buildJsonObject {
-            title?.let { put("title", it) }
-            order?.let { put("order", it) }
-        }
+        val requestBody = UpdateStackRequestDTO(
+            title = title,
+            order = order
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -498,17 +509,17 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating card: $title" }
         
-        val requestBody = buildJsonObject {
-            put("title", title)
-            put("type", type)
-            description?.let { put("description", it) }
-            put("order", order ?: 999)
-            duedate?.let { put("duedate", it) }
-        }
+        val requestBody = CreateCardRequestDTO(
+            title = title,
+            type = type,
+            order = order ?: 999,
+            description = description,
+            duedate = duedate
+        )
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -539,23 +550,22 @@ internal class KtorDeckApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
         logger.d { "🌐 API Request - PUT $url" }
         
-        val requestBody = buildJsonObject {
-            title?.let { put("title", it) }
-            description?.let { put("description", it) }
-            type?.let { put("type", it) }
-            owner?.let { put("owner", it) }
-            order?.let { put("order", it) }
-            duedate?.let { put("duedate", it) }
-            archived?.let { put("archived", it) }
-            // Always include done field (can be null to unmark as done)
-            put("done", done)
-        }
+        val requestBody = UpdateCardRequestDTO(
+            title = title,
+            description = description,
+            type = type,
+            owner = owner,
+            order = order,
+            duedate = duedate,
+            archived = archived,
+            done = done
+        )
         
         logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -603,16 +613,16 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Reordering card $cardId to position $order in stack $targetStackId" }
         
-        val requestBody = buildJsonObject {
-            put("order", order)
-            put("stackId", targetStackId)
-        }
+        val requestBody = ReorderCardRequestDTO(
+            order = order,
+            stackId = targetStackId
+        )
         
         logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         val responseText = response.body<String>()
@@ -641,13 +651,13 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Assigning user $userId to card $cardId" }
         
-        val requestBody = buildJsonObject {
-            put("userId", userId)
-        }
+        val requestBody = AssignUserRequestDTO(
+            userId = userId
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -672,13 +682,13 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Unassigning user $userId from card $cardId" }
         
-        val requestBody = buildJsonObject {
-            put("userId", userId)
-        }
+        val requestBody = AssignUserRequestDTO(
+            userId = userId
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -700,13 +710,13 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Assigning label $labelId to card $cardId" }
         
-        val requestBody = buildJsonObject {
-            put("labelId", labelId)
-        }
+        val requestBody = AssignLabelRequestDTO(
+            labelId = labelId
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -728,13 +738,13 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - PUT $url" }
         logger.d { "Removing label $labelId from card $cardId" }
         
-        val requestBody = buildJsonObject {
-            put("labelId", labelId)
-        }
+        val requestBody = AssignLabelRequestDTO(
+            labelId = labelId
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -775,14 +785,14 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating label: $title" }
         
-        val requestBody = buildJsonObject {
-            put("title", title)
-            put("color", color)
-        }
+        val requestBody = CreateBoardRequestDTO(
+            title = title,
+            color = color
+        )
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -806,14 +816,14 @@ internal class KtorDeckApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
         logger.d { "🌐 API Request - PUT $url" }
         
-        val requestBody = buildJsonObject {
-            title?.let { put("title", it) }
-            color?.let { put("color", it) }
-        }
+        val requestBody = UpdateLabelRequestDTO(
+            title = title,
+            color = color
+        )
         
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {
@@ -864,20 +874,20 @@ internal class KtorDeckApi(
         logger.d { "  - moveCardsToLeftStack: $moveCardsToLeftStack" }
         logger.d { "  - restoreArchivedCards: $restoreArchivedCards" }
         
-        val requestBody = buildJsonObject {
-            put("withCards", withCards)
-            put("withAssignments", withAssignments)
-            put("withLabels", withLabels)
-            put("withDueDate", withDueDate)
-            put("moveCardsToLeftStack", moveCardsToLeftStack)
-            put("restoreArchivedCards", restoreArchivedCards)
-        }
+        val requestBody = CloneBoardRequestDTO(
+            withCards = withCards,
+            withAssignments = withAssignments,
+            withLabels = withLabels,
+            withDueDate = withDueDate,
+            moveCardsToLeftStack = moveCardsToLeftStack,
+            restoreArchivedCards = restoreArchivedCards
+        )
         
         logger.d { "📤 Request body: $requestBody" }
         
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
         
         if (!response.status.isSuccess()) {

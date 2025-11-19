@@ -4,21 +4,20 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OcsResponseDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.http.*
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCommentRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCommentRequestDTO
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 internal class KtorDeckCommentsApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
-    private val json: Json = defaultJson
+    private val json: Json
 ) : DeckCommentsApi {
 
     private val logger = Logger.withTag("KtorDeckCommentsApi")
@@ -76,14 +75,14 @@ internal class KtorDeckCommentsApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating comment for card: $cardId" }
 
-        val requestBody = buildJsonObject {
-            put("message", message)
-            parentId?.let { put("parentId", it) }
-        }
+        val requestBody = CreateCommentRequestDTO(
+            message = message,
+            parentId = parentId
+        )
 
         val response = httpClient.post(url) {
             ocsHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
 
         if (!response.status.isSuccess()) {
@@ -113,13 +112,13 @@ internal class KtorDeckCommentsApi(
         val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/comments/$commentId"
         logger.d { "🌐 API Request - PUT $url" }
 
-        val requestBody = buildJsonObject {
-            put("message", message)
-        }
+        val requestBody = UpdateCommentRequestDTO(
+            message = message
+        )
 
         val response = httpClient.put(url) {
             ocsHeaders(session)
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }
 
         if (!response.status.isSuccess()) {

@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckImportApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.defaultJson
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import io.ktor.client.HttpClient
@@ -18,7 +17,7 @@ import kotlinx.serialization.json.put
 internal class KtorDeckImportApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
-    private val json: Json = defaultJson
+    private val json: Json
 ) : DeckImportApi {
     
     private val logger = Logger.withTag("KtorDeckImportApi")
