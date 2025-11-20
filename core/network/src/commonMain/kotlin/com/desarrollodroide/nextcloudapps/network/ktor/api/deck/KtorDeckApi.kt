@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
-import com.desarrollodroide.nextcloudapps.network.cache.deck.HttpCache
+import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
@@ -38,7 +38,6 @@ import kotlinx.serialization.json.Json
 internal class KtorDeckApi(
     private val httpClient: HttpClient,
     private val sessionProvider: () -> SessionInfo,
-    private val cache: HttpCache,
     private val json: Json
 ) : DeckApi {
     
@@ -52,14 +51,13 @@ internal class KtorDeckApi(
         details: Boolean,
         modifiedSince: String?,
         ifNoneMatch: String?
-    ): List<BoardDTO> {
+    ): BoardsResponse {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards"
-        val cacheKey = "boards_${session.username}_$details"
 
         logger.d { "🌐 API Request - GET $url (details=$details)" }
 
-        val etagToUse = ifNoneMatch ?: cache.getETag(cacheKey)
+        val etagToUse = ifNoneMatch
 
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
@@ -92,16 +90,19 @@ internal class KtorDeckApi(
             )
         }
 
-        response.headers["ETag"]?.let { etag ->
-            cache.putETag(cacheKey, etag)
-            logger.d { "💾 Saved ETag from headers: $etag" }
-        }
-
         val responseText = response.body<String>()
         val boards = json.decodeFromString<List<BoardDTO>>(responseText)
         logger.d { "📦 API Response - Fetched ${boards.size} boards" }
 
-        return boards
+        val etag = response.headers["ETag"]?.trim()
+        if (etag != null) {
+            logger.d { "💾 Received ETag from headers: $etag" }
+        }
+
+        return BoardsResponse(
+            boards = boards,
+            etag = etag
+        )
     }
     
     override suspend fun createBoard(
@@ -147,20 +148,43 @@ internal class KtorDeckApi(
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
         logger.d { "🌐 API Request - GET $url" }
-        
+
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
+            ifNoneMatch?.let { etag ->
+                val normalizedEtag = normalizeEtag(etag)
+                headers {
+                    logger.d { "📤 Sending If-None-Match for board $boardId: $normalizedEtag" }
+                    append("If-None-Match", normalizedEtag)
+                }
+            }
         }
-        
+
+        if (response.status == HttpStatusCode.NotModified) {
+            logger.d { "📦 Board $boardId not modified (304)" }
+            throw NotModifiedException("Board $boardId not modified")
+        }
+
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
                 "Failed to fetch board with status: ${response.status}"
             )
         }
-        
+
         val responseText = response.body<String>()
         return json.decodeFromString<BoardDTO>(responseText)
+    }
+
+    private fun normalizeEtag(etag: String): String {
+        val trimmed = etag.trim()
+        if (trimmed.isEmpty()) return trimmed
+
+        val isWeak = trimmed.startsWith("W/", ignoreCase = true)
+        val value = if (isWeak) trimmed.substring(2) else trimmed
+        val cleaned = value.trim().trim('"')
+        val quoted = "\"$cleaned\""
+        return if (isWeak) "W/$quoted" else quoted
     }
     
     override suspend fun updateBoard(
@@ -912,8 +936,4 @@ internal class KtorDeckApi(
         return clonedBoard
     }
     
-    override fun clearBoardsCache() {
-        cache.clear()
-        logger.d { "🧹 Cleared ETags cache" }
-    }
 }

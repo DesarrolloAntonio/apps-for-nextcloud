@@ -7,6 +7,11 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 
+data class BoardsResponse(
+    val boards: List<BoardDTO>,
+    val etag: String?
+)
+
 interface DeckApi {
     /**
      * Get all boards
@@ -18,7 +23,7 @@ interface DeckApi {
         details: Boolean = false,
         modifiedSince: String? = null,
         ifNoneMatch: String? = null
-    ): List<BoardDTO>
+    ): BoardsResponse
     
     /**
      * Create a new board
@@ -394,8 +399,4 @@ interface DeckApi {
         restoreArchivedCards: Boolean = false
     ): BoardDTO
     
-    /**
-     * Clear the cache for boards to force a fresh request
-     */
-    fun clearBoardsCache()
 }

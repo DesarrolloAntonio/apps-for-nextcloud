@@ -17,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
@@ -275,7 +276,7 @@ class FakeMainDeckApi : DeckApi {
         details: Boolean,
         modifiedSince: String?,
         ifNoneMatch: String?
-    ): List<BoardDTO> = serverBoards
+    ): BoardsResponse = BoardsResponse(serverBoards, null)
     
     override suspend fun createBoard(title: String, color: String): BoardDTO {
         val newBoard = BoardDTO(
@@ -346,7 +347,7 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
     override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?): CardDTO = throw NotImplementedError()
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
-    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): CardDTO = throw NotImplementedError()
+    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
     override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
@@ -355,7 +356,6 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
-    override fun clearBoardsCache() = throw NotImplementedError()
 }
 
 // Fake Board Repository with pending operations support
@@ -366,6 +366,20 @@ class FakeMainBoardRepository : BoardRepository {
     val replacedBoards = mutableListOf<Pair<Int, Board>>()
     val syncedBoardIds = mutableListOf<Int>()
     val deletedBoardIds = mutableListOf<Int>()
+    private val storedBoards = mutableMapOf<Int, Board>()
+    val shareRequests = mutableListOf<Triple<NextcloudAccount, Int, String>>()
+    val removeUserRequests = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
+    val permissionUpdates = mutableListOf<PermissionUpdateRequest>()
+    val ownershipTransfers = mutableListOf<Pair<NextcloudAccount, Pair<Int, String>>>()
+
+    data class PermissionUpdateRequest(
+        val account: NextcloudAccount,
+        val boardId: Int,
+        val aclId: Int,
+        val canEdit: Boolean,
+        val canShare: Boolean,
+        val canManage: Boolean
+    )
     
     override suspend fun getPendingCreateBoards(): List<Board> = pendingCreateBoards
     override suspend fun getPendingUpdateBoards(): List<Board> = pendingUpdateBoards
@@ -373,6 +387,7 @@ class FakeMainBoardRepository : BoardRepository {
     
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         replacedBoards.add(oldId to newBoard)
+        storedBoards[newBoard.id] = newBoard
     }
     
     override suspend fun markBoardAsSynced(boardId: Int) {
@@ -381,15 +396,21 @@ class FakeMainBoardRepository : BoardRepository {
     
     override suspend fun deletePendingBoard(boardId: Int) {
         deletedBoardIds.add(boardId)
+        storedBoards.remove(boardId)
     }
     
     override fun observePendingCreateBoards(): Flow<List<Board>> = flowOf(pendingCreateBoards)
     override fun observePendingUpdateBoards(): Flow<List<Board>> = flowOf(pendingUpdateBoards)
     override fun observePendingDeleteBoards(): Flow<List<Board>> = flowOf(pendingDeleteBoards)
     
-    // Métodos no implementados
     override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
     override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf(null)
+    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
+        return pendingCreateBoards.find { it.id == boardId }
+            ?: pendingUpdateBoards.find { it.id == boardId }
+            ?: pendingDeleteBoards.find { it.id == boardId }
+            ?: storedBoards[boardId]
+    }
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
@@ -398,8 +419,33 @@ class FakeMainBoardRepository : BoardRepository {
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<Board>(NotImplementedError())
-    override fun clearBoardsCache() {}
+    override suspend fun clearBoardsCache() {}
     override suspend fun clearLocalCache() {}
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit> {
+        shareRequests.add(Triple(account, boardId, userName))
+        return Result.success(Unit)
+    }
+    override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit> {
+        removeUserRequests.add(Triple(account, boardId, aclId))
+        return Result.success(Unit)
+    }
+    override suspend fun updateBoardPermissions(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int,
+        canEdit: Boolean,
+        canShare: Boolean,
+        canManage: Boolean
+    ): Result<Unit> {
+        permissionUpdates.add(
+            PermissionUpdateRequest(account, boardId, aclId, canEdit, canShare, canManage)
+        )
+        return Result.success(Unit)
+    }
+    override suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit> {
+        ownershipTransfers.add(account to (boardId to newOwnerUid))
+        return Result.success(Unit)
+    }
 }
 
 // Fake Stack Repository
@@ -428,7 +474,14 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Unit>(NotImplementedError())
-    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun reorderCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        order: Int,
+        newStackId: Int
+    ) = Result.failure<List<Card>>(NotImplementedError())
     override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<AssignedUser>(NotImplementedError())
     override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())

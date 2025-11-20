@@ -74,6 +74,7 @@ val dataModule = module {
         BoardRepositoryImpl(
             deckApi = get(),
             database = get(),
+            settings = get()
         )
     }
     

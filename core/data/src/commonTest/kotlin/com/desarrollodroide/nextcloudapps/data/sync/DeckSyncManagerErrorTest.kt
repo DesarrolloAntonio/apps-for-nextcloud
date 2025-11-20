@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
@@ -224,13 +225,13 @@ class ErrorDeckApi : DeckApi {
         details: Boolean,
         modifiedSince: String?,
         ifNoneMatch: String?
-    ): List<BoardDTO> {
+    ): BoardsResponse {
         if (shouldFailGetBoards) throw Exception("Failed to get boards")
         if (shouldTimeout) throw NetworkTimeoutException()
         if (shouldReturn401) throw UnauthorizedException()
         if (shouldReturn500) throw ServerErrorException()
         if (shouldReturnInvalidJson) throw Exception("Invalid JSON")
-        return serverBoards
+        return BoardsResponse(boards = serverBoards, etag = null)
     }
     
     override suspend fun createBoard(title: String, color: String): BoardDTO {
@@ -307,7 +308,7 @@ class ErrorDeckApi : DeckApi {
     override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
     override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?): CardDTO = throw NotImplementedError()
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
-    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): CardDTO = throw NotImplementedError()
+    override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
     override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
@@ -316,5 +317,4 @@ class ErrorDeckApi : DeckApi {
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
-    override fun clearBoardsCache() = throw NotImplementedError()
 }

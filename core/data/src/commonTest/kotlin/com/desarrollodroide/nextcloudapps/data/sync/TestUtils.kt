@@ -162,6 +162,20 @@ open class BaseFakeBoardRepository : BoardRepository {
     val replacedBoards = mutableListOf<Pair<Int, Board>>()
     val syncedBoardIds = mutableListOf<Int>()
     val deletedBoardIds = mutableListOf<Int>()
+    val storedBoards = mutableMapOf<Int, Board>()
+    val shareRequests = mutableListOf<Triple<NextcloudAccount, Int, String>>()
+    val removeUserRequests = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
+    val permissionUpdates = mutableListOf<PermissionUpdateRequest>()
+    val ownershipTransfers = mutableListOf<Pair<NextcloudAccount, Pair<Int, String>>>()
+
+    data class PermissionUpdateRequest(
+        val account: NextcloudAccount,
+        val boardId: Int,
+        val aclId: Int,
+        val canEdit: Boolean,
+        val canShare: Boolean,
+        val canManage: Boolean
+    )
     
     override suspend fun getPendingCreateBoards() = pendingCreateBoards
     override suspend fun getPendingUpdateBoards() = pendingUpdateBoards
@@ -169,6 +183,7 @@ open class BaseFakeBoardRepository : BoardRepository {
     
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         replacedBoards.add(oldId to newBoard)
+        storedBoards[newBoard.id] = newBoard
     }
     
     override suspend fun markBoardAsSynced(boardId: Int) {
@@ -177,6 +192,7 @@ open class BaseFakeBoardRepository : BoardRepository {
     
     override suspend fun deletePendingBoard(boardId: Int) {
         deletedBoardIds.add(boardId)
+        storedBoards.remove(boardId)
     }
     
     override fun observePendingCreateBoards() = flowOf(pendingCreateBoards)
@@ -185,6 +201,12 @@ open class BaseFakeBoardRepository : BoardRepository {
     
     override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
     override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf(null)
+    override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
+        return pendingCreateBoards.find { it.id == boardId }
+            ?: pendingUpdateBoards.find { it.id == boardId }
+            ?: pendingDeleteBoards.find { it.id == boardId }
+            ?: storedBoards[boardId]
+    }
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
@@ -193,8 +215,31 @@ open class BaseFakeBoardRepository : BoardRepository {
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<Board>(NotImplementedError())
-    override fun clearBoardsCache() {}
+    override suspend fun clearBoardsCache() {}
     override suspend fun clearLocalCache() {}
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit> {
+        shareRequests.add(Triple(account, boardId, userName))
+        return Result.success(Unit)
+    }
+    override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit> {
+        removeUserRequests.add(Triple(account, boardId, aclId))
+        return Result.success(Unit)
+    }
+    override suspend fun updateBoardPermissions(
+        account: NextcloudAccount,
+        boardId: Int,
+        aclId: Int,
+        canEdit: Boolean,
+        canShare: Boolean,
+        canManage: Boolean
+    ): Result<Unit> {
+        permissionUpdates.add(PermissionUpdateRequest(account, boardId, aclId, canEdit, canShare, canManage))
+        return Result.success(Unit)
+    }
+    override suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit> {
+        ownershipTransfers.add(account to (boardId to newOwnerUid))
+        return Result.success(Unit)
+    }
 }
 
 open class BaseFakeStackRepository : StackRepository {
@@ -267,7 +312,14 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Unit>(NotImplementedError())
-    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = Result.failure<Card>(NotImplementedError())
+    override suspend fun reorderCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        order: Int,
+        newStackId: Int
+    ) = Result.failure<List<Card>>(NotImplementedError())
     override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<AssignedUser>(NotImplementedError())
     override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())

@@ -216,7 +216,7 @@ class ManageBoardUseCase(
     /**
      * Clear boards cache
      */
-    fun clearBoardsCache() {
+    suspend fun clearBoardsCache() {
         boardRepository.clearBoardsCache()
     }
     

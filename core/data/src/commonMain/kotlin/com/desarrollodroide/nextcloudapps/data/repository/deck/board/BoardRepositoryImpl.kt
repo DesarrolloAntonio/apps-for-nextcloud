@@ -13,6 +13,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import com.russhwolf.settings.Settings
+import com.russhwolf.settings.set
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
@@ -24,13 +26,28 @@ import kotlin.time.ExperimentalTime
 
 class BoardRepositoryImpl(
     private val deckApi: DeckApi,
-    private val database: DeckDatabase
+    private val database: DeckDatabase,
+    private val settings: Settings
 ) : BoardRepository {
-    
+
     private val logger = Logger.withTag("BoardRepository")
     private val boardDao = database.boardDao()
     private val labelDao = database.labelDao()
     private val aclRuleDao = database.aclRuleDao()
+
+    companion object {
+        private const val KEY_BOARDS_ETAG = "deck_boards_etag"
+    }
+
+    private fun getBoardsEtag(): String? = settings.getStringOrNull(KEY_BOARDS_ETAG)
+
+    private fun saveBoardsEtag(etag: String?) {
+        if (etag.isNullOrBlank()) {
+            settings.remove(KEY_BOARDS_ETAG)
+        } else {
+            settings[KEY_BOARDS_ETAG] = etag
+        }
+    }
     
     private suspend fun saveBoardWithDetails(
         board: BoardEntity,
@@ -92,9 +109,13 @@ class BoardRepositoryImpl(
     
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
-            val remoteBoards = deckApi.getBoards(details = true)
-            val remoteBoardDomains = remoteBoards.map { it.toDomain() }
-            
+            val response = deckApi.getBoards(
+                details = true,
+                ifNoneMatch = getBoardsEtag()
+            )
+            saveBoardsEtag(response.etag)
+            val remoteBoardDomains = response.boards.map { it.toDomain() }
+
             Result.success(remoteBoardDomains)
         } catch (e: NotModifiedException) {
             logger.d { "Boards not modified (304), using cached data" }
@@ -382,9 +403,15 @@ class BoardRepositoryImpl(
 
     @OptIn(ExperimentalTime::class)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
+        val existingBoard = boardDao.getBoardById(boardId)
+        val existingEtag = existingBoard?.etag
+
         return try {
-            val boardDTO = deckApi.getBoard(boardId = boardId)
-            
+            val boardDTO = deckApi.getBoard(
+                boardId = boardId,
+                ifNoneMatch = existingEtag
+            )
+
             val currentTime = Clock.System.now().epochSeconds
             val board = boardDTO.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
@@ -393,19 +420,21 @@ class BoardRepositoryImpl(
                     domainBoard
                 }
             }
-            
-            val existingBoard = boardDao.getBoardById(boardId)
+
             if (existingBoard?.syncStatus != SyncStatus.PENDING_UPDATE &&
                 existingBoard?.syncStatus != SyncStatus.PENDING_DELETE) {
-                
+
                 boardDao.insertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
-                
+
                 aclRuleDao.deleteAclRulesByBoardId(boardId)
                 if (board.acl.isNotEmpty()) {
                     aclRuleDao.insertAclRules(board.acl.map { it.toEntity() })
                 }
             }
-            
+
+            Result.success(Unit)
+        } catch (e: NotModifiedException) {
+            logger.d { "Board $boardId already up to date (etag=$existingEtag)" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e("Failed to refresh board from server", e)
@@ -506,8 +535,8 @@ class BoardRepositoryImpl(
         }
     }
     
-    override fun clearBoardsCache() {
-        deckApi.clearBoardsCache()
+    override suspend fun clearBoardsCache() {
+        saveBoardsEtag(null)
     }
     
     override suspend fun clearLocalCache() {

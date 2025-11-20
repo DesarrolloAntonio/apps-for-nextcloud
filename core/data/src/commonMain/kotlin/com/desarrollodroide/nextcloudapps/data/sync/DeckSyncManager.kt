@@ -32,6 +32,7 @@ class DeckSyncManager(
 
         return runCatching {
             val currentServerBoards = serverBoards ?: deckApi.getBoards(details = false)
+                .boards
                 .map { it.toDomain() }
                 .toMutableList()
 

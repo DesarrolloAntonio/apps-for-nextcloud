@@ -39,7 +39,7 @@ interface BoardRepository {
     ): Result<Board>
     
     // Cache operations
-    fun clearBoardsCache()
+    suspend fun clearBoardsCache()
     suspend fun clearLocalCache()
     
     // Sync-specific operations
