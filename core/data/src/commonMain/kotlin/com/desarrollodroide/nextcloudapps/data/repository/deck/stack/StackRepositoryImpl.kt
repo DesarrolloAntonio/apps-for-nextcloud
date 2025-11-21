@@ -17,6 +17,9 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
+import com.russhwolf.settings.Settings
+import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -26,7 +29,8 @@ import kotlin.time.ExperimentalTime
 class StackRepositoryImpl(
     private val deckApi: DeckApi,
     private val attachmentsApi: DeckAttachmentsApi,
-    private val database: DeckDatabase
+    private val database: DeckDatabase,
+    private val settings: Settings
 ) : StackRepository {
     
     private val logger = Logger.withTag("StackRepository")
@@ -39,14 +43,22 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<List<Stack>> {
         return try {
-            val stacks = deckApi.getStacks(boardId = boardId)
-            saveStacksToDatabase(stacks, boardId)
-            
+            val response = deckApi.getStacks(
+                boardId = boardId,
+                ifNoneMatch = getStacksEtag(boardId)
+            )
+            saveStacksEtag(boardId, response.etag)
+            saveStacksToDatabase(response.stacks, boardId)
+
             val savedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
             Result.success(savedStacks)
+        } catch (e: NotModifiedException) {
+            logger.d { "Stacks for board $boardId already up to date" }
+            val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
+            Result.success(cachedStacks)
         } catch (e: Exception) {
             logger.e(e) { "Failed to get stacks from API, trying cache" }
-            
+
             try {
                 val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
                 if (cachedStacks.isNotEmpty()) {
@@ -93,9 +105,20 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<Unit> {
         return try {
-            val stacksDTO = deckApi.getStacks(boardId = boardId)
-            val remoteStacks = stacksDTO.map { it.toDomain() }
+            val etag = getStacksEtag(boardId)
+            logger.d { "📤 Current stacks ETag for board $boardId: ${etag ?: "none"}" }
+            
+            val response = deckApi.getStacks(
+                boardId = boardId,
+                ifNoneMatch = etag
+            )
+            logger.d { "💾 Received stacks ETag from API: ${response.etag ?: "none"}" }
+            saveStacksEtag(boardId, response.etag)
+            val remoteStacks = response.stacks.map { it.toDomain() }
             mergeAndSaveStacks(remoteStacks, boardId)
+            Result.success(Unit)
+        } catch (e: NotModifiedException) {
+            logger.d { "Stacks for board $boardId already synchronized" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Failed to refresh stacks for board $boardId" }
@@ -386,7 +409,7 @@ class StackRepositoryImpl(
                             stackId = card.stackId,
                             cardId = card.id
                         )
-                        
+
                         attachments.forEach { attachmentDto ->
                             try {
                                 val attachment = attachmentDto.toDomain()
@@ -415,61 +438,75 @@ class StackRepositoryImpl(
             }
         }
     }
-    
+
+    private fun getStacksEtagKey(boardId: Int) = "deck_stacks_etag_$boardId"
+
+    private fun getStacksEtag(boardId: Int): String? =
+        settings.getStringOrNull(getStacksEtagKey(boardId))
+
+    private fun saveStacksEtag(boardId: Int, etag: String?) {
+        val key = getStacksEtagKey(boardId)
+        if (etag.isNullOrBlank()) {
+            settings.remove(key)
+        } else {
+            settings[key] = etag
+        }
+    }
+
     override suspend fun hasPendingOperations(boardId: Int): Boolean {
         return stackDao.getStacksByBoardId(boardId)
             .any { it.syncStatus != SyncStatus.SYNCED }
     }
-    
+
     override suspend fun getPendingCreateStacks(boardId: Int): List<Stack> {
         return getPendingStacks(boardId, SyncStatus.PENDING_CREATE)
     }
-    
+
     override suspend fun getPendingUpdateStacks(boardId: Int): List<Stack> {
         return getPendingStacks(boardId, SyncStatus.PENDING_UPDATE)
     }
-    
+
     override suspend fun getPendingDeleteStacks(boardId: Int): List<Stack> {
         return getPendingStacks(boardId, SyncStatus.PENDING_DELETE)
     }
-    
+
     override fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>> {
         return observePendingStacks(boardId, SyncStatus.PENDING_CREATE)
     }
-    
+
     override fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>> {
         return observePendingStacks(boardId, SyncStatus.PENDING_UPDATE)
     }
-    
+
     override fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>> {
         return observePendingStacks(boardId, SyncStatus.PENDING_DELETE)
     }
-    
+
     private suspend fun getPendingStacks(boardId: Int, status: SyncStatus): List<Stack> {
         return stackDao.getStacksBySyncStatus(status)
             .filter { it.boardId == boardId }
             .map { it.toDomain() }
     }
-    
+
     private fun observePendingStacks(boardId: Int, status: SyncStatus): Flow<List<Stack>> {
         return stackDao.observeStacksBySyncStatus(status)
             .map { stacks ->
                 stacks.filter { it.boardId == boardId }.map { it.toDomain() }
             }
     }
-    
+
     override suspend fun markStackAsSynced(stackId: Int) {
         stackDao.updateSyncStatus(stackId, SyncStatus.SYNCED)
     }
-    
+
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
         val cardsToUpdate = cardDao.getCardsByStackId(oldId)
-        
+
         cardsToUpdate.forEach { card ->
             val updatedCard = card.copy(stackId = newStack.id)
             cardDao.insertCard(updatedCard)
         }
-        
+
         stackDao.deleteStackById(oldId)
         stackDao.insertStack(
             newStack.toEntity(newStack.boardId).copy(
@@ -477,7 +514,7 @@ class StackRepositoryImpl(
             )
         )
     }
-    
+
     override suspend fun deletePendingStack(stackId: Int) {
         stackDao.deleteStackById(stackId)
     }

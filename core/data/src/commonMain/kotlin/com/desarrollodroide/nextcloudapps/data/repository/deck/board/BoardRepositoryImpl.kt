@@ -402,7 +402,7 @@ class BoardRepositoryImpl(
     }
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean> {
         val existingBoard = boardDao.getBoardById(boardId)
         val existingEtag = existingBoard?.etag
 
@@ -432,10 +432,10 @@ class BoardRepositoryImpl(
                 }
             }
 
-            Result.success(Unit)
+            Result.success(true) // Board changed
         } catch (e: NotModifiedException) {
             logger.d { "Board $boardId already up to date (etag=$existingEtag)" }
-            Result.success(Unit)
+            Result.success(false) // Board not changed (304)
         } catch (e: Exception) {
             logger.e("Failed to refresh board from server", e)
             Result.failure(e)

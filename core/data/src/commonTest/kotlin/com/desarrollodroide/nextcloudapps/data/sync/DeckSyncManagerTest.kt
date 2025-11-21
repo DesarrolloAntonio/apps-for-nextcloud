@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
+import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
@@ -337,7 +338,7 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): List<AclRuleDTO> = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
-    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): List<StackDTO> = throw NotImplementedError()
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
     override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
@@ -413,7 +414,7 @@ class FakeMainBoardRepository : BoardRepository {
     }
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
-    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(true)
     override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = Result.failure<Board>(NotImplementedError())
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())

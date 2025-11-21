@@ -89,7 +89,8 @@ val dataModule = module {
         StackRepositoryImpl(
             deckApi = get(),
             attachmentsApi = get(),
-            database = get()
+            database = get(),
+            settings = get()
         )
     }
     

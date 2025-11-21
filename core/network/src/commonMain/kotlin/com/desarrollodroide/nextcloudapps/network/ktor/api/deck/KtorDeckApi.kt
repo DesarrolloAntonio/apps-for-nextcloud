@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
+import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
@@ -348,15 +349,27 @@ internal class KtorDeckApi(
         boardId: Int,
         modifiedSince: String?,
         ifNoneMatch: String?
-    ): List<StackDTO> {
+    ): StacksResponse {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks"
         logger.d { "🌐 API Request - GET $url" }
         
         val response = httpClient.get(url) {
             nextcloudHeaders(session)
+            ifNoneMatch?.let { etag ->
+                val normalizedEtag = normalizeEtag(etag)
+                headers {
+                    logger.d { "📤 Sending If-None-Match for stacks of board $boardId: $normalizedEtag" }
+                    append("If-None-Match", normalizedEtag)
+                }
+            }
         }
         
+        if (response.status == HttpStatusCode.NotModified) {
+            logger.d { "📦 Stacks for board $boardId not modified (304)" }
+            throw NotModifiedException("Stacks for board $boardId not modified")
+        }
+
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
@@ -368,7 +381,15 @@ internal class KtorDeckApi(
         val stacks = json.decodeFromString<List<StackDTO>>(responseText)
         logger.d { "📦 API Response - Fetched ${stacks.size} stacks" }
         
-        return stacks
+        val etag = response.headers["ETag"]?.trim()
+        if (etag != null) {
+            logger.d { "💾 Received stacks ETag for board $boardId: $etag" }
+        }
+
+        return StacksResponse(
+            stacks = stacks,
+            etag = etag
+        )
     }
     
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> {

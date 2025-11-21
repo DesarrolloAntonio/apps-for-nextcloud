@@ -26,9 +26,6 @@ object AttachmentUtils {
             // Try simplified preview URL first
             val url = "$baseUrl/index.php/core/preview?fileId=$fileId&x=$width&y=$height"
             println("DEBUG AttachmentUtils: Building simplified Nextcloud preview URL for fileId $fileId: $url")
-            println("DEBUG AttachmentUtils: Attachment data: ${attachment.data}")
-            println("DEBUG AttachmentUtils: Attachment mimetype: ${attachment.extendedData?.mimetype}")
-            println("DEBUG AttachmentUtils: Attachment filesize: ${attachment.extendedData?.filesize}")
             return url
         }
         

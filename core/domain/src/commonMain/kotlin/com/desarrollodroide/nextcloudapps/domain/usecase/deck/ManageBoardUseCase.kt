@@ -83,7 +83,7 @@ class ManageBoardUseCase(
         account: NextcloudAccount,
         boardId: Int
     ): Result<Unit> {
-        return boardRepository.refreshBoard(account, boardId)
+        return boardRepository.refreshBoard(account, boardId).map { Unit }
     }
     
     /**

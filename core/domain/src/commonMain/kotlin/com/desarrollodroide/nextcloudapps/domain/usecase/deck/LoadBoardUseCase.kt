@@ -18,17 +18,24 @@ class LoadBoardUseCase(
         
         logger.d { "Loading board $boardId" }
         
-        boardRepository.refreshBoard(account, boardId)
+        val boardRefreshResult = boardRepository.refreshBoard(account, boardId)
             .onFailure { error ->
                 logger.e(error) { "Failed to refresh board $boardId" }
                 return Result.failure(error)
             }
         
-        stackRepository.refreshStacks(account, boardId)
-            .onFailure { error ->
-                logger.e(error) { "Failed to refresh stacks for board $boardId" }
-                return Result.failure(error)
-            }
+        val boardHasChanged = boardRefreshResult.getOrElse { true }
+        
+        if (boardHasChanged) {
+            logger.d { "Board $boardId changed, refreshing stacks" }
+            stackRepository.refreshStacks(account, boardId)
+                .onFailure { error ->
+                    logger.e(error) { "Failed to refresh stacks for board $boardId" }
+                    return Result.failure(error)
+                }
+        } else {
+            logger.d { "📦 Board $boardId not modified (304), skipping stacks refresh" }
+        }
         
         logger.d { "Board $boardId loaded successfully" }
         return Result.success(Unit)

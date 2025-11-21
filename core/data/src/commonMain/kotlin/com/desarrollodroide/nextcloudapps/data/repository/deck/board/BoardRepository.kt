@@ -18,7 +18,14 @@ interface BoardRepository {
     suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit>
     
     // Refresh operations - Update cache from server
-    suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Unit>
+    /**
+     * Refresh a single board from the server.
+     * 
+     * @return Result<Boolean> where:
+     *   - true = Board was modified and updated from server (200 OK)
+     *   - false = Board was not modified, using cached version (304 Not Modified)
+     */
+    suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean>
     
     // Check if there are pending operations
     suspend fun hasPendingOperations(): Boolean

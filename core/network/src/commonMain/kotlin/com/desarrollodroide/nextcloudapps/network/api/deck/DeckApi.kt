@@ -12,6 +12,11 @@ data class BoardsResponse(
     val etag: String?
 )
 
+data class StacksResponse(
+    val stacks: List<StackDTO>,
+    val etag: String?
+)
+
 interface DeckApi {
     /**
      * Get all boards
@@ -129,7 +134,7 @@ interface DeckApi {
         boardId: Int,
         modifiedSince: String? = null,
         ifNoneMatch: String? = null
-    ): List<StackDTO>
+    ): StacksResponse
     
     /**
      * Get archived stacks for a board
