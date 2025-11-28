@@ -13,7 +13,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ToggleOfflineBoardUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
@@ -45,7 +44,6 @@ class BoardContentViewModel(
     private val cardRepository: CardRepository,
     private val authRepository: AuthRepository,
     private val loadBoardUseCase: LoadBoardUseCase,
-    private val toggleOfflineBoardUseCase: ToggleOfflineBoardUseCase,
     private val loadCardImagesUseCase: LoadCardImagesUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val manageStacksUseCase: ManageStacksUseCase,
@@ -59,30 +57,14 @@ class BoardContentViewModel(
     private val _stacks = MutableStateFlow<List<Stack>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
-    private val _isDownloadingOffline = MutableStateFlow(false)
     
     private val loadingStacks = mutableSetOf<Int>()
     private val loadedStacks = mutableSetOf<Int>()
-    
-    val isDownloadingOffline: StateFlow<Boolean> = _isDownloadingOffline.asStateFlow()
 
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
     private val _filterByDueDate = MutableStateFlow(DueDateFilter.ALL)
-    
-    val isAvailableOffline: StateFlow<Boolean> = _boardId.flatMapLatest { boardId ->
-        if (boardId == null) {
-            flowOf(false)
-        } else {
-            preferencesRepository.observeOfflineBoards()
-                .map { offlineBoards -> boardId in offlineBoards }
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = false
-    )
     
     val pendingSyncCount: StateFlow<Int> = _boardId.flatMapLatest { boardId ->
         if (boardId == null) {
@@ -958,22 +940,6 @@ class BoardContentViewModel(
             } finally {
                 _isLoading.value = false
             }
-        }
-    }
-    
-    fun toggleOfflineAvailability() {
-        val boardId = _boardId.value ?: return
-        
-        viewModelScope.launch {
-            _isDownloadingOffline.value = true
-            
-            toggleOfflineBoardUseCase(boardId, isAvailableOffline.value)
-                .onFailure { error ->
-                    _error.value = error.message
-                    logger.e(error) { "Failed to toggle offline availability" }
-                }
-            
-            _isDownloadingOffline.value = false
         }
     }
 }

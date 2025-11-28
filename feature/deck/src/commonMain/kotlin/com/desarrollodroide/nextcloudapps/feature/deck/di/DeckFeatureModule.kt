@@ -27,7 +27,6 @@ val deckFeatureModule = module {
             cardRepository = get(),
             authRepository = get(),
             loadBoardUseCase = get(),
-            toggleOfflineBoardUseCase = get(),
             loadCardImagesUseCase = get(),
             manageCardsUseCase = get(),
             manageStacksUseCase = get(),

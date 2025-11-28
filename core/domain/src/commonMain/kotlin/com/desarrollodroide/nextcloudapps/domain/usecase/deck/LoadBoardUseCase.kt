@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
@@ -8,7 +9,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthReposito
 class LoadBoardUseCase(
     private val authRepository: AuthRepository,
     private val boardRepository: BoardRepository,
-    private val stackRepository: StackRepository
+    private val stackRepository: StackRepository,
+    private val preferencesRepository: DeckPreferencesRepository
 ) {
     private val logger = Logger.withTag("LoadBoardUseCase")
     
@@ -26,18 +28,30 @@ class LoadBoardUseCase(
         
         val boardHasChanged = boardRefreshResult.getOrElse { true }
         
-        if (boardHasChanged) {
-            logger.d { "Board $boardId changed, refreshing stacks" }
+        val shouldRefreshStacks = if (boardHasChanged) {
+            logger.d { "Board $boardId changed, will refresh stacks" }
+            true
+        } else {
+            val hasCards = stackRepository.hasLocalCards(boardId)
+            if (hasCards) {
+                logger.d { "📦 Board $boardId not modified and has local cards, skipping stacks refresh" }
+                false
+            } else {
+                logger.d { "⚠️ Board $boardId not modified but no local cards, will refresh stacks" }
+                true
+            }
+        }
+        
+        if (shouldRefreshStacks) {
             stackRepository.refreshStacks(account, boardId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to refresh stacks for board $boardId" }
                     return Result.failure(error)
                 }
-        } else {
-            logger.d { "📦 Board $boardId not modified (304), skipping stacks refresh" }
         }
         
-        logger.d { "Board $boardId loaded successfully" }
+        preferencesRepository.addOfflineBoard(boardId)
+        logger.d { "Board $boardId loaded and marked as offline" }
         return Result.success(Unit)
     }
 }

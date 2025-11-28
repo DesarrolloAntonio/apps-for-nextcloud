@@ -47,8 +47,6 @@ fun BoardWorkspaceScreen(
     val uiState by boardContentViewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by boardContentViewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val pendingSyncItems by boardContentViewModel.pendingSyncItems.collectAsStateWithLifecycle()
-    val isAvailableOffline by boardContentViewModel.isAvailableOffline.collectAsStateWithLifecycle()
-    val isDownloadingOffline by boardContentViewModel.isDownloadingOffline.collectAsStateWithLifecycle()
     val networkSession: NextcloudNetworkSession = koinInject()
     val sessionInfo = remember { networkSession.getSessionInfo() }
 
@@ -184,38 +182,6 @@ fun BoardWorkspaceScreen(
                         }
                     },
                     actions = {
-                        if (isDownloadingOffline) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .padding(horizontal = 12.dp)
-                                    .size(24.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        } else {
-                            IconButton(
-                                onClick = { boardContentViewModel.toggleOfflineAvailability() }
-                            ) {
-                                Icon(
-                                    imageVector = if (isAvailableOffline) {
-                                        Icons.Default.CloudDone
-                                    } else {
-                                        Icons.Default.CloudDownload
-                                    },
-                                    contentDescription = if (isAvailableOffline) {
-                                        "Remove offline download"
-                                    } else {
-                                        "Download for offline"
-                                    },
-                                    tint = if (isAvailableOffline) {
-                                        Color(0xFF4CAF50)
-                                    } else {
-                                        MaterialTheme.colorScheme.onBackground
-                                    }
-                                )
-                            }
-                        }
-                        
                         if (pendingSyncCount > 0) {
                             BadgedBox(
                                 badge = {

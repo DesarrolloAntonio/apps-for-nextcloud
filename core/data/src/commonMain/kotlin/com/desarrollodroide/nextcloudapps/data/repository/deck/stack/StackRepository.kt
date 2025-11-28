@@ -56,4 +56,6 @@ interface StackRepository {
     suspend fun markStackAsSynced(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)
+    
+    suspend fun hasLocalCards(boardId: Int): Boolean
 }

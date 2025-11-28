@@ -23,7 +23,8 @@ val deckDomainModule = module {
         LoadBoardUseCase(
             authRepository = get(),
             boardRepository = get(),
-            stackRepository = get()
+            stackRepository = get(),
+            preferencesRepository = get()
         )
     }
     factory {

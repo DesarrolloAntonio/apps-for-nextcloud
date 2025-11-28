@@ -105,20 +105,13 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<Unit> {
         return try {
-            val etag = getStacksEtag(boardId)
-            logger.d { "📤 Current stacks ETag for board $boardId: ${etag ?: "none"}" }
-            
             val response = deckApi.getStacks(
                 boardId = boardId,
-                ifNoneMatch = etag
+                ifNoneMatch = null
             )
-            logger.d { "💾 Received stacks ETag from API: ${response.etag ?: "none"}" }
             saveStacksEtag(boardId, response.etag)
             val remoteStacks = response.stacks.map { it.toDomain() }
             mergeAndSaveStacks(remoteStacks, boardId)
-            Result.success(Unit)
-        } catch (e: NotModifiedException) {
-            logger.d { "Stacks for board $boardId already synchronized" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Failed to refresh stacks for board $boardId" }
@@ -517,5 +510,12 @@ class StackRepositoryImpl(
 
     override suspend fun deletePendingStack(stackId: Int) {
         stackDao.deleteStackById(stackId)
+    }
+    
+    override suspend fun hasLocalCards(boardId: Int): Boolean {
+        val stacks = stackDao.getStacksByBoardId(boardId)
+        return stacks.any { stack ->
+            cardDao.getCardsByStackId(stack.id).isNotEmpty()
+        }
     }
 }
