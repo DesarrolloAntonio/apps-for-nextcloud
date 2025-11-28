@@ -83,13 +83,6 @@ class BoardsListViewModel(
                 initialValue = emptyList()
             )
 
-    val offlineBoards: StateFlow<Set<Int>> = preferencesRepository.observeOfflineBoards()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptySet()
-        )
-
     val uiState: StateFlow<DeckUiState> = combine(
         _boards,
         _selectedBoard,

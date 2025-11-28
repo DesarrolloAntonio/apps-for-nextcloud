@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CloudDone
+
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Group
@@ -48,7 +48,7 @@ fun BoardCard(
     onMenuClick: ((BoardMenuAction) -> Unit)? = null,
     isArchived: Boolean = false,
     hasPendingSync: Boolean = false,
-    isAvailableOffline: Boolean = false
+
 ) {
     var showMenu by remember { mutableStateOf(false) }
     
@@ -98,8 +98,7 @@ fun BoardCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                Text(
                         text = board.title,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -108,17 +107,6 @@ fun BoardCard(
                         else 
                             MaterialTheme.colorScheme.onSurface
                     )
-                    
-                    if (isAvailableOffline) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Default.CloudDone,
-                            contentDescription = "Available offline",
-                            tint = Color(0xFF4CAF50),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 

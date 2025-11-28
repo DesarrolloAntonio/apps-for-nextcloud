@@ -55,7 +55,6 @@ fun BoardListScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val pendingSyncOperations by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
-    val offlineBoards by viewModel.offlineBoards.collectAsStateWithLifecycle()
     var showCreateBoardDialog by remember { mutableStateOf(false) }
     var editingBoard by remember { mutableStateOf<Board?>(null) }
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
@@ -95,7 +94,6 @@ fun BoardListScreen(
         showArchived = uiState.showArchived,
         pendingSyncCount = pendingSyncCount,
         boardsWithPendingSync = boardsWithPendingSync,
-        offlineBoards = offlineBoards,
         showCreateBoardDialog = showCreateBoardDialog,
         editingBoard = editingBoard,
         cloningBoard = cloningBoard,
@@ -160,7 +158,6 @@ internal fun DeckListBoardsContent(
     showArchived: Boolean,
     pendingSyncCount: Int,
     boardsWithPendingSync: Set<Int>,
-    offlineBoards: Set<Int>,
     showCreateBoardDialog: Boolean,
     editingBoard: Board?,
     cloningBoard: Board?,
@@ -471,8 +468,7 @@ internal fun DeckListBoardsContent(
                                         onMenuClick = { action ->
                                             onBoardMenuAction(board, action)
                                         },
-                                        hasPendingSync = boardsWithPendingSync.contains(board.id),
-                                        isAvailableOffline = offlineBoards.contains(board.id)
+                                        hasPendingSync = boardsWithPendingSync.contains(board.id)
                                     )
                                 }
                             }
@@ -557,8 +553,7 @@ internal fun DeckListBoardsContent(
                                                 onBoardMenuAction(board, action)
                                             },
                                             isArchived = true,
-                                            hasPendingSync = boardsWithPendingSync.contains(board.id),
-                                            isAvailableOffline = offlineBoards.contains(board.id)
+                                            hasPendingSync = boardsWithPendingSync.contains(board.id)
                                         )
                                     }
                                 }
@@ -645,7 +640,6 @@ internal fun DeckListBoardsContentPreview() {
             showArchived = false,
             pendingSyncCount = 3,
             boardsWithPendingSync = setOf(1, 4),
-            offlineBoards = setOf(1),
             showCreateBoardDialog = false,
             editingBoard = null,
             cloningBoard = null,
