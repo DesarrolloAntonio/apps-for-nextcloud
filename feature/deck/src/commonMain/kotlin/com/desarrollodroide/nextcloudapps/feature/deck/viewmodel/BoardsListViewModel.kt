@@ -430,47 +430,6 @@ class BoardsListViewModel(
         }
     }
 
-    /**
-     * Clean local database - USE ONLY FOR DEBUGGING
-     * TODO: Comment this out after testing
-     */
-    fun cleanLocalDatabase() {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                _error.value = null
-
-                // Clear all local data
-                manageBoardUseCase.clearLocalCache()
-
-                // Reset boards state
-                _boards.value = emptyList()
-                _selectedBoard.value = null
-
-                // Reload fresh data
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    // Start observing boards again
-                    launch {
-                        manageBoardUseCase.observeBoards(account)
-                            .collect { boards ->
-                                _boards.value = boards
-                            }
-                    }
-
-                    // Trigger sync
-                    manageBoardUseCase.syncBoards(account)
-                }
-
-                _error.value = "Database cleaned successfully"
-            } catch (e: Exception) {
-                _error.value = "Error cleaning database: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
     // ==== MOVE/COPY CARD FUNCTIONALITY ====
     // These methods support the MoveCopyCardDialog functionality
 
