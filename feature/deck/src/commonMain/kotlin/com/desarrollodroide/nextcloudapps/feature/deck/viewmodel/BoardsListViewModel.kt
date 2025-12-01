@@ -65,7 +65,7 @@ class BoardsListViewModel(
     private val _isSearchingUsers = MutableStateFlow(false)
 
     init {
-
+        loadBoards()
     }
 
     val pendingSyncCount: StateFlow<Int> = syncPendingOperationsUseCase.observePendingSyncCount()

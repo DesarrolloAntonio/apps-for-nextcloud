@@ -81,11 +81,6 @@ fun BoardListScreen(
             .toSet()
     }
     
-    // Load boards when entering this screen
-    LaunchedEffect(Unit) {
-        viewModel.loadBoards()
-    }
-    
     DeckListBoardsContent(
         boards = uiState.boards,
         searchQuery = uiState.searchQuery,
