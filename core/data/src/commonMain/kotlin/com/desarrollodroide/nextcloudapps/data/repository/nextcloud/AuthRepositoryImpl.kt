@@ -164,7 +164,6 @@ class AuthRepositoryImpl(
             return@withContext null
         }
         
-        val sessionInfo = networkSession.getSessionInfo()
         val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
         return@withContext if (sessionJson != null) {
             try {

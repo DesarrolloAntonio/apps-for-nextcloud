@@ -46,19 +46,12 @@ class NextcloudNetworkSession {
             authHeader = authHeader ?: ""
         )
     }
-    
+
     fun hasSession(): Boolean {
         return baseUrl != null && username != null && appPassword != null && authHeader != null
     }
-    
-    fun requireSession(): SessionInfo {
-        check(hasSession()) { 
-            "No active session. Please login first." 
-        }
-        return getSessionInfo()
-    }
-    
-    fun getAuthHeader(): String {
-        return authHeader ?: throw IllegalStateException("No active session. Please login first.")
-    }
+
+    fun requireSession(): SessionInfo = getSessionInfo()
+
+    fun getAuthHeader(): String = authHeader ?: ""
 }
