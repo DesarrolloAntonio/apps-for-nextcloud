@@ -35,12 +35,17 @@ val networkModule = module {
             install(Logging) {
                 logger = object : Logger {
                     override fun log(message: String) {
-                        if (message.contains("{") || message.contains("[")) {
-                            message.chunked(3000).forEach { chunk ->
+                        // Redactar headers sensibles para no exponer credenciales
+                        val sanitized = message
+                            .replace(Regex("Authorization: [^\\n]+"), "Authorization: [REDACTED]")
+                            .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
+
+                        if (sanitized.contains("{") || sanitized.contains("[")) {
+                            sanitized.chunked(3000).forEach { chunk ->
                                 println(chunk)
                             }
                         } else {
-                            println(message)
+                            println(sanitized)
                         }
                     }
                 }
