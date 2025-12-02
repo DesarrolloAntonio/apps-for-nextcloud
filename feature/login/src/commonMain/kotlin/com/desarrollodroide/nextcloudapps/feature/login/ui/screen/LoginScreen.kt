@@ -342,7 +342,7 @@ fun LoginWebViewSheet(
                 titleContentColor = MaterialTheme.colorScheme.onSurface
             )
         )
-        
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -354,7 +354,7 @@ fun LoginWebViewSheet(
                 onError = { error ->
                 }
             )
-            
+
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -148,9 +148,12 @@ class BoardRepositoryImpl(
                 boardDao.deleteBoardById(boardId)
                 aclRuleDao.deleteAclRulesByBoardId(boardId)
             }
-            
+
+            // Pre-index serverBoards for O(1) lookup instead of O(n) per iteration
+            val serverBoardsById = serverBoards.associateBy { it.id }
+
             mergedBoards.forEach { boardEntity ->
-                val serverBoard = serverBoards.find { it.id == boardEntity.id }
+                val serverBoard = serverBoardsById[boardEntity.id]
                 val aclToSave = serverBoard?.acl?.map { it.toEntity() } ?: emptyList()
                 val labelsToSave = serverBoard?.labels ?: emptyList()
                 

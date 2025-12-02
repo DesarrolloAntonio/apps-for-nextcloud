@@ -113,7 +113,7 @@ internal class KtorNextcloudAuthApi(
             null
         }
     }
-    
+
     override suspend fun getAppPassword(
         serverUrl: String,
         username: String,
