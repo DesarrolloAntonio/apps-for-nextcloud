@@ -177,9 +177,7 @@ class LoginViewModel(
                 when (result) {
                     is AuthResult.Requires2FA -> {
                         logger.d { "Login Flow started successfully" }
-                        logger.d { "Login URL: ${result.loginFlowUrl}" }
                         logger.d { "Poll endpoint: ${result.pollData.endpoint}" }
-                        logger.d { "Token: ${result.pollData.token}" }
                         
                         _uiState.update { 
                             LoginUiState.WaitingForBrowserLogin(

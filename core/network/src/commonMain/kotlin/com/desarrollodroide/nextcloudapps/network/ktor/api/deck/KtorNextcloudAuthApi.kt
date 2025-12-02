@@ -79,7 +79,7 @@ internal class KtorNextcloudAuthApi(
         pollEndpoint: String,
         token: String
     ): PollResponse? {
-        logger.d { "Polling login flow at: $pollEndpoint with token: $token" }
+        logger.d { "Polling login flow at: $pollEndpoint" }
         
         return try {
             val response = httpClient.post(pollEndpoint) {
