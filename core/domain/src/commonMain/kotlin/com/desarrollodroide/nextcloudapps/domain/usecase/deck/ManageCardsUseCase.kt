@@ -180,4 +180,34 @@ class ManageCardsUseCase(
         val instant = Clock.System.now()
         return instant.toString()
     }
+
+    suspend fun copyCardToBoard(
+        account: NextcloudAccount,
+        card: Card,
+        targetBoardId: Int,
+        targetStackId: Int
+    ): Result<Card> {
+        val request = CreateCardRequest(
+            title = card.title,
+            type = card.type,
+            description = card.description,
+            order = 0,
+            duedate = card.duedate
+        )
+        return cardRepository.createCard(account, targetBoardId, targetStackId, request)
+    }
+
+    suspend fun moveCardToBoard(
+        account: NextcloudAccount,
+        card: Card,
+        sourceBoardId: Int,
+        sourceStackId: Int,
+        targetBoardId: Int,
+        targetStackId: Int
+    ): Result<Card> {
+        return copyCardToBoard(account, card, targetBoardId, targetStackId)
+            .onSuccess {
+                cardRepository.deleteCard(account, sourceBoardId, sourceStackId, card.id)
+            }
+    }
 }

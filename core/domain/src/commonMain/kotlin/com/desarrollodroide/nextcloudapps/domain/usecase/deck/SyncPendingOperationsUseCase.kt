@@ -1,10 +1,13 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlin.math.pow
 
 /**
@@ -15,7 +18,9 @@ import kotlin.math.pow
  * - Business validations
  */
 class SyncPendingOperationsUseCase(
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val stackRepository: StackRepository,
+    private val cardRepository: CardRepository
 ) {
     
     /**
@@ -72,5 +77,35 @@ class SyncPendingOperationsUseCase(
      */
     fun observePendingSyncItems(): Flow<List<PendingSyncOperation>> {
         return syncManager.observePendingSyncItems()
+    }
+
+    /**
+     * Observe pending sync count for a specific board.
+     * Combines stack and card pending operations filtered by board.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun observePendingSyncCountForBoard(boardId: Int, stackIds: Set<Int>): Flow<Int> {
+        return combine(
+            stackRepository.observePendingCreateStacks(boardId),
+            stackRepository.observePendingUpdateStacks(boardId),
+            stackRepository.observePendingDeleteStacks(boardId),
+            cardRepository.observePendingCreateCards(),
+            cardRepository.observePendingUpdateCards(),
+            cardRepository.observePendingDeleteCards()
+        ) { values: Array<*> ->
+            val createStacks = values[0] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
+            val updateStacks = values[1] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
+            val deleteStacks = values[2] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
+            val createCards = values[3] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
+            val updateCards = values[4] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
+            val deleteCards = values[5] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
+
+            val boardCreateCards = createCards.filter { it.stackId in stackIds }
+            val boardUpdateCards = updateCards.filter { it.stackId in stackIds }
+            val boardDeleteCards = deleteCards.filter { it.stackId in stackIds }
+
+            createStacks.size + updateStacks.size + deleteStacks.size +
+                boardCreateCards.size + boardUpdateCards.size + boardDeleteCards.size
+        }
     }
 }

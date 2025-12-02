@@ -3,21 +3,19 @@ package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -27,7 +25,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -35,18 +32,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class BoardContentViewModel(
-    private val preferencesRepository: DeckPreferencesRepository,
-    private val boardRepository: BoardRepository,
-    private val stackRepository: StackRepository,
-    private val cardRepository: CardRepository,
-    private val authRepository: AuthRepository,
+    private val sessionUseCase: SessionUseCase,
+    private val preferencesUseCase: DeckPreferencesUseCase,
+    private val observeBoardsUseCase: ObserveBoardsUseCase,
     private val loadBoardUseCase: LoadBoardUseCase,
     private val loadCardImagesUseCase: LoadCardImagesUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val manageStacksUseCase: ManageStacksUseCase,
-    private val syncPendingOperationsUseCase: com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase
 ) : ViewModel() {
-    
+
     private val logger = Logger.withTag("BoardContentViewModel")
 
     private val _boardId = MutableStateFlow<Int?>(null)
@@ -54,55 +49,32 @@ class BoardContentViewModel(
     private val _stacks = MutableStateFlow<List<Stack>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
-    
+
     private val loadingStacks = mutableSetOf<Int>()
 
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
     private val _filterByDueDate = MutableStateFlow(DueDateFilter.ALL)
-    
-    val pendingSyncCount: StateFlow<Int> = _boardId.flatMapLatest { boardId ->
+
+    val pendingSyncCount: StateFlow<Int> = combine(
+        _boardId,
+        _stacks
+    ) { boardId, stacks ->
+        boardId to stacks.map { it.id }.toSet()
+    }.flatMapLatest { (boardId, stackIds) ->
         if (boardId == null) {
             flowOf(0)
         } else {
-            combine(
-                stackRepository.observePendingCreateStacks(boardId),
-                stackRepository.observePendingUpdateStacks(boardId),
-                stackRepository.observePendingDeleteStacks(boardId),
-                cardRepository.observePendingCreateCards(),
-                cardRepository.observePendingUpdateCards(),
-                cardRepository.observePendingDeleteCards()
-            ) { arrays: Array<*> ->
-                @Suppress("UNCHECKED_CAST")
-                val createStacks = arrays[0] as List<Stack>
-                @Suppress("UNCHECKED_CAST")
-                val updateStacks = arrays[1] as List<Stack>
-                @Suppress("UNCHECKED_CAST")
-                val deleteStacks = arrays[2] as List<Stack>
-                @Suppress("UNCHECKED_CAST")
-                val createCards = arrays[3] as List<Card>
-                @Suppress("UNCHECKED_CAST")
-                val updateCards = arrays[4] as List<Card>
-                @Suppress("UNCHECKED_CAST")
-                val deleteCards = arrays[5] as List<Card>
-                
-                val boardStackIds = _stacks.value.map { it.id }.toSet()
-                val boardCreateCards = createCards.filter { it.stackId in boardStackIds }
-                val boardUpdateCards = updateCards.filter { it.stackId in boardStackIds }
-                val boardDeleteCards = deleteCards.filter { it.stackId in boardStackIds }
-                
-                createStacks.size + updateStacks.size + deleteStacks.size +
-                boardCreateCards.size + boardUpdateCards.size + boardDeleteCards.size
-            }
+            syncPendingOperationsUseCase.observePendingSyncCountForBoard(boardId, stackIds)
         }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = 0
     )
-    
-    val pendingSyncItems: StateFlow<List<com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation>> = 
+
+    val pendingSyncItems: StateFlow<List<com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation>> =
         syncPendingOperationsUseCase.observePendingSyncItems()
             .stateIn(
                 scope = viewModelScope,
@@ -110,9 +82,9 @@ class BoardContentViewModel(
                 initialValue = emptyList()
             )
 
-    private val showArchivedCards = preferencesRepository.getShowArchivedCards()
-    private val showCardCoverImages = preferencesRepository.getShowCardCoverImages()
-    private val isCompactMode = preferencesRepository.getCompactMode()
+    private val showArchivedCards = preferencesUseCase.getShowArchivedCards()
+    private val showCardCoverImages = preferencesUseCase.getShowCardCoverImages()
+    private val isCompactMode = preferencesUseCase.getCompactMode()
 
     val uiState: StateFlow<BoardUiState> = combine(
         _board,
@@ -179,32 +151,32 @@ class BoardContentViewModel(
 
     fun loadBoard(boardId: Int) {
         if (_boardId.value == boardId) return
-        
+
         _boardId.value = boardId
         loadingStacks.clear()
-        
+
         viewModelScope.launch {
-            val account = authRepository.getCurrentSession()
+            val account = sessionUseCase.getCurrentSession()
             if (account != null) {
                 _isLoading.value = true
                 logger.d { "🔄 Starting refresh for board $boardId" }
-                
+
                 loadBoardUseCase(boardId)
                     .onFailure { error ->
                         _error.value = error.message
                         logger.e(error) { "Error loading board" }
                     }
-                
+
                 logger.d { "✅ Refresh completed for board $boardId" }
                 _isLoading.value = false
-                
-                _board.value = boardRepository.getBoard(account, boardId)
-                
+
+                _board.value = observeBoardsUseCase.getBoard(boardId)
+
                 launch {
-                    stackRepository.observeStacks(boardId)
+                    observeBoardsUseCase.observeStacks(boardId)
                         .collect { stacks ->
                             logger.d { "📚 Stacks observed: ${stacks.size} stacks" }
-                            
+
                             val sortedStacks = stacks.map { stack ->
                                 stack.copy(cards = stack.cards.sortedBy { it.order })
                             }
@@ -214,7 +186,7 @@ class BoardContentViewModel(
             }
         }
     }
-    
+
     fun loadImagesForStack(stackId: Int) {
         if (!showCardCoverImages.value) return
         if (stackId in loadingStacks) return
@@ -358,7 +330,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageStacksUseCase.createStack(
                         account = account,
@@ -383,7 +355,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.createCard(
                         account = account,
@@ -410,7 +382,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.moveCard(
                         account = account,
@@ -438,7 +410,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.deleteCard(
                         account = account,
@@ -461,19 +433,19 @@ class BoardContentViewModel(
 
     fun toggleShowArchivedCards() {
         viewModelScope.launch {
-            preferencesRepository.setShowArchivedCards(!showArchivedCards.value)
+            preferencesUseCase.setShowArchivedCards(!showArchivedCards.value)
         }
     }
 
     fun toggleCompactMode() {
         viewModelScope.launch {
-            preferencesRepository.setCompactMode(!isCompactMode.value)
+            preferencesUseCase.setCompactMode(!isCompactMode.value)
         }
     }
 
     fun toggleShowCardCoverImages() {
         viewModelScope.launch {
-            preferencesRepository.setShowCardCoverImages(!showCardCoverImages.value)
+            preferencesUseCase.setShowCardCoverImages(!showCardCoverImages.value)
         }
     }
 
@@ -538,7 +510,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.updateCard(
                         account = account,
@@ -566,12 +538,12 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     val card = _stacks.value
                         .flatMap { it.cards }
                         .find { it.id == cardId }
-                    
+
                     if (card != null) {
                         manageCardsUseCase.toggleCardDone(
                             account = account,
@@ -603,12 +575,12 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     val card = _stacks.value
                         .flatMap { it.cards }
                         .find { it.id == cardId }
-                    
+
                     if (card != null) {
                         manageCardsUseCase.archiveCard(
                             account = account,
@@ -639,7 +611,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.assignUser(
                         account = account,
@@ -667,7 +639,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageCardsUseCase.unassignUser(
                         account = account,
@@ -693,7 +665,7 @@ class BoardContentViewModel(
     fun clearError() {
         _error.value = null
     }
-    
+
     fun syncCurrentBoard() {
         val boardId = _boardId.value ?: return
         viewModelScope.launch {
@@ -706,7 +678,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageStacksUseCase.updateStack(
                         account = account,
@@ -732,7 +704,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     val stack = _stacks.value.find { it.id == stackId }
                     if (stack != null) {
@@ -761,7 +733,7 @@ class BoardContentViewModel(
 
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     manageStacksUseCase.deleteStack(
                         account = account,
@@ -780,34 +752,13 @@ class BoardContentViewModel(
             }
         }
     }
-    
+
     fun getAvailableBoards(): Flow<List<Board>> {
-        return flow {
-            val account = authRepository.getCurrentSession()
-            if (account != null) {
-                boardRepository.observeBoards(account)
-                    .collect { boards ->
-                        emit(boards.filter { !it.archived })
-                    }
-            } else {
-                emit(emptyList())
-            }
-        }
+        return observeBoardsUseCase.observeAvailableBoards()
     }
 
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
-        return try {
-            val account = authRepository.getCurrentSession()
-            if (account != null) {
-                val result = stackRepository.getStacks(account, boardId)
-                result.getOrNull() ?: emptyList()
-            } else {
-                emptyList()
-            }
-        } catch (e: Exception) {
-            logger.e(e) { "Error loading stacks for board $boardId" }
-            emptyList()
-        }
+        return observeBoardsUseCase.getStacksForBoard(boardId)
     }
 
     fun moveCardToBoard(
@@ -819,36 +770,25 @@ class BoardContentViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
-                    cardRepository.createCard(
+                    manageCardsUseCase.moveCardToBoard(
                         account = account,
-                        boardId = targetBoardId,
-                        stackId = targetStackId,
-                        request = CreateCardRequest(
-                            title = card.title,
-                            type = card.type,
-                            description = card.description,
-                            order = 0,
-                            duedate = card.duedate
-                        )
-                    ).onSuccess {
-                        cardRepository.deleteCard(
-                            account = account,
-                            boardId = sourceBoardId,
-                            stackId = sourceStackId,
-                            cardId = card.id
-                        ).onSuccess {
+                        card = card,
+                        sourceBoardId = sourceBoardId,
+                        sourceStackId = sourceStackId,
+                        targetBoardId = targetBoardId,
+                        targetStackId = targetStackId
+                    )
+                        .onSuccess {
                             if (sourceBoardId == _boardId.value) {
                                 loadBoardUseCase(sourceBoardId)
                             }
                             _error.value = null
-                        }.onFailure { error ->
-                            _error.value = "Card copied but original not deleted: ${error.message}"
                         }
-                    }.onFailure { error ->
-                        _error.value = "Failed to move card: ${error.message}"
-                    }
+                        .onFailure { error ->
+                            _error.value = "Failed to move card: ${error.message}"
+                        }
                 }
             } catch (e: Exception) {
                 _error.value = "Error moving card: ${e.message}"
@@ -863,41 +803,37 @@ class BoardContentViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
-                    cardRepository.createCard(
+                    manageCardsUseCase.copyCardToBoard(
                         account = account,
-                        boardId = targetBoardId,
-                        stackId = targetStackId,
-                        request = CreateCardRequest(
-                            title = card.title,
-                            type = card.type,
-                            description = card.description,
-                            order = 0,
-                            duedate = card.duedate
-                        )
-                    ).onSuccess {
-                        _error.value = null
-                    }.onFailure { error ->
-                        _error.value = "Failed to copy card: ${error.message}"
-                    }
+                        card = card,
+                        targetBoardId = targetBoardId,
+                        targetStackId = targetStackId
+                    )
+                        .onSuccess {
+                            _error.value = null
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to copy card: ${error.message}"
+                        }
                 }
             } catch (e: Exception) {
                 _error.value = "Error copying card: ${e.message}"
             }
         }
     }
-    
+
     fun syncAll() {
         val boardId = _boardId.value ?: return
-        
+
         viewModelScope.launch {
             try {
-                val account = authRepository.getCurrentSession()
+                val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     _isLoading.value = true
                     _error.value = null
-                    
+
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
                             logger.d { "✅ Synced $syncedCount operations" }

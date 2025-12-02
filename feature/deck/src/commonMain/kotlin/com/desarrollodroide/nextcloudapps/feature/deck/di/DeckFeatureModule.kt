@@ -21,11 +21,9 @@ val deckFeatureModule = module {
 
     viewModel {
         BoardContentViewModel(
-            preferencesRepository = get(),
-            boardRepository = get(),
-            stackRepository = get(),
-            cardRepository = get(),
-            authRepository = get(),
+            sessionUseCase = get(),
+            preferencesUseCase = get(),
+            observeBoardsUseCase = get(),
             loadBoardUseCase = get(),
             loadCardImagesUseCase = get(),
             manageCardsUseCase = get(),
