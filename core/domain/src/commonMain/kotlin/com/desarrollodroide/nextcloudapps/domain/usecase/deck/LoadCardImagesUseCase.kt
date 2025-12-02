@@ -11,7 +11,7 @@ class LoadCardImagesUseCase(
     private val attachmentRepository: AttachmentRepository
 ) {
     private val logger = Logger.withTag("LoadCardImagesUseCase")
-    
+
     suspend operator fun invoke(
         boardId: Int,
         stackId: Int,
@@ -19,17 +19,17 @@ class LoadCardImagesUseCase(
     ): Result<Map<Int, List<Attachment>>> {
         val account = authRepository.getCurrentSession()
             ?: return Result.failure(Exception("No active session"))
-        
-        val cardsWithAttachments = cards.filter { 
+
+        val cardsWithAttachments = cards.filter {
             (it.attachmentCount ?: 0) > 0 && it.attachments.isNullOrEmpty()
         }
-        
+
         if (cardsWithAttachments.isEmpty()) {
             return Result.success(emptyMap())
         }
-        
+
         val attachmentsByCard = mutableMapOf<Int, List<Attachment>>()
-        
+
         cardsWithAttachments.forEach { card ->
             attachmentRepository.getAttachments(
                 account = account,
@@ -40,7 +40,7 @@ class LoadCardImagesUseCase(
                 val imageAttachments = attachments.filter { attachment ->
                     attachment.extendedData?.mimetype?.startsWith("image/") == true
                 }
-                
+
                 if (imageAttachments.isNotEmpty()) {
                     attachmentsByCard[card.id] = imageAttachments
                 }
@@ -48,7 +48,7 @@ class LoadCardImagesUseCase(
                 logger.w { "Failed to load attachments for card ${card.id}: ${error.message}" }
             }
         }
-        
+
         logger.d { "Loaded images for ${attachmentsByCard.size} cards" }
         return Result.success(attachmentsByCard)
     }

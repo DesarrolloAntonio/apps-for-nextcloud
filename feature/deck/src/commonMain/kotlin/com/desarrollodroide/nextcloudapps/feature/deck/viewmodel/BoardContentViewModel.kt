@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
@@ -22,12 +21,10 @@ import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -59,7 +56,6 @@ class BoardContentViewModel(
     private val _error = MutableStateFlow<String?>(null)
     
     private val loadingStacks = mutableSetOf<Int>()
-    private val loadedStacks = mutableSetOf<Int>()
 
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
@@ -186,7 +182,6 @@ class BoardContentViewModel(
         
         _boardId.value = boardId
         loadingStacks.clear()
-        loadedStacks.clear()
         
         viewModelScope.launch {
             val account = authRepository.getCurrentSession()
@@ -222,47 +217,27 @@ class BoardContentViewModel(
     
     fun loadImagesForStack(stackId: Int) {
         if (!showCardCoverImages.value) return
-        
-        if (stackId in loadingStacks || stackId in loadedStacks) return
-        
+        if (stackId in loadingStacks) return
+
         val boardId = _boardId.value ?: return
         val stack = _stacks.value.find { it.id == stackId } ?: return
-        
-        if (stack.cards.all { it.attachments?.isNotEmpty() == true || (it.attachmentCount ?: 0) == 0 }) {
-            loadedStacks.add(stackId)
-            return
+
+        // Check if all cards already have their attachments loaded
+        val needsLoading = stack.cards.any { card ->
+            (card.attachmentCount ?: 0) > 0 && card.attachments.isNullOrEmpty()
         }
-        
+        if (!needsLoading) return
+
         loadingStacks.add(stackId)
-        
+
         viewModelScope.launch {
+            // LoadCardImagesUseCase fetches attachments and saves them to DB
+            // observeStacks() will automatically emit updated stacks with attachments
             loadCardImagesUseCase(boardId, stackId, stack.cards)
-                .onSuccess { attachmentsByCard ->
-                    if (attachmentsByCard.isNotEmpty()) {
-                        _stacks.update { stacks ->
-                            stacks.map { s ->
-                                if (s.id == stackId) {
-                                    s.copy(
-                                        cards = s.cards.map { card ->
-                                            attachmentsByCard[card.id]?.let { attachments ->
-                                                card.copy(attachments = attachments)
-                                            } ?: card
-                                        }
-                                    )
-                                } else {
-                                    s
-                                }
-                            }
-                        }
-                    }
-                    loadedStacks.add(stackId)
-                }
                 .onFailure { error ->
                     logger.w { "Failed to load images for stack $stackId: ${error.message}" }
                 }
-                .also {
-                    loadingStacks.remove(stackId)
-                }
+            loadingStacks.remove(stackId)
         }
     }
 

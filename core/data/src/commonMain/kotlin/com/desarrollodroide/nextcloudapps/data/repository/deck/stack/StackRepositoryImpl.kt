@@ -14,7 +14,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
-import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
@@ -28,7 +27,6 @@ import kotlin.time.ExperimentalTime
 
 class StackRepositoryImpl(
     private val deckApi: DeckApi,
-    private val attachmentsApi: DeckAttachmentsApi,
     private val database: DeckDatabase,
     private val settings: Settings
 ) : StackRepository {
@@ -76,8 +74,9 @@ class StackRepositoryImpl(
     override fun observeStacks(boardId: Int): Flow<List<Stack>> {
         return combine(
             stackDao.observeStacksByBoardId(boardId),
-            cardDao.observeCardsByBoardId(boardId)
-        ) { stackEntities, _ ->
+            cardDao.observeCardsByBoardId(boardId),
+            database.attachmentDao().observeAttachmentsByBoardId(boardId)
+        ) { stackEntities, _, _ ->
             stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
@@ -88,7 +87,7 @@ class StackRepositoryImpl(
                     val attachments = database.attachmentDao()
                         .getAttachmentsForCard(cardEntity.id)
                         .map { it.toDomain() }
-                    
+
                     cardEntity.toDomain().copy(
                         labels = labels.takeIf { it.isNotEmpty() },
                         assignedUsers = assignedUsers.takeIf { it.isNotEmpty() },
@@ -367,10 +366,7 @@ class StackRepositoryImpl(
             try {
                 cardDao.insertCard(card.toEntity())
                 labelDao.deleteCardLabelsByCardId(card.id)
-                
-                val attachmentCount = card.attachmentCount ?: 0
-                logger.d { "📦 Card ${card.id} - attachmentCount=$attachmentCount, hasAttachments=${card.attachments != null}" }
-                
+
                 card.labels?.forEach { label ->
                     try {
                         labelDao.insertLabel(label.toEntity(boardId))
@@ -393,39 +389,9 @@ class StackRepositoryImpl(
                         logger.w(e) { "Failed to insert assigned user" }
                     }
                 }
-                
-                if (attachmentCount > 0 && card.attachments.isNullOrEmpty()) {
-                    try {
-                        logger.d { "🔄 Fetching attachments for card ${card.id}" }
-                        val attachments = attachmentsApi.getAttachments(
-                            boardId = boardId,
-                            stackId = card.stackId,
-                            cardId = card.id
-                        )
 
-                        attachments.forEach { attachmentDto ->
-                            try {
-                                val attachment = attachmentDto.toDomain()
-                                database.attachmentDao().insertAttachment(attachment.toEntity())
-                                logger.d { "✅ Inserted attachment ${attachment.id} (type=${attachment.type}) for card ${card.id}" }
-                            } catch (e: Exception) {
-                                logger.e(e) { "❌ Failed to insert attachment ${attachmentDto.id} for card ${card.id}" }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        logger.w(e) { "⚠️ Failed to fetch attachments for card ${card.id}" }
-                    }
-                } else {
-                    val existingAttachments = card.attachments
-                    existingAttachments?.forEach { attachment ->
-                        try {
-                            database.attachmentDao().insertAttachment(attachment.toEntity())
-                            logger.d { "✅ Inserted attachment ${attachment.id} (type=${attachment.type}) for card ${card.id}" }
-                        } catch (e: Exception) {
-                            logger.e(e) { "❌ Failed to insert attachment ${attachment.id} for card ${card.id}" }
-                        }
-                    }
-                }
+                // Attachments are loaded lazily via loadImagesForStack() when the user navigates to a stack
+                // This avoids N+1 API calls when loading a board with many cards
             } catch (e: Exception) {
                 logger.e(e) { "Failed to save card ${card.title}" }
             }
