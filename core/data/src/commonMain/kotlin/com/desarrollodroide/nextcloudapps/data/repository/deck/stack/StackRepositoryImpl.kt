@@ -484,4 +484,12 @@ class StackRepositoryImpl(
             cardDao.getCardsByStackId(stack.id).isNotEmpty()
         }
     }
+
+    override suspend fun getPendingCreateStacksCount(boardId: Int): Int = stackDao.getPendingCreateStacksCount(boardId)
+    override suspend fun getPendingUpdateStacksCount(boardId: Int): Int = stackDao.getPendingUpdateStacksCount(boardId)
+    override suspend fun getPendingDeleteStacksCount(boardId: Int): Int = stackDao.getPendingDeleteStacksCount(boardId)
+
+    override suspend fun getTotalPendingCreateStacksCount(): Int = stackDao.getTotalPendingCreateStacksCount()
+    override suspend fun getTotalPendingUpdateStacksCount(): Int = stackDao.getTotalPendingUpdateStacksCount()
+    override suspend fun getTotalPendingDeleteStacksCount(): Int = stackDao.getTotalPendingDeleteStacksCount()
 }

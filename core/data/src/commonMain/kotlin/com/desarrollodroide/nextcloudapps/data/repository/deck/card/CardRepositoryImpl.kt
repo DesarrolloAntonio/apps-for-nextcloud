@@ -385,4 +385,8 @@ class CardRepositoryImpl(
         }
         return boardId
     }
+
+    override suspend fun getPendingCreateCardsCount(): Int = cardDao.getPendingCreateCardsCount()
+    override suspend fun getPendingUpdateCardsCount(): Int = cardDao.getPendingUpdateCardsCount()
+    override suspend fun getPendingDeleteCardsCount(): Int = cardDao.getPendingDeleteCardsCount()
 }

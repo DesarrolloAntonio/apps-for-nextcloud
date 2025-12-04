@@ -683,4 +683,8 @@ class BoardRepositoryImpl(
         }
         Result.success(Unit)
     }
+
+    override suspend fun getPendingCreateBoardsCount(): Int = boardDao.getPendingCreateBoardsCount()
+    override suspend fun getPendingUpdateBoardsCount(): Int = boardDao.getPendingUpdateBoardsCount()
+    override suspend fun getPendingDeleteBoardsCount(): Int = boardDao.getPendingDeleteBoardsCount()
 }

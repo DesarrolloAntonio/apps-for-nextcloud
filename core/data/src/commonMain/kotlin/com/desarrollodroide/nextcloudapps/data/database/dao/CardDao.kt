@@ -38,4 +38,13 @@ interface CardDao {
     
     @Query("SELECT * FROM cards WHERE syncStatus = :status")
     fun observeCardsBySyncStatus(status: SyncStatus): Flow<List<CardEntity>>
+
+    @Query("SELECT COUNT(*) FROM cards WHERE syncStatus = 'PENDING_CREATE'")
+    suspend fun getPendingCreateCardsCount(): Int
+
+    @Query("SELECT COUNT(*) FROM cards WHERE syncStatus = 'PENDING_UPDATE'")
+    suspend fun getPendingUpdateCardsCount(): Int
+
+    @Query("SELECT COUNT(*) FROM cards WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getPendingDeleteCardsCount(): Int
 }

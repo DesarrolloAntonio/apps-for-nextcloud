@@ -43,4 +43,22 @@ interface StackDao {
     
     @Query("UPDATE stacks SET syncStatus = :status WHERE id = :stackId")
     suspend fun updateSyncStatus(stackId: Int, status: SyncStatus)
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_CREATE' AND boardId = :boardId")
+    suspend fun getPendingCreateStacksCount(boardId: Int): Int
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_UPDATE' AND boardId = :boardId")
+    suspend fun getPendingUpdateStacksCount(boardId: Int): Int
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_DELETE' AND boardId = :boardId")
+    suspend fun getPendingDeleteStacksCount(boardId: Int): Int
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_CREATE'")
+    suspend fun getTotalPendingCreateStacksCount(): Int
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_UPDATE'")
+    suspend fun getTotalPendingUpdateStacksCount(): Int
+
+    @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getTotalPendingDeleteStacksCount(): Int
 }

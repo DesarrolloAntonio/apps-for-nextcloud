@@ -56,6 +56,11 @@ interface BoardRepository {
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
     suspend fun deletePendingBoard(boardId: Int)
+
+    // Pending count operations
+    suspend fun getPendingCreateBoardsCount(): Int
+    suspend fun getPendingUpdateBoardsCount(): Int
+    suspend fun getPendingDeleteBoardsCount(): Int
     
     // Observable sync operations
     fun observePendingCreateBoards(): Flow<List<Board>>

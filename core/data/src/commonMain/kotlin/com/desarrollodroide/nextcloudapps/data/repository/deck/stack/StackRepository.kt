@@ -49,6 +49,16 @@ interface StackRepository {
     suspend fun getPendingUpdateStacks(boardId: Int): List<Stack>
     suspend fun getPendingDeleteStacks(boardId: Int): List<Stack>
     
+    // Pending count operations (by boardId)
+    suspend fun getPendingCreateStacksCount(boardId: Int): Int
+    suspend fun getPendingUpdateStacksCount(boardId: Int): Int
+    suspend fun getPendingDeleteStacksCount(boardId: Int): Int
+
+    // Total pending count operations (across all boards)
+    suspend fun getTotalPendingCreateStacksCount(): Int
+    suspend fun getTotalPendingUpdateStacksCount(): Int
+    suspend fun getTotalPendingDeleteStacksCount(): Int
+    
     fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>>

@@ -180,6 +180,10 @@ open class BaseFakeBoardRepository : BoardRepository {
     override suspend fun getPendingCreateBoards() = pendingCreateBoards
     override suspend fun getPendingUpdateBoards() = pendingUpdateBoards
     override suspend fun getPendingDeleteBoards() = pendingDeleteBoards
+
+    override suspend fun getPendingCreateBoardsCount() = pendingCreateBoards.size
+    override suspend fun getPendingUpdateBoardsCount() = pendingUpdateBoards.size
+    override suspend fun getPendingDeleteBoardsCount() = pendingDeleteBoards.size
     
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         replacedBoards.add(oldId to newBoard)
@@ -253,6 +257,14 @@ open class BaseFakeStackRepository : StackRepository {
     override suspend fun getPendingCreateStacks(boardId: Int) = pendingCreateStacksByBoard[boardId] ?: emptyList()
     override suspend fun getPendingUpdateStacks(boardId: Int) = pendingUpdateStacksByBoard[boardId] ?: emptyList()
     override suspend fun getPendingDeleteStacks(boardId: Int) = pendingDeleteStacksByBoard[boardId] ?: emptyList()
+
+    override suspend fun getPendingCreateStacksCount(boardId: Int) = pendingCreateStacksByBoard[boardId]?.size ?: 0
+    override suspend fun getPendingUpdateStacksCount(boardId: Int) = pendingUpdateStacksByBoard[boardId]?.size ?: 0
+    override suspend fun getPendingDeleteStacksCount(boardId: Int) = pendingDeleteStacksByBoard[boardId]?.size ?: 0
+
+    override suspend fun getTotalPendingCreateStacksCount() = pendingCreateStacksByBoard.values.sumOf { it.size }
+    override suspend fun getTotalPendingUpdateStacksCount() = pendingUpdateStacksByBoard.values.sumOf { it.size }
+    override suspend fun getTotalPendingDeleteStacksCount() = pendingDeleteStacksByBoard.values.sumOf { it.size }
     
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
         replacedStacks.add(oldId to newStack)
@@ -276,6 +288,8 @@ open class BaseFakeStackRepository : StackRepository {
     override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    
+    override suspend fun hasLocalCards(boardId: Int): Boolean = false
 }
 
 open class BaseFakeCardRepository : CardRepository {

@@ -62,4 +62,13 @@ interface BoardDao {
     
     @Query("SELECT * FROM boards ORDER BY lastModified DESC")
     suspend fun getAllBoardsSync(): List<BoardEntity>
+
+    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_CREATE'")
+    suspend fun getPendingCreateBoardsCount(): Int
+
+    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_UPDATE'")
+    suspend fun getPendingUpdateBoardsCount(): Int
+
+    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_DELETE'")
+    suspend fun getPendingDeleteBoardsCount(): Int
 }
