@@ -168,20 +168,13 @@ class BoardContentViewModel(
                     }
 
                 logger.d { "✅ Refresh completed for board $boardId" }
-                _isLoading.value = false
 
                 _board.value = observeBoardsUseCase.getBoard(boardId)
 
-                launch {
-                    observeBoardsUseCase.observeStacks(boardId)
-                        .collect { stacks ->
-                            logger.d { "📚 Stacks observed: ${stacks.size} stacks" }
-
-                            val sortedStacks = stacks.map { stack ->
-                                stack.copy(cards = stack.cards.sortedBy { it.order })
-                            }
-                            _stacks.value = sortedStacks
-                        }
+                observeBoardsUseCase.observeStacks(boardId).collect { stacks ->
+                    logger.d { "📚 Stacks observed: ${stacks.size} stacks" }
+                    _stacks.value = stacks.map { it.copy(cards = it.cards.sortedBy { c -> c.order }) }
+                    _isLoading.value = false
                 }
             }
         }
