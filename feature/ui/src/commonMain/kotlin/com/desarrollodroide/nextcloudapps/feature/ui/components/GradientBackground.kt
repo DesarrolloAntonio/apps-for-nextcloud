@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GradientBackground(
     modifier: Modifier = Modifier,
-    height: Dp = 300.dp,
+    height: Dp = 400.dp,
     alphaTop: Float = 0.25f,
     alphaMiddle: Float = 0.12f
 ) {

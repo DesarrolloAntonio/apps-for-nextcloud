@@ -11,4 +11,13 @@ object ColorUtils {
             Color(0xFF0082C9) // Default blue color
         }
     }
+
+    fun darkenColor(color: Color, factor: Float): Color {
+        return Color(
+            red = (color.red * (1 - factor)).coerceIn(0f, 1f),
+            green = (color.green * (1 - factor)).coerceIn(0f, 1f),
+            blue = (color.blue * (1 - factor)).coerceIn(0f, 1f),
+            alpha = color.alpha
+        )
+    }
 }

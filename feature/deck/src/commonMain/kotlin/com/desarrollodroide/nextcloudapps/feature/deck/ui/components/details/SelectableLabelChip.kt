@@ -1,0 +1,56 @@
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.model.deck.Label
+
+@Composable
+fun SelectableLabelChip(
+    label: Label,
+    showRemoveIcon: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val labelColor = ColorUtils.parseColorString(label.color)
+    val textColor = ColorUtils.darkenColor(labelColor, 0.4f)
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = labelColor.copy(alpha = 0.2f),
+        modifier = modifier.height(32.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Text(
+                text = label.title,
+                color = textColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (showRemoveIcon) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Remove",
+                    modifier = Modifier.size(14.dp),
+                    tint = textColor.copy(alpha = 0.7f)
+                )
+            }
+        }
+    }
+}

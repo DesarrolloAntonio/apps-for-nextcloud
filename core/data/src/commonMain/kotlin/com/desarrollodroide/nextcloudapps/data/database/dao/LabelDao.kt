@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 interface LabelDao {
     @Query("SELECT * FROM labels WHERE boardId = :boardId")
     fun getLabelsByBoardId(boardId: Int): Flow<List<LabelEntity>>
+
+    @Query("SELECT * FROM labels WHERE boardId = :boardId")
+    suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity>
     
     @Query("""
         SELECT labels.* FROM labels

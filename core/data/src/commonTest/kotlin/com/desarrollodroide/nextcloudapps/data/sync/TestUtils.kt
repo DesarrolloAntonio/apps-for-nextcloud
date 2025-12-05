@@ -305,6 +305,11 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun getPendingUpdateCards() = pendingUpdateCards
     override suspend fun getPendingDeleteCards() = pendingDeleteCards
     override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
+
+    override suspend fun getPendingCreateCardsCount(): Int = pendingCreateCards.size
+    override suspend fun getPendingUpdateCardsCount(): Int = pendingUpdateCards.size
+    override suspend fun getPendingDeleteCardsCount(): Int = pendingDeleteCards.size
+
     
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
         replacedCards.add(oldId to newCard)

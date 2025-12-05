@@ -98,10 +98,9 @@ fun NavGraphBuilder.deckNavGraph(
             )
         ) { navBackStackEntry ->
             val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
-            
-            // Get singleton instance - shared across screens
-            val viewModel: BoardsListViewModel = koinInject()
-            
+
+            val viewModel: BoardContentViewModel = koinInject()
+
             CardDetailsScreen(
                 cardId = cardId,
                 viewModel = viewModel,

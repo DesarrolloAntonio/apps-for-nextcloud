@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.deck.di
 
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
-import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
@@ -19,7 +18,7 @@ val deckFeatureModule = module {
         )
     }
 
-    viewModel {
+    single {
         BoardContentViewModel(
             sessionUseCase = get(),
             preferencesUseCase = get(),

@@ -2,93 +2,68 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ActivityTabContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.AttachmentsTabContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CommentsTabContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.DetailsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 @Composable
 fun CardDetailsScreen(
     cardId: Int,
-    viewModel: BoardsListViewModel,
+    viewModel: BoardContentViewModel,
     onBackClick: () -> Unit
 ) {
-    // TODO: Get card from viewModel
-    // For now, using dummy data
-    val currentTime: Long = 1700000000 // Example timestamp
-    val card = Card(
-        id = cardId,
-        title = "Test1",
-        description = "",
-        stackId = 1,
-        type = "plain",
-        lastModified = currentTime,
-        createdAt = currentTime,
-        labels = listOf(
-            Label(
-                id = 1,
-                title = "Action needed",
-                color = "#ff6347",
-                boardId = 1,
-                cardId = cardId
-            )
-        ),
-        assignedUsers = listOf(
-            AssignedUser(
-                id = 1,
-                participant = Owner(
-                    uid = "user1",
-                    displayname = "Marta",
-                    primaryKey = "user1"
-                ),
-                cardId = cardId
-            )
-        ),
-        attachments = null,
-        attachmentCount = 0,
-        owner = "user1",
-        order = 0,
-        archived = false,
-        done = null,
-        duedate = null,
-        deletedAt = 0,
-        commentsUnread = 0,
-        overdue = 0,
-        etag = ""
-    )
-    
+    val uiState by viewModel.uiState.collectAsState()
+    val card = viewModel.getCardById(cardId)
+    val availableLabels = uiState.board?.labels ?: emptyList()
+
+    if (card == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Card not found")
+        }
+        return
+    }
+
     CardDetailsContent(
         card = card,
+        availableLabels = availableLabels,
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
         onDescriptionChange = { /* TODO */ },
         onMarkAsDone = { /* TODO */ },
-        onAddLabel = { /* TODO */ },
-        onRemoveLabel = { /* TODO */ },
+        onToggleLabel = { label ->
+            val cardLabels = card.labels ?: emptyList()
+            val isAssigned = cardLabels.any { it.id == label.id }
+            if (isAssigned) {
+                viewModel.removeLabelFromCard(card.stackId, cardId, label.id)
+            } else {
+                viewModel.assignLabelToCard(card.stackId, cardId, label.id)
+            }
+        },
         onAddAssignee = { /* TODO */ },
         onRemoveAssignee = { /* TODO */ },
         onAddAttachment = { /* TODO */ },
@@ -100,12 +75,12 @@ fun CardDetailsScreen(
 @Composable
 internal fun CardDetailsContent(
     card: Card,
+    availableLabels: List<Label>,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onMarkAsDone: () -> Unit,
-    onAddLabel: (Label) -> Unit,
-    onRemoveLabel: (Label) -> Unit,
+    onToggleLabel: (Label) -> Unit,
     onAddAssignee: (AssignedUser) -> Unit,
     onRemoveAssignee: (AssignedUser) -> Unit,
     onAddAttachment: () -> Unit,
@@ -115,7 +90,7 @@ internal fun CardDetailsContent(
     val tabs = listOf("Details", "Attachments", "Comments", "Activity")
     var title by remember { mutableStateOf(card.title) }
     var description by remember { mutableStateOf(card.description ?: "") }
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -123,12 +98,12 @@ internal fun CardDetailsContent(
     ) {
         // Background gradients
         GradientBackground()
-        
+
         // Bottom gradient
         BottomGradientBackground(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
-        
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -138,7 +113,7 @@ internal fun CardDetailsContent(
                         // Editable title
                         BasicTextField(
                             value = title,
-                            onValueChange = { 
+                            onValueChange = {
                                 title = it
                                 onTitleChange(it)
                             },
@@ -204,20 +179,20 @@ internal fun CardDetailsContent(
                         modifier = Modifier.padding(12.dp)
                     )
                 }
-                
+
                 // Tab Row with icons
                 TabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
-                    tabs.forEachIndexed { index, title ->
+                    tabs.forEachIndexed { index, tabTitle ->
                         Tab(
                             selected = selectedTabIndex == index,
                             onClick = { selectedTabIndex = index },
-                            text = { 
+                            text = {
                                 Text(
-                                    text = title,
+                                    text = tabTitle,
                                     fontSize = 12.sp
                                 )
                             },
@@ -232,19 +207,19 @@ internal fun CardDetailsContent(
                         )
                     }
                 }
-                
+
                 // Tab Content
                 when (selectedTabIndex) {
                     0 -> DetailsTabContent(
                         card = card,
+                        availableLabels = availableLabels,
                         description = description,
-                        onDescriptionChange = { 
+                        onDescriptionChange = {
                             description = it
                             onDescriptionChange(it)
                         },
                         onMarkAsDone = onMarkAsDone,
-                        onAddLabel = onAddLabel,
-                        onRemoveLabel = onRemoveLabel,
+                        onToggleLabel = onToggleLabel,
                         onAddAssignee = onAddAssignee,
                         onRemoveAssignee = onRemoveAssignee
                     )
@@ -256,366 +231,6 @@ internal fun CardDetailsContent(
                         onAddComment = onAddComment
                     )
                     3 -> ActivityTabContent()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailsTabContent(
-    card: Card,
-    description: String,
-    onDescriptionChange: (String) -> Unit,
-    onMarkAsDone: () -> Unit,
-    onAddLabel: (Label) -> Unit,
-    onRemoveLabel: (Label) -> Unit,
-    onAddAssignee: (AssignedUser) -> Unit,
-    onRemoveAssignee: (AssignedUser) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-    ) {
-        // Labels section
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = "Labels",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    card.labels?.forEach { label ->
-                        AssistChip(
-                            onClick = { onRemoveLabel(label) },
-                            label = { Text(label.title) },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = ColorUtils.parseColorString(label.color).copy(alpha = 0.2f)
-                            )
-                        )
-                    }
-                }
-            }
-        }
-        
-        // Assigned to section
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = "Assigned to",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    card.assignedUsers?.forEach { assignedUser ->
-                        AssistChip(
-                            onClick = { onRemoveAssignee(assignedUser) },
-                            label = { Text(assignedUser.participant.displayname ?: assignedUser.participant.uid) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = (assignedUser.participant.displayname ?: assignedUser.participant.uid).first().uppercase(),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-        }
-        
-        // Due date section
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = { /* TODO: Set due date */ }) {
-                    Text("+ Add due date")
-                }
-            }
-        }
-        
-        // Mark as done button
-        OutlinedButton(
-            onClick = onMarkAsDone,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Mark as done")
-        }
-        
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-        
-        // Description section
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = "Description",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = onDescriptionChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 200.dp),
-                    placeholder = { Text("Add a description...") },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    )
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AttachmentsTabContent(
-    attachmentCount: Int,
-    onAddAttachment: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        if (attachmentCount == 0) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                    )
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AttachFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "No attachments yet",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onAddAttachment) {
-                            Text("Add attachment")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CommentsTabContent(
-    onAddComment: (String) -> Unit
-) {
-    var commentText by remember { mutableStateOf("") }
-    
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        // Comment input
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-            )
-        ) {
-            OutlinedTextField(
-                value = commentText,
-                onValueChange = { commentText = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                placeholder = { Text("Write a comment...") },
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            if (commentText.isNotBlank()) {
-                                onAddComment(commentText)
-                                commentText = ""
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Send"
-                        )
-                    }
-                },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                    unfocusedIndicatorColor = Color.Transparent
-                )
-            )
-        }
-        
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Comment,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No comments yet",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActivityTabContent() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
-                )
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "No activity yet",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }

@@ -846,6 +846,87 @@ class BoardContentViewModel(
             }
         }
     }
+
+    fun getCardById(cardId: Int): Card? {
+        return _stacks.value.flatMap { it.cards }.find { it.id == cardId }
+    }
+
+    fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {
+        val boardId = _boardId.value ?: return
+        val label = _board.value?.labels?.find { it.id == labelId } ?: return
+
+        // Optimistic update
+        addLabelToCard(cardId, label)
+
+        viewModelScope.launch {
+            val account = sessionUseCase.getCurrentSession() ?: return@launch
+            manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
+                .onFailure { error ->
+                    logger.e(error) { "Failed to assign label" }
+                    _error.value = error.message
+                    // Rollback on failure
+                    removeLabelFromCardLocal(cardId, labelId)
+                }
+        }
+    }
+
+    fun removeLabelFromCard(stackId: Int, cardId: Int, labelId: Int) {
+        val boardId = _boardId.value ?: return
+        val card = getCardById(cardId)
+        val label = card?.labels?.find { it.id == labelId }
+
+        // Optimistic update
+        removeLabelFromCardLocal(cardId, labelId)
+
+        viewModelScope.launch {
+            val account = sessionUseCase.getCurrentSession() ?: return@launch
+            manageCardsUseCase.removeLabel(account, boardId, stackId, cardId, labelId)
+                .onFailure { error ->
+                    logger.e(error) { "Failed to remove label" }
+                    _error.value = error.message
+                    // Rollback on failure
+                    if (label != null) {
+                        addLabelToCard(cardId, label)
+                    }
+                }
+        }
+    }
+
+    private fun addLabelToCard(cardId: Int, label: Label) {
+        _stacks.update { stacks ->
+            stacks.map { stack ->
+                val updatedCards = stack.cards.map { card ->
+                    if (card.id == cardId) {
+                        val currentLabels = card.labels?.toMutableList() ?: mutableListOf()
+                        if (!currentLabels.any { it.id == label.id }) {
+                            currentLabels.add(label)
+                        }
+                        card.copy(labels = currentLabels)
+                    } else {
+                        card
+                    }
+                }
+                stack.copy(cards = updatedCards)
+            }
+        }
+    }
+
+    private fun removeLabelFromCardLocal(cardId: Int, labelId: Int) {
+        _stacks.update { stacks ->
+            stacks.map { stack ->
+                val updatedCards = stack.cards.map { card ->
+                    if (card.id == cardId) {
+                        val currentLabels = card.labels?.toMutableList() ?: mutableListOf()
+                        currentLabels.removeAll { it.id == labelId }
+                        card.copy(labels = currentLabels)
+                    } else {
+                        card
+                    }
+                }
+                stack.copy(cards = updatedCards)
+            }
+        }
+    }
 }
 
 data class BoardUiState(

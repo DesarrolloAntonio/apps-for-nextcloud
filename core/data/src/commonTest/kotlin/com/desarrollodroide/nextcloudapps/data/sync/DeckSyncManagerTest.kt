@@ -511,4 +511,7 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun markCardAsSynced(cardId: Int) {}
     override suspend fun deletePendingCard(cardId: Int) {}
     override suspend fun getBoardIdForStack(stackId: Int) = 1
+    override suspend fun getPendingCreateCardsCount(): Int = 0
+    override suspend fun getPendingUpdateCardsCount(): Int = 0
+    override suspend fun getPendingDeleteCardsCount(): Int = 0
 }

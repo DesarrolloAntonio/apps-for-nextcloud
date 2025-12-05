@@ -353,7 +353,10 @@ class BoardRepositoryImpl(
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
         val board = boardDao.getBoardById(boardId) ?: return null
         val acl = aclRuleDao.getAclRulesByBoardId(boardId)
-        return BoardWithAcl(board, acl).toDomain()
+        val labels = labelDao.getLabelsByBoardIdSync(boardId)
+        return BoardWithAcl(board, acl).toDomain().copy(
+            labels = labels.map { it.toDomain() }
+        )
     }
     
     @OptIn(ExperimentalTime::class)
