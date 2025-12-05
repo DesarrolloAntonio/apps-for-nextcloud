@@ -12,12 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -82,7 +81,7 @@ fun BoardCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isArchived) Icons.Default.Archive else Icons.Default.Dashboard,
+                        imageVector = if (isArchived) Icons.Outlined.Archive else Icons.Outlined.Dashboard,
                         contentDescription = null,
                         tint = ColorUtils.parseColorString(board.color).copy(
                             alpha = if (isArchived) 0.6f else 1f
@@ -115,7 +114,7 @@ fun BoardCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Group,
+                        imageVector = Icons.Outlined.Group,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -132,7 +131,7 @@ fun BoardCard(
                     if (hasPendingSync) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Default.CloudOff,
+                            imageVector = Icons.Outlined.CloudOff,
                             contentDescription = "Not synchronized",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp)
@@ -166,7 +165,7 @@ fun BoardCard(
                         modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MoreVert,
+                            imageVector = Icons.Outlined.MoreVert,
                             contentDescription = "Board menu",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

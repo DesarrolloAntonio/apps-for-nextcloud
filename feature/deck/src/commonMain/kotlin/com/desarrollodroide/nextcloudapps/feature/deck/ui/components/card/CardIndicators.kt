@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -63,7 +63,7 @@ private fun RegularCardIndicatorsContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CheckCircle,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = "Completed",
                     modifier = Modifier.size(14.dp),
                     tint = Color(0xFF4CAF50)
@@ -113,7 +113,7 @@ private fun RegularCardIndicatorsContent(
                 // Description indicator (just icon, no text)
                 if (!card.description.isNullOrBlank()) {
                     Icon(
-                        imageVector = Icons.Default.Subject,
+                        imageVector = Icons.Outlined.Subject,
                         contentDescription = "Has description",
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -159,7 +159,7 @@ private fun CompactCardIndicatorsContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.CheckCircle,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = "Completed",
                     modifier = Modifier.size(12.dp),
                     tint = Color(0xFF4CAF50)
@@ -253,9 +253,9 @@ private fun RegularDueDateIndicator(
     }
     
     val dateIcon = if (isToday) {
-        Icons.Default.Schedule
+        Icons.Outlined.Schedule
     } else {
-        Icons.Default.Event
+        Icons.Outlined.Event
     }
 
     Row(
@@ -316,9 +316,9 @@ private fun CompactDueDateIndicator(
     }
     
     val dateIcon = if (isToday) {
-        Icons.Default.Schedule
+        Icons.Outlined.Schedule
     } else {
-        Icons.Default.Event
+        Icons.Outlined.Event
     }
 
     Box(
@@ -344,7 +344,7 @@ private fun AttachmentIndicator(count: Int) {
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Icon(
-            imageVector = Icons.Default.AttachFile,
+            imageVector = Icons.Outlined.AttachFile,
             contentDescription = "Attachments",
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -365,7 +365,7 @@ private fun CommentsIndicator(count: Int) {
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Icon(
-            imageVector = Icons.Default.ChatBubbleOutline,
+            imageVector = Icons.Outlined.ChatBubbleOutline,
             contentDescription = "Comments",
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -435,7 +435,7 @@ private fun AssignedUsersIndicator(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Group,
+                    imageVector = Icons.Outlined.Group,
                     contentDescription = "More users",
                     modifier = Modifier.size(12.dp),
                     tint = Color.White

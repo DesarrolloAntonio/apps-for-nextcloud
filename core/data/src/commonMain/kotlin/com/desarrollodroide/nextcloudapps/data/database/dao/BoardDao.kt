@@ -71,4 +71,7 @@ interface BoardDao {
 
     @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteBoardsCount(): Int
+
+    @Query("UPDATE boards SET etag = NULL WHERE id = :boardId")
+    suspend fun clearBoardEtag(boardId: Int)
 }

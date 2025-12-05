@@ -620,16 +620,19 @@ class BoardRepositoryImpl(
                 boardId = boardId,
                 type = 0,
                 participant = userName,
-                permissionEdit = false,
+                permissionEdit = true,
                 permissionShare = false,
                 permissionManage = false
             )
         }.onSuccess {
-            refreshBoard(account, boardId)
+            // Invalidate ETag so next refresh fetches fresh data
+            boardDao.clearBoardEtag(boardId)
+        }.onFailure { error ->
+            return@withContext Result.failure(error)
         }
         Result.success(Unit)
     }
-    
+
     override suspend fun removeUserFromBoard(
         account: NextcloudAccount,
         boardId: Int,
@@ -641,11 +644,11 @@ class BoardRepositoryImpl(
                 aclId = aclId
             )
         }.onSuccess {
-            refreshBoard(account, boardId)
+            boardDao.clearBoardEtag(boardId)
         }
         Result.success(Unit)
     }
-    
+
     override suspend fun updateBoardPermissions(
         account: NextcloudAccount,
         boardId: Int,
@@ -663,7 +666,7 @@ class BoardRepositoryImpl(
                 permissionManage = canManage
             )
         }.onSuccess {
-            refreshBoard(account, boardId)
+            boardDao.clearBoardEtag(boardId)
         }
         Result.success(Unit)
     }

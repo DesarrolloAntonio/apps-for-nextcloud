@@ -10,14 +10,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -64,7 +64,7 @@ fun CardOptionsMenu(
             modifier = Modifier.size(28.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = Icons.Outlined.MoreVert,
                 contentDescription = "Card options",
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -145,7 +145,7 @@ private fun CardMenuContent(
     // Card details
     CardMenuItem(
         text = "Card details",
-        icon = Icons.AutoMirrored.Filled.Assignment,
+        icon = Icons.AutoMirrored.Outlined.Assignment,
         iconBackgroundColor = Color(0xFF2196F3),
         onClick = onCardDetails
     )
@@ -153,7 +153,7 @@ private fun CardMenuContent(
     // Edit title
     CardMenuItem(
         text = "Edit title",
-        icon = Icons.Default.Edit,
+        icon = Icons.Outlined.Edit,
         iconBackgroundColor = Color(0xFF4CAF50),
         onClick = onEditTitle
     )
@@ -162,14 +162,14 @@ private fun CardMenuContent(
     if (isCurrentUserAssigned) {
         CardMenuItem(
             text = "Unassign myself",
-            icon = Icons.Default.Person,
+            icon = Icons.Outlined.Person,
             iconBackgroundColor = Color(0xFFFF9800),
             onClick = onUnassignMyself
         )
     } else {
         CardMenuItem(
             text = "Assign to me",
-            icon = Icons.Default.Person,
+            icon = Icons.Outlined.Person,
             iconBackgroundColor = Color(0xFF9C27B0),
             onClick = onAssignToMe
         )
@@ -178,7 +178,7 @@ private fun CardMenuContent(
     // Mark as done/undone
     CardMenuItem(
         text = if (isCardDone) "Mark as undone" else "Mark as done",
-        icon = Icons.Default.CheckCircle,
+        icon = Icons.Outlined.CheckCircle,
         iconBackgroundColor = if (isCardDone) Color(0xFFFF9800) else Color(0xFF4CAF50),
         onClick = onToggleMarkDone
     )
@@ -191,7 +191,7 @@ private fun CardMenuContent(
     // Move/copy card
     CardMenuItem(
         text = "Move/copy card",
-        icon = Icons.Default.ContentCopy,
+        icon = Icons.Outlined.ContentCopy,
         iconBackgroundColor = Color(0xFF607D8B),
         onClick = onMoveCopyCard
     )
@@ -200,7 +200,7 @@ private fun CardMenuContent(
     if (!isCardArchived) {
         CardMenuItem(
             text = "Archive card",
-            icon = Icons.Default.Archive,
+            icon = Icons.Outlined.Archive,
             iconBackgroundColor = Color(0xFFFF9800),
             onClick = onArchiveCard
         )
@@ -209,7 +209,7 @@ private fun CardMenuContent(
     // Delete card
     CardMenuItem(
         text = "Delete card",
-        icon = Icons.Default.Delete,
+        icon = Icons.Outlined.Delete,
         iconBackgroundColor = Color(0xFFF44336),
         onClick = onDeleteCard
     )

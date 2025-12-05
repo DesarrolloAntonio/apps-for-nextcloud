@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -120,7 +120,7 @@ fun FilterPanel(
                     if (availableTags.isNotEmpty()) {
                         FilterSection(
                             title = "Tags",
-                            icon = Icons.Default.Label,
+                            icon = Icons.Outlined.Label,
                             iconColor = Color(0xFF9C27B0)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -141,7 +141,7 @@ fun FilterPanel(
                     if (availableUsers.isNotEmpty()) {
                         FilterSection(
                             title = "Assigned Users",
-                            icon = Icons.Default.Person,
+                            icon = Icons.Outlined.Person,
                             iconColor = Color(0xFF2196F3)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -161,7 +161,7 @@ fun FilterPanel(
                     // Filter by Status
                     FilterSection(
                         title = "Status",
-                        icon = Icons.Default.CheckCircle,
+                        icon = Icons.Outlined.CheckCircle,
                         iconColor = Color(0xFF4CAF50)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +193,7 @@ fun FilterPanel(
                     // Filter by Due Date
                     FilterSection(
                         title = "Due Date",
-                        icon = Icons.Default.CalendarToday,
+                        icon = Icons.Outlined.CalendarToday,
                         iconColor = Color(0xFFFF9800)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,7 +251,7 @@ fun FilterPanel(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Clear,
+                            imageVector = Icons.Outlined.Clear,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -267,7 +267,7 @@ fun FilterPanel(
                         )
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Check,
+                            imageVector = Icons.Outlined.Check,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -429,17 +429,17 @@ private fun StatusFilterChip(
     FilterChip(
         selected = isSelected,
         onClick = onClick,
-        label = { 
+        label = {
             Text(
                 text = label,
                 fontSize = 14.sp
-            ) 
+            )
         },
         modifier = Modifier.fillMaxWidth(),
         leadingIcon = if (isSelected) {
             {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = Icons.Outlined.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
@@ -464,17 +464,17 @@ private fun DueDateFilterChip(
     FilterChip(
         selected = isSelected,
         onClick = onClick,
-        label = { 
+        label = {
             Text(
                 text = label,
                 fontSize = 14.sp
-            ) 
+            )
         },
         modifier = Modifier.fillMaxWidth(),
         leadingIcon = if (isSelected) {
             {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = Icons.Outlined.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )

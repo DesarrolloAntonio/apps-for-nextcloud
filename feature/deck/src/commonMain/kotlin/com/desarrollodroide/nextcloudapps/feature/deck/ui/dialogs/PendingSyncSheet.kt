@@ -5,7 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -81,7 +81,7 @@ fun PendingSyncSheet(
                             modifier = Modifier.padding(start = 16.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CloudUpload,
+                                imageVector = Icons.Outlined.CloudUpload,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -106,7 +106,7 @@ fun PendingSyncSheet(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CloudDone,
+                                imageVector = Icons.Outlined.CloudDone,
                                 contentDescription = null,
                                 modifier = Modifier.size(48.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -202,7 +202,7 @@ private fun PendingSyncItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.CloudSync,
+                    imageVector = Icons.Outlined.CloudSync,
                     contentDescription = "Pending sync",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
@@ -229,14 +229,14 @@ private fun getTypeColor(type: PendingSyncOperationType): androidx.compose.ui.gr
 
 fun getIconForType(type: PendingSyncOperationType): ImageVector {
     return when (type) {
-        PendingSyncOperationType.BOARD_CREATE -> Icons.Default.Add
-        PendingSyncOperationType.BOARD_UPDATE -> Icons.Default.Edit
-        PendingSyncOperationType.BOARD_DELETE -> Icons.Default.Delete
-        PendingSyncOperationType.STACK_CREATE -> Icons.Default.Add
-        PendingSyncOperationType.STACK_UPDATE -> Icons.Default.Edit
-        PendingSyncOperationType.STACK_DELETE -> Icons.Default.Delete
-        PendingSyncOperationType.CARD_CREATE -> Icons.Default.PostAdd
-        PendingSyncOperationType.CARD_UPDATE -> Icons.Default.Edit
-        PendingSyncOperationType.CARD_DELETE -> Icons.Default.Delete
+        PendingSyncOperationType.BOARD_CREATE -> Icons.Outlined.Add
+        PendingSyncOperationType.BOARD_UPDATE -> Icons.Outlined.Edit
+        PendingSyncOperationType.BOARD_DELETE -> Icons.Outlined.Delete
+        PendingSyncOperationType.STACK_CREATE -> Icons.Outlined.Add
+        PendingSyncOperationType.STACK_UPDATE -> Icons.Outlined.Edit
+        PendingSyncOperationType.STACK_DELETE -> Icons.Outlined.Delete
+        PendingSyncOperationType.CARD_CREATE -> Icons.Outlined.PostAdd
+        PendingSyncOperationType.CARD_UPDATE -> Icons.Outlined.Edit
+        PendingSyncOperationType.CARD_DELETE -> Icons.Outlined.Delete
     }
 }

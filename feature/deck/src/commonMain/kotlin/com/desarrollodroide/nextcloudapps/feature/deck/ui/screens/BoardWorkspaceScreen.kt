@@ -3,8 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -175,7 +175,7 @@ fun BoardWorkspaceScreen(
                     navigationIcon = {
                         IconButton(onClick = onBackClick) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = "Back",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
@@ -195,7 +195,7 @@ fun BoardWorkspaceScreen(
                             ) {
                                 IconButton(onClick = { showPendingSyncSheet = true }) {
                                     Icon(
-                                        imageVector = Icons.Default.CloudSync,
+                                        imageVector = Icons.Outlined.CloudSync,
                                         contentDescription = "Sync pending changes",
                                         tint = MaterialTheme.colorScheme.onBackground
                                     )
@@ -248,7 +248,7 @@ fun BoardWorkspaceScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ErrorOutline,
+                                    imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = null,
                                     modifier = Modifier.size(48.dp),
                                     tint = MaterialTheme.colorScheme.error

@@ -94,7 +94,7 @@ data class CloneBoardRequestDTO(
 data class AddAclRequestDTO(
     val type: Int, // 0: User, 1: Group, 7: Circle
     val participant: String,
-    val permissionEdit: Boolean = false,
+    val permissionEdit: Boolean = true,
     val permissionShare: Boolean = false,
     val permissionManage: Boolean = false
 )

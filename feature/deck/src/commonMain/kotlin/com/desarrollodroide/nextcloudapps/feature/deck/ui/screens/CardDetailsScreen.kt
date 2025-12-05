@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Comment
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,7 +87,6 @@ internal fun CardDetailsContent(
     onAddComment: (String) -> Unit
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
-    val tabs = listOf("Details", "Attachments", "Comments", "Activity")
     var title by remember { mutableStateOf(card.title) }
     var description by remember { mutableStateOf(card.description ?: "") }
 
@@ -138,15 +137,8 @@ internal fun CardDetailsContent(
                     actions = {
                         IconButton(onClick = { /* TODO: More options */ }) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
+                                imageVector = Icons.Outlined.MoreVert,
                                 contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -164,48 +156,63 @@ internal fun CardDetailsContent(
                     .padding(paddingValues)
             ) {
                 // Modified and Created info
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
-                    )
-                ) {
-                    Text(
-                        text = "Modified: ${DateUtils.formatTimestamp(card.lastModified)} • Created: ${DateUtils.formatTimestamp(card.createdAt)}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                Text(
+                    text = "Modified ${DateUtils.formatTimestamp(card.lastModified)} · Created ${DateUtils.formatTimestamp(card.createdAt)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
 
-                // Tab Row with icons
+                // Tab Row with icons only
                 TabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
-                    tabs.forEachIndexed { index, tabTitle ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = {
-                                Text(
-                                    text = tabTitle,
-                                    fontSize = 12.sp
-                                )
-                            },
-                            icon = {
-                                when (index) {
-                                    0 -> Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    1 -> Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    2 -> Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    3 -> Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                        )
-                    }
+                    Tab(
+                        selected = selectedTabIndex == 0,
+                        onClick = { selectedTabIndex = 0 },
+                        icon = {
+                            Icon(
+                                Icons.Outlined.Home,
+                                contentDescription = "Details",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 1,
+                        onClick = { selectedTabIndex = 1 },
+                        icon = {
+                            Icon(
+                                Icons.Outlined.AttachFile,
+                                contentDescription = "Attachments",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 2,
+                        onClick = { selectedTabIndex = 2 },
+                        icon = {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Comment,
+                                contentDescription = "Comments",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 3,
+                        onClick = { selectedTabIndex = 3 },
+                        icon = {
+                            Icon(
+                                Icons.Outlined.Bolt,
+                                contentDescription = "Activity",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    )
                 }
 
                 // Tab Content

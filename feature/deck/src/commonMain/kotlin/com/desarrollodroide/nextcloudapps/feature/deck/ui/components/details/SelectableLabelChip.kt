@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +45,7 @@ fun SelectableLabelChip(
             if (showRemoveIcon) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = Icons.Outlined.Close,
                     contentDescription = "Remove",
                     modifier = Modifier.size(14.dp),
                     tint = textColor.copy(alpha = 0.7f)

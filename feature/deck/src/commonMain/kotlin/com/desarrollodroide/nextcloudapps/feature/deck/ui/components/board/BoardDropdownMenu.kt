@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -137,25 +137,25 @@ private fun getMenuItems(
     listOf(
         MenuItem(
             text = "Open board",
-            icon = Icons.Default.OpenInNew,
+            icon = Icons.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),
         MenuItem(
             text = "Show details",
-            icon = Icons.Default.Info,
+            icon = Icons.Outlined.Info,
             iconBackgroundColor = Color(0xFF607D8B),
             action = BoardMenuAction.ShowDetails
         ),
         MenuItem(
             text = "Unarchive board",
-            icon = Icons.Default.Unarchive,
+            icon = Icons.Outlined.Unarchive,
             iconBackgroundColor = Color(0xFF4CAF50),
             action = BoardMenuAction.Unarchive
         ),
         MenuItem(
             text = "Delete board",
-            icon = Icons.Default.Delete,
+            icon = Icons.Outlined.Delete,
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,
             isDestructive = true,
@@ -167,37 +167,37 @@ private fun getMenuItems(
     listOf(
         MenuItem(
             text = "Open board",
-            icon = Icons.Default.OpenInNew,
+            icon = Icons.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),
         MenuItem(
             text = "Show details",
-            icon = Icons.Default.Info,
+            icon = Icons.Outlined.Info,
             iconBackgroundColor = Color(0xFF607D8B),
             action = BoardMenuAction.ShowDetails
         ),
         MenuItem(
             text = "Edit board",
-            icon = Icons.Default.Edit,
+            icon = Icons.Outlined.Edit,
             iconBackgroundColor = Color(0xFF4CAF50),
             action = BoardMenuAction.Edit
         ),
         MenuItem(
             text = "Clone board",
-            icon = Icons.Default.ContentCopy,
+            icon = Icons.Outlined.ContentCopy,
             iconBackgroundColor = Color(0xFF2196F3),
             action = BoardMenuAction.Clone
         ),
         MenuItem(
             text = "Archive board",
-            icon = Icons.Default.Archive,
+            icon = Icons.Outlined.Archive,
             iconBackgroundColor = Color(0xFFFF9800),
             action = BoardMenuAction.Archive
         ),
         MenuItem(
             text = "Delete board",
-            icon = Icons.Default.Delete,
+            icon = Icons.Outlined.Delete,
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,
             isDestructive = true,

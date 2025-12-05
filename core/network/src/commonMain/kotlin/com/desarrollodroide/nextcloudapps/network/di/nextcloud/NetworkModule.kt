@@ -24,6 +24,7 @@ val networkModule = module {
             explicitNulls = false
             prettyPrint = true
             coerceInputValues = true
+            encodeDefaults = true
         }
     }
     

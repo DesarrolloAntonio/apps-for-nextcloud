@@ -16,8 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -81,7 +81,7 @@ fun DetailsTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Label,
+                            imageVector = Icons.AutoMirrored.Outlined.Label,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,9 +98,9 @@ fun DetailsTabContent(
                     if (unselectedLabels.isNotEmpty()) {
                         Icon(
                             imageVector = if (isLabelSelectorExpanded)
-                                Icons.Default.KeyboardArrowUp
+                                Icons.Outlined.KeyboardArrowUp
                             else
-                                Icons.Default.KeyboardArrowDown,
+                                Icons.Outlined.KeyboardArrowDown,
                             contentDescription = if (isLabelSelectorExpanded) "Collapse" else "Expand",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -214,7 +214,7 @@ fun DetailsTabContent(
                             },
                             trailingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = Icons.Outlined.Close,
                                     contentDescription = "Remove",
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -241,7 +241,7 @@ fun DetailsTabContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.CalendarToday,
+                    imageVector = Icons.Outlined.CalendarToday,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
@@ -263,7 +263,7 @@ fun DetailsTabContent(
             )
         ) {
             Icon(
-                imageVector = Icons.Default.CheckCircle,
+                imageVector = Icons.Outlined.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp)
             )

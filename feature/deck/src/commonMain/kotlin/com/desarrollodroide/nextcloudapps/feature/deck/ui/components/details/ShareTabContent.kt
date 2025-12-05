@@ -19,12 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,13 +95,6 @@ fun ShareTabContent(
         }
     }
 
-    LaunchedEffect(searchText) {
-        if (searchText.length >= 2) {
-            kotlinx.coroutines.delay(300)
-            onSearchUsers(searchText)
-        }
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -128,7 +121,7 @@ fun ShareTabContent(
                 )
             ) {
                 Icon(
-                    imageVector = Icons.Default.PersonAdd,
+                    imageVector = Icons.Outlined.PersonAdd,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
@@ -200,6 +193,14 @@ fun ShareTabContent(
             skipPartiallyExpanded = true
         )
 
+        // Search when user types
+        LaunchedEffect(searchText) {
+            if (searchText.isNotEmpty()) {
+                kotlinx.coroutines.delay(300)
+                onSearchUsers(searchText)
+            }
+        }
+
         ModalBottomSheet(
             onDismissRequest = {
                 showAddUserSheet = false
@@ -242,18 +243,28 @@ fun ShareTabContent(
                     singleLine = true
                 )
 
-                if (searchText.length < 2) {
+                if (searchText.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 32.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Type at least 2 characters to search",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PersonAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Start typing to search users",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 } else if (filteredUsers.isEmpty() && !isSearchingUsers) {
                     Box(
@@ -334,7 +345,7 @@ fun ShareTabContent(
                                         )
                                     } else {
                                         Icon(
-                                            imageVector = Icons.Default.PersonAdd,
+                                            imageVector = Icons.Outlined.PersonAdd,
                                             contentDescription = "Add user",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(24.dp)
@@ -454,7 +465,7 @@ private fun SharedUserItem(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Group,
+                        imageVector = Icons.Outlined.Group,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -523,7 +534,7 @@ private fun SharedUserItem(
                 Box {
                     IconButton(onClick = { showBottomSheet = true }) {
                         Icon(
-                            imageVector = Icons.Default.MoreVert,
+                            imageVector = Icons.Outlined.MoreVert,
                             contentDescription = "More options"
                         )
                     }
@@ -563,7 +574,7 @@ private fun SharedUserItem(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Group,
+                                imageVector = Icons.Outlined.Group,
                                 contentDescription = null,
                                 modifier = Modifier.size(28.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -733,7 +744,7 @@ private fun SharedUserItem(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AccountCircle,
+                                imageVector = Icons.Outlined.AccountCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
@@ -756,7 +767,7 @@ private fun SharedUserItem(
                             }
 
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -785,7 +796,7 @@ private fun SharedUserItem(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            imageVector = Icons.Outlined.Delete,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(24.dp)

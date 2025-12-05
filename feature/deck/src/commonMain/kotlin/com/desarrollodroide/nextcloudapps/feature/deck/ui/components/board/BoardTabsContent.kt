@@ -6,12 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.ripple
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -176,7 +176,7 @@ fun BoardTabsContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = Icons.Outlined.Add,
                                     contentDescription = "Add list"
                                 )
                                 Text(
@@ -200,7 +200,7 @@ fun BoardTabsContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = Icons.Outlined.Add,
                                     contentDescription = "Add card"
                                 )
                                 Text(
@@ -219,7 +219,7 @@ fun BoardTabsContent(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(
-                        imageVector = if (fabExpanded) Icons.Default.Close else Icons.Default.Add,
+                        imageVector = if (fabExpanded) Icons.Outlined.Close else Icons.Outlined.Add,
                         contentDescription = if (fabExpanded) "Close menu" else "Add"
                     )
                 }
@@ -391,7 +391,7 @@ private fun StackTab(
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
+                                imageVector = Icons.Outlined.MoreVert,
                                 contentDescription = "Stack options",
                                 tint = textColor,
                                 modifier = Modifier.size(20.dp)
@@ -417,7 +417,7 @@ private fun StackTab(
                                     onRenameStack()
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                    Icon(Icons.Outlined.Edit, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(
@@ -427,7 +427,7 @@ private fun StackTab(
                                     onArchiveAllCards()
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Archive, contentDescription = null)
+                                    Icon(Icons.Outlined.Archive, contentDescription = null)
                                 }
                             )
                             DropdownMenuItem(
@@ -437,7 +437,7 @@ private fun StackTab(
                                     onDeleteStack()
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null)
+                                    Icon(Icons.Outlined.Delete, contentDescription = null)
                                 },
                                 colors = MenuDefaults.itemColors(
                                     textColor = MaterialTheme.colorScheme.error,

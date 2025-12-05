@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,14 +37,14 @@ fun BoardDisplayOptionsMenu(
                     containerColor = MaterialTheme.colorScheme.primary
                 ) {
                     Icon(
-                        imageVector = Icons.Default.FilterList,
+                        imageVector = Icons.Outlined.FilterList,
                         contentDescription = "View options",
                         tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
             } else {
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = Icons.Outlined.MoreVert,
                     contentDescription = "View options",
                     tint = MaterialTheme.colorScheme.onBackground
                 )
@@ -98,7 +98,7 @@ private fun ColumnScope.ViewMenuContent(
     // Filters option
     ViewMenuItem(
         text = "Filters",
-        icon = Icons.Default.FilterList,
+        icon = Icons.Outlined.FilterList,
         iconBackgroundColor = MaterialTheme.colorScheme.primary,
         onClick = onOpenFilters,
         trailing = {
@@ -127,7 +127,7 @@ private fun ColumnScope.ViewMenuContent(
     // Show archived cards
     ViewMenuItem(
         text = "Show archived cards",
-        icon = Icons.Default.Archive,
+        icon = Icons.Outlined.Archive,
         iconBackgroundColor = Color(0xFFFF9800),
         onClick = onToggleArchivedCards,
         trailing = {
@@ -146,7 +146,7 @@ private fun ColumnScope.ViewMenuContent(
     // Compact mode
     ViewMenuItem(
         text = "Compact mode",
-        icon = Icons.Default.ViewCompact,
+        icon = Icons.Outlined.ViewCompact,
         iconBackgroundColor = Color(0xFF2196F3),
         onClick = onToggleCompactMode,
         trailing = {
@@ -165,7 +165,7 @@ private fun ColumnScope.ViewMenuContent(
     // Show card cover images
     ViewMenuItem(
         text = "Show cover images",
-        icon = Icons.Default.Image,
+        icon = Icons.Outlined.Image,
         iconBackgroundColor = Color(0xFF4CAF50),
         onClick = onToggleCardCoverImages,
         trailing = {

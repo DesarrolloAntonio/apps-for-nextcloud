@@ -96,7 +96,7 @@ interface DeckApi {
         permissionEdit: Boolean = false,
         permissionShare: Boolean = false,
         permissionManage: Boolean = false
-    ): List<AclRuleDTO>
+    ): AclRuleDTO
     
     /**
      * Update ACL rule

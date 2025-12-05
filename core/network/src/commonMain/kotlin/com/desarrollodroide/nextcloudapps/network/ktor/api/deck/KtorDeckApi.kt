@@ -265,12 +265,12 @@ internal class KtorDeckApi(
         permissionEdit: Boolean,
         permissionShare: Boolean,
         permissionManage: Boolean
-    ): List<AclRuleDTO> {
+    ): AclRuleDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl"
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Adding ACL rule for participant: $participant" }
-        
+
         val requestBody = AddAclRequestDTO(
             type = type,
             participant = participant,
@@ -278,21 +278,21 @@ internal class KtorDeckApi(
             permissionShare = permissionShare,
             permissionManage = permissionManage
         )
-        
+
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
             setBody(requestBody)
         }
-        
+
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
                 "Failed to add ACL rule with status: ${response.status}"
             )
         }
-        
+
         val responseText = response.body<String>()
-        return json.decodeFromString<List<AclRuleDTO>>(responseText)
+        return json.decodeFromString<AclRuleDTO>(responseText)
     }
     
     override suspend fun updateAcl(

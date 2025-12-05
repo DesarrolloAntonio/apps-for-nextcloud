@@ -13,8 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -224,7 +224,7 @@ internal fun DeckListBoardsContent(
                         navigationIcon = {
                             IconButton(onClick = onBackClick) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = "Back",
                                     tint = MaterialTheme.colorScheme.onBackground
                                 )
@@ -245,7 +245,7 @@ internal fun DeckListBoardsContent(
                                 ) {
                                     IconButton(onClick = onPendingSyncClick) {
                                         Icon(
-                                            imageVector = Icons.Default.CloudSync,
+                                            imageVector = Icons.Outlined.CloudSync,
                                             contentDescription = "Pending sync",
                                             tint = MaterialTheme.colorScheme.onBackground
                                         )
@@ -255,7 +255,7 @@ internal fun DeckListBoardsContent(
                             
                             IconButton(onClick = { /* TODO: Navigate to settings */ }) {
                                 Icon(
-                                    imageVector = Icons.Default.Settings,
+                                    imageVector = Icons.Outlined.Settings,
                                     contentDescription = "Settings",
                                     tint = MaterialTheme.colorScheme.onBackground
                                 )
@@ -283,7 +283,7 @@ internal fun DeckListBoardsContent(
                         },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Search,
+                                Icons.Outlined.Search,
                                 contentDescription = "Search",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
@@ -312,7 +312,7 @@ internal fun DeckListBoardsContent(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = Icons.Outlined.Add,
                             contentDescription = "Add Board"
                         )
                     }
@@ -426,7 +426,7 @@ internal fun DeckListBoardsContent(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Schedule,
+                                            imageVector = Icons.Outlined.Schedule,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(24.dp)
@@ -491,17 +491,17 @@ internal fun DeckListBoardsContent(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Icon(
-                                                imageVector = if (showArchived) 
-                                                    Icons.Default.ExpandLess 
-                                                else 
-                                                    Icons.Default.ExpandMore,
+                                                imageVector = if (showArchived)
+                                                    Icons.Outlined.ExpandLess
+                                                else
+                                                    Icons.Outlined.ExpandMore,
                                                 contentDescription = if (showArchived) "Collapse" else "Expand",
                                                 tint = MaterialTheme.colorScheme.onSecondary,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                             Spacer(modifier = Modifier.width(12.dp))
                                             Icon(
-                                                imageVector = Icons.Default.Archive,
+                                                imageVector = Icons.Outlined.Archive,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSecondary,
                                                 modifier = Modifier.size(20.dp)

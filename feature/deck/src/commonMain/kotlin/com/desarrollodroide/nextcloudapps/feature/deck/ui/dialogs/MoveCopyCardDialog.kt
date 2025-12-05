@@ -7,8 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,7 +85,7 @@ fun MoveCopyCardDialog(
                         modifier = Modifier.size(24.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = Icons.Outlined.Close,
                             contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -130,7 +130,7 @@ fun MoveCopyCardDialog(
                             ) {
                                 if (selectedBoard != null) {
                                     IconButton(
-                                        onClick = { 
+                                        onClick = {
                                             selectedBoard = null
                                             selectedStack = null
                                             availableStacks = emptyList()
@@ -138,7 +138,7 @@ fun MoveCopyCardDialog(
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Close,
+                                            imageVector = Icons.Outlined.Close,
                                             contentDescription = "Clear selection",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
@@ -147,7 +147,7 @@ fun MoveCopyCardDialog(
                                 }
                                 
                                 Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
+                                    imageVector = Icons.Outlined.ArrowDropDown,
                                     contentDescription = "Dropdown",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -242,7 +242,7 @@ fun MoveCopyCardDialog(
                             )
                             
                             Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
+                                imageVector = Icons.Outlined.ArrowDropDown,
                                 contentDescription = "Dropdown",
                                 tint = if (selectedBoard != null) {
                                     MaterialTheme.colorScheme.onSurfaceVariant

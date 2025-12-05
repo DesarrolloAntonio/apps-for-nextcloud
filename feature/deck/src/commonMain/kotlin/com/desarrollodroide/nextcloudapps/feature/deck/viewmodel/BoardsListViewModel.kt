@@ -650,10 +650,6 @@ class BoardsListViewModel(
     fun searchUsers(query: String) {
         viewModelScope.launch {
             try {
-                if (query.length < 2) {
-                    return@launch
-                }
-
                 val account = authRepository.getCurrentSession()
                 if (account != null) {
                     _isSearchingUsers.value = true
@@ -661,7 +657,7 @@ class BoardsListViewModel(
                     searchUsersUseCase(
                         account = account,
                         query = query,
-                        limit = 10
+                        limit = 50
                     )
                         .onSuccess { users ->
                             _searchedUsers.value = users
