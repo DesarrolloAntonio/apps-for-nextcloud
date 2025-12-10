@@ -830,16 +830,16 @@ internal class KtorDeckApi(
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Creating label: $title" }
         
-        val requestBody = CreateBoardRequestDTO(
+        val requestBody = CreateLabelRequestDTO(
             title = title,
             color = color
         )
-        
+
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
             setBody(requestBody)
         }
-        
+
         if (!response.status.isSuccess()) {
             throw HttpException(
                 response.status.value,
@@ -885,13 +885,17 @@ internal class KtorDeckApi(
     override suspend fun deleteLabel(boardId: Int, labelId: Int) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
-        logger.d { "🌐 API Request - DELETE $url" }
-        
+        logger.d { "🌐 API Request - DELETE $url (boardId=$boardId, labelId=$labelId)" }
+
         val response = httpClient.delete(url) {
             nextcloudHeaders(session)
         }
-        
+
+        logger.d { "🌐 API Response - DELETE label status: ${response.status}" }
+
         if (!response.status.isSuccess()) {
+            val errorBody = try { response.body<String>() } catch (e: Exception) { "No body" }
+            logger.e { "🌐 DELETE label failed: $errorBody" }
             throw HttpException(
                 response.status.value,
                 "Failed to delete label with status: ${response.status}"

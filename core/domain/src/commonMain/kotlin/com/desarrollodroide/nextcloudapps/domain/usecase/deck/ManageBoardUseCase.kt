@@ -280,4 +280,44 @@ class ManageBoardUseCase(
             newOwnerUid = newOwnerUid
         )
     }
+
+    // Label management
+    suspend fun createLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        title: String,
+        color: String
+    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> {
+        if (title.isBlank()) {
+            return Result.failure(IllegalArgumentException("Label title cannot be empty"))
+        }
+        if (!color.matches(Regex("^[0-9A-Fa-f]{6}$"))) {
+            return Result.failure(IllegalArgumentException("Color must be a valid hex color (6 characters)"))
+        }
+        return boardRepository.createLabel(account, boardId, title, color)
+    }
+
+    suspend fun updateLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        labelId: Int,
+        title: String,
+        color: String
+    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> {
+        if (title.isBlank()) {
+            return Result.failure(IllegalArgumentException("Label title cannot be empty"))
+        }
+        if (!color.matches(Regex("^[0-9A-Fa-f]{6}$"))) {
+            return Result.failure(IllegalArgumentException("Color must be a valid hex color (6 characters)"))
+        }
+        return boardRepository.updateLabel(account, boardId, labelId, title, color)
+    }
+
+    suspend fun deleteLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        labelId: Int
+    ): Result<Unit> {
+        return boardRepository.deleteLabel(account, boardId, labelId)
+    }
 }
