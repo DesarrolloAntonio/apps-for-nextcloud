@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,32 +16,53 @@ interface LabelDao {
 
     @Query("SELECT * FROM labels WHERE boardId = :boardId")
     suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity>
-    
+
+    @Query("SELECT * FROM labels WHERE boardId = :boardId AND syncStatus != 'PENDING_DELETE'")
+    suspend fun getVisibleLabelsByBoardId(boardId: Int): List<LabelEntity>
+
+    @Query("SELECT * FROM labels WHERE syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')")
+    suspend fun getPendingLabels(): List<LabelEntity>
+
+    @Query("SELECT * FROM labels WHERE boardId = :boardId AND syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')")
+    suspend fun getPendingLabelsByBoardId(boardId: Int): List<LabelEntity>
+
     @Query("""
         SELECT labels.* FROM labels
         INNER JOIN card_label_cross_ref ON labels.id = card_label_cross_ref.labelId
         WHERE card_label_cross_ref.cardId = :cardId
     """)
     suspend fun getLabelsForCard(cardId: Int): List<LabelEntity>
-    
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLabel(label: LabelEntity)
-    
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLabels(labels: List<LabelEntity>)
-    
+
+    @Query("UPDATE labels SET syncStatus = :syncStatus WHERE id = :labelId")
+    suspend fun updateSyncStatus(labelId: Int, syncStatus: SyncStatus)
+
     @Query("DELETE FROM labels WHERE boardId = :boardId")
     suspend fun deleteLabelsByBoardId(boardId: Int)
-    
+
+    @Query("DELETE FROM labels WHERE boardId = :boardId AND syncStatus = 'SYNCED'")
+    suspend fun deleteSyncedLabelsByBoardId(boardId: Int)
+
+    @Query("DELETE FROM labels WHERE id = :labelId")
+    suspend fun deleteLabelById(labelId: Int)
+
+    @Query("DELETE FROM card_label_cross_ref WHERE labelId = :labelId")
+    suspend fun deleteCardLabelsByLabelId(labelId: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef)
-    
+
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId")
     suspend fun deleteCardLabelsByCardId(cardId: Int)
-    
+
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
     suspend fun deleteCardLabel(cardId: Int, labelId: Int)
-    
+
     @Query("DELETE FROM labels")
     suspend fun deleteAllLabels()
 }

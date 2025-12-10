@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -20,14 +21,15 @@ import kotlin.time.ExperimentalTime
     indices = [Index("boardId")]
 )
 data class LabelEntity @OptIn(ExperimentalTime::class) constructor(
-    @PrimaryKey 
+    @PrimaryKey
     val id: Int,
     val boardId: Int,
     val title: String,
     val color: String,
     val etag: String?,
     val lastModified: Long,
-    val cachedAt: Long = Clock.System.now().toEpochMilliseconds()
+    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )
 
 @Entity(
