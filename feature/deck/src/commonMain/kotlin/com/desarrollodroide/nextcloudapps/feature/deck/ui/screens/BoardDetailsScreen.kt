@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.LabelsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
@@ -58,7 +58,15 @@ fun BoardDetailsScreen(
         onTransferOwnership = { acl ->
             viewModel.transferBoardOwnership(board.id, acl.participant.uid)
         },
-        onDeleteLabel = { /* TODO */ },
+        onCreateLabel = { title, color ->
+            viewModel.createLabel(board.id, title, color)
+        },
+        onUpdateLabel = { labelId, title, color ->
+            viewModel.updateLabel(board.id, labelId, title, color)
+        },
+        onDeleteLabel = { labelId ->
+            viewModel.deleteLabel(board.id, labelId)
+        },
         onRestoreItem = { /* TODO */ },
         searchedUsers = uiState.searchedUsers,
         onSearchUsers = { query ->
@@ -80,7 +88,9 @@ internal fun BoardDetailsContent(
     onRemoveUser: (AclRule) -> Unit,
     onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
     onTransferOwnership: (AclRule) -> Unit,
-    onDeleteLabel: (String) -> Unit,
+    onCreateLabel: (title: String, color: String) -> Unit,
+    onUpdateLabel: (labelId: Int, title: String, color: String) -> Unit,
+    onDeleteLabel: (labelId: Int) -> Unit,
     onRestoreItem: (Int) -> Unit,
     searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
     onSearchUsers: (String) -> Unit,
@@ -154,7 +164,7 @@ internal fun BoardDetailsContent(
                         onClick = { selectedTabIndex = 1 },
                         icon = {
                             Icon(
-                                Icons.AutoMirrored.Outlined.Label,
+                                Icons.Outlined.LocalOffer,
                                 contentDescription = "Labels",
                                 modifier = Modifier.size(22.dp)
                             )
@@ -198,6 +208,10 @@ internal fun BoardDetailsContent(
                     )
 
                     1 -> LabelsTabContent(
+                        labels = board.labels,
+                        canManage = board.permissions.manage,
+                        onCreateLabel = onCreateLabel,
+                        onUpdateLabel = onUpdateLabel,
                         onDeleteLabel = onDeleteLabel
                     )
 
@@ -207,39 +221,6 @@ internal fun BoardDetailsContent(
 
                     3 -> ActivityTabContent()
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LabelsTabContent(
-    onDeleteLabel: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        // Empty state for now
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Label,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "No labels yet",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
@@ -320,6 +301,8 @@ fun BoardDetailsContentPreview() {
             onRemoveUser = {},
             onUpdatePermissions = { _, _, _, _ -> },
             onTransferOwnership = {},
+            onCreateLabel = { _, _ -> },
+            onUpdateLabel = { _, _, _ -> },
             onDeleteLabel = {},
             onRestoreItem = {},
             searchedUsers = emptyList(),

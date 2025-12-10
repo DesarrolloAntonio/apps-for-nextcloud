@@ -685,4 +685,77 @@ class BoardsListViewModel(
     fun initializeSelectedBoard(board: Board) {
         _selectedBoard.value = board
     }
+
+    // Label management
+    fun createLabel(boardId: Int, title: String, color: String) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    manageBoardUseCase.createLabel(
+                        account = account,
+                        boardId = boardId,
+                        title = title,
+                        color = color
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to create label: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error creating label: ${e.message}"
+            }
+        }
+    }
+
+    fun updateLabel(boardId: Int, labelId: Int, title: String, color: String) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    manageBoardUseCase.updateLabel(
+                        account = account,
+                        boardId = boardId,
+                        labelId = labelId,
+                        title = title,
+                        color = color
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to update label: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error updating label: ${e.message}"
+            }
+        }
+    }
+
+    fun deleteLabel(boardId: Int, labelId: Int) {
+        viewModelScope.launch {
+            try {
+                val account = authRepository.getCurrentSession()
+                if (account != null) {
+                    manageBoardUseCase.deleteLabel(
+                        account = account,
+                        boardId = boardId,
+                        labelId = labelId
+                    )
+                        .onSuccess {
+                            selectBoard(boardId)
+                        }
+                        .onFailure { error ->
+                            _error.value = "Failed to delete label: ${error.message}"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = "Error deleting label: ${e.message}"
+            }
+        }
+    }
 }

@@ -24,9 +24,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
-import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 @Composable
 fun CardDetailsScreen(
@@ -37,6 +37,7 @@ fun CardDetailsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
+    val availableUsers = viewModel.getAvailableBoardUsers()
 
     if (card == null) {
         Box(
@@ -51,6 +52,7 @@ fun CardDetailsScreen(
     CardDetailsContent(
         card = card,
         availableLabels = availableLabels,
+        availableUsers = availableUsers,
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
         onDescriptionChange = { /* TODO */ },
@@ -64,8 +66,12 @@ fun CardDetailsScreen(
                 viewModel.assignLabelToCard(card.stackId, cardId, label.id)
             }
         },
-        onAddAssignee = { /* TODO */ },
-        onRemoveAssignee = { /* TODO */ },
+        onAssignUser = { user ->
+            viewModel.assignUserToCard(cardId, card.stackId, user)
+        },
+        onUnassignUser = { userId ->
+            viewModel.unassignUserFromCard(cardId, card.stackId, userId)
+        },
         onAddAttachment = { /* TODO */ },
         onAddComment = { /* TODO */ }
     )
@@ -76,13 +82,14 @@ fun CardDetailsScreen(
 internal fun CardDetailsContent(
     card: Card,
     availableLabels: List<Label>,
+    availableUsers: List<Owner>,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onMarkAsDone: () -> Unit,
     onToggleLabel: (Label) -> Unit,
-    onAddAssignee: (AssignedUser) -> Unit,
-    onRemoveAssignee: (AssignedUser) -> Unit,
+    onAssignUser: (Owner) -> Unit,
+    onUnassignUser: (String) -> Unit,
     onAddAttachment: () -> Unit,
     onAddComment: (String) -> Unit
 ) {
@@ -220,6 +227,7 @@ internal fun CardDetailsContent(
                     0 -> DetailsTabContent(
                         card = card,
                         availableLabels = availableLabels,
+                        availableUsers = availableUsers,
                         description = description,
                         onDescriptionChange = {
                             description = it
@@ -227,8 +235,8 @@ internal fun CardDetailsContent(
                         },
                         onMarkAsDone = onMarkAsDone,
                         onToggleLabel = onToggleLabel,
-                        onAddAssignee = onAddAssignee,
-                        onRemoveAssignee = onRemoveAssignee
+                        onAssignUser = onAssignUser,
+                        onUnassignUser = onUnassignUser
                     )
                     1 -> AttachmentsTabContent(
                         attachmentCount = card.attachmentCount ?: 0,

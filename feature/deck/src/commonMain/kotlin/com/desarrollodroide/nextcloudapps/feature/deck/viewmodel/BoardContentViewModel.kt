@@ -655,6 +655,107 @@ class BoardContentViewModel(
         }
     }
 
+    fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) {
+        val boardId = _boardId.value ?: return
+
+        // Optimistic update - create AssignedUser from Owner
+        val optimisticAssignedUser = AssignedUser(
+            id = 0, // Temporary ID for optimistic update
+            cardId = cardId,
+            participant = user
+        )
+        addAssignedUserToCard(cardId, optimisticAssignedUser)
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    manageCardsUseCase.assignUser(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId,
+                        cardId = cardId,
+                        userId = user.uid
+                    )
+                        .onSuccess { assignedUser ->
+                            // Replace optimistic update with real data
+                            removeAssignedUserFromCard(cardId, user.uid)
+                            addAssignedUserToCard(cardId, assignedUser)
+                            _error.value = null
+                        }
+                        .onFailure { error ->
+                            // Rollback optimistic update
+                            removeAssignedUserFromCard(cardId, user.uid)
+                            _error.value = error.message ?: "Error assigning user to card"
+                        }
+                }
+            } catch (e: Exception) {
+                // Rollback optimistic update
+                removeAssignedUserFromCard(cardId, user.uid)
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun unassignUserFromCard(cardId: Int, stackId: Int, userId: String) {
+        val boardId = _boardId.value ?: return
+
+        // Get the user for potential rollback
+        val card = getCardById(cardId)
+        val assignedUser = card?.assignedUsers?.find { it.participant.uid == userId }
+
+        // Optimistic update
+        removeAssignedUserFromCard(cardId, userId)
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    manageCardsUseCase.unassignUser(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId,
+                        cardId = cardId,
+                        userId = userId
+                    )
+                        .onSuccess {
+                            _error.value = null
+                        }
+                        .onFailure { error ->
+                            // Rollback optimistic update
+                            if (assignedUser != null) {
+                                addAssignedUserToCard(cardId, assignedUser)
+                            }
+                            _error.value = error.message ?: "Error unassigning user from card"
+                        }
+                }
+            } catch (e: Exception) {
+                // Rollback optimistic update
+                if (assignedUser != null) {
+                    addAssignedUserToCard(cardId, assignedUser)
+                }
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun getAvailableBoardUsers(): List<Owner> {
+        val board = _board.value ?: return emptyList()
+        val users = mutableListOf<Owner>()
+
+        // Add owner
+        users.add(board.owner)
+
+        // Add all users with access from board.users
+        board.users.forEach { user ->
+            if (users.none { it.uid == user.uid }) {
+                users.add(user)
+            }
+        }
+
+        return users
+    }
+
     fun clearError() {
         _error.value = null
     }
