@@ -60,7 +60,9 @@ class BoardRepositoryImpl(
         if (acl.isNotEmpty()) {
             aclRuleDao.insertAclRules(acl)
         }
-        
+
+        // Delete only SYNCED labels (preserve pending offline changes)
+        labelDao.deleteSyncedLabelsByBoardId(board.id)
         if (labels.isNotEmpty()) {
             labelDao.insertLabels(labels.map { it.toEntity(board.id) })
         }
@@ -693,4 +695,75 @@ class BoardRepositoryImpl(
     override suspend fun getPendingCreateBoardsCount(): Int = boardDao.getPendingCreateBoardsCount()
     override suspend fun getPendingUpdateBoardsCount(): Int = boardDao.getPendingUpdateBoardsCount()
     override suspend fun getPendingDeleteBoardsCount(): Int = boardDao.getPendingDeleteBoardsCount()
+
+    // Label operations
+    override suspend fun createLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        title: String,
+        color: String
+    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> = withContext(Dispatchers.IO) {
+        runCatching {
+            val labelDTO = deckApi.createLabel(
+                boardId = boardId,
+                title = title,
+                color = color
+            )
+            val label = labelDTO.toDomain()
+
+            // Save to local database
+            labelDao.insertLabel(label.toEntity(boardId))
+
+            // Invalidate board ETag to refresh on next sync
+            boardDao.clearBoardEtag(boardId)
+
+            label
+        }
+    }
+
+    override suspend fun updateLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        labelId: Int,
+        title: String,
+        color: String
+    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> = withContext(Dispatchers.IO) {
+        runCatching {
+            val labelDTO = deckApi.updateLabel(
+                boardId = boardId,
+                labelId = labelId,
+                title = title,
+                color = color
+            )
+            val label = labelDTO.toDomain()
+
+            // Update in local database
+            labelDao.insertLabel(label.toEntity(boardId))
+
+            // Invalidate board ETag
+            boardDao.clearBoardEtag(boardId)
+
+            label
+        }
+    }
+
+    override suspend fun deleteLabel(
+        account: NextcloudAccount,
+        boardId: Int,
+        labelId: Int
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            deckApi.deleteLabel(
+                boardId = boardId,
+                labelId = labelId
+            )
+
+            // Delete from local database
+            labelDao.deleteCardLabelsByLabelId(labelId)
+            labelDao.deleteLabelById(labelId)
+
+            // Invalidate board ETag to get fresh labels on next sync
+            boardDao.clearBoardEtag(boardId)
+        }
+    }
 }

@@ -71,4 +71,9 @@ interface BoardRepository {
     suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit>
     suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean): Result<Unit>
     suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit>
+
+    // Label operations
+    suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
+    suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
+    suspend fun deleteLabel(account: NextcloudAccount, boardId: Int, labelId: Int): Result<Unit>
 }
