@@ -13,12 +13,12 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperati
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
-import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,17 +47,40 @@ class BoardContentViewModel(
 
     private val _boardId = MutableStateFlow<Int?>(null)
     private val _board = MutableStateFlow<Board?>(null)
-    private val _stacks = MutableStateFlow<List<Stack>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
 
     private val loadingStacks = mutableSetOf<Int>()
+
+    // Stacks derived from boardId using flatMapLatest - automatically cancels previous collection
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val _stacks: StateFlow<List<Stack>> = _boardId
+        .flatMapLatest { boardId ->
+            if (boardId == null) {
+                flowOf(emptyList())
+            } else {
+                observeBoardsUseCase.observeStacks(boardId)
+                    .onEach { stacks ->
+                        logger.d { "📚 Stacks observed for board $boardId: ${stacks.size} stacks" }
+                        _isLoading.value = false
+                    }
+                    .map { stacks ->
+                        stacks.map { it.copy(cards = it.cards.sortedBy { c -> c.order }) }
+                    }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
     private val _filterByDueDate = MutableStateFlow(DueDateFilter.ALL)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val pendingSyncCount: StateFlow<Int> = combine(
         _boardId,
         _stacks
@@ -152,13 +176,15 @@ class BoardContentViewModel(
     fun loadBoard(boardId: Int) {
         if (_boardId.value == boardId) return
 
-        _boardId.value = boardId
         loadingStacks.clear()
+        _isLoading.value = true
+
+        // Setting boardId triggers flatMapLatest which automatically cancels previous stacks collection
+        _boardId.value = boardId
 
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession()
             if (account != null) {
-                _isLoading.value = true
                 logger.d { "🔄 Starting refresh for board $boardId" }
 
                 loadBoardUseCase(boardId)
@@ -170,12 +196,6 @@ class BoardContentViewModel(
                 logger.d { "✅ Refresh completed for board $boardId" }
 
                 _board.value = observeBoardsUseCase.getBoard(boardId)
-
-                observeBoardsUseCase.observeStacks(boardId).collect { stacks ->
-                    logger.d { "📚 Stacks observed: ${stacks.size} stacks" }
-                    _stacks.value = stacks.map { it.copy(cards = it.cards.sortedBy { c -> c.order }) }
-                    _isLoading.value = false
-                }
             }
         }
     }
@@ -206,52 +226,6 @@ class BoardContentViewModel(
         }
     }
 
-    private fun updateCardInStacks(updatedCard: Card) {
-        _stacks.update { stacks ->
-            stacks.map { stack ->
-                val updatedCards = stack.cards.map { card ->
-                    if (card.id == updatedCard.id) updatedCard else card
-                }
-                stack.copy(cards = updatedCards)
-            }
-        }
-    }
-
-    private fun addAssignedUserToCard(cardId: Int, assignedUser: AssignedUser) {
-        _stacks.update { stacks ->
-            stacks.map { stack ->
-                val updatedCards = stack.cards.map { card ->
-                    if (card.id == cardId) {
-                        val currentUsers = card.assignedUsers?.toMutableList() ?: mutableListOf()
-                        if (!currentUsers.any { it.participant.uid == assignedUser.participant.uid }) {
-                            currentUsers.add(assignedUser)
-                        }
-                        card.copy(assignedUsers = currentUsers)
-                    } else {
-                        card
-                    }
-                }
-                stack.copy(cards = updatedCards)
-            }
-        }
-    }
-
-    private fun removeAssignedUserFromCard(cardId: Int, userId: String) {
-        _stacks.update { stacks ->
-            stacks.map { stack ->
-                val updatedCards = stack.cards.map { card ->
-                    if (card.id == cardId) {
-                        val currentUsers = card.assignedUsers?.toMutableList() ?: mutableListOf()
-                        currentUsers.removeAll { it.participant.uid == userId }
-                        card.copy(assignedUsers = currentUsers)
-                    } else {
-                        card
-                    }
-                }
-                stack.copy(cards = updatedCards)
-            }
-        }
-    }
 
     private fun filterCards(
         cards: List<Card>,
@@ -512,8 +486,7 @@ class BoardContentViewModel(
                         cardId = card.id,
                         title = newTitle
                     )
-                        .onSuccess { updatedCard ->
-                            updateCardInStacks(updatedCard)
+                        .onSuccess {
                             _error.value = null
                         }
                         .onFailure { error ->
@@ -546,8 +519,7 @@ class BoardContentViewModel(
                             isDone = currentlyDone,
                             currentTitle = card.title
                         )
-                            .onSuccess { updatedCard ->
-                                updateCardInStacks(updatedCard)
+                            .onSuccess {
                                 _error.value = null
                             }
                             .onFailure { error ->
@@ -582,8 +554,7 @@ class BoardContentViewModel(
                             cardId = cardId,
                             currentTitle = card.title
                         )
-                            .onSuccess { updatedCard ->
-                                updateCardInStacks(updatedCard)
+                            .onSuccess {
                                 _error.value = null
                             }
                             .onFailure { error ->
@@ -613,8 +584,7 @@ class BoardContentViewModel(
                         cardId = cardId,
                         userId = account.username
                     )
-                        .onSuccess { assignedUser ->
-                            addAssignedUserToCard(cardId, assignedUser)
+                        .onSuccess {
                             _error.value = null
                         }
                         .onFailure { error ->
@@ -642,7 +612,6 @@ class BoardContentViewModel(
                         userId = account.username
                     )
                         .onSuccess {
-                            removeAssignedUserFromCard(cardId, account.username)
                             _error.value = null
                         }
                         .onFailure { error ->
@@ -658,14 +627,6 @@ class BoardContentViewModel(
     fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) {
         val boardId = _boardId.value ?: return
 
-        // Optimistic update - create AssignedUser from Owner
-        val optimisticAssignedUser = AssignedUser(
-            id = 0, // Temporary ID for optimistic update
-            cardId = cardId,
-            participant = user
-        )
-        addAssignedUserToCard(cardId, optimisticAssignedUser)
-
         viewModelScope.launch {
             try {
                 val account = sessionUseCase.getCurrentSession()
@@ -677,21 +638,14 @@ class BoardContentViewModel(
                         cardId = cardId,
                         userId = user.uid
                     )
-                        .onSuccess { assignedUser ->
-                            // Replace optimistic update with real data
-                            removeAssignedUserFromCard(cardId, user.uid)
-                            addAssignedUserToCard(cardId, assignedUser)
+                        .onSuccess {
                             _error.value = null
                         }
                         .onFailure { error ->
-                            // Rollback optimistic update
-                            removeAssignedUserFromCard(cardId, user.uid)
                             _error.value = error.message ?: "Error assigning user to card"
                         }
                 }
             } catch (e: Exception) {
-                // Rollback optimistic update
-                removeAssignedUserFromCard(cardId, user.uid)
                 _error.value = e.message ?: "Unknown error"
             }
         }
@@ -699,13 +653,6 @@ class BoardContentViewModel(
 
     fun unassignUserFromCard(cardId: Int, stackId: Int, userId: String) {
         val boardId = _boardId.value ?: return
-
-        // Get the user for potential rollback
-        val card = getCardById(cardId)
-        val assignedUser = card?.assignedUsers?.find { it.participant.uid == userId }
-
-        // Optimistic update
-        removeAssignedUserFromCard(cardId, userId)
 
         viewModelScope.launch {
             try {
@@ -722,18 +669,10 @@ class BoardContentViewModel(
                             _error.value = null
                         }
                         .onFailure { error ->
-                            // Rollback optimistic update
-                            if (assignedUser != null) {
-                                addAssignedUserToCard(cardId, assignedUser)
-                            }
                             _error.value = error.message ?: "Error unassigning user from card"
                         }
                 }
             } catch (e: Exception) {
-                // Rollback optimistic update
-                if (assignedUser != null) {
-                    addAssignedUserToCard(cardId, assignedUser)
-                }
                 _error.value = e.message ?: "Unknown error"
             }
         }
@@ -954,10 +893,6 @@ class BoardContentViewModel(
 
     fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {
         val boardId = _boardId.value ?: return
-        val label = _board.value?.labels?.find { it.id == labelId } ?: return
-
-        // Optimistic update
-        addLabelToCard(cardId, label)
 
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
@@ -965,19 +900,12 @@ class BoardContentViewModel(
                 .onFailure { error ->
                     logger.e(error) { "Failed to assign label" }
                     _error.value = error.message
-                    // Rollback on failure
-                    removeLabelFromCardLocal(cardId, labelId)
                 }
         }
     }
 
     fun removeLabelFromCard(stackId: Int, cardId: Int, labelId: Int) {
         val boardId = _boardId.value ?: return
-        val card = getCardById(cardId)
-        val label = card?.labels?.find { it.id == labelId }
-
-        // Optimistic update
-        removeLabelFromCardLocal(cardId, labelId)
 
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
@@ -985,47 +913,7 @@ class BoardContentViewModel(
                 .onFailure { error ->
                     logger.e(error) { "Failed to remove label" }
                     _error.value = error.message
-                    // Rollback on failure
-                    if (label != null) {
-                        addLabelToCard(cardId, label)
-                    }
                 }
-        }
-    }
-
-    private fun addLabelToCard(cardId: Int, label: Label) {
-        _stacks.update { stacks ->
-            stacks.map { stack ->
-                val updatedCards = stack.cards.map { card ->
-                    if (card.id == cardId) {
-                        val currentLabels = card.labels?.toMutableList() ?: mutableListOf()
-                        if (!currentLabels.any { it.id == label.id }) {
-                            currentLabels.add(label)
-                        }
-                        card.copy(labels = currentLabels)
-                    } else {
-                        card
-                    }
-                }
-                stack.copy(cards = updatedCards)
-            }
-        }
-    }
-
-    private fun removeLabelFromCardLocal(cardId: Int, labelId: Int) {
-        _stacks.update { stacks ->
-            stacks.map { stack ->
-                val updatedCards = stack.cards.map { card ->
-                    if (card.id == cardId) {
-                        val currentLabels = card.labels?.toMutableList() ?: mutableListOf()
-                        currentLabels.removeAll { it.id == labelId }
-                        card.copy(labels = currentLabels)
-                    } else {
-                        card
-                    }
-                }
-                stack.copy(cards = updatedCards)
-            }
         }
     }
 }

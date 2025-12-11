@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.mapper
 
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -31,6 +32,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateCommentRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateLabelRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.ActivityDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentCreatorDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
@@ -304,4 +306,19 @@ fun SyncSessionRequest.toDTO(): SyncSessionRequestDTO = SyncSessionRequestDTO(
 fun CloseSessionRequest.toDTO(): CloseSessionRequestDTO = CloseSessionRequestDTO(
     boardId = boardId,
     token = token
+)
+
+// Activity mapper
+fun ActivityDTO.toDomain(): Activity = Activity(
+    activityId = activityId,
+    app = app,
+    type = type,
+    user = user,
+    subject = subject,
+    objectType = objectType,
+    objectId = objectId,
+    objectName = objectName,
+    datetime = datetime,
+    icon = icon,
+    link = link
 )

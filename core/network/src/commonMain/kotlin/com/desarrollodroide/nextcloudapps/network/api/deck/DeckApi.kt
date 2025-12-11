@@ -403,5 +403,5 @@ interface DeckApi {
         moveCardsToLeftStack: Boolean = false,
         restoreArchivedCards: Boolean = false
     ): BoardDTO
-    
+
 }

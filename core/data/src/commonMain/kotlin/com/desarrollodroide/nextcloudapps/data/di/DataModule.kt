@@ -73,6 +73,7 @@ val dataModule = module {
     single<BoardRepository> {
         BoardRepositoryImpl(
             deckApi = get(),
+            activityApi = get(),
             database = get(),
             settings = get()
         )

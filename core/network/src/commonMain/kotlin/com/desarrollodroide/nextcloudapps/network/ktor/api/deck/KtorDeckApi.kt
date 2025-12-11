@@ -957,8 +957,8 @@ internal class KtorDeckApi(
         
         val clonedBoard = json.decodeFromString<BoardDTO>(responseText)
         logger.d { "✅ Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})" }
-        
+
         return clonedBoard
     }
-    
+
 }

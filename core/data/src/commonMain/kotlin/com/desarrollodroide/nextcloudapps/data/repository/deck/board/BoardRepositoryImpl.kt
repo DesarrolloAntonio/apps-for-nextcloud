@@ -7,9 +7,11 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
@@ -26,6 +28,7 @@ import kotlin.time.ExperimentalTime
 
 class BoardRepositoryImpl(
     private val deckApi: DeckApi,
+    private val activityApi: ActivityApi,
     private val database: DeckDatabase,
     private val settings: Settings
 ) : BoardRepository {
@@ -766,4 +769,25 @@ class BoardRepositoryImpl(
             boardDao.clearBoardEtag(boardId)
         }
     }
+
+    // Activity operations
+    override suspend fun getBoardActivity(boardId: Int): Result<List<Activity>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                logger.d { "📋 Fetching activity for board $boardId" }
+                val activities = activityApi.getBoardActivity(boardId)
+                logger.d { "📋 Fetched ${activities.size} activities for board $boardId" }
+                activities.map { it.toDomain() }
+            }
+        }
+
+    override suspend fun getCardActivity(cardId: Int): Result<List<Activity>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                logger.d { "📋 Fetching activity for card $cardId" }
+                val activities = activityApi.getCardActivity(cardId)
+                logger.d { "📋 Fetched ${activities.size} activities for card $cardId" }
+                activities.map { it.toDomain() }
+            }
+        }
 }

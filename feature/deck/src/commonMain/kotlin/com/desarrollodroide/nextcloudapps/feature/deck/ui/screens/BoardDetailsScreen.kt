@@ -13,9 +13,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ActivityTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.LabelsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
@@ -30,14 +32,18 @@ fun BoardDetailsScreen(
 ) {
     val viewModel: BoardsListViewModel = koinInject()
     val uiState by viewModel.uiState.collectAsState()
+    val boardActivities by viewModel.boardActivities.collectAsState()
+    val isLoadingActivities by viewModel.isLoadingActivities.collectAsState()
 
     LaunchedEffect(board.id) {
         viewModel.initializeSelectedBoard(board)
+        viewModel.loadBoardActivity(board.id)
     }
 
     DisposableEffect(Unit) {
         onDispose {
             viewModel.clearSelectedBoard()
+            viewModel.clearBoardActivity()
         }
     }
 
@@ -67,7 +73,6 @@ fun BoardDetailsScreen(
         onDeleteLabel = { labelId ->
             viewModel.deleteLabel(board.id, labelId)
         },
-        onRestoreItem = { /* TODO */ },
         searchedUsers = uiState.searchedUsers,
         onSearchUsers = { query ->
             viewModel.searchUsers(query)
@@ -75,7 +80,9 @@ fun BoardDetailsScreen(
         onClearSearch = {
             viewModel.clearUserSearch()
         },
-        isSearchingUsers = uiState.isSearchingUsers
+        isSearchingUsers = uiState.isSearchingUsers,
+        activities = boardActivities,
+        isLoadingActivities = isLoadingActivities
     )
 }
 
@@ -91,11 +98,12 @@ internal fun BoardDetailsContent(
     onCreateLabel: (title: String, color: String) -> Unit,
     onUpdateLabel: (labelId: Int, title: String, color: String) -> Unit,
     onDeleteLabel: (labelId: Int) -> Unit,
-    onRestoreItem: (Int) -> Unit,
     searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
     onSearchUsers: (String) -> Unit,
     onClearSearch: () -> Unit,
-    isSearchingUsers: Boolean
+    isSearchingUsers: Boolean,
+    activities: List<Activity>,
+    isLoadingActivities: Boolean
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
 
@@ -175,17 +183,6 @@ internal fun BoardDetailsContent(
                         onClick = { selectedTabIndex = 2 },
                         icon = {
                             Icon(
-                                Icons.Outlined.Delete,
-                                contentDescription = "Deleted items",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 3,
-                        onClick = { selectedTabIndex = 3 },
-                        icon = {
-                            Icon(
                                 Icons.Outlined.Bolt,
                                 contentDescription = "Activity",
                                 modifier = Modifier.size(22.dp)
@@ -215,76 +212,11 @@ internal fun BoardDetailsContent(
                         onDeleteLabel = onDeleteLabel
                     )
 
-                    2 -> DeletedItemsTabContent(
-                        onRestoreItem = onRestoreItem
+                    2 -> ActivityTabContent(
+                        activities = activities,
+                        isLoading = isLoadingActivities
                     )
-
-                    3 -> ActivityTabContent()
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeletedItemsTabContent(
-    onRestoreItem: (Int) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        // Empty state for now
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "No deleted items",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActivityTabContent() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
-        // Empty state for now
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.History,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "No activity yet",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
@@ -304,11 +236,12 @@ fun BoardDetailsContentPreview() {
             onCreateLabel = { _, _ -> },
             onUpdateLabel = { _, _, _ -> },
             onDeleteLabel = {},
-            onRestoreItem = {},
             searchedUsers = emptyList(),
             onSearchUsers = {},
             onClearSearch = {},
-            isSearchingUsers = false
+            isSearchingUsers = false,
+            activities = emptyList(),
+            isLoadingActivities = false
         )
     }
 }

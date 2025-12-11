@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.di.deck
 
+import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
@@ -7,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckImportApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckSessionApi
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.NEXTCLOUD_CLIENT
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import com.desarrollodroide.nextcloudapps.network.ktor.api.activity.KtorActivityApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.api.deck.KtorDeckImportApi
@@ -55,6 +57,15 @@ val deckNetworkModule = module {
     single<DeckSessionApi> {
         val networkSession = get<NextcloudNetworkSession>()
         KtorDeckSessionApi(
+            httpClient = get(named(NEXTCLOUD_CLIENT)),
+            sessionProvider = { networkSession.requireSession() },
+            json = get()
+        )
+    }
+
+    single<ActivityApi> {
+        val networkSession = get<NextcloudNetworkSession>()
+        KtorActivityApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
             sessionProvider = { networkSession.requireSession() },
             json = get()

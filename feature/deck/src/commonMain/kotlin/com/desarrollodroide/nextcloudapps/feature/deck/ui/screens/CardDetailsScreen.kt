@@ -245,7 +245,10 @@ internal fun CardDetailsContent(
                     2 -> CommentsTabContent(
                         onAddComment = onAddComment
                     )
-                    3 -> ActivityTabContent()
+                    3 -> ActivityTabContent(
+                        activities = emptyList(), // TODO: Implement card activity loading
+                        isLoading = false
+                    )
                 }
             }
         }

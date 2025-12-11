@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.flow.Flow
@@ -76,4 +77,8 @@ interface BoardRepository {
     suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
     suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
     suspend fun deleteLabel(account: NextcloudAccount, boardId: Int, labelId: Int): Result<Unit>
+
+    // Activity operations
+    suspend fun getBoardActivity(boardId: Int): Result<List<Activity>>
+    suspend fun getCardActivity(cardId: Int): Result<List<Activity>>
 }

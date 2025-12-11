@@ -12,10 +12,12 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperati
 import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.model.User
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +66,10 @@ class BoardsListViewModel(
     private val _searchedUsers = MutableStateFlow<List<User>>(emptyList())
     private val _isSearchingUsers = MutableStateFlow(false)
 
+    // Activity state
+    private val _boardActivities = MutableStateFlow<List<Activity>>(emptyList())
+    private val _isLoadingActivities = MutableStateFlow(false)
+
     init {
         loadBoards()
     }
@@ -82,6 +88,10 @@ class BoardsListViewModel(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = emptyList()
             )
+
+    // Activity public state
+    val boardActivities: StateFlow<List<Activity>> = _boardActivities
+    val isLoadingActivities: StateFlow<Boolean> = _isLoadingActivities
 
     val uiState: StateFlow<DeckUiState> = combine(
         _boards,
@@ -757,5 +767,27 @@ class BoardsListViewModel(
                 _error.value = "Error deleting label: ${e.message}"
             }
         }
+    }
+
+    // Activity management
+    fun loadBoardActivity(boardId: Int) {
+        viewModelScope.launch {
+            _isLoadingActivities.value = true
+            _boardActivities.value = emptyList()
+
+            manageBoardUseCase.getBoardActivity(boardId)
+                .onSuccess { activities ->
+                    _boardActivities.value = activities
+                }
+                .onFailure { error ->
+                    _error.value = "Failed to load activity: ${error.message}"
+                }
+
+            _isLoadingActivities.value = false
+        }
+    }
+
+    fun clearBoardActivity() {
+        _boardActivities.value = emptyList()
     }
 }

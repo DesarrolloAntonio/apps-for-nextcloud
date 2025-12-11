@@ -4,9 +4,10 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.flow.Flow
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
@@ -319,5 +320,14 @@ class ManageBoardUseCase(
         labelId: Int
     ): Result<Unit> {
         return boardRepository.deleteLabel(account, boardId, labelId)
+    }
+
+    // Activity operations
+    suspend fun getBoardActivity(boardId: Int): Result<List<Activity>> {
+        return boardRepository.getBoardActivity(boardId)
+    }
+
+    suspend fun getCardActivity(cardId: Int): Result<List<Activity>> {
+        return boardRepository.getCardActivity(cardId)
     }
 }
