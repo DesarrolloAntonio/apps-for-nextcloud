@@ -2,10 +2,13 @@ package com.desarrollodroide.nextcloudapps.domain.di
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.CreateBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.GetUpcomingCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageAttachmentsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCommentsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
@@ -42,12 +45,19 @@ val deckDomainModule = module {
     
     // Card Use Cases
     factory { ManageCardsUseCase(get()) }
+    factory { GetUpcomingCardsUseCase(get()) }
     factory {
         LoadCardImagesUseCase(
             authRepository = get(),
             attachmentRepository = get()
         )
     }
+
+    // Comments Use Cases
+    factory { ManageCommentsUseCase(get()) }
+
+    // Attachments Use Cases
+    factory { ManageAttachmentsUseCase(get()) }
     
     // Sync Use Cases
     factory {

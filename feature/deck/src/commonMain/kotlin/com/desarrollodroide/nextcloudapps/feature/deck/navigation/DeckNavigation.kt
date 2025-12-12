@@ -11,8 +11,10 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsSc
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardWorkspaceScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.UpcomingCardsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.koinInject
 
@@ -23,9 +25,9 @@ fun NavGraphBuilder.deckNavGraph(
         startDestination = NavigationRoutes.Deck.boards,
         route = NavigationRoutes.Deck.graph
     ) {
-        composable(NavigationRoutes.Deck.boards) { 
+        composable(NavigationRoutes.Deck.boards) {
             val viewModel: BoardsListViewModel = koinInject()
-            
+
             BoardListScreen(
                 viewModel = viewModel,
                 onBoardClick = { boardId ->
@@ -36,6 +38,9 @@ fun NavGraphBuilder.deckNavGraph(
                 },
                 onBoardDetailsClick = { boardId ->
                     navigator.navigateToBoardDetails(boardId)
+                },
+                onUpcomingCardsClick = {
+                    navigator.navigateToUpcomingCards()
                 }
             )
         }
@@ -60,8 +65,8 @@ fun NavGraphBuilder.deckNavGraph(
                 onBackClick = {
                     navigator.navigateUp()
                 },
-                onNavigateToCardDetails = { cardId ->
-                    navigator.navigateToCardDetails(cardId)
+                onNavigateToCardDetails = { boardId, cardId ->
+                    navigator.navigateToCardDetails(boardId, cardId)
                 }
             )
         }
@@ -94,18 +99,38 @@ fun NavGraphBuilder.deckNavGraph(
         composable(
             route = NavigationRoutes.Deck.cardDetails,
             arguments = listOf(
+                navArgument("boardId") { type = NavType.IntType },
                 navArgument("cardId") { type = NavType.IntType }
             )
         ) { navBackStackEntry ->
-            val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
+            val boardId = navBackStackEntry.arguments?.getInt("boardId") ?: 0
+            val cardId = navBackStackEntry.arguments?.getInt("cardId") ?: 0
 
             val viewModel: BoardContentViewModel = koinInject()
+
+            LaunchedEffect(boardId) {
+                viewModel.loadBoard(boardId)
+            }
 
             CardDetailsScreen(
                 cardId = cardId,
                 viewModel = viewModel,
                 onBackClick = {
                     navigator.navigateUp()
+                }
+            )
+        }
+
+        composable(NavigationRoutes.Deck.upcomingCards) {
+            val viewModel: UpcomingCardsViewModel = koinInject()
+
+            UpcomingCardsScreen(
+                viewModel = viewModel,
+                onBackClick = {
+                    navigator.navigateUp()
+                },
+                onCardClick = { boardId, cardId ->
+                    navigator.navigateToCardDetails(boardId, cardId)
                 }
             )
         }

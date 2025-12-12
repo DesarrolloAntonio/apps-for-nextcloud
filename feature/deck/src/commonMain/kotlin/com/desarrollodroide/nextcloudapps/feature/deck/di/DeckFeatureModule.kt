@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.di
 
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
@@ -27,7 +28,16 @@ val deckFeatureModule = module {
             loadCardImagesUseCase = get(),
             manageCardsUseCase = get(),
             manageStacksUseCase = get(),
-            syncPendingOperationsUseCase = get()
+            syncPendingOperationsUseCase = get(),
+            manageBoardUseCase = get(),
+            manageCommentsUseCase = get(),
+            manageAttachmentsUseCase = get()
+        )
+    }
+
+    factory {
+        UpcomingCardsViewModel(
+            getUpcomingCardsUseCase = get()
         )
     }
 }

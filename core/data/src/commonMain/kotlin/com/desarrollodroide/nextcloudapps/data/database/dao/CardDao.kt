@@ -47,4 +47,16 @@ interface CardDao {
 
     @Query("SELECT COUNT(*) FROM cards WHERE syncStatus = 'PENDING_DELETE'")
     suspend fun getPendingDeleteCardsCount(): Int
+
+    @Query("SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != '' ORDER BY duedate ASC")
+    fun observeCardsWithDueDate(): Flow<List<CardEntity>>
+
+    @Query("SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != ''")
+    suspend fun getCardsWithDueDate(): List<CardEntity>
+
+    @Query("SELECT * FROM cards ORDER BY duedate ASC")
+    fun observeAllCards(): Flow<List<CardEntity>>
+
+    @Query("SELECT * FROM cards")
+    suspend fun getAllCards(): List<CardEntity>
 }

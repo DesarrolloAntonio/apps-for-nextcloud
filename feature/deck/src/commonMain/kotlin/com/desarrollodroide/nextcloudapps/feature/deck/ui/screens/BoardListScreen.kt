@@ -50,7 +50,8 @@ fun BoardListScreen(
     viewModel: BoardsListViewModel,
     onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
-    onBoardDetailsClick: (Int) -> Unit = {}
+    onBoardDetailsClick: (Int) -> Unit = {},
+    onUpcomingCardsClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
@@ -99,6 +100,7 @@ fun BoardListScreen(
         onToggleShowArchived = { viewModel.toggleShowArchived() },
         onBoardClick = onBoardClick,
         onBackClick = onBackClick,
+        onUpcomingCardsClick = onUpcomingCardsClick,
         onAddBoardClick = { showCreateBoardDialog = true },
         onPendingSyncClick = { showPendingSyncSheet = true },
         onPendingSyncDismiss = { showPendingSyncSheet = false },
@@ -163,6 +165,7 @@ internal fun DeckListBoardsContent(
     onToggleShowArchived: () -> Unit,
     onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,
+    onUpcomingCardsClick: () -> Unit,
     onAddBoardClick: () -> Unit,
     onPendingSyncClick: () -> Unit,
     onPendingSyncDismiss: () -> Unit,
@@ -410,7 +413,7 @@ internal fun DeckListBoardsContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 12.dp)
-                                        .clickable { /* TODO: Navigate to upcoming tasks */ },
+                                        .clickable { onUpcomingCardsClick() },
                                     shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.cardColors(
                                         containerColor = MaterialTheme.colorScheme.primary
@@ -645,6 +648,7 @@ internal fun DeckListBoardsContentPreview() {
             onToggleShowArchived = {},
             onBoardClick = {},
             onBackClick = {},
+            onUpcomingCardsClick = {},
             onAddBoardClick = {},
             onPendingSyncClick = {},
             onPendingSyncDismiss = {},

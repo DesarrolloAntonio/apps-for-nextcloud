@@ -80,9 +80,19 @@ fun BoardTabsContent(
         stacks.getOrNull(pagerState.currentPage)?.id
     }
 
-    LaunchedEffect(currentStackId) {
-        currentStackId?.let { stackId ->
-            onLoadStackImages?.invoke(stackId)
+    // Track if current stack needs images loaded (has cards with attachmentCount > 0 but no attachments)
+    val needsImageLoading = remember(pagerState.currentPage, stacks) {
+        stacks.getOrNull(pagerState.currentPage)?.cards?.any { card ->
+            (card.attachmentCount ?: 0) > 0 && card.attachments.isNullOrEmpty()
+        } ?: false
+    }
+
+    // Trigger image loading when stack changes OR when cards are updated with attachmentCount
+    LaunchedEffect(currentStackId, needsImageLoading) {
+        if (needsImageLoading) {
+            currentStackId?.let { stackId ->
+                onLoadStackImages?.invoke(stackId)
+            }
         }
     }
 

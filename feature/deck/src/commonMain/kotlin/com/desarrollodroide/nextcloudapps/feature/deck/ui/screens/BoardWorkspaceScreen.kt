@@ -42,7 +42,7 @@ fun BoardWorkspaceScreen(
     boardId: Int,
     boardContentViewModel: BoardContentViewModel,
     onBackClick: () -> Unit,
-    onNavigateToCardDetails: (Int) -> Unit = {}
+    onNavigateToCardDetails: (boardId: Int, cardId: Int) -> Unit = { _, _ -> }
 ) {
     val uiState by boardContentViewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by boardContentViewModel.pendingSyncCount.collectAsStateWithLifecycle()
@@ -61,10 +61,10 @@ fun BoardWorkspaceScreen(
     var showPendingSyncSheet by remember { mutableStateOf(false) }
 
     // Card menu actions implementation
-    val cardMenuActions = remember {
+    val cardMenuActions = remember(boardId) {
         object : CardMenuActions {
             override fun onCardDetails(card: Card) {
-                onNavigateToCardDetails(card.id)
+                onNavigateToCardDetails(boardId, card.id)
             }
 
             override fun onEditTitle(card: Card) {
@@ -274,7 +274,7 @@ fun BoardWorkspaceScreen(
                             showCardCoverImages = uiState.showCardCoverImages,
                             isDragDropEnabled = true,
                             onCardClick = { card ->
-                                onNavigateToCardDetails(card.id)
+                                onNavigateToCardDetails(boardId, card.id)
                             },
                             onAddCard = { stack ->
                                 selectedStack = stack

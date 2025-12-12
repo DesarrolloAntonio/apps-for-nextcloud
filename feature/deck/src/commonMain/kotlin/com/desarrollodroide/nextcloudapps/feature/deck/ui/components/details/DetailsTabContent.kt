@@ -63,7 +63,7 @@ fun DetailsTabContent(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
         ) {
             val unselectedLabels = availableLabels.filter { available ->
@@ -181,7 +181,7 @@ fun DetailsTabContent(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
         ) {
             // Users not yet assigned to the card
@@ -302,7 +302,7 @@ fun DetailsTabContent(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
         ) {
             Row(
@@ -330,7 +330,7 @@ fun DetailsTabContent(
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
         ) {
             Icon(
@@ -348,7 +348,7 @@ fun DetailsTabContent(
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             )
         ) {
             Column(

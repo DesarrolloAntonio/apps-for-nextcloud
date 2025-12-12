@@ -24,9 +24,13 @@ import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import kotlinx.coroutines.launch
 
 @Composable
 fun CardDetailsScreen(
@@ -38,6 +42,19 @@ fun CardDetailsScreen(
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Activity state
+    var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
+    var isLoadingActivity by remember { mutableStateOf(false) }
+
+    // Comments state
+    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var isLoadingComments by remember { mutableStateOf(false) }
+
+    // Attachments state
+    var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var isLoadingAttachments by remember { mutableStateOf(false) }
 
     if (card == null) {
         Box(
@@ -53,6 +70,12 @@ fun CardDetailsScreen(
         card = card,
         availableLabels = availableLabels,
         availableUsers = availableUsers,
+        activities = activities,
+        isLoadingActivity = isLoadingActivity,
+        comments = comments,
+        isLoadingComments = isLoadingComments,
+        attachments = attachments,
+        isLoadingAttachments = isLoadingAttachments,
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
         onDescriptionChange = { /* TODO */ },
@@ -72,8 +95,64 @@ fun CardDetailsScreen(
         onUnassignUser = { userId ->
             viewModel.unassignUserFromCard(cardId, card.stackId, userId)
         },
-        onAddAttachment = { /* TODO */ },
-        onAddComment = { /* TODO */ }
+        onAddAttachment = { /* TODO: File picker */ },
+        onDeleteAttachment = { attachmentId ->
+            coroutineScope.launch {
+                viewModel.deleteAttachment(cardId, card.stackId, attachmentId)
+                    .onSuccess {
+                        attachments = attachments.filter { it.id != attachmentId }
+                    }
+            }
+        },
+        onAddComment = { message, parentId ->
+            coroutineScope.launch {
+                viewModel.createComment(cardId, message, parentId)
+                    .onSuccess { newComment ->
+                        comments = listOf(newComment) + comments
+                    }
+            }
+        },
+        onDeleteComment = { commentId ->
+            coroutineScope.launch {
+                viewModel.deleteComment(cardId, commentId)
+                    .onSuccess {
+                        comments = comments.filter { it.id != commentId }
+                    }
+            }
+        },
+        onLoadActivity = {
+            if (activities.isEmpty() && !isLoadingActivity) {
+                isLoadingActivity = true
+                coroutineScope.launch {
+                    viewModel.getCardActivity(cardId)
+                        .onSuccess { activities = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingActivity = false
+                }
+            }
+        },
+        onLoadComments = {
+            if (comments.isEmpty() && !isLoadingComments) {
+                isLoadingComments = true
+                coroutineScope.launch {
+                    viewModel.getComments(cardId)
+                        .onSuccess { comments = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingComments = false
+                }
+            }
+        },
+        onLoadAttachments = {
+            if (attachments.isEmpty() && !isLoadingAttachments) {
+                isLoadingAttachments = true
+                coroutineScope.launch {
+                    viewModel.getAttachments(cardId, card.stackId)
+                        .onSuccess { attachments = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingAttachments = false
+                }
+            }
+        }
     )
 }
 
@@ -83,6 +162,12 @@ internal fun CardDetailsContent(
     card: Card,
     availableLabels: List<Label>,
     availableUsers: List<Owner>,
+    activities: List<Activity>,
+    isLoadingActivity: Boolean,
+    comments: List<Comment>,
+    isLoadingComments: Boolean,
+    attachments: List<Attachment>,
+    isLoadingAttachments: Boolean,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
@@ -91,7 +176,12 @@ internal fun CardDetailsContent(
     onAssignUser: (Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
     onAddAttachment: () -> Unit,
-    onAddComment: (String) -> Unit
+    onDeleteAttachment: (Int) -> Unit,
+    onAddComment: (String, Int?) -> Unit,
+    onDeleteComment: (Int) -> Unit,
+    onLoadActivity: () -> Unit,
+    onLoadComments: () -> Unit,
+    onLoadAttachments: () -> Unit
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
     var title by remember { mutableStateOf(card.title) }
@@ -102,12 +192,13 @@ internal fun CardDetailsContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradients
-        GradientBackground()
+        // Background gradients - use larger height for better coverage with tabs
+        GradientBackground(height = 500.dp)
 
         // Bottom gradient
         BottomGradientBackground(
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier.align(Alignment.BottomCenter),
+            height = 250.dp
         )
 
         Scaffold(
@@ -189,7 +280,10 @@ internal fun CardDetailsContent(
                     )
                     Tab(
                         selected = selectedTabIndex == 1,
-                        onClick = { selectedTabIndex = 1 },
+                        onClick = {
+                            selectedTabIndex = 1
+                            onLoadAttachments()
+                        },
                         icon = {
                             Icon(
                                 Icons.Outlined.AttachFile,
@@ -200,7 +294,10 @@ internal fun CardDetailsContent(
                     )
                     Tab(
                         selected = selectedTabIndex == 2,
-                        onClick = { selectedTabIndex = 2 },
+                        onClick = {
+                            selectedTabIndex = 2
+                            onLoadComments()
+                        },
                         icon = {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Comment,
@@ -211,7 +308,10 @@ internal fun CardDetailsContent(
                     )
                     Tab(
                         selected = selectedTabIndex == 3,
-                        onClick = { selectedTabIndex = 3 },
+                        onClick = {
+                            selectedTabIndex = 3
+                            onLoadActivity()
+                        },
                         icon = {
                             Icon(
                                 Icons.Outlined.Bolt,
@@ -239,15 +339,20 @@ internal fun CardDetailsContent(
                         onUnassignUser = onUnassignUser
                     )
                     1 -> AttachmentsTabContent(
-                        attachmentCount = card.attachmentCount ?: 0,
-                        onAddAttachment = onAddAttachment
+                        attachments = attachments,
+                        isLoading = isLoadingAttachments,
+                        onAddAttachment = onAddAttachment,
+                        onDeleteAttachment = onDeleteAttachment
                     )
                     2 -> CommentsTabContent(
-                        onAddComment = onAddComment
+                        comments = comments,
+                        isLoading = isLoadingComments,
+                        onAddComment = onAddComment,
+                        onDeleteComment = onDeleteComment
                     )
                     3 -> ActivityTabContent(
-                        activities = emptyList(), // TODO: Implement card activity loading
-                        isLoading = false
+                        activities = activities,
+                        isLoading = isLoadingActivity
                     )
                 }
             }

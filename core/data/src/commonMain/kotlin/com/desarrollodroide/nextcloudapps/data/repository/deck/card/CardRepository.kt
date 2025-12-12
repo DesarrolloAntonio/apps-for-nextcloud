@@ -96,4 +96,10 @@ interface CardRepository {
     suspend fun deletePendingCard(cardId: Int)
     
     suspend fun getBoardIdForStack(stackId: Int): Int
+
+    // Upcoming cards
+    fun observeCardsWithDueDate(): kotlinx.coroutines.flow.Flow<List<Card>>
+    suspend fun getCardsWithDueDate(): List<Card>
+    fun observeAllCards(): kotlinx.coroutines.flow.Flow<List<Card>>
+    suspend fun getAllCards(): List<Card>
 }

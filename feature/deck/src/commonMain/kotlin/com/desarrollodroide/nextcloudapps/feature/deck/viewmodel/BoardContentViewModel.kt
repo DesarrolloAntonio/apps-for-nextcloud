@@ -6,11 +6,17 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageAttachmentsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCommentsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -40,7 +46,10 @@ class BoardContentViewModel(
     private val loadCardImagesUseCase: LoadCardImagesUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val manageStacksUseCase: ManageStacksUseCase,
-    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase
+    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase,
+    private val manageBoardUseCase: ManageBoardUseCase,
+    private val manageCommentsUseCase: ManageCommentsUseCase,
+    private val manageAttachmentsUseCase: ManageAttachmentsUseCase
 ) : ViewModel() {
 
     private val logger = Logger.withTag("BoardContentViewModel")
@@ -50,7 +59,7 @@ class BoardContentViewModel(
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
 
-    private val loadingStacks = mutableSetOf<Int>()
+    private val loadingStacks = mutableSetOf<String>()
 
     // Stacks derived from boardId using flatMapLatest - automatically cancels previous collection
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -202,7 +211,6 @@ class BoardContentViewModel(
 
     fun loadImagesForStack(stackId: Int) {
         if (!showCardCoverImages.value) return
-        if (stackId in loadingStacks) return
 
         val boardId = _boardId.value ?: return
         val stack = _stacks.value.find { it.id == stackId } ?: return
@@ -213,7 +221,10 @@ class BoardContentViewModel(
         }
         if (!needsLoading) return
 
-        loadingStacks.add(stackId)
+        // Use boardId+stackId as key to handle board changes properly
+        val loadKey = "$boardId-$stackId"
+        if (loadKey in loadingStacks) return
+        loadingStacks.add(loadKey)
 
         viewModelScope.launch {
             // LoadCardImagesUseCase fetches attachments and saves them to DB
@@ -222,7 +233,7 @@ class BoardContentViewModel(
                 .onFailure { error ->
                     logger.w { "Failed to load images for stack $stackId: ${error.message}" }
                 }
-            loadingStacks.remove(stackId)
+            loadingStacks.remove(loadKey)
         }
     }
 
@@ -915,6 +926,46 @@ class BoardContentViewModel(
                     _error.value = error.message
                 }
         }
+    }
+
+    suspend fun getCardActivity(cardId: Int): Result<List<Activity>> {
+        return manageBoardUseCase.getCardActivity(cardId)
+    }
+
+    // Comments operations
+    suspend fun getComments(cardId: Int): Result<List<Comment>> {
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageCommentsUseCase.getComments(account, cardId)
+    }
+
+    suspend fun createComment(cardId: Int, message: String, parentId: Int? = null): Result<Comment> {
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageCommentsUseCase.createComment(account, cardId, message, parentId)
+    }
+
+    suspend fun deleteComment(cardId: Int, commentId: Int): Result<Unit> {
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageCommentsUseCase.deleteComment(account, cardId, commentId)
+    }
+
+    // Attachments operations
+    suspend fun getAttachments(cardId: Int, stackId: Int): Result<List<Attachment>> {
+        val boardId = _boardId.value
+            ?: return Result.failure(IllegalStateException("No board loaded"))
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageAttachmentsUseCase.getAttachments(account, boardId, stackId, cardId)
+    }
+
+    suspend fun deleteAttachment(cardId: Int, stackId: Int, attachmentId: Int): Result<Unit> {
+        val boardId = _boardId.value
+            ?: return Result.failure(IllegalStateException("No board loaded"))
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId)
     }
 }
 

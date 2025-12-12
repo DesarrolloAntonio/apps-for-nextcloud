@@ -180,7 +180,7 @@ object DateUtils {
             val instant = Instant.fromEpochSeconds(timestamp)
             val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
             val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            
+
             if (localDateTime.date == today) {
                 val hour = localDateTime.hour.toString().padStart(2, '0')
                 val minute = localDateTime.minute.toString().padStart(2, '0')
@@ -192,6 +192,135 @@ object DateUtils {
             }
         } catch (e: Exception) {
             "Invalid date"
+        }
+    }
+
+    /**
+     * Categories for upcoming cards view
+     */
+    enum class UpcomingCategory {
+        OVERDUE,
+        TODAY,
+        TOMORROW,
+        NEXT_7_DAYS,
+        LATER,
+        NO_DUE_DATE
+    }
+
+    /**
+     * Categorize a date string into upcoming category
+     */
+    @OptIn(ExperimentalTime::class)
+    fun getUpcomingCategory(dateString: String?): UpcomingCategory {
+        if (dateString.isNullOrBlank()) return UpcomingCategory.NO_DUE_DATE
+
+        return try {
+            val instant = Instant.parse(dateString)
+            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val now = kotlin.time.Clock.System.now()
+            val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+            // For overdue check, we compare the instant (includes time)
+            if (instant < now && localDate < today) {
+                return UpcomingCategory.OVERDUE
+            }
+
+            // Today but time might have passed
+            if (localDate == today) {
+                return if (instant < now) UpcomingCategory.OVERDUE else UpcomingCategory.TODAY
+            }
+
+            val tomorrow = today.plus(DatePeriod(days = 1))
+            if (localDate == tomorrow) return UpcomingCategory.TOMORROW
+
+            val next7Days = today.plus(DatePeriod(days = 7))
+            if (localDate <= next7Days) return UpcomingCategory.NEXT_7_DAYS
+
+            UpcomingCategory.LATER
+        } catch (e: Exception) {
+            UpcomingCategory.NO_DUE_DATE
+        }
+    }
+
+    /**
+     * Check if date is within the next 7 days (excluding today and tomorrow)
+     */
+    @OptIn(ExperimentalTime::class)
+    fun isWithinNext7Days(dateString: String?): Boolean {
+        if (dateString.isNullOrBlank()) return false
+
+        return try {
+            val instant = Instant.parse(dateString)
+            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val tomorrow = today.plus(DatePeriod(days = 1))
+            val next7Days = today.plus(DatePeriod(days = 7))
+
+            localDate > tomorrow && localDate <= next7Days
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Check if date is after 7 days from now
+     */
+    @OptIn(ExperimentalTime::class)
+    fun isLater(dateString: String?): Boolean {
+        if (dateString.isNullOrBlank()) return false
+
+        return try {
+            val instant = Instant.parse(dateString)
+            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val next7Days = today.plus(DatePeriod(days = 7))
+
+            localDate > next7Days
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Format relative time for upcoming cards (e.g., "in 4 days", "2 months ago")
+     */
+    @OptIn(ExperimentalTime::class)
+    fun formatRelativeTime(dateString: String?): String {
+        if (dateString.isNullOrBlank()) return ""
+
+        return try {
+            val instant = Instant.parse(dateString)
+            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+            val daysDiff = (localDate.toEpochDays() - today.toEpochDays()).toInt()
+
+            when {
+                daysDiff < -30 -> {
+                    val months = (-daysDiff) / 30
+                    if (months == 1) "hace 1 mes" else "hace $months meses"
+                }
+                daysDiff < -1 -> "hace ${-daysDiff} dias"
+                daysDiff == -1 -> "hace 1 dia"
+                daysDiff == 0 -> {
+                    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+                    val hour = localDateTime.hour.toString().padStart(2, '0')
+                    val minute = localDateTime.minute.toString().padStart(2, '0')
+                    "en ${hour}:${minute}"
+                }
+                daysDiff == 1 -> "manana"
+                daysDiff <= 7 -> "en $daysDiff dias"
+                daysDiff <= 30 -> {
+                    val weeks = daysDiff / 7
+                    if (weeks == 1) "en 1 semana" else "en $weeks semanas"
+                }
+                else -> {
+                    val months = daysDiff / 30
+                    if (months == 1) "en 1 mes" else "en $months meses"
+                }
+            }
+        } catch (e: Exception) {
+            ""
         }
     }
 }

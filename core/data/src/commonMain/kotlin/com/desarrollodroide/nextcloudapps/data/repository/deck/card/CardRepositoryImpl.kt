@@ -389,4 +389,23 @@ class CardRepositoryImpl(
     override suspend fun getPendingCreateCardsCount(): Int = cardDao.getPendingCreateCardsCount()
     override suspend fun getPendingUpdateCardsCount(): Int = cardDao.getPendingUpdateCardsCount()
     override suspend fun getPendingDeleteCardsCount(): Int = cardDao.getPendingDeleteCardsCount()
+
+    // Upcoming cards
+    override fun observeCardsWithDueDate(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeCardsWithDueDate()
+            .map { cards -> cards.map { it.toDomain() } }
+    }
+
+    override suspend fun getCardsWithDueDate(): List<Card> {
+        return cardDao.getCardsWithDueDate().map { it.toDomain() }
+    }
+
+    override fun observeAllCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeAllCards()
+            .map { cards -> cards.map { it.toDomain() } }
+    }
+
+    override suspend fun getAllCards(): List<Card> {
+        return cardDao.getAllCards().map { it.toDomain() }
+    }
 }
