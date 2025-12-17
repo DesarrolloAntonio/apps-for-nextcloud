@@ -30,7 +30,9 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @Composable
 fun CardDetailsScreen(
@@ -43,6 +45,13 @@ fun CardDetailsScreen(
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()
     val coroutineScope = rememberCoroutineScope()
+
+    // Network session for image loading
+    val networkSession: NextcloudNetworkSession = koinInject()
+    val sessionInfo = remember { networkSession.getSessionInfo() }
+    val authHeader = remember { networkSession.getAuthHeader() }
+    val serverUrl = sessionInfo.baseUrl
+    val boardId = uiState.board?.id ?: 0
 
     // Activity state
     var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
@@ -76,6 +85,9 @@ fun CardDetailsScreen(
         isLoadingComments = isLoadingComments,
         attachments = attachments,
         isLoadingAttachments = isLoadingAttachments,
+        serverUrl = serverUrl,
+        authHeader = authHeader,
+        boardId = boardId,
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
         onDescriptionChange = { /* TODO */ },
@@ -180,6 +192,9 @@ internal fun CardDetailsContent(
     isLoadingComments: Boolean,
     attachments: List<Attachment>,
     isLoadingAttachments: Boolean,
+    serverUrl: String,
+    authHeader: String,
+    boardId: Int,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
@@ -363,6 +378,11 @@ internal fun CardDetailsContent(
                     1 -> AttachmentsTabContent(
                         attachments = attachments,
                         isLoading = isLoadingAttachments,
+                        serverUrl = serverUrl,
+                        authHeader = authHeader,
+                        boardId = boardId,
+                        cardId = card.id,
+                        stackId = card.stackId,
                         onAddAttachment = onAddAttachment,
                         onDeleteAttachment = onDeleteAttachment
                     )

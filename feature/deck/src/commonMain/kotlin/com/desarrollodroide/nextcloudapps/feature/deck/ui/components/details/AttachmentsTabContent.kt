@@ -1,8 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Delete
@@ -14,15 +16,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 
 @Composable
 fun AttachmentsTabContent(
     attachments: List<Attachment>,
     isLoading: Boolean,
+    serverUrl: String,
+    authHeader: String,
+    boardId: Int,
+    cardId: Int,
+    stackId: Int,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit
 ) {
@@ -80,6 +91,11 @@ fun AttachmentsTabContent(
                     items(attachments) { attachment ->
                         AttachmentItem(
                             attachment = attachment,
+                            serverUrl = serverUrl,
+                            authHeader = authHeader,
+                            boardId = boardId,
+                            cardId = cardId,
+                            stackId = stackId,
                             onDelete = { onDeleteAttachment(attachment.id) }
                         )
                     }
@@ -107,11 +123,17 @@ fun AttachmentsTabContent(
 @Composable
 private fun AttachmentItem(
     attachment: Attachment,
+    serverUrl: String,
+    authHeader: String,
+    boardId: Int,
+    cardId: Int,
+    stackId: Int,
     onDelete: () -> Unit
 ) {
     val fileName = attachment.extendedData?.info?.basename ?: attachment.data
     val fileSize = attachment.extendedData?.filesize ?: 0L
     val mimeType = attachment.extendedData?.mimetype ?: ""
+    val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
 
     Card(
         colors = CardDefaults.cardColors(
@@ -121,21 +143,65 @@ private fun AttachmentItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .height(80.dp)
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = getFileIcon(mimeType),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            // Image preview or file icon on the left
+            if (isImage) {
+                val imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
+                    serverUrl = serverUrl,
+                    boardId = boardId,
+                    stackId = stackId,
+                    cardId = cardId,
+                    attachmentId = attachment.id,
+                    attachment = attachment,
+                    width = 200,
+                    height = 200
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                ) {
+                    AuthImage(
+                        url = imageUrl,
+                        contentDescription = fileName,
+                        authToken = authHeader,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize(),
+                        showLoadingIndicator = false,
+                        showErrorIcon = true
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = getFileIcon(mimeType),
+                        contentDescription = null,
+                        modifier = Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.width(12.dp))
+
+            // File info in the middle
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = fileName,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -144,6 +210,8 @@ private fun AttachmentItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            // Delete button on the right
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
