@@ -24,12 +24,12 @@ fun SelectableLabelChip(
     modifier: Modifier = Modifier
 ) {
     val labelColor = ColorUtils.parseColorString(label.color)
-    val textColor = ColorUtils.darkenColor(labelColor, 0.4f)
+    val textColor = ColorUtils.getContrastColor(labelColor)
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = labelColor.copy(alpha = 0.2f),
+        shape = RoundedCornerShape(16.dp),
+        color = labelColor,
         modifier = modifier.height(32.dp)
     ) {
         Row(

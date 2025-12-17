@@ -79,7 +79,16 @@ fun CardDetailsScreen(
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
         onDescriptionChange = { /* TODO */ },
-        onMarkAsDone = { /* TODO */ },
+        onMarkAsDone = {
+            val isDone = !card.done.isNullOrEmpty()
+            viewModel.toggleCardDone(cardId, card.stackId, isDone)
+        },
+        onArchiveCard = {
+            viewModel.archiveCard(cardId, card.stackId)
+        },
+        onUnarchiveCard = {
+            viewModel.unarchiveCard(cardId, card.stackId)
+        },
         onToggleLabel = { label ->
             val cardLabels = card.labels ?: emptyList()
             val isAssigned = cardLabels.any { it.id == label.id }
@@ -94,6 +103,9 @@ fun CardDetailsScreen(
         },
         onUnassignUser = { userId ->
             viewModel.unassignUserFromCard(cardId, card.stackId, userId)
+        },
+        onDueDateChange = { dueDate ->
+            viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
         },
         onAddAttachment = { /* TODO: File picker */ },
         onDeleteAttachment = { attachmentId ->
@@ -172,9 +184,12 @@ internal fun CardDetailsContent(
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onMarkAsDone: () -> Unit,
+    onArchiveCard: () -> Unit,
+    onUnarchiveCard: () -> Unit,
     onToggleLabel: (Label) -> Unit,
     onAssignUser: (Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
+    onDueDateChange: (String?) -> Unit,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
     onAddComment: (String, Int?) -> Unit,
@@ -186,6 +201,7 @@ internal fun CardDetailsContent(
     var selectedTabIndex by remember { mutableStateOf(0) }
     var title by remember { mutableStateOf(card.title) }
     var description by remember { mutableStateOf(card.description ?: "") }
+    val isArchived = card.archived
 
     Box(
         modifier = Modifier
@@ -207,12 +223,14 @@ internal fun CardDetailsContent(
             topBar = {
                 TopAppBar(
                     title = {
-                        // Editable title
+                        // Editable title (read-only if archived)
                         BasicTextField(
                             value = title,
                             onValueChange = {
-                                title = it
-                                onTitleChange(it)
+                                if (!isArchived) {
+                                    title = it
+                                    onTitleChange(it)
+                                }
                             },
                             textStyle = TextStyle(
                                 fontSize = 18.sp,
@@ -220,6 +238,7 @@ internal fun CardDetailsContent(
                                 color = MaterialTheme.colorScheme.onBackground
                             ),
                             singleLine = true,
+                            readOnly = isArchived,
                             modifier = Modifier.fillMaxWidth()
                         )
                     },
@@ -334,9 +353,12 @@ internal fun CardDetailsContent(
                             onDescriptionChange(it)
                         },
                         onMarkAsDone = onMarkAsDone,
+                        onArchiveCard = onArchiveCard,
+                        onUnarchiveCard = onUnarchiveCard,
                         onToggleLabel = onToggleLabel,
                         onAssignUser = onAssignUser,
-                        onUnassignUser = onUnassignUser
+                        onUnassignUser = onUnassignUser,
+                        onDueDateChange = onDueDateChange
                     )
                     1 -> AttachmentsTabContent(
                         attachments = attachments,

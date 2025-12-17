@@ -20,4 +20,9 @@ object ColorUtils {
             alpha = color.alpha
         )
     }
+
+    fun getContrastColor(color: Color): Color {
+        val luma = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue
+        return if (luma > 0.5) Color.Black else Color.White
+    }
 }

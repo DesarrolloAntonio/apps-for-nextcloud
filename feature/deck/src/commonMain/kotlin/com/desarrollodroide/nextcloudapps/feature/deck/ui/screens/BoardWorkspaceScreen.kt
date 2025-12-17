@@ -92,6 +92,10 @@ fun BoardWorkspaceScreen(
                 boardContentViewModel.archiveCard(card.id, card.stackId)
             }
 
+            override fun onUnarchiveCard(card: Card) {
+                boardContentViewModel.unarchiveCard(card.id, card.stackId)
+            }
+
             override fun onDeleteCard(card: Card) {
                 boardContentViewModel.deleteCard(card.id, card.stackId)
             }

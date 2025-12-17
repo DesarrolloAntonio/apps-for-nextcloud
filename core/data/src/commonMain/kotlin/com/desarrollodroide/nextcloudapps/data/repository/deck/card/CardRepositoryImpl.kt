@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -301,6 +302,8 @@ class CardRepositoryImpl(
                 cardId = cardId,
                 labelId = labelId
             )
+            // Update local DB
+            labelDao.insertCardLabelCrossRef(CardLabelCrossRef(cardId, labelId))
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Failed to assign label to card" }
@@ -322,6 +325,8 @@ class CardRepositoryImpl(
                 cardId = cardId,
                 labelId = labelId
             )
+            // Update local DB
+            labelDao.deleteCardLabel(cardId, labelId)
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Failed to remove label from card" }

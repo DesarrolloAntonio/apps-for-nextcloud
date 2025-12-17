@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -53,6 +54,7 @@ fun CardOptionsMenu(
     onToggleMarkDone: () -> Unit,
     onMoveCopyCard: () -> Unit,
     onArchiveCard: () -> Unit,
+    onUnarchiveCard: () -> Unit,
     onDeleteCard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -118,6 +120,10 @@ fun CardOptionsMenu(
                         onArchiveCard()
                         expanded = false
                     },
+                    onUnarchiveCard = {
+                        onUnarchiveCard()
+                        expanded = false
+                    },
                     onDeleteCard = {
                         onDeleteCard()
                         expanded = false
@@ -140,6 +146,7 @@ private fun CardMenuContent(
     onToggleMarkDone: () -> Unit,
     onMoveCopyCard: () -> Unit,
     onArchiveCard: () -> Unit,
+    onUnarchiveCard: () -> Unit,
     onDeleteCard: () -> Unit
 ) {
     // Card details
@@ -196,8 +203,15 @@ private fun CardMenuContent(
         onClick = onMoveCopyCard
     )
 
-    // Archive card
-    if (!isCardArchived) {
+    // Archive / Unarchive card
+    if (isCardArchived) {
+        CardMenuItem(
+            text = "Unarchive card",
+            icon = Icons.Outlined.Unarchive,
+            iconBackgroundColor = Color(0xFF4CAF50),
+            onClick = onUnarchiveCard
+        )
+    } else {
         CardMenuItem(
             text = "Archive card",
             icon = Icons.Outlined.Archive,
@@ -273,6 +287,7 @@ fun CardMenuContentPreview() {
                     onToggleMarkDone = {},
                     onMoveCopyCard = {},
                     onArchiveCard = {},
+                    onUnarchiveCard = {},
                     onDeleteCard = {}
                 )
             }
@@ -300,6 +315,7 @@ fun CardMenuContentDonePreview() {
                     onToggleMarkDone = {},
                     onMoveCopyCard = {},
                     onArchiveCard = {},
+                    onUnarchiveCard = {},
                     onDeleteCard = {}
                 )
             }
@@ -327,6 +343,7 @@ fun CardMenuContentArchivedPreview() {
                     onToggleMarkDone = {},
                     onMoveCopyCard = {},
                     onArchiveCard = {},
+                    onUnarchiveCard = {},
                     onDeleteCard = {}
                 )
             }

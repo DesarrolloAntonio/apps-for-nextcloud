@@ -10,5 +10,6 @@ interface CardMenuActions {
     fun onToggleMarkDone(card: Card) = Unit
     fun onMoveCopyCard(card: Card) = Unit
     fun onArchiveCard(card: Card) = Unit
+    fun onUnarchiveCard(card: Card) = Unit
     fun onDeleteCard(card: Card) = Unit
 }

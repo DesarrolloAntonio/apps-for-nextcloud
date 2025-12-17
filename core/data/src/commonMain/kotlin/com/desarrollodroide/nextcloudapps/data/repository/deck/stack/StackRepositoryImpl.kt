@@ -75,8 +75,9 @@ class StackRepositoryImpl(
         return combine(
             stackDao.observeStacksByBoardId(boardId),
             cardDao.observeCardsByBoardId(boardId),
-            database.attachmentDao().observeAttachmentsByBoardId(boardId)
-        ) { stackEntities, _, _ ->
+            database.attachmentDao().observeAttachmentsByBoardId(boardId),
+            labelDao.observeCardLabelCrossRefs()
+        ) { stackEntities, _, _, _ ->
             stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->

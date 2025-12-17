@@ -36,6 +36,7 @@ fun AuthenticatedAsyncImage(
     authToken: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    alignment: Alignment = Alignment.Center,
     placeholder: Painter? = null,
     error: Painter? = null,
     showLoadingIndicator: Boolean = true,
@@ -79,6 +80,7 @@ fun AuthenticatedAsyncImage(
         contentDescription = contentDescription,
         imageLoader = imageLoader,
         contentScale = contentScale,
+        alignment = alignment,
         modifier = modifier,
         loading = {
             if (showLoadingIndicator) {
@@ -98,6 +100,7 @@ fun AuthenticatedAsyncImage(
                         painter = it,
                         contentDescription = contentDescription,
                         contentScale = contentScale,
+                        alignment = alignment,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -123,6 +126,7 @@ fun AuthenticatedAsyncImage(
                         painter = it,
                         contentDescription = contentDescription,
                         contentScale = contentScale,
+                        alignment = alignment,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

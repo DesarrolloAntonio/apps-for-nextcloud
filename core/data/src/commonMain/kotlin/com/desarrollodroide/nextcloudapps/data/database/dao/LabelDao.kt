@@ -63,6 +63,9 @@ interface LabelDao {
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
     suspend fun deleteCardLabel(cardId: Int, labelId: Int)
 
+    @Query("SELECT * FROM card_label_cross_ref")
+    fun observeCardLabelCrossRefs(): Flow<List<CardLabelCrossRef>>
+
     @Query("DELETE FROM labels")
     suspend fun deleteAllLabels()
 }

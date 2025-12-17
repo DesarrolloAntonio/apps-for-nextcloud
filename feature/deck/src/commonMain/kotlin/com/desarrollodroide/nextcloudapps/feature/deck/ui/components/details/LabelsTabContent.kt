@@ -356,6 +356,7 @@ private fun LabelEditorSheet(
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
             ) {
+                // TODO: Replace with a proper color picker instead of a fixed list of colors.
                 predefinedColors.forEach { colorHex ->
                     ColorOption(
                         colorHex = colorHex,

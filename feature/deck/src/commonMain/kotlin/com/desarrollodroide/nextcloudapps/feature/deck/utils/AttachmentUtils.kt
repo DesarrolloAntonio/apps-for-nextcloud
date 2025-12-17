@@ -23,8 +23,11 @@ object AttachmentUtils {
         
         // If we have the attachment object with extendedData and fileid, use the preview API
         attachment?.extendedData?.fileid?.let { fileId ->
-            // Try simplified preview URL first
-            val url = "$baseUrl/index.php/core/preview?fileId=$fileId&x=$width&y=$height"
+            // If height is not provided (or <= 0), request a square bounding box with aspect ratio preserved
+            val useHeight = if (height > 0) height else width
+            val aspectRatioParam = if (height <= 0) "&a=1" else ""
+            
+            val url = "$baseUrl/index.php/core/preview?fileId=$fileId&x=$width&y=$useHeight$aspectRatioParam"
             println("DEBUG AttachmentUtils: Building simplified Nextcloud preview URL for fileId $fileId: $url")
             return url
         }

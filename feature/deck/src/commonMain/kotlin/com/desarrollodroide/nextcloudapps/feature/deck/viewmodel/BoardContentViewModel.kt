@@ -581,6 +581,41 @@ class BoardContentViewModel(
         }
     }
 
+    fun unarchiveCard(cardId: Int, stackId: Int) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    val card = _stacks.value
+                        .flatMap { it.cards }
+                        .find { it.id == cardId }
+
+                    if (card != null) {
+                        manageCardsUseCase.unarchiveCard(
+                            account = account,
+                            boardId = boardId,
+                            stackId = stackId,
+                            cardId = cardId,
+                            currentTitle = card.title
+                        )
+                            .onSuccess {
+                                _error.value = null
+                            }
+                            .onFailure { error ->
+                                _error.value = error.message ?: "Error unarchiving card"
+                            }
+                    } else {
+                        _error.value = "Card not found"
+                    }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
     fun assignCurrentUserToCard(cardId: Int, stackId: Int) {
         val boardId = _boardId.value ?: return
 
@@ -900,6 +935,42 @@ class BoardContentViewModel(
 
     fun getCardById(cardId: Int): Card? {
         return _stacks.value.flatMap { it.cards }.find { it.id == cardId }
+    }
+
+    fun updateCardDueDate(cardId: Int, stackId: Int, dueDate: String?) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    val card = _stacks.value
+                        .flatMap { it.cards }
+                        .find { it.id == cardId }
+
+                    if (card != null) {
+                        manageCardsUseCase.updateCard(
+                            account = account,
+                            boardId = boardId,
+                            stackId = stackId,
+                            cardId = cardId,
+                            title = card.title,
+                            dueDate = dueDate
+                        )
+                            .onSuccess {
+                                _error.value = null
+                            }
+                            .onFailure { error ->
+                                _error.value = error.message ?: "Error updating due date"
+                            }
+                    } else {
+                        _error.value = "Card not found"
+                    }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
     }
 
     fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {

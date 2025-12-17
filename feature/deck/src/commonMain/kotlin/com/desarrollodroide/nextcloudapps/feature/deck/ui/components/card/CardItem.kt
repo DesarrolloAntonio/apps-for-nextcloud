@@ -144,9 +144,9 @@ private fun ImagePreviewPlaceholder(
 ) {
     val imageHeight = 100  // Fixed height for all image previews
     val imagePreviewWidth = when (imageAttachments.size) {
-        1 -> 450    // Full width for single image
-        2 -> 225    // Half width for two images
-        else -> 150 // Third width for three images
+        1 -> 1024    // Full width for single image
+        2 -> 512    // Half width for two images
+        else -> 340 // Third width for three images
     }
 
     // Reserve fixed height space
@@ -170,7 +170,7 @@ private fun ImagePreviewPlaceholder(
                     attachmentId = attachment.id,
                     attachment = attachment,
                     width = imagePreviewWidth,
-                    height = imageHeight
+                    height = 0 // Request width-based scaling to preserve aspect ratio (avoid server crop)
                 )
 
                 Box(
@@ -190,6 +190,7 @@ private fun ImagePreviewPlaceholder(
                         contentDescription = "Card attachment",
                         authToken = authHeader,
                         contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
                         modifier = Modifier.fillMaxSize(),
                         showLoadingIndicator = false, // Don't show spinner, the placeholder is enough
                         showErrorIcon = false
@@ -274,6 +275,7 @@ private fun CardContentSection(
                     onToggleMarkDone = { cardMenuActions.onToggleMarkDone(card) },
                     onMoveCopyCard = { cardMenuActions.onMoveCopyCard(card) },
                     onArchiveCard = { cardMenuActions.onArchiveCard(card) },
+                    onUnarchiveCard = { cardMenuActions.onUnarchiveCard(card) },
                     onDeleteCard = { cardMenuActions.onDeleteCard(card) }
                 )
             } else {

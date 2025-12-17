@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -42,14 +44,19 @@ fun DetailsTabContent(
     description: String,
     onDescriptionChange: (String) -> Unit,
     onMarkAsDone: () -> Unit,
+    onArchiveCard: () -> Unit,
+    onUnarchiveCard: () -> Unit,
     onToggleLabel: (Label) -> Unit,
     onAssignUser: (Owner) -> Unit,
-    onUnassignUser: (String) -> Unit
+    onUnassignUser: (String) -> Unit,
+    onDueDateChange: (String?) -> Unit
 ) {
     var isLabelSelectorExpanded by remember { mutableStateOf(false) }
     var isUserSelectorExpanded by remember { mutableStateOf(false) }
     val selectedLabels = card.labels ?: emptyList()
     val assignedUsers = card.assignedUsers ?: emptyList()
+    val isDone = !card.done.isNullOrEmpty()
+    val isArchived = card.archived
 
     Column(
         modifier = Modifier
@@ -79,7 +86,10 @@ fun DetailsTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { isLabelSelectorExpanded = !isLabelSelectorExpanded }
+                        .then(
+                            if (!isArchived) Modifier.clickable { isLabelSelectorExpanded = !isLabelSelectorExpanded }
+                            else Modifier
+                        )
                         .padding(bottom = 8.dp)
                 ) {
                     Row(
@@ -99,8 +109,8 @@ fun DetailsTabContent(
                         )
                     }
 
-                    // Expand/collapse icon
-                    if (unselectedLabels.isNotEmpty()) {
+                    // Expand/collapse icon (only show if not archived)
+                    if (unselectedLabels.isNotEmpty() && !isArchived) {
                         Icon(
                             imageVector = if (isLabelSelectorExpanded)
                                 Icons.Outlined.KeyboardArrowUp
@@ -129,8 +139,8 @@ fun DetailsTabContent(
                         key(label.id) {
                             SelectableLabelChip(
                                 label = label,
-                                showRemoveIcon = true,
-                                onClick = { onToggleLabel(label) }
+                                showRemoveIcon = !isArchived,
+                                onClick = if (!isArchived) {{ onToggleLabel(label) }} else {{}}
                             )
                         }
                     }
@@ -198,7 +208,10 @@ fun DetailsTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { isUserSelectorExpanded = !isUserSelectorExpanded }
+                        .then(
+                            if (!isArchived) Modifier.clickable { isUserSelectorExpanded = !isUserSelectorExpanded }
+                            else Modifier
+                        )
                         .padding(bottom = 8.dp)
                 ) {
                     Row(
@@ -218,8 +231,8 @@ fun DetailsTabContent(
                         )
                     }
 
-                    // Expand/collapse icon
-                    if (unassignedUsers.isNotEmpty()) {
+                    // Expand/collapse icon (only show if not archived)
+                    if (unassignedUsers.isNotEmpty() && !isArchived) {
                         Icon(
                             imageVector = if (isUserSelectorExpanded)
                                 Icons.Outlined.KeyboardArrowUp
@@ -249,8 +262,8 @@ fun DetailsTabContent(
                             SelectableUserChip(
                                 userId = assignedUser.participant.uid,
                                 displayName = assignedUser.participant.displayname ?: assignedUser.participant.uid,
-                                showRemoveIcon = true,
-                                onClick = { onUnassignUser(assignedUser.participant.uid) }
+                                showRemoveIcon = !isArchived,
+                                onClick = if (!isArchived) {{ onUnassignUser(assignedUser.participant.uid) }} else {{}}
                             )
                         }
                     }
@@ -297,49 +310,162 @@ fun DetailsTabContent(
         }
 
         // Due date section
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            )
-        ) {
-            Row(
+        DueDateSection(
+            dueDate = card.duedate,
+            onDueDateChange = onDueDateChange,
+            isReadOnly = isArchived
+        )
+
+        // Archived card notice
+        if (isArchived) {
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(bottom = 8.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Archive,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "This card is archived",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
+            // Unarchive card button
+            OutlinedButton(
+                onClick = onUnarchiveCard,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                )
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.CalendarToday,
+                    imageVector = Icons.Outlined.Unarchive,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = { /* TODO: Set due date */ }) {
-                    Text("+ Add due date")
-                }
+                Text("Unarchive card")
             }
         }
 
-        // Mark as done button
-        OutlinedButton(
-            onClick = onMarkAsDone,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Mark as done")
+        // Mark as done / Completed section (only show if not archived)
+        if (!isArchived) {
+            if (isDone) {
+                // Show completed date and unmark button
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = Color(0xFF4CAF50)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Completed",
+                                    color = Color(0xFF4CAF50),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp
+                                )
+                                card.done?.let { doneDate ->
+                                    Text(
+                                        text = DateUtils.formatDateTime(doneDate),
+                                        color = Color(0xFF4CAF50).copy(alpha = 0.7f),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                        // Unmark button (X)
+                        IconButton(
+                            onClick = onMarkAsDone,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Unmark as done",
+                                modifier = Modifier.size(20.dp),
+                                tint = Color(0xFF4CAF50)
+                            )
+                        }
+                    }
+                }
+
+                // Archive card button (only shown when completed)
+                OutlinedButton(
+                    onClick = onArchiveCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Archive,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Archive card")
+                }
+            } else {
+                // Mark as done button
+                OutlinedButton(
+                    onClick = onMarkAsDone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Mark as done")
+                }
+            }
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -367,10 +493,14 @@ fun DetailsTabContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 200.dp),
-                    placeholder = { Text("Add a description...") },
+                    placeholder = { Text(if (isArchived) "" else "Add a description...") },
+                    enabled = !isArchived,
+                    readOnly = isArchived,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
             }

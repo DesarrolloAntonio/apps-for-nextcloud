@@ -175,6 +175,22 @@ class ManageCardsUseCase(
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 
+    suspend fun unarchiveCard(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        currentTitle: String
+    ): Result<Card> {
+        val request = UpdateCardRequest(
+            title = currentTitle,
+            type = "plain",
+            owner = account.username,
+            archived = false
+        )
+        return cardRepository.updateCard(account, boardId, stackId, cardId, request)
+    }
+
     @OptIn(ExperimentalTime::class)
     private fun getCurrentTimestamp(): String {
         val instant = Clock.System.now()

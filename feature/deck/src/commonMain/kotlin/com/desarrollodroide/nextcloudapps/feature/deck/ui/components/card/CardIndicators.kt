@@ -191,20 +191,27 @@ private fun RegularCardLabels(labels: List<Label>) {
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         labels.forEach { label ->
+            val backgroundColor = parseHexColor(label.color)
+            val textColor = getContrastColor(backgroundColor)
             Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = parseHexColor(label.color).copy(alpha = 0.2f)
+                shape = RoundedCornerShape(16.dp),
+                color = backgroundColor
             ) {
                 Text(
                     text = label.title,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = parseHexColor(label.color),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    color = textColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
         }
     }
+}
+
+private fun getContrastColor(color: Color): Color {
+    val luma = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue
+    return if (luma > 0.5) Color.Black else Color.White
 }
 
 @Composable
