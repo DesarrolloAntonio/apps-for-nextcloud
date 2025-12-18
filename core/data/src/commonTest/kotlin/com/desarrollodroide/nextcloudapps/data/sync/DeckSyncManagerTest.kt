@@ -6,9 +6,11 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackReposi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -335,7 +337,7 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
     override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
-    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): List<AclRuleDTO> = throw NotImplementedError()
+    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
@@ -451,6 +453,27 @@ class FakeMainBoardRepository : BoardRepository {
         ownershipTransfers.add(account to (boardId to newOwnerUid))
         return Result.success(Unit)
     }
+
+    // Label operations
+    override suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String) = Result.failure<Label>(NotImplementedError())
+    override suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String) = Result.failure<Label>(NotImplementedError())
+    override suspend fun deleteLabel(account: NextcloudAccount, boardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+
+    // Label sync
+    override suspend fun getPendingCreateLabels() = emptyList<Label>()
+    override suspend fun getPendingUpdateLabels() = emptyList<Label>()
+    override suspend fun getPendingDeleteLabels() = emptyList<Label>()
+    override suspend fun replacePendingLabel(oldId: Int, newLabel: Label) {}
+    override suspend fun markLabelAsSynced(labelId: Int) {}
+    override suspend fun deletePendingLabel(labelId: Int) {}
+    
+    override fun observePendingCreateLabels() = flowOf(emptyList<Label>())
+    override fun observePendingUpdateLabels() = flowOf(emptyList<Label>())
+    override fun observePendingDeleteLabels() = flowOf(emptyList<Label>())
+
+    // Activity
+    override suspend fun getBoardActivity(boardId: Int) = Result.success(emptyList<Activity>())
+    override suspend fun getCardActivity(cardId: Int) = Result.success(emptyList<Activity>())
 }
 
 // Fake Stack Repository
@@ -477,6 +500,11 @@ class FakeMainStackRepository : StackRepository {
     override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
+    
+    override fun observeAllPendingCreateStacks() = flowOf(emptyList<Stack>())
+    override fun observeAllPendingUpdateStacks() = flowOf(emptyList<Stack>())
+    override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
+
     override suspend fun markStackAsSynced(stackId: Int) {}
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
@@ -514,4 +542,9 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun getPendingCreateCardsCount(): Int = 0
     override suspend fun getPendingUpdateCardsCount(): Int = 0
     override suspend fun getPendingDeleteCardsCount(): Int = 0
+
+    override fun observeCardsWithDueDate() = flowOf(emptyList<Card>())
+    override suspend fun getCardsWithDueDate() = emptyList<Card>()
+    override fun observeAllCards() = flowOf(emptyList<Card>())
+    override suspend fun getAllCards() = emptyList<Card>()
 }

@@ -21,36 +21,22 @@ fun BoardDisplayOptionsMenu(
     showArchivedCards: Boolean,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
-    hasActiveFilters: Boolean,
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    onOpenFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
-    
+
     Box(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
-            if (hasActiveFilters) {
-                Badge(
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FilterList,
-                        contentDescription = "View options",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = "View options",
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.MoreVert,
+                contentDescription = "View options",
+                tint = MaterialTheme.colorScheme.onBackground
+            )
         }
-        
+
         MaterialTheme(
             shapes = MaterialTheme.shapes.copy(
                 extraSmall = RoundedCornerShape(16.dp)
@@ -70,14 +56,9 @@ fun BoardDisplayOptionsMenu(
                     showArchivedCards = showArchivedCards,
                     isCompactMode = isCompactMode,
                     showCardCoverImages = showCardCoverImages,
-                    hasActiveFilters = hasActiveFilters,
                     onToggleArchivedCards = onToggleArchivedCards,
                     onToggleCompactMode = onToggleCompactMode,
-                    onToggleCardCoverImages = onToggleCardCoverImages,
-                    onOpenFilters = {
-                        onOpenFilters()
-                        expanded = false
-                    }
+                    onToggleCardCoverImages = onToggleCardCoverImages
                 )
             }
         }
@@ -89,41 +70,10 @@ private fun ColumnScope.ViewMenuContent(
     showArchivedCards: Boolean,
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
-    hasActiveFilters: Boolean,
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
-    onToggleCardCoverImages: () -> Unit,
-    onOpenFilters: () -> Unit
+    onToggleCardCoverImages: () -> Unit
 ) {
-    // Filters option
-    ViewMenuItem(
-        text = "Filters",
-        icon = Icons.Outlined.FilterList,
-        iconBackgroundColor = MaterialTheme.colorScheme.primary,
-        onClick = onOpenFilters,
-        trailing = {
-            if (hasActiveFilters) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = "Active",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
-    )
-    
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    )
-    
     // Show archived cards
     ViewMenuItem(
         text = "Show archived cards",
@@ -243,35 +193,9 @@ fun ViewMenuContentPreview() {
                     showArchivedCards = false,
                     isCompactMode = true,
                     showCardCoverImages = true,
-                    hasActiveFilters = true,
                     onToggleArchivedCards = {},
                     onToggleCompactMode = {},
-                    onToggleCardCoverImages = {},
-                    onOpenFilters = {}
-                )
-            }
-        }
-    }
-}
-
-@Preview
-@Composable
-fun ViewMenuContentNoFiltersPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.width(300.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column {
-                ViewMenuContent(
-                    showArchivedCards = true,
-                    isCompactMode = false,
-                    showCardCoverImages = false,
-                    hasActiveFilters = false,
-                    onToggleArchivedCards = {},
-                    onToggleCompactMode = {},
-                    onToggleCardCoverImages = {},
-                    onOpenFilters = {}
+                    onToggleCardCoverImages = {}
                 )
             }
         }

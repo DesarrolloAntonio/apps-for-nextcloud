@@ -287,7 +287,7 @@ class FakeStackDeckApi : DeckApi {
     override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
     override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
-    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): List<AclRuleDTO> = throw NotImplementedError()
+    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()

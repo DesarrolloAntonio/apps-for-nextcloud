@@ -156,7 +156,9 @@ fun LabelDTO.toDomain(): Label = Label(
     title = title,
     color = color,
     boardId = boardId,
-    cardId = cardId
+    cardId = cardId,
+    lastModified = 0, // DTO doesn't provide this
+    etag = null
 )
 
 fun AttachmentDTO.toDomain(): Attachment = Attachment(

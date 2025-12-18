@@ -81,7 +81,7 @@ fun Board.toEntity(): BoardEntity = BoardEntity(
 )
 
 fun BoardWithStacks.toDomain(): Board = board.toDomain().copy(
-    labels = labels.map { it.toDomain() }
+    labels = labels.filter { it.syncStatus != SyncStatus.PENDING_DELETE }.map { it.toDomain() }
 )
 
 // Stack Mappers
@@ -161,7 +161,7 @@ fun Card.toEntity(): CardEntity = CardEntity(
 )
 
 fun CardWithDetails.toDomain(): Card = card.toDomain().copy(
-    labels = labels.map { it.toDomain() },
+    labels = labels.filter { it.syncStatus != SyncStatus.PENDING_DELETE }.map { it.toDomain() },
     assignedUsers = assignedUsers.map { it.toDomain() }
 )
 
@@ -171,7 +171,9 @@ fun LabelEntity.toDomain(): Label = Label(
     title = title,
     color = color,
     boardId = boardId,
-    cardId = null
+    cardId = null,
+    lastModified = lastModified,
+    etag = etag
 )
 
 @OptIn(ExperimentalTime::class)
@@ -180,8 +182,8 @@ fun Label.toEntity(boardId: Int): LabelEntity = LabelEntity(
     boardId = boardId,
     title = title,
     color = color,
-    etag = null,
-    lastModified = Clock.System.now().toEpochMilliseconds()
+    etag = etag,
+    lastModified = if (lastModified > 0) lastModified else Clock.System.now().toEpochMilliseconds()
 )
 
 // AssignedUser Mappers

@@ -62,7 +62,12 @@ interface StackRepository {
     fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>>
-    
+
+    // Global pending stacks observation (all boards)
+    fun observeAllPendingCreateStacks(): Flow<List<Stack>>
+    fun observeAllPendingUpdateStacks(): Flow<List<Stack>>
+    fun observeAllPendingDeleteStacks(): Flow<List<Stack>>
+
     suspend fun markStackAsSynced(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)

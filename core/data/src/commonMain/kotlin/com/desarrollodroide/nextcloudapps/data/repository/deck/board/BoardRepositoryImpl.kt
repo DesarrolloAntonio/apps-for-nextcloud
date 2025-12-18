@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.relations.Board
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
@@ -332,16 +333,18 @@ class BoardRepositoryImpl(
     }
     
     override suspend fun hasPendingOperations(): Boolean {
-        val pendingCreate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE).isNotEmpty()
-        val pendingUpdate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_UPDATE).isNotEmpty()
-        val pendingDelete = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_DELETE).isNotEmpty()
-        
-        val hasPending = pendingCreate || pendingUpdate || pendingDelete
-        
+        val pendingBoardCreate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE).isNotEmpty()
+        val pendingBoardUpdate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_UPDATE).isNotEmpty()
+        val pendingBoardDelete = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_DELETE).isNotEmpty()
+
+        val pendingLabels = labelDao.getPendingLabels().isNotEmpty()
+
+        val hasPending = pendingBoardCreate || pendingBoardUpdate || pendingBoardDelete || pendingLabels
+
         if (hasPending) {
-            logger.d { "⚠️ Found pending operations (create=$pendingCreate, update=$pendingUpdate, delete=$pendingDelete)" }
+            logger.d { "⚠️ Found pending operations (boardCreate=$pendingBoardCreate, boardUpdate=$pendingBoardUpdate, boardDelete=$pendingBoardDelete, labels=$pendingLabels)" }
         }
-        
+
         return hasPending
     }
     
@@ -358,7 +361,7 @@ class BoardRepositoryImpl(
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
         val board = boardDao.getBoardById(boardId) ?: return null
         val acl = aclRuleDao.getAclRulesByBoardId(boardId)
-        val labels = labelDao.getLabelsByBoardIdSync(boardId)
+        val labels = labelDao.getVisibleLabelsByBoardId(boardId)
         return BoardWithAcl(board, acl).toDomain().copy(
             labels = labels.map { it.toDomain() }
         )
@@ -440,6 +443,18 @@ class BoardRepositoryImpl(
                 aclRuleDao.deleteAclRulesByBoardId(boardId)
                 if (board.acl.isNotEmpty()) {
                     aclRuleDao.insertAclRules(board.acl.map { it.toEntity() })
+                }
+
+                // Save labels from response (preserve pending offline changes)
+                labelDao.deleteSyncedLabelsByBoardId(boardId)
+                if (board.labels.isNotEmpty()) {
+                    labelDao.insertLabels(board.labels.map { it.toEntity(boardId) })
+                }
+
+                // Save stacks from response
+                val stackDao = database.stackDao()
+                board.stacks.forEach { stack ->
+                    stackDao.insertStack(stack.toEntity(boardId))
                 }
             }
 
@@ -699,13 +714,79 @@ class BoardRepositoryImpl(
     override suspend fun getPendingUpdateBoardsCount(): Int = boardDao.getPendingUpdateBoardsCount()
     override suspend fun getPendingDeleteBoardsCount(): Int = boardDao.getPendingDeleteBoardsCount()
 
+    // Label Sync-specific methods
+    override suspend fun getPendingCreateLabels(): List<Label> {
+        return labelDao.getPendingLabels()
+            .filter { it.syncStatus == SyncStatus.PENDING_CREATE }
+            .map { it.toDomain() }
+    }
+
+    override suspend fun getPendingUpdateLabels(): List<Label> {
+        return labelDao.getPendingLabels()
+            .filter { it.syncStatus == SyncStatus.PENDING_UPDATE }
+            .map { it.toDomain() }
+    }
+
+    override suspend fun getPendingDeleteLabels(): List<Label> {
+        return labelDao.getPendingLabels()
+            .filter { it.syncStatus == SyncStatus.PENDING_DELETE }
+            .map { it.toDomain() }
+    }
+
+    override suspend fun replacePendingLabel(oldId: Int, newLabel: Label) {
+        // Atomic transaction: delete old + insert new
+        // First get the old label to know the boardId
+        val oldLabel = labelDao.getPendingLabels().find { it.id == oldId }
+        if (oldLabel != null) {
+            // 1. Get existing cross-references for the old (pending) label
+            val existingCrossRefs = labelDao.getCardLabelCrossRefsByLabelId(oldId)
+            
+            // 2. Delete the old label (Cascade will remove the cross-refs from DB)
+            labelDao.deleteLabelById(oldId)
+            
+            // 3. Insert the new synced label
+            labelDao.insertLabel(newLabel.toEntity(oldLabel.boardId).copy(syncStatus = SyncStatus.SYNCED))
+            
+            // 4. Restore cross-references pointing to the NEW label ID
+            existingCrossRefs.forEach { crossRef ->
+                labelDao.insertCardLabelCrossRef(
+                    crossRef.copy(labelId = newLabel.id)
+                )
+            }
+        }
+    }
+
+    override suspend fun markLabelAsSynced(labelId: Int) {
+        labelDao.updateSyncStatus(labelId, SyncStatus.SYNCED)
+    }
+
+    override suspend fun deletePendingLabel(labelId: Int) {
+        labelDao.deleteLabelById(labelId)
+    }
+
+    override fun observePendingCreateLabels(): Flow<List<Label>> {
+        return labelDao.observeLabelsBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { labels -> labels.map { it.toDomain() } }
+    }
+
+    override fun observePendingUpdateLabels(): Flow<List<Label>> {
+        return labelDao.observeLabelsBySyncStatus(SyncStatus.PENDING_UPDATE)
+            .map { labels -> labels.map { it.toDomain() } }
+    }
+
+    override fun observePendingDeleteLabels(): Flow<List<Label>> {
+        return labelDao.observeLabelsBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { labels -> labels.map { it.toDomain() } }
+    }
+
     // Label operations
+    @OptIn(ExperimentalTime::class)
     override suspend fun createLabel(
         account: NextcloudAccount,
         boardId: Int,
         title: String,
         color: String
-    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> = withContext(Dispatchers.IO) {
+    ): Result<Label> = withContext(Dispatchers.IO) {
         runCatching {
             val labelDTO = deckApi.createLabel(
                 boardId = boardId,
@@ -715,22 +796,42 @@ class BoardRepositoryImpl(
             val label = labelDTO.toDomain()
 
             // Save to local database
-            labelDao.insertLabel(label.toEntity(boardId))
+            labelDao.insertLabel(label.toEntity(boardId).copy(syncStatus = SyncStatus.SYNCED))
 
             // Invalidate board ETag to refresh on next sync
             boardDao.clearBoardEtag(boardId)
 
             label
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to create label online, creating offline" }
+            
+            // Create offline label with temporary negative ID
+            val currentTime = Clock.System.now().epochSeconds
+            val localLabel = Label(
+                id = -currentTime.toInt(), // Temporary ID
+                title = title,
+                color = color,
+                boardId = boardId,
+                lastModified = currentTime
+            )
+            
+            val localEntity = localLabel.toEntity(boardId).copy(
+                syncStatus = SyncStatus.PENDING_CREATE
+            )
+            
+            labelDao.insertLabel(localEntity)
+            localLabel
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun updateLabel(
         account: NextcloudAccount,
         boardId: Int,
         labelId: Int,
         title: String,
         color: String
-    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> = withContext(Dispatchers.IO) {
+    ): Result<Label> = withContext(Dispatchers.IO) {
         runCatching {
             val labelDTO = deckApi.updateLabel(
                 boardId = boardId,
@@ -741,15 +842,34 @@ class BoardRepositoryImpl(
             val label = labelDTO.toDomain()
 
             // Update in local database
-            labelDao.insertLabel(label.toEntity(boardId))
+            labelDao.insertLabel(label.toEntity(boardId).copy(syncStatus = SyncStatus.SYNCED))
 
             // Invalidate board ETag
             boardDao.clearBoardEtag(boardId)
 
             label
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to update label online, updating locally" }
+            
+            val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
+            if (existingLabel != null) {
+                val currentTime = Clock.System.now().epochSeconds
+                val updatedLabel = existingLabel.copy(
+                    title = title,
+                    color = color,
+                    lastModified = currentTime,
+                    syncStatus = SyncStatus.PENDING_UPDATE
+                )
+                
+                labelDao.insertLabel(updatedLabel)
+                updatedLabel.toDomain()
+            } else {
+                throw e
+            }
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun deleteLabel(
         account: NextcloudAccount,
         boardId: Int,
@@ -767,6 +887,22 @@ class BoardRepositoryImpl(
 
             // Invalidate board ETag to get fresh labels on next sync
             boardDao.clearBoardEtag(boardId)
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to delete label online, marking for deletion locally" }
+            
+            val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
+            if (existingLabel != null) {
+                val currentTime = Clock.System.now().epochSeconds
+                val deletedLabel = existingLabel.copy(
+                    syncStatus = SyncStatus.PENDING_DELETE,
+                    lastModified = currentTime
+                )
+                labelDao.insertLabel(deletedLabel)
+                // Note: We don't delete from DB yet, just mark as PENDING_DELETE. 
+                // The UI should filter these out.
+            } else {
+                throw e
+            }
         }
     }
 

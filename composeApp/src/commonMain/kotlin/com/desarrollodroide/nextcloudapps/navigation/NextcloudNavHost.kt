@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -11,12 +13,28 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.loginNavGr
 import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.HomeNavigator
 import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.homeNavGraph
 import com.desarrollodroide.nextcloudapps.feature.deck.navigation.deckNavGraph
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import org.koin.compose.koinInject
 
 @Composable
 fun NextcloudNavHost(
     modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    sessionUseCase: SessionUseCase = koinInject()
 ) {
+    // Check if there's a saved session to determine start destination
+    val startDestination by produceState<String?>(initialValue = null) {
+        val session = sessionUseCase.getCurrentSession()
+        value = if (session != null) {
+            NavigationRoutes.Home.graph
+        } else {
+            NavigationRoutes.Login.graph
+        }
+    }
+
+    // Don't render until we know the start destination
+    if (startDestination == null) return
+
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
             navController.navigate(NavigationRoutes.Home.graph) {
@@ -78,7 +96,7 @@ fun NextcloudNavHost(
     NavHost(
         modifier = modifier,
         navController = navController,
-        startDestination = NavigationRoutes.Login.graph
+        startDestination = startDestination!!
     ) {
         loginNavGraph(
             navigator = loginNavigator

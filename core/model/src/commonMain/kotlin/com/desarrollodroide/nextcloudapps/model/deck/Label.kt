@@ -8,7 +8,9 @@ data class Label(
     val title: String,
     val color: String, // Hexadecimal color (e.g., "31CC7C")
     val boardId: Int,
-    val cardId: Int? = null
+    val cardId: Int? = null,
+    val lastModified: Long = 0,
+    val etag: String? = null
 )
 
 @Serializable

@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -60,8 +59,9 @@ class BoardContentViewModel(
     private val _error = MutableStateFlow<String?>(null)
 
     private val loadingStacks = mutableSetOf<String>()
+    private var currentLoadingBoardId: Int? = null
 
-    // Stacks derived from boardId using flatMapLatest - automatically cancels previous collection
+    // Stacks derived from boardId using flatMapLatest - Room emits automatically on changes (SSOT)
     @OptIn(ExperimentalCoroutinesApi::class)
     private val _stacks: StateFlow<List<Stack>> = _boardId
         .flatMapLatest { boardId ->
@@ -69,10 +69,6 @@ class BoardContentViewModel(
                 flowOf(emptyList())
             } else {
                 observeBoardsUseCase.observeStacks(boardId)
-                    .onEach { stacks ->
-                        logger.d { "📚 Stacks observed for board $boardId: ${stacks.size} stacks" }
-                        _isLoading.value = false
-                    }
                     .map { stacks ->
                         stacks.map { it.copy(cards = it.cards.sortedBy { c -> c.order }) }
                     }
@@ -183,28 +179,39 @@ class BoardContentViewModel(
     )
 
     fun loadBoard(boardId: Int) {
-        if (_boardId.value == boardId) return
+        // Prevent duplicate loads for the same board
+        if (currentLoadingBoardId == boardId) {
+            logger.d { "⏭️ Skipping duplicate loadBoard call for board $boardId" }
+            return
+        }
+        currentLoadingBoardId = boardId
 
         loadingStacks.clear()
-        _isLoading.value = true
-
-        // Setting boardId triggers flatMapLatest which automatically cancels previous stacks collection
         _boardId.value = boardId
 
         viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession()
-            if (account != null) {
-                logger.d { "🔄 Starting refresh for board $boardId" }
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    logger.d { "🔄 Loading board $boardId" }
 
-                loadBoardUseCase(boardId)
-                    .onFailure { error ->
-                        _error.value = error.message
-                        logger.e(error) { "Error loading board" }
+                    // SSOT: Only show loading if there's no local data at all
+                    val hasLocalData = loadBoardUseCase.hasLocalData(boardId)
+                    if (!hasLocalData) {
+                        _isLoading.value = true
                     }
 
-                logger.d { "✅ Refresh completed for board $boardId" }
+                    loadBoardUseCase(boardId)
+                        .onFailure { error ->
+                            _error.value = error.message
+                            logger.e(error) { "Error loading board" }
+                        }
 
-                _board.value = observeBoardsUseCase.getBoard(boardId)
+                    _board.value = observeBoardsUseCase.getBoard(boardId)
+                }
+            } finally {
+                currentLoadingBoardId = null
+                _isLoading.value = false
             }
         }
     }
@@ -471,6 +478,15 @@ class BoardContentViewModel(
         )
     }
 
+    fun getActiveFiltersCount(): Int {
+        return countActiveFilters(
+            _filterByTags.value,
+            _filterByUsers.value,
+            _filterByStatus.value,
+            _filterByDueDate.value
+        )
+    }
+
     private fun hasActiveFilters(
         tags: Set<Label>,
         users: Set<Owner>,
@@ -481,6 +497,20 @@ class BoardContentViewModel(
                 users.isNotEmpty() ||
                 status != CardFilterStatus.ALL ||
                 dueDate != DueDateFilter.ALL
+    }
+
+    private fun countActiveFilters(
+        tags: Set<Label>,
+        users: Set<Owner>,
+        status: CardFilterStatus,
+        dueDate: DueDateFilter
+    ): Int {
+        var count = 0
+        count += tags.size
+        count += users.size
+        if (status != CardFilterStatus.ALL) count++
+        if (dueDate != DueDateFilter.ALL) count++
+        return count
     }
 
     fun updateCardTitle(card: Card, newTitle: String) {

@@ -2,18 +2,22 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import kotlinx.coroutines.flow.Flow
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
-    private val syncManager: SyncManager
+    private val syncManager: SyncManager,
+    private val preferencesRepository: DeckPreferencesRepository
 ) {
-    
+
     private val logger = Logger.withTag("ManageBoardUseCase")
     
     /**
@@ -44,29 +48,37 @@ class ManageBoardUseCase(
      * Sync boards with server.
      * Always fetches with details=true to get ACL and labels.
      * Uses ETags to avoid unnecessary data transfer when boards haven't changed.
-     * 
+     *
      * IMPORTANT: ETags are NOT used if there are pending operations, because we need
      * fresh server data to properly sync and resolve conflicts.
      */
+    @OptIn(ExperimentalTime::class)
     suspend fun syncBoards(account: NextcloudAccount): Result<Unit> {
         return runCatching {
             val hasPendingOperations = boardRepository.hasPendingOperations()
-            
+
             if (hasPendingOperations) {
                 logger.d { "🔄 Pending operations detected - clearing ETag cache to force full sync" }
                 boardRepository.clearBoardsCache()
+                preferencesRepository.clearBoardsSyncNotModified()
             } else {
                 logger.d { "✅ No pending operations - ETags will be used if available" }
             }
-            
+
             val initialBoards = boardRepository.fetchBoardsFromServer(account)
                 .getOrElse { error ->
                     if (error is com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException) {
                         logger.d { "📦 Boards not modified (304) - using cached data" }
+                        // Record that we got 304 - boards haven't changed, so stacks/cards are also up to date
+                        preferencesRepository.setLastBoardsSyncNotModified(Clock.System.now().epochSeconds)
                         return Result.success(Unit)
                     }
                     throw error
                 }
+
+            // We got new data from server, clear the 304 flag
+            preferencesRepository.clearBoardsSyncNotModified()
+
             val serverSnapshot = initialBoards.toMutableList()
 
             syncManager.syncPendingOperations(account, serverSnapshot)

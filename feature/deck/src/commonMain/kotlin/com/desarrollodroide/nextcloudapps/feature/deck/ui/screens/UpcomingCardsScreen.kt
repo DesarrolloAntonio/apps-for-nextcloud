@@ -148,7 +148,7 @@ fun UpcomingCardsScreen(
                         if (uiState.overdueCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Demorado",
+                                    title = "Overdue",
                                     icon = Icons.Outlined.Warning,
                                     iconTint = Color(0xFFE53935),
                                     count = uiState.overdueCards.size,
@@ -166,7 +166,7 @@ fun UpcomingCardsScreen(
                         if (uiState.todayCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Hoy",
+                                    title = "Today",
                                     icon = Icons.Outlined.Schedule,
                                     iconTint = Color(0xFFFF6F00),
                                     count = uiState.todayCards.size,
@@ -184,7 +184,7 @@ fun UpcomingCardsScreen(
                         if (uiState.tomorrowCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Mañana",
+                                    title = "Tomorrow",
                                     icon = Icons.Outlined.CalendarToday,
                                     iconTint = Color(0xFFFFA000),
                                     count = uiState.tomorrowCards.size,
@@ -202,7 +202,7 @@ fun UpcomingCardsScreen(
                         if (uiState.next7DaysCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Siguientes 7 dias",
+                                    title = "Next 7 days",
                                     icon = Icons.Outlined.Event,
                                     iconTint = Color(0xFF2196F3),
                                     count = uiState.next7DaysCards.size,
@@ -220,7 +220,7 @@ fun UpcomingCardsScreen(
                         if (uiState.laterCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Despues",
+                                    title = "Later",
                                     icon = Icons.Outlined.Event,
                                     iconTint = Color(0xFF9E9E9E),
                                     count = uiState.laterCards.size,
@@ -238,7 +238,7 @@ fun UpcomingCardsScreen(
                         if (uiState.noDueDateCards.isNotEmpty()) {
                             item {
                                 CollapsibleSection(
-                                    title = "Sin finalizar",
+                                    title = "No due date",
                                     icon = Icons.Outlined.Event,
                                     iconTint = Color(0xFF757575),
                                     count = uiState.noDueDateCards.size,

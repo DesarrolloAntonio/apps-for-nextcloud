@@ -135,7 +135,7 @@ class StackRepositoryImpl(
                 }
                 
                 remoteStacks.forEach { remoteStack ->
-                    saveCardsWithRelations(remoteStack.cards, boardId)
+                    saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
                 }
                 
                 val mergedIds = mergedStacks.map { it.id }.toSet()
@@ -351,18 +351,27 @@ class StackRepositoryImpl(
         stacks: List<StackDTO>,
         boardId: Int
     ) {
-        stacks.forEach { stackDto ->
-            stackDao.insertStack(stackDto.toDomain().toEntity(boardId))
-        }
-        
-        stacks.forEach { stackDto ->
-            stackDto.cards?.let { cards ->
-                saveCardsWithRelations(cards.map { it.toDomain() }, boardId)
+        // Use a single transaction to batch all database operations
+        // This prevents multiple Flow emissions and improves performance
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction {
+                stacks.forEach { stackDto ->
+                    stackDao.insertStack(stackDto.toDomain().toEntity(boardId))
+                }
+
+                stacks.forEach { stackDto ->
+                    stackDto.cards?.let { cards ->
+                        saveCardsWithRelationsInTransaction(cards.map { it.toDomain() }, boardId)
+                    }
+                }
             }
         }
+        logger.d { "✅ Saved ${stacks.size} stacks with cards in single transaction" }
     }
-    
-    private suspend fun saveCardsWithRelations(cards: List<Card>, boardId: Int) {
+
+    private suspend fun saveCardsWithRelationsInTransaction(cards: List<Card>, boardId: Int) {
+        val assignedUserDao = database.assignedUserDao()
+
         cards.forEach { card ->
             try {
                 cardDao.insertCard(card.toEntity())
@@ -377,22 +386,18 @@ class StackRepositoryImpl(
                                 labelId = label.id
                             )
                         )
-                        logger.d { "✅ Inserted label ${label.id} for card ${card.id}" }
                     } catch (e: Exception) {
                         logger.e(e) { "❌ Failed to insert label ${label.id} (${label.title}) for card ${card.id}" }
                     }
                 }
-                
+
                 card.assignedUsers?.forEach { assignedUser ->
                     try {
-                        database.assignedUserDao().insertAssignedUser(assignedUser.toEntity())
+                        assignedUserDao.insertAssignedUser(assignedUser.toEntity())
                     } catch (e: Exception) {
                         logger.w(e) { "Failed to insert assigned user" }
                     }
                 }
-
-                // Attachments are loaded lazily via loadImagesForStack() when the user navigates to a stack
-                // This avoids N+1 API calls when loading a board with many cards
             } catch (e: Exception) {
                 logger.e(e) { "Failed to save card ${card.title}" }
             }
@@ -493,4 +498,19 @@ class StackRepositoryImpl(
     override suspend fun getTotalPendingCreateStacksCount(): Int = stackDao.getTotalPendingCreateStacksCount()
     override suspend fun getTotalPendingUpdateStacksCount(): Int = stackDao.getTotalPendingUpdateStacksCount()
     override suspend fun getTotalPendingDeleteStacksCount(): Int = stackDao.getTotalPendingDeleteStacksCount()
+
+    override fun observeAllPendingCreateStacks(): Flow<List<Stack>> {
+        return stackDao.observeStacksBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { stacks -> stacks.map { it.toDomain() } }
+    }
+
+    override fun observeAllPendingUpdateStacks(): Flow<List<Stack>> {
+        return stackDao.observeStacksBySyncStatus(SyncStatus.PENDING_UPDATE)
+            .map { stacks -> stacks.map { it.toDomain() } }
+    }
+
+    override fun observeAllPendingDeleteStacks(): Flow<List<Stack>> {
+        return stackDao.observeStacksBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { stacks -> stacks.map { it.toDomain() } }
+    }
 }

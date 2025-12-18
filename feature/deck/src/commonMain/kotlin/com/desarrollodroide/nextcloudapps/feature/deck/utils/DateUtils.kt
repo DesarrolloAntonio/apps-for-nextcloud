@@ -101,8 +101,8 @@ object DateUtils {
         if (dateString.isNullOrBlank()) return 3
         
         return when {
-            isOverdue(dateString) -> 0  // Ya pasó el momento exacto
-            isToday(dateString) && !isOverdue(dateString) -> 1  // Es hoy pero aún no ha pasado
+            isOverdue(dateString) -> 0  // Already past the due time
+            isToday(dateString) && !isOverdue(dateString) -> 1  // Today but not yet due
             isTomorrow(dateString) -> 2
             else -> 3
         }
@@ -158,7 +158,7 @@ object DateUtils {
             if (localDateTime.date == today) {
                 val hour = localDateTime.hour.toString().padStart(2, '0')
                 val minute = localDateTime.minute.toString().padStart(2, '0')
-                "hoy a las $hour:$minute"
+                "today at $hour:$minute"
             } else {
                 val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
                 val month = localDateTime.monthNumber.toString().padStart(2, '0')

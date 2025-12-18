@@ -2,56 +2,69 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class LoadBoardUseCase(
     private val authRepository: AuthRepository,
-    private val boardRepository: BoardRepository,
-    private val stackRepository: StackRepository,
-    private val preferencesRepository: DeckPreferencesRepository
+    private val preferencesRepository: DeckPreferencesRepository,
+    private val stackRepository: StackRepository
 ) {
     private val logger = Logger.withTag("LoadBoardUseCase")
-    
+
+    companion object {
+        // If the last 304 was more than 5 minutes ago, fetch from server anyway
+        private const val MAX_CACHE_AGE_SECONDS = 300L
+    }
+
+    /**
+     * Checks if there is local data available for this board.
+     * For SSOT: only show loading when there's no local data at all.
+     */
+    suspend fun hasLocalData(boardId: Int): Boolean {
+        return stackRepository.hasLocalCards(boardId)
+    }
+
+    /**
+     * Loads board data, using cache when valid.
+     * @return Result<Unit>
+     */
+    @OptIn(ExperimentalTime::class)
     suspend operator fun invoke(boardId: Int): Result<Unit> {
-        val account = authRepository.getCurrentSession() 
+        val account = authRepository.getCurrentSession()
             ?: return Result.failure(Exception("No active session"))
-        
-        logger.d { "Loading board $boardId" }
-        
-        val boardRefreshResult = boardRepository.refreshBoard(account, boardId)
-            .onFailure { error ->
-                logger.e(error) { "Failed to refresh board $boardId" }
-                return Result.failure(error)
-            }
-        
-        val boardHasChanged = boardRefreshResult.getOrElse { true }
-        
-        val shouldRefreshStacks = if (boardHasChanged) {
-            logger.d { "Board $boardId changed, will refresh stacks" }
-            true
-        } else {
-            val hasCards = stackRepository.hasLocalCards(boardId)
-            if (hasCards) {
-                logger.d { "📦 Board $boardId not modified and has local cards, skipping stacks refresh" }
-                false
-            } else {
-                logger.d { "⚠️ Board $boardId not modified but no local cards, will refresh stacks" }
-                true
-            }
-        }
-        
-        if (shouldRefreshStacks) {
-            stackRepository.refreshStacks(account, boardId)
-                .onFailure { error ->
-                    logger.e(error) { "Failed to refresh stacks for board $boardId" }
-                    return Result.failure(error)
-                }
-        }
-        
+
+        // Mark board as offline
         preferencesRepository.addOfflineBoard(boardId)
-        logger.d { "Board $boardId loaded and marked as offline" }
+
+        // Check if we already have cards locally
+        val hasLocalCards = stackRepository.hasLocalCards(boardId)
+
+        // Check if we recently got a 304 from syncBoards
+        val lastNotModified = preferencesRepository.getLastBoardsSyncNotModified()
+        val currentTime = Clock.System.now().epochSeconds
+        val cacheAge = currentTime - lastNotModified
+        val cacheIsValid = lastNotModified > 0 && cacheAge < MAX_CACHE_AGE_SECONDS
+
+        if (hasLocalCards && cacheIsValid) {
+            // We have local cards AND the last syncBoards returned 304 recently
+            // No need to call getStacks - data is already up to date
+            logger.d { "⏭️ Skipping getStacks for board $boardId - cache valid (304 was ${cacheAge}s ago)" }
+            return Result.success(Unit)
+        }
+
+        // Either we don't have local cards, or the cache is stale - fetch from server
+        val reason = when {
+            !hasLocalCards -> "no local cards"
+            !cacheIsValid -> "cache expired (${cacheAge}s old)"
+            else -> "unknown"
+        }
+        logger.d { "🔄 Fetching stacks for board $boardId - $reason" }
+
+        stackRepository.getStacks(account, boardId)
+
         return Result.success(Unit)
     }
 }

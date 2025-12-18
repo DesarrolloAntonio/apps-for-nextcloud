@@ -21,5 +21,8 @@ enum class PendingSyncOperationType {
     STACK_DELETE,
     CARD_CREATE,
     CARD_UPDATE,
-    CARD_DELETE
+    CARD_DELETE,
+    LABEL_CREATE,
+    LABEL_UPDATE,
+    LABEL_DELETE
 }

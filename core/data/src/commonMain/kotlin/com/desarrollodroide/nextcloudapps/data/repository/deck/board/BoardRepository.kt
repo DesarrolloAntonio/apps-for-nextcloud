@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.flow.Flow
 
@@ -74,9 +75,21 @@ interface BoardRepository {
     suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit>
 
     // Label operations
-    suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
-    suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String): Result<com.desarrollodroide.nextcloudapps.model.deck.Label>
+    suspend fun createLabel(account: NextcloudAccount, boardId: Int, title: String, color: String): Result<Label>
+    suspend fun updateLabel(account: NextcloudAccount, boardId: Int, labelId: Int, title: String, color: String): Result<Label>
     suspend fun deleteLabel(account: NextcloudAccount, boardId: Int, labelId: Int): Result<Unit>
+
+    // Label Sync-specific operations
+    suspend fun getPendingCreateLabels(): List<Label>
+    suspend fun getPendingUpdateLabels(): List<Label>
+    suspend fun getPendingDeleteLabels(): List<Label>
+    suspend fun replacePendingLabel(oldId: Int, newLabel: Label)
+    suspend fun markLabelAsSynced(labelId: Int)
+    suspend fun deletePendingLabel(labelId: Int)
+    
+    fun observePendingCreateLabels(): Flow<List<Label>>
+    fun observePendingUpdateLabels(): Flow<List<Label>>
+    fun observePendingDeleteLabels(): Flow<List<Label>>
 
     // Activity operations
     suspend fun getBoardActivity(boardId: Int): Result<List<Activity>>

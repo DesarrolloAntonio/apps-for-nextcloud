@@ -18,18 +18,18 @@ import org.koin.dsl.module
 val deckDomainModule = module {
     // Board Use Cases
     factory { CreateBoardUseCase(get()) }
-    factory { 
+    factory {
         ManageBoardUseCase(
             boardRepository = get(),
-            syncManager = get()
-        ) 
+            syncManager = get(),
+            preferencesRepository = get()
+        )
     }
     factory {
         LoadBoardUseCase(
             authRepository = get(),
-            boardRepository = get(),
-            stackRepository = get(),
-            preferencesRepository = get()
+            preferencesRepository = get(),
+            stackRepository = get()
         )
     }
     factory {

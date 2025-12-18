@@ -239,25 +239,27 @@ class AuthRepositoryImpl(
             logger.d { "No session found" }
             return@withContext false
         }
-        
+
         try {
             val userInfo = authApi.getUserInfo(
                 session.serverUrl,
                 session.username,
                 session.appPassword
             )
-            
+
             val isValid = userInfo != null
             logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
-            
+
             if (!isValid) {
+                // Only clear if server explicitly rejected (401/403), not network error
                 clearSession()
             }
-            
+
             isValid
         } catch (e: Exception) {
-            logger.e(e) { "Error validating session" }
-            false
+            // Network error - don't clear session, assume still valid for offline use
+            logger.w(e) { "Error validating session (network issue?), keeping session for offline use" }
+            true
         }
     }
     

@@ -26,6 +26,9 @@ interface LabelDao {
     @Query("SELECT * FROM labels WHERE boardId = :boardId AND syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')")
     suspend fun getPendingLabelsByBoardId(boardId: Int): List<LabelEntity>
 
+    @Query("SELECT * FROM labels WHERE syncStatus = :syncStatus")
+    fun observeLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<LabelEntity>>
+
     @Query("""
         SELECT labels.* FROM labels
         INNER JOIN card_label_cross_ref ON labels.id = card_label_cross_ref.labelId
@@ -59,6 +62,9 @@ interface LabelDao {
 
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId")
     suspend fun deleteCardLabelsByCardId(cardId: Int)
+
+    @Query("SELECT * FROM card_label_cross_ref WHERE labelId = :labelId")
+    suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef>
 
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
     suspend fun deleteCardLabel(cardId: Int, labelId: Int)

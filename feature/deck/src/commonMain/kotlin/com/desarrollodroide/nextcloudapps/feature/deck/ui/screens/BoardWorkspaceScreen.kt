@@ -206,17 +206,38 @@ fun BoardWorkspaceScreen(
                                 }
                             }
                         }
-                        
+
+                        // Filter icon with badge
+                        val activeFiltersCount = boardContentViewModel.getActiveFiltersCount()
+                        BadgedBox(
+                            badge = {
+                                if (activeFiltersCount > 0) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
+                                        Text(text = activeFiltersCount.toString())
+                                    }
+                                }
+                            }
+                        ) {
+                            IconButton(onClick = { showFilterPanel = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FilterList,
+                                    contentDescription = "Filters",
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                        }
+
                         // View options menu
                         BoardDisplayOptionsMenu(
                             showArchivedCards = uiState.showArchivedCards,
                             isCompactMode = uiState.isCompactMode,
                             showCardCoverImages = uiState.showCardCoverImages,
-                            hasActiveFilters = boardContentViewModel.hasActiveFilters(),
                             onToggleArchivedCards = { boardContentViewModel.toggleShowArchivedCards() },
                             onToggleCompactMode = { boardContentViewModel.toggleCompactMode() },
-                            onToggleCardCoverImages = { boardContentViewModel.toggleShowCardCoverImages() },
-                            onOpenFilters = { showFilterPanel = true }
+                            onToggleCardCoverImages = { boardContentViewModel.toggleShowCardCoverImages() }
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
