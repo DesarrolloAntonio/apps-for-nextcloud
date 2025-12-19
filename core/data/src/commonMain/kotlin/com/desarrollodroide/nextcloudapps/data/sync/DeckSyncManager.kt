@@ -3,24 +3,29 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
 class DeckSyncManager(
     private val deckApi: DeckApi,
+    private val commentsApi: DeckCommentsApi,
     private val boardRepository: BoardRepository,
     private val stackRepository: StackRepository,
-    private val cardRepository: CardRepository
+    private val cardRepository: CardRepository,
+    private val commentRepository: CommentRepository
 ) : SyncManager {
     private val logger = Logger.withTag("DeckSyncManager")
 
@@ -40,6 +45,7 @@ class DeckSyncManager(
             synced += syncPendingStacks(currentServerBoards)
             synced += syncPendingCards()
             synced += syncPendingLabels()
+            synced += syncPendingComments(account)
 
             synced
         }.onFailure { error ->
@@ -314,6 +320,67 @@ class DeckSyncManager(
         return synced
     }
 
+    private suspend fun syncPendingComments(account: NextcloudAccount): Int {
+        var synced = 0
+
+        commentRepository.getPendingCreateComments().forEach { comment ->
+            try {
+                if (comment.objectId < 0) {
+                    logger.w { "Skipping comment sync for card ${comment.objectId} (card not synced yet)" }
+                    return@forEach
+                }
+
+                val createdDto = commentsApi.createComment(
+                    cardId = comment.objectId,
+                    message = comment.message,
+                    parentId = comment.replyTo?.id
+                )
+                val created = createdDto.toDomain()
+                commentRepository.markCommentAsSynced(comment.id, created.id, created)
+                synced++
+            } catch (e: Exception) {
+                logger.e("Failed to sync comment ${comment.id}: ${e.message}", e)
+            }
+        }
+
+        commentRepository.getPendingUpdateComments().forEach { comment ->
+            try {
+                if (comment.objectId < 0) return@forEach
+
+                commentsApi.updateComment(
+                    cardId = comment.objectId,
+                    commentId = comment.id,
+                    message = comment.message
+                )
+                commentRepository.deletePendingComment(comment.id)
+                synced++
+            } catch (e: Exception) {
+                logger.e("Failed to update comment ${comment.id}", e)
+            }
+        }
+
+        commentRepository.getPendingDeleteComments().forEach { comment ->
+            try {
+                if (comment.objectId < 0) {
+                    commentRepository.deletePendingComment(comment.id)
+                    synced++
+                    return@forEach
+                }
+
+                commentsApi.deleteComment(
+                    cardId = comment.objectId,
+                    commentId = comment.id
+                )
+                commentRepository.deletePendingComment(comment.id)
+                synced++
+            } catch (e: Exception) {
+                logger.e("Failed to delete comment ${comment.id}", e)
+            }
+        }
+
+        return synced
+    }
+
     override suspend fun getPendingSyncCount(): Int {
         val pendingBoards = boardRepository.getPendingCreateBoards().size +
                 boardRepository.getPendingUpdateBoards().size +
@@ -338,7 +405,11 @@ class DeckSyncManager(
                 boardRepository.getPendingUpdateLabels().size +
                 boardRepository.getPendingDeleteLabels().size
 
-        return pendingBoards + pendingStacks + pendingCards + pendingLabels
+        val pendingComments = commentRepository.getPendingCreateComments().size +
+                commentRepository.getPendingUpdateComments().size +
+                commentRepository.getPendingDeleteComments().size
+
+        return pendingBoards + pendingStacks + pendingCards + pendingLabels + pendingComments
     }
 
     override fun observePendingSyncCount(): Flow<Int> {
@@ -354,37 +425,12 @@ class DeckSyncManager(
             cardRepository.observePendingDeleteCards(),
             boardRepository.observePendingCreateLabels(),
             boardRepository.observePendingUpdateLabels(),
-            boardRepository.observePendingDeleteLabels()
+            boardRepository.observePendingDeleteLabels(),
+            commentRepository.observePendingCreateComments(),
+            commentRepository.observePendingUpdateComments(),
+            commentRepository.observePendingDeleteComments()
         ) { arrays: Array<*> ->
-            @Suppress("UNCHECKED_CAST")
-            val createBoards = arrays[0] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val updateBoards = arrays[1] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val deleteBoards = arrays[2] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val createStacks = arrays[3] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val updateStacks = arrays[4] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val deleteStacks = arrays[5] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val createCards = arrays[6] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val updateCards = arrays[7] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val deleteCards = arrays[8] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val createLabels = arrays[9] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val updateLabels = arrays[10] as List<*>
-            @Suppress("UNCHECKED_CAST")
-            val deleteLabels = arrays[11] as List<*>
-
-            createBoards.size + updateBoards.size + deleteBoards.size +
-                createStacks.size + updateStacks.size + deleteStacks.size +
-                createCards.size + updateCards.size + deleteCards.size +
-                createLabels.size + updateLabels.size + deleteLabels.size
+            arrays.sumOf { (it as List<*>).size }
         }
     }
 
@@ -401,7 +447,10 @@ class DeckSyncManager(
             cardRepository.observePendingDeleteCards(),
             boardRepository.observePendingCreateLabels(),
             boardRepository.observePendingUpdateLabels(),
-            boardRepository.observePendingDeleteLabels()
+            boardRepository.observePendingDeleteLabels(),
+            commentRepository.observePendingCreateComments(),
+            commentRepository.observePendingUpdateComments(),
+            commentRepository.observePendingDeleteComments()
         ) { arrays: Array<*> ->
             @Suppress("UNCHECKED_CAST")
             val createBoards = arrays[0] as List<Board>
@@ -427,12 +476,19 @@ class DeckSyncManager(
             val updateLabels = arrays[10] as List<Label>
             @Suppress("UNCHECKED_CAST")
             val deleteLabels = arrays[11] as List<Label>
+            @Suppress("UNCHECKED_CAST")
+            val createComments = arrays[12] as List<Comment>
+            @Suppress("UNCHECKED_CAST")
+            val updateComments = arrays[13] as List<Comment>
+            @Suppress("UNCHECKED_CAST")
+            val deleteComments = arrays[14] as List<Comment>
 
             buildPendingSyncOperationsList(
                 createBoards, updateBoards, deleteBoards,
                 createStacks, updateStacks, deleteStacks,
                 createCards, updateCards, deleteCards,
-                createLabels, updateLabels, deleteLabels
+                createLabels, updateLabels, deleteLabels,
+                createComments, updateComments, deleteComments
             )
         }
     }
@@ -449,7 +505,10 @@ class DeckSyncManager(
         deleteCards: List<Card>,
         createLabels: List<Label>,
         updateLabels: List<Label>,
-        deleteLabels: List<Label>
+        deleteLabels: List<Label>,
+        createComments: List<Comment>,
+        updateComments: List<Comment>,
+        deleteComments: List<Comment>
     ): List<PendingSyncOperation> {
         val operations = mutableListOf<PendingSyncOperation>()
 
@@ -605,6 +664,45 @@ class DeckSyncManager(
                     description = "Removing label from server",
                     entityId = label.id,
                     timestamp = label.lastModified
+                )
+            )
+        }
+
+        createComments.forEach { comment ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "comment_create_${comment.id}",
+                    type = PendingSyncOperationType.COMMENT_CREATE,
+                    title = "Create comment",
+                    description = comment.message.take(50),
+                    entityId = comment.id,
+                    timestamp = 0L
+                )
+            )
+        }
+
+        updateComments.forEach { comment ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "comment_update_${comment.id}",
+                    type = PendingSyncOperationType.COMMENT_UPDATE,
+                    title = "Update comment",
+                    description = comment.message.take(50),
+                    entityId = comment.id,
+                    timestamp = 0L
+                )
+            )
+        }
+
+        deleteComments.forEach { comment ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "comment_delete_${comment.id}",
+                    type = PendingSyncOperationType.COMMENT_DELETE,
+                    title = "Delete comment",
+                    description = comment.message.take(50),
+                    entityId = comment.id,
+                    timestamp = 0L
                 )
             )
         }

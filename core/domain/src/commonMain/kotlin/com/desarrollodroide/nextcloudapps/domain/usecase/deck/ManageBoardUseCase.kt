@@ -68,10 +68,19 @@ class ManageBoardUseCase(
             val initialBoards = boardRepository.fetchBoardsFromServer(account)
                 .getOrElse { error ->
                     if (error is com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException) {
-                        logger.d { "📦 Boards not modified (304) - using cached data" }
-                        // Record that we got 304 - boards haven't changed, so stacks/cards are also up to date
-                        preferencesRepository.setLastBoardsSyncNotModified(Clock.System.now().epochSeconds)
-                        return Result.success(Unit)
+                        // Check if we actually have cached data
+                        if (boardRepository.hasCachedBoards()) {
+                            logger.d { "📦 Boards not modified (304) - using cached data" }
+                            // Record that we got 304 - boards haven't changed, so stacks/cards are also up to date
+                            preferencesRepository.setLastBoardsSyncNotModified(Clock.System.now().epochSeconds)
+                            return Result.success(Unit)
+                        } else {
+                            // Cache is empty (e.g., after DB migration), force a full reload
+                            logger.d { "📦 Got 304 but cache is empty - clearing ETag and retrying" }
+                            boardRepository.clearBoardsCache()
+                            // Retry the fetch - this will now get full data
+                            return syncBoards(account)
+                        }
                     }
                     throw error
                 }

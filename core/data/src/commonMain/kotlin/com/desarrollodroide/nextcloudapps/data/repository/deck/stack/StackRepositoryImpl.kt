@@ -374,7 +374,13 @@ class StackRepositoryImpl(
 
         cards.forEach { card ->
             try {
-                cardDao.insertCard(card.toEntity())
+                // Use IGNORE + UPDATE instead of REPLACE to preserve foreign key relations
+                // (attachments, comments, etc. that have CASCADE delete on CardEntity)
+                val insertResult = cardDao.insertCardIfNotExists(card.toEntity())
+                if (insertResult == -1L) {
+                    // Card already exists, update it (preserves attachments/comments)
+                    cardDao.updateCard(card.toEntity())
+                }
                 labelDao.deleteCardLabelsByCardId(card.id)
 
                 card.labels?.forEach { label ->
@@ -469,7 +475,8 @@ class StackRepositoryImpl(
 
         cardsToUpdate.forEach { card ->
             val updatedCard = card.copy(stackId = newStack.id)
-            cardDao.insertCard(updatedCard)
+            // Use updateCard to preserve foreign key relations (attachments, comments)
+            cardDao.updateCard(updatedCard)
         }
 
         stackDao.deleteStackById(oldId)

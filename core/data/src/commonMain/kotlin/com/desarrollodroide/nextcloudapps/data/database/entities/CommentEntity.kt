@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -17,10 +18,10 @@ import kotlin.time.ExperimentalTime
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("cardId")]
+    indices = [Index("cardId"), Index("syncStatus")]
 )
 data class CommentEntity @OptIn(ExperimentalTime::class) constructor(
-    @PrimaryKey 
+    @PrimaryKey
     val id: Int,
     val cardId: Int,
     val message: String,
@@ -29,5 +30,6 @@ data class CommentEntity @OptIn(ExperimentalTime::class) constructor(
     val actorDisplayName: String,
     val creationDateTime: String,
     val replyTo: Int?,
-    val cachedAt: Long = Clock.System.now().toEpochMilliseconds()
+    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

@@ -567,13 +567,17 @@ class BoardRepositoryImpl(
     
     override suspend fun clearLocalCache() {
         logger.d { "Clearing all local Deck database cache" }
-        
+
         labelDao.deleteAllLabels()
         boardDao.deleteAllBoards()
-        
+
         logger.d { "All Deck tables cleared successfully (cascade delete handled foreign keys)" }
     }
-    
+
+    override suspend fun hasCachedBoards(): Boolean {
+        return boardDao.getAllBoardsSync().isNotEmpty()
+    }
+
     // Sync-specific methods
     override suspend fun getPendingCreateBoards(): List<Board> {
         return boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE)

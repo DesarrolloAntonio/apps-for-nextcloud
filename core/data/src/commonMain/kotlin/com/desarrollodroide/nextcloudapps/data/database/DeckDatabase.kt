@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.AttachmentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
@@ -35,7 +36,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         AclRuleEntity::class,
         AttachmentEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)
@@ -48,6 +49,7 @@ abstract class DeckDatabase : RoomDatabase() {
     abstract fun aclRuleDao(): AclRuleDao
     abstract fun assignedUserDao(): AssignedUserDao
     abstract fun attachmentDao(): AttachmentDao
+    abstract fun commentDao(): CommentDao
 }
 
 // The Room compiler generates the `actual` implementations.

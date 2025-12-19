@@ -14,7 +14,7 @@ data class PendingSyncOperation(
 
 enum class PendingSyncOperationType {
     BOARD_CREATE,
-    BOARD_UPDATE, 
+    BOARD_UPDATE,
     BOARD_DELETE,
     STACK_CREATE,
     STACK_UPDATE,
@@ -24,5 +24,8 @@ enum class PendingSyncOperationType {
     CARD_DELETE,
     LABEL_CREATE,
     LABEL_UPDATE,
-    LABEL_DELETE
+    LABEL_DELETE,
+    COMMENT_CREATE,
+    COMMENT_UPDATE,
+    COMMENT_DELETE
 }

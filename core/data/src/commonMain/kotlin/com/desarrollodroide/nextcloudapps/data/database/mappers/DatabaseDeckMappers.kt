@@ -267,7 +267,8 @@ fun Comment.toEntity(): CommentEntity = CommentEntity(
     actorDisplayName = actorDisplayName,
     creationDateTime = creationDateTime,
     replyTo = replyTo?.id,
-    cachedAt = Clock.System.now().toEpochMilliseconds()
+    cachedAt = Clock.System.now().toEpochMilliseconds(),
+    syncStatus = SyncStatus.SYNCED
 )
 
 fun AttachmentEntity.toDomain(): Attachment = Attachment(

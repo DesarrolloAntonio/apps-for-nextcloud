@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "c3e69b7862da1e792eaead47c03343b5",
+    "identityHash": "12c688a13bba78013bca1f0ee11f2e71",
     "entities": [
       {
         "tableName": "boards",
@@ -359,7 +359,7 @@
       },
       {
         "tableName": "labels",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `boardId` INTEGER NOT NULL, `title` TEXT NOT NULL, `color` TEXT NOT NULL, `etag` TEXT, `lastModified` INTEGER NOT NULL, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`boardId`) REFERENCES `boards`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `boardId` INTEGER NOT NULL, `title` TEXT NOT NULL, `color` TEXT NOT NULL, `etag` TEXT, `lastModified` INTEGER NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`boardId`) REFERENCES `boards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -401,6 +401,12 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -423,7 +429,7 @@
         "foreignKeys": [
           {
             "table": "boards",
-            "onDelete": "NO ACTION",
+            "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
               "boardId"
@@ -436,7 +442,7 @@
       },
       {
         "tableName": "comments",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cardId` INTEGER NOT NULL, `message` TEXT NOT NULL, `actorId` TEXT NOT NULL, `actorType` TEXT NOT NULL, `actorDisplayName` TEXT NOT NULL, `creationDateTime` TEXT NOT NULL, `replyTo` INTEGER, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cardId` INTEGER NOT NULL, `message` TEXT NOT NULL, `actorId` TEXT NOT NULL, `actorType` TEXT NOT NULL, `actorDisplayName` TEXT NOT NULL, `creationDateTime` TEXT NOT NULL, `replyTo` INTEGER, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -490,6 +496,12 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -507,6 +519,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_comments_cardId` ON `${TABLE_NAME}` (`cardId`)"
+          },
+          {
+            "name": "index_comments_syncStatus",
+            "unique": false,
+            "columnNames": [
+              "syncStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_comments_syncStatus` ON `${TABLE_NAME}` (`syncStatus`)"
           }
         ],
         "foreignKeys": [
@@ -525,7 +546,7 @@
       },
       {
         "tableName": "card_label_cross_ref",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cardId` INTEGER NOT NULL, `labelId` INTEGER NOT NULL, PRIMARY KEY(`cardId`, `labelId`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`labelId`) REFERENCES `labels`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cardId` INTEGER NOT NULL, `labelId` INTEGER NOT NULL, PRIMARY KEY(`cardId`, `labelId`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`labelId`) REFERENCES `labels`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "cardId",
@@ -581,7 +602,7 @@
           },
           {
             "table": "labels",
-            "onDelete": "NO ACTION",
+            "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
               "labelId"
@@ -757,11 +778,130 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "attachments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cardId` INTEGER NOT NULL, `type` TEXT NOT NULL, `data` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `createdBy` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, `extendedDataPath` TEXT, `extendedDataFileid` INTEGER, `extendedDataData` TEXT, `extendedDataFilesize` INTEGER, `extendedDataMimetype` TEXT, `extendedDataHasPreview` INTEGER, `extendedDataPermissions` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardId",
+            "columnName": "cardId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "data",
+            "columnName": "data",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "lastModified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdBy",
+            "columnName": "createdBy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extendedDataPath",
+            "columnName": "extendedDataPath",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "extendedDataFileid",
+            "columnName": "extendedDataFileid",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "extendedDataData",
+            "columnName": "extendedDataData",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "extendedDataFilesize",
+            "columnName": "extendedDataFilesize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "extendedDataMimetype",
+            "columnName": "extendedDataMimetype",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "extendedDataHasPreview",
+            "columnName": "extendedDataHasPreview",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "extendedDataPermissions",
+            "columnName": "extendedDataPermissions",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_attachments_cardId",
+            "unique": false,
+            "columnNames": [
+              "cardId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_attachments_cardId` ON `${TABLE_NAME}` (`cardId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cards",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "cardId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c3e69b7862da1e792eaead47c03343b5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '12c688a13bba78013bca1f0ee11f2e71')"
     ]
   }
 }

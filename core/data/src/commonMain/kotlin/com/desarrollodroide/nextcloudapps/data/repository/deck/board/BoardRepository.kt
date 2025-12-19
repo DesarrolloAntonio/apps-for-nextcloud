@@ -50,6 +50,7 @@ interface BoardRepository {
     // Cache operations
     suspend fun clearBoardsCache()
     suspend fun clearLocalCache()
+    suspend fun hasCachedBoards(): Boolean
     
     // Sync-specific operations
     suspend fun getPendingCreateBoards(): List<Board>

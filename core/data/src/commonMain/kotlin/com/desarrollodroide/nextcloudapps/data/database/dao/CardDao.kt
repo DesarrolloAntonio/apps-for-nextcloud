@@ -23,7 +23,10 @@ interface CardDao {
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCard(card: CardEntity)
-    
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCardIfNotExists(card: CardEntity): Long
+
     @Update
     suspend fun updateCard(card: CardEntity)
     

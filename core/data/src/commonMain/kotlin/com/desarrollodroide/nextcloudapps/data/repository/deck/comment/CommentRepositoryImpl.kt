@@ -1,88 +1,233 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class CommentRepositoryImpl(
-    private val commentsApi: DeckCommentsApi
+    private val commentsApi: DeckCommentsApi,
+    private val commentDao: CommentDao
 ) : CommentRepository {
-    
+
     private val logger = Logger.withTag("CommentRepository")
-    
+
+    override fun observeComments(cardId: Int): Flow<List<Comment>> {
+        return commentDao.observeCommentsByCardId(cardId)
+            .map { entities -> entities.map { it.toDomain() } }
+    }
+
     override suspend fun getComments(
         account: NextcloudAccount,
         cardId: Int,
         limit: Int,
         offset: Int
-    ): Result<List<Comment>> {
-        return try {
+    ): Result<List<Comment>> = withContext(Dispatchers.IO) {
+        runCatching {
+            // First try to get from server
             val comments = commentsApi.getComments(
                 cardId = cardId,
                 limit = limit,
                 offset = offset
-            )
-            Result.success(comments.map { it.toDomain() })
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to get comments for card $cardId" }
-            Result.failure(e)
+            ).map { it.toDomain() }
+
+            // Save to local database (preserve pending changes)
+            commentDao.deleteSyncedCommentsByCardId(cardId)
+            if (comments.isNotEmpty()) {
+                commentDao.insertComments(comments.map { it.toEntity() })
+            }
+
+            // Return merged result (server + pending local)
+            commentDao.getVisibleCommentsByCardId(cardId).map { it.toDomain() }
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to get comments from server, using cached data" }
+            // Return cached data on failure
+            commentDao.getVisibleCommentsByCardId(cardId).map { it.toDomain() }
         }
     }
-    
+
+    override suspend fun refreshComments(
+        account: NextcloudAccount,
+        cardId: Int
+    ): Result<List<Comment>> = getComments(account, cardId)
+
+    @OptIn(ExperimentalTime::class)
     override suspend fun createComment(
         account: NextcloudAccount,
         cardId: Int,
         message: String,
         parentId: Int?
-    ): Result<Comment> {
-        return try {
-            val comment = commentsApi.createComment(
+    ): Result<Comment> = withContext(Dispatchers.IO) {
+        runCatching {
+            val commentDto = commentsApi.createComment(
                 cardId = cardId,
                 message = message,
                 parentId = parentId
             )
-            Result.success(comment.toDomain())
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to create comment for card $cardId" }
-            Result.failure(e)
+            val comment = commentDto.toDomain()
+
+            // Save to local database
+            commentDao.insertComment(comment.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+
+            comment
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to create comment online, creating offline" }
+
+            // Create offline comment with temporary negative ID
+            val currentTime = Clock.System.now()
+            val localComment = Comment(
+                id = -currentTime.epochSeconds.toInt(),
+                objectId = cardId,
+                message = message,
+                actorId = account.username,
+                actorType = "users",
+                actorDisplayName = account.displayName ?: account.username,
+                creationDateTime = currentTime.toString(),
+                mentions = emptyList(),
+                replyTo = null
+            )
+
+            val localEntity = CommentEntity(
+                id = localComment.id,
+                cardId = cardId,
+                message = message,
+                actorId = localComment.actorId,
+                actorType = localComment.actorType,
+                actorDisplayName = localComment.actorDisplayName,
+                creationDateTime = localComment.creationDateTime,
+                replyTo = parentId,
+                syncStatus = SyncStatus.PENDING_CREATE
+            )
+
+            commentDao.insertComment(localEntity)
+            localComment
         }
     }
-    
+
     override suspend fun updateComment(
         account: NextcloudAccount,
         cardId: Int,
         commentId: Int,
         message: String
-    ): Result<Comment> {
-        return try {
-            val comment = commentsApi.updateComment(
+    ): Result<Comment> = withContext(Dispatchers.IO) {
+        runCatching {
+            val commentDto = commentsApi.updateComment(
                 cardId = cardId,
                 commentId = commentId,
                 message = message
             )
-            Result.success(comment.toDomain())
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to update comment $commentId" }
-            Result.failure(e)
+            val comment = commentDto.toDomain()
+
+            // Update in local database
+            commentDao.insertComment(comment.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+
+            comment
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to update comment online, updating locally" }
+
+            val existingComment = commentDao.getCommentById(commentId)
+            if (existingComment != null) {
+                // If it's a pending create, keep that status
+                val newStatus = if (existingComment.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
+
+                commentDao.updateCommentMessage(commentId, message, newStatus)
+                existingComment.copy(message = message, syncStatus = newStatus).toDomain()
+            } else {
+                throw e
+            }
         }
     }
-    
+
     override suspend fun deleteComment(
         account: NextcloudAccount,
         cardId: Int,
         commentId: Int
-    ): Result<Unit> {
-        return try {
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
             commentsApi.deleteComment(
                 cardId = cardId,
                 commentId = commentId
             )
-            Result.success(Unit)
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to delete comment $commentId" }
-            Result.failure(e)
+
+            // Delete from local database
+            commentDao.deleteCommentById(commentId)
+        }.recoverCatching { e ->
+            logger.w(e) { "Failed to delete comment online, marking for deletion locally" }
+
+            val existingComment = commentDao.getCommentById(commentId)
+            if (existingComment != null) {
+                // If it's a pending create (never synced), just delete it
+                if (existingComment.syncStatus == SyncStatus.PENDING_CREATE) {
+                    commentDao.deleteCommentById(commentId)
+                } else {
+                    // Mark for deletion
+                    commentDao.updateSyncStatus(commentId, SyncStatus.PENDING_DELETE)
+                }
+            } else {
+                throw e
+            }
         }
+    }
+
+    // Pending sync methods
+    override suspend fun getPendingCreateComments(): List<Comment> = withContext(Dispatchers.IO) {
+        commentDao.getPendingComments()
+            .filter { it.syncStatus == SyncStatus.PENDING_CREATE }
+            .map { it.toDomain() }
+    }
+
+    override suspend fun getPendingUpdateComments(): List<Comment> = withContext(Dispatchers.IO) {
+        commentDao.getPendingComments()
+            .filter { it.syncStatus == SyncStatus.PENDING_UPDATE }
+            .map { it.toDomain() }
+    }
+
+    override suspend fun getPendingDeleteComments(): List<Comment> = withContext(Dispatchers.IO) {
+        commentDao.getPendingComments()
+            .filter { it.syncStatus == SyncStatus.PENDING_DELETE }
+            .map { it.toDomain() }
+    }
+
+    override fun observePendingCreateComments(): Flow<List<Comment>> {
+        return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { entities -> entities.map { it.toDomain() } }
+    }
+
+    override fun observePendingUpdateComments(): Flow<List<Comment>> {
+        return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_UPDATE)
+            .map { entities -> entities.map { it.toDomain() } }
+    }
+
+    override fun observePendingDeleteComments(): Flow<List<Comment>> {
+        return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { entities -> entities.map { it.toDomain() } }
+    }
+
+    override suspend fun deletePendingComment(commentId: Int) = withContext(Dispatchers.IO) {
+        commentDao.deleteCommentById(commentId)
+    }
+
+    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) = withContext(Dispatchers.IO) {
+        // Delete the old entry with temporary ID
+        commentDao.deleteCommentById(oldId)
+        // Insert with new server ID
+        commentDao.insertComment(comment.toEntity().copy(syncStatus = SyncStatus.SYNCED))
     }
 }

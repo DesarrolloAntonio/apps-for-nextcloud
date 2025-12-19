@@ -12,7 +12,7 @@ fun getRoomDatabase(
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2)
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3)
         .fallbackToDestructiveMigration(dropAllTables = true)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
