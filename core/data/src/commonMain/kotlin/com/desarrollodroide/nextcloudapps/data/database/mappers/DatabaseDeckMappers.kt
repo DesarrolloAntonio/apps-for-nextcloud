@@ -197,12 +197,13 @@ fun AssignedUserEntity.toDomain(): AssignedUser = AssignedUser(
     cardId = cardId
 )
 
-fun AssignedUser.toEntity(): AssignedUserEntity = AssignedUserEntity(
+fun AssignedUser.toEntity(syncStatus: SyncStatus = SyncStatus.SYNCED): AssignedUserEntity = AssignedUserEntity(
     id = id,
     cardId = cardId,
     participantUid = participant.uid,
     participantDisplayName = participant.displayname,
-    participantPrimaryKey = participant.primaryKey
+    participantPrimaryKey = participant.primaryKey,
+    syncStatus = syncStatus
 )
 
 fun AclRuleEntity.toDomain(): AclRule =

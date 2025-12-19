@@ -4,19 +4,65 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
+import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AssignedUserDao {
     @Query("SELECT * FROM assigned_users WHERE cardId = :cardId")
     suspend fun getAssignedUsersForCard(cardId: Int): List<AssignedUserEntity>
-    
+
+    @Query("SELECT * FROM assigned_users WHERE cardId = :cardId")
+    fun observeAssignedUsersForCard(cardId: Int): Flow<List<AssignedUserEntity>>
+
+    @Query("SELECT * FROM assigned_users WHERE cardId = :cardId AND syncStatus != :excludeStatus")
+    suspend fun getVisibleAssignedUsersForCard(
+        cardId: Int,
+        excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
+    ): List<AssignedUserEntity>
+
+    @Query("SELECT * FROM assigned_users WHERE cardId = :cardId AND syncStatus != :excludeStatus")
+    fun observeVisibleAssignedUsersForCard(
+        cardId: Int,
+        excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
+    ): Flow<List<AssignedUserEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAssignedUser(assignedUser: AssignedUserEntity)
-    
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAssignedUsers(assignedUsers: List<AssignedUserEntity>)
+
+    @Update
+    suspend fun updateAssignedUser(assignedUser: AssignedUserEntity)
+
+    @Query("UPDATE assigned_users SET syncStatus = :syncStatus WHERE cardId = :cardId AND participantUid = :participantUid")
+    suspend fun updateSyncStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus)
+
     @Query("DELETE FROM assigned_users WHERE cardId = :cardId AND participantUid = :participantUid")
     suspend fun deleteAssignedUser(cardId: Int, participantUid: String)
-    
+
     @Query("DELETE FROM assigned_users WHERE cardId = :cardId")
     suspend fun deleteAssignedUsersForCard(cardId: Int)
+
+    @Query("DELETE FROM assigned_users WHERE cardId = :cardId AND syncStatus = :syncStatus")
+    suspend fun deleteSyncedAssignedUsersForCard(cardId: Int, syncStatus: SyncStatus = SyncStatus.SYNCED)
+
+    // Pending sync queries
+    @Query("SELECT * FROM assigned_users WHERE syncStatus = :syncStatus")
+    suspend fun getAssignedUsersBySyncStatus(syncStatus: SyncStatus): List<AssignedUserEntity>
+
+    @Query("SELECT * FROM assigned_users WHERE syncStatus = :syncStatus")
+    fun observeAssignedUsersBySyncStatus(syncStatus: SyncStatus): Flow<List<AssignedUserEntity>>
+
+    @Query("SELECT * FROM assigned_users WHERE syncStatus != :syncStatus")
+    suspend fun getPendingAssignedUsers(syncStatus: SyncStatus = SyncStatus.SYNCED): List<AssignedUserEntity>
+
+    @Query("SELECT * FROM assigned_users WHERE syncStatus != :syncStatus")
+    fun observePendingAssignedUsers(syncStatus: SyncStatus = SyncStatus.SYNCED): Flow<List<AssignedUserEntity>>
+
+    @Query("SELECT * FROM assigned_users WHERE cardId = :cardId AND participantUid = :participantUid")
+    suspend fun getAssignedUserByCardAndUser(cardId: Int, participantUid: String): AssignedUserEntity?
 }

@@ -38,9 +38,22 @@ class BoardRepositoryImpl(
     private val boardDao = database.boardDao()
     private val labelDao = database.labelDao()
     private val aclRuleDao = database.aclRuleDao()
+    private val stackDao = database.stackDao()
 
     companion object {
         private const val KEY_BOARDS_ETAG = "deck_boards_etag"
+    }
+
+    /**
+     * Upsert a stack without triggering CASCADE deletes.
+     * Uses IGNORE + UPDATE instead of REPLACE to preserve foreign key relations
+     * (cards, and subsequently attachments/comments that cascade from cards).
+     */
+    private suspend fun upsertStack(stack: com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity) {
+        val insertResult = stackDao.insertStackIfNotExists(stack)
+        if (insertResult == -1L) {
+            stackDao.updateStack(stack)
+        }
     }
 
     private fun getBoardsEtag(): String? = settings.getStringOrNull(KEY_BOARDS_ETAG)
@@ -168,10 +181,9 @@ class BoardRepositoryImpl(
                 serverBoard?.stacks?.let { stacks ->
                     if (stacks.isNotEmpty()) {
                         logger.d { "💾 Saving ${stacks.size} stacks for board ${boardEntity.id}" }
-                        val stackDao = database.stackDao()
                         stacks.forEach { stack ->
                             try {
-                                stackDao.insertStack(stack.toEntity(boardEntity.id))
+                                upsertStack(stack.toEntity(boardEntity.id))
                                 logger.d { "  ✅ Saved stack: ${stack.title} (id=${stack.id})" }
                             } catch (e: Exception) {
                                 logger.e(e) { "  ❌ Failed to save stack ${stack.title}" }
@@ -452,9 +464,8 @@ class BoardRepositoryImpl(
                 }
 
                 // Save stacks from response
-                val stackDao = database.stackDao()
                 board.stacks.forEach { stack ->
-                    stackDao.insertStack(stack.toEntity(boardId))
+                    upsertStack(stack.toEntity(boardId))
                 }
             }
 
@@ -598,14 +609,13 @@ class BoardRepositoryImpl(
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         // CRITICAL: Update child stacks to use new board ID BEFORE deleting old board
         // to prevent CASCADE DELETE from destroying user's offline work
-        val stackDao = database.stackDao()
         val stacksToUpdate = stackDao.getStacksByBoardId(oldId)
-        
+
         stacksToUpdate.forEach { stack ->
             val updatedStack = stack.copy(boardId = newBoard.id)
-            stackDao.insertStack(updatedStack)
+            upsertStack(updatedStack)
         }
-        
+
         // Now safe to delete old board (children already point to new ID)
         boardDao.deleteBoardById(oldId)
         boardDao.insertBoard(newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))

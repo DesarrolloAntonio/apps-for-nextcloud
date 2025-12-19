@@ -21,10 +21,11 @@ class CardRepositoryImpl(
     private val deckApi: DeckApi,
     private val database: DeckDatabase
 ) : CardRepository {
-    
+
     private val logger = Logger.withTag("CardRepository")
     private val cardDao = database.cardDao()
     private val labelDao = database.labelDao()
+    private val assignedUserDao = database.assignedUserDao()
     
     override suspend fun getCard(
         account: NextcloudAccount,
@@ -246,6 +247,7 @@ class CardRepositoryImpl(
         }
     }
     
+    @OptIn(ExperimentalTime::class)
     override suspend fun assignUserToCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -254,19 +256,38 @@ class CardRepositoryImpl(
         userId: String
     ): Result<AssignedUser> {
         return try {
-            val user = deckApi.assignUser(
+            val userDto = deckApi.assignUser(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
                 userId = userId
             )
-            Result.success(user.toDomain())
+            val user = userDto.toDomain()
+
+            // Save to local database as synced
+            assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
+
+            Result.success(user)
         } catch (e: Exception) {
-            logger.e(e) { "Failed to assign user to card" }
-            Result.failure(e)
+            logger.w(e) { "Failed to assign user online, creating offline" }
+
+            // Create offline assignment with temporary ID
+            val currentTime = Clock.System.now().epochSeconds
+            val localUser = AssignedUser(
+                id = -currentTime.toInt(),
+                participant = com.desarrollodroide.nextcloudapps.model.deck.Owner(
+                    primaryKey = userId,
+                    uid = userId,
+                    displayname = userId // Will be updated when synced
+                ),
+                cardId = cardId
+            )
+
+            assignedUserDao.insertAssignedUser(localUser.toEntity(SyncStatus.PENDING_CREATE))
+            Result.success(localUser)
         }
     }
-    
+
     override suspend fun unassignUserFromCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -281,10 +302,27 @@ class CardRepositoryImpl(
                 cardId = cardId,
                 userId = userId
             )
+
+            // Delete from local database
+            assignedUserDao.deleteAssignedUser(cardId, userId)
+
             Result.success(Unit)
         } catch (e: Exception) {
-            logger.e(e) { "Failed to unassign user from card" }
-            Result.failure(e)
+            logger.w(e) { "Failed to unassign user online, marking for deletion locally" }
+
+            val existingUser = assignedUserDao.getAssignedUserByCardAndUser(cardId, userId)
+            if (existingUser != null) {
+                // If it's pending create (never synced), just delete it
+                if (existingUser.syncStatus == SyncStatus.PENDING_CREATE) {
+                    assignedUserDao.deleteAssignedUser(cardId, userId)
+                } else {
+                    // Mark for deletion
+                    assignedUserDao.updateSyncStatus(cardId, userId, SyncStatus.PENDING_DELETE)
+                }
+                Result.success(Unit)
+            } else {
+                Result.failure(e)
+            }
         }
     }
     
@@ -412,5 +450,34 @@ class CardRepositoryImpl(
 
     override suspend fun getAllCards(): List<Card> {
         return cardDao.getAllCards().map { it.toDomain() }
+    }
+
+    // AssignedUsers sync methods
+    override suspend fun getPendingAssignUsers(): List<AssignedUser> {
+        return assignedUserDao.getAssignedUsersBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { it.toDomain() }
+    }
+
+    override suspend fun getPendingUnassignUsers(): List<AssignedUser> {
+        return assignedUserDao.getAssignedUsersBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { it.toDomain() }
+    }
+
+    override fun observePendingAssignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>> {
+        return assignedUserDao.observeAssignedUsersBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { users -> users.map { it.toDomain() } }
+    }
+
+    override fun observePendingUnassignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>> {
+        return assignedUserDao.observeAssignedUsersBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { users -> users.map { it.toDomain() } }
+    }
+
+    override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {
+        assignedUserDao.updateSyncStatus(cardId, participantUid, SyncStatus.SYNCED)
+    }
+
+    override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {
+        assignedUserDao.deleteAssignedUser(cardId, participantUid)
     }
 }

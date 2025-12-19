@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "12c688a13bba78013bca1f0ee11f2e71",
+    "identityHash": "789631143fbc02045cbb60314bc6c291",
     "entities": [
       {
         "tableName": "boards",
@@ -615,7 +615,7 @@
       },
       {
         "tableName": "assigned_users",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cardId` INTEGER NOT NULL, `participantUid` TEXT NOT NULL, `participantDisplayName` TEXT, `participantPrimaryKey` TEXT NOT NULL, PRIMARY KEY(`id`, `cardId`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cardId` INTEGER NOT NULL, `participantUid` TEXT NOT NULL, `participantDisplayName` TEXT, `participantPrimaryKey` TEXT NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`, `cardId`), FOREIGN KEY(`cardId`) REFERENCES `cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -645,6 +645,12 @@
             "columnName": "participantPrimaryKey",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -663,6 +669,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_assigned_users_cardId` ON `${TABLE_NAME}` (`cardId`)"
+          },
+          {
+            "name": "index_assigned_users_syncStatus",
+            "unique": false,
+            "columnNames": [
+              "syncStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_assigned_users_syncStatus` ON `${TABLE_NAME}` (`syncStatus`)"
           }
         ],
         "foreignKeys": [
@@ -901,7 +916,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '12c688a13bba78013bca1f0ee11f2e71')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '789631143fbc02045cbb60314bc6c291')"
     ]
   }
 }

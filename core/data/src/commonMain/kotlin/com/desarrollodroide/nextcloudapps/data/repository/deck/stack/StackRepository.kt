@@ -73,4 +73,7 @@ interface StackRepository {
     suspend fun deletePendingStack(stackId: Int)
     
     suspend fun hasLocalCards(boardId: Int): Boolean
+
+    // Helper method to get stack ID for a card
+    suspend fun getStackIdForCard(cardId: Int): Int
 }

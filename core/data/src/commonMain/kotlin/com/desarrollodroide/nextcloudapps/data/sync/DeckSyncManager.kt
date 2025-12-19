@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardReposi
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
@@ -46,6 +47,7 @@ class DeckSyncManager(
             synced += syncPendingCards()
             synced += syncPendingLabels()
             synced += syncPendingComments(account)
+            synced += syncPendingAssignedUsers()
 
             synced
         }.onFailure { error ->
@@ -381,6 +383,66 @@ class DeckSyncManager(
         return synced
     }
 
+    private suspend fun syncPendingAssignedUsers(): Int {
+        var synced = 0
+
+        // Sync pending user assignments
+        cardRepository.getPendingAssignUsers().forEach { assignedUser ->
+            try {
+                if (assignedUser.cardId < 0) {
+                    logger.w { "Skipping assigned user sync for card ${assignedUser.cardId} (card not synced yet)" }
+                    return@forEach
+                }
+
+                val boardId = cardRepository.getBoardIdForStack(
+                    stackRepository.getStackIdForCard(assignedUser.cardId)
+                )
+                val stackId = stackRepository.getStackIdForCard(assignedUser.cardId)
+
+                deckApi.assignUser(
+                    boardId = boardId,
+                    stackId = stackId,
+                    cardId = assignedUser.cardId,
+                    userId = assignedUser.participant.uid
+                )
+                cardRepository.markAssignedUserAsSynced(assignedUser.cardId, assignedUser.participant.uid)
+                synced++
+            } catch (e: Exception) {
+                logger.e("Failed to sync assigned user ${assignedUser.participant.uid} for card ${assignedUser.cardId}", e)
+            }
+        }
+
+        // Sync pending user unassignments
+        cardRepository.getPendingUnassignUsers().forEach { assignedUser ->
+            try {
+                if (assignedUser.cardId < 0) {
+                    // If card is local-only, just delete locally
+                    cardRepository.deletePendingAssignedUser(assignedUser.cardId, assignedUser.participant.uid)
+                    synced++
+                    return@forEach
+                }
+
+                val boardId = cardRepository.getBoardIdForStack(
+                    stackRepository.getStackIdForCard(assignedUser.cardId)
+                )
+                val stackId = stackRepository.getStackIdForCard(assignedUser.cardId)
+
+                deckApi.unassignUser(
+                    boardId = boardId,
+                    stackId = stackId,
+                    cardId = assignedUser.cardId,
+                    userId = assignedUser.participant.uid
+                )
+                cardRepository.deletePendingAssignedUser(assignedUser.cardId, assignedUser.participant.uid)
+                synced++
+            } catch (e: Exception) {
+                logger.e("Failed to sync unassigned user ${assignedUser.participant.uid} for card ${assignedUser.cardId}", e)
+            }
+        }
+
+        return synced
+    }
+
     override suspend fun getPendingSyncCount(): Int {
         val pendingBoards = boardRepository.getPendingCreateBoards().size +
                 boardRepository.getPendingUpdateBoards().size +
@@ -409,7 +471,10 @@ class DeckSyncManager(
                 commentRepository.getPendingUpdateComments().size +
                 commentRepository.getPendingDeleteComments().size
 
-        return pendingBoards + pendingStacks + pendingCards + pendingLabels + pendingComments
+        val pendingAssignedUsers = cardRepository.getPendingAssignUsers().size +
+                cardRepository.getPendingUnassignUsers().size
+
+        return pendingBoards + pendingStacks + pendingCards + pendingLabels + pendingComments + pendingAssignedUsers
     }
 
     override fun observePendingSyncCount(): Flow<Int> {
@@ -428,7 +493,9 @@ class DeckSyncManager(
             boardRepository.observePendingDeleteLabels(),
             commentRepository.observePendingCreateComments(),
             commentRepository.observePendingUpdateComments(),
-            commentRepository.observePendingDeleteComments()
+            commentRepository.observePendingDeleteComments(),
+            cardRepository.observePendingAssignUsers(),
+            cardRepository.observePendingUnassignUsers()
         ) { arrays: Array<*> ->
             arrays.sumOf { (it as List<*>).size }
         }
@@ -450,7 +517,9 @@ class DeckSyncManager(
             boardRepository.observePendingDeleteLabels(),
             commentRepository.observePendingCreateComments(),
             commentRepository.observePendingUpdateComments(),
-            commentRepository.observePendingDeleteComments()
+            commentRepository.observePendingDeleteComments(),
+            cardRepository.observePendingAssignUsers(),
+            cardRepository.observePendingUnassignUsers()
         ) { arrays: Array<*> ->
             @Suppress("UNCHECKED_CAST")
             val createBoards = arrays[0] as List<Board>
@@ -482,13 +551,18 @@ class DeckSyncManager(
             val updateComments = arrays[13] as List<Comment>
             @Suppress("UNCHECKED_CAST")
             val deleteComments = arrays[14] as List<Comment>
+            @Suppress("UNCHECKED_CAST")
+            val assignUsers = arrays[15] as List<AssignedUser>
+            @Suppress("UNCHECKED_CAST")
+            val unassignUsers = arrays[16] as List<AssignedUser>
 
             buildPendingSyncOperationsList(
                 createBoards, updateBoards, deleteBoards,
                 createStacks, updateStacks, deleteStacks,
                 createCards, updateCards, deleteCards,
                 createLabels, updateLabels, deleteLabels,
-                createComments, updateComments, deleteComments
+                createComments, updateComments, deleteComments,
+                assignUsers, unassignUsers
             )
         }
     }
@@ -508,7 +582,9 @@ class DeckSyncManager(
         deleteLabels: List<Label>,
         createComments: List<Comment>,
         updateComments: List<Comment>,
-        deleteComments: List<Comment>
+        deleteComments: List<Comment>,
+        assignUsers: List<AssignedUser>,
+        unassignUsers: List<AssignedUser>
     ): List<PendingSyncOperation> {
         val operations = mutableListOf<PendingSyncOperation>()
 

@@ -102,4 +102,12 @@ interface CardRepository {
     suspend fun getCardsWithDueDate(): List<Card>
     fun observeAllCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     suspend fun getAllCards(): List<Card>
+
+    // AssignedUsers sync methods
+    suspend fun getPendingAssignUsers(): List<AssignedUser>
+    suspend fun getPendingUnassignUsers(): List<AssignedUser>
+    fun observePendingAssignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>>
+    fun observePendingUnassignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>>
+    suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String)
+    suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String)
 }

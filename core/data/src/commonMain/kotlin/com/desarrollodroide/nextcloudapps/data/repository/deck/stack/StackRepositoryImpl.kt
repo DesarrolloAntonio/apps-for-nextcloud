@@ -30,12 +30,25 @@ class StackRepositoryImpl(
     private val database: DeckDatabase,
     private val settings: Settings
 ) : StackRepository {
-    
+
     private val logger = Logger.withTag("StackRepository")
     private val stackDao = database.stackDao()
     private val cardDao = database.cardDao()
     private val labelDao = database.labelDao()
-    
+
+    /**
+     * Upsert a stack without triggering CASCADE deletes.
+     * Uses IGNORE + UPDATE instead of REPLACE to preserve foreign key relations
+     * (cards, and subsequently attachments/comments that cascade from cards).
+     */
+    private suspend fun upsertStack(stack: StackEntity) {
+        val insertResult = stackDao.insertStackIfNotExists(stack)
+        if (insertResult == -1L) {
+            // Stack already exists, update it (preserves cards/attachments/comments)
+            stackDao.updateStack(stack)
+        }
+    }
+
     override suspend fun getStacks(
         account: NextcloudAccount,
         boardId: Int
@@ -77,7 +90,8 @@ class StackRepositoryImpl(
             cardDao.observeCardsByBoardId(boardId),
             database.attachmentDao().observeAttachmentsByBoardId(boardId),
             labelDao.observeCardLabelCrossRefs()
-        ) { stackEntities, _, _, _ ->
+        ) { stackEntities, _, allAttachments, _ ->
+            logger.d { "📊 observeStacks combine triggered - ${stackEntities.size} stacks, ${allAttachments.size} total attachments in DB" }
             stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
@@ -88,6 +102,10 @@ class StackRepositoryImpl(
                     val attachments = database.attachmentDao()
                         .getAttachmentsForCard(cardEntity.id)
                         .map { it.toDomain() }
+
+                    if (cardEntity.attachmentCount > 0) {
+                        logger.d { "📎 Card ${cardEntity.id} (${cardEntity.title}): attachmentCount=${cardEntity.attachmentCount}, loaded=${attachments.size}" }
+                    }
 
                     cardEntity.toDomain().copy(
                         labels = labels.takeIf { it.isNotEmpty() },
@@ -131,7 +149,7 @@ class StackRepositoryImpl(
                 val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
                 
                 mergedStacks.forEach { stackEntity ->
-                    stackDao.insertStack(stackEntity)
+                    upsertStack(stackEntity)
                 }
                 
                 remoteStacks.forEach { remoteStack ->
@@ -245,8 +263,8 @@ class StackRepositoryImpl(
             val syncedEntity = stack.toDomain().toEntity(boardId).copy(
                 syncStatus = SyncStatus.SYNCED
             )
-            stackDao.insertStack(syncedEntity)
-            
+            upsertStack(syncedEntity)
+
             Result.success(stack.toDomain())
         } catch (e: Exception) {
             logger.e(e) { "Failed to create stack online, creating offline" }
@@ -262,12 +280,12 @@ class StackRepositoryImpl(
                     deletedAt = 0,
                     cards = emptyList()
                 )
-                
+
                 val localEntity = localStack.toEntity(boardId).copy(
                     syncStatus = SyncStatus.PENDING_CREATE
                 )
-                
-                stackDao.insertStack(localEntity)
+
+                upsertStack(localEntity)
                 Result.success(localStack)
             } catch (dbError: Exception) {
                 logger.e(dbError) { "Failed to create stack offline" }
@@ -294,8 +312,8 @@ class StackRepositoryImpl(
             val syncedEntity = stack.toDomain().toEntity(boardId).copy(
                 syncStatus = SyncStatus.SYNCED
             )
-            stackDao.insertStack(syncedEntity)
-            
+            upsertStack(syncedEntity)
+
             Result.success(stack.toDomain())
         } catch (e: Exception) {
             logger.e(e) { "Failed to update stack online, updating offline" }
@@ -308,7 +326,7 @@ class StackRepositoryImpl(
                     syncStatus = SyncStatus.PENDING_UPDATE,
                     lastModified = currentTime
                 )
-                stackDao.insertStack(updatedStack)
+                upsertStack(updatedStack)
                 Result.success(updatedStack.toDomain())
             } else {
                 Result.failure(e)
@@ -339,7 +357,7 @@ class StackRepositoryImpl(
                     deletedAt = currentTime.toInt(),
                     lastModified = currentTime
                 )
-                stackDao.insertStack(deletedStack)
+                upsertStack(deletedStack)
                 Result.success(Unit)
             } else {
                 Result.failure(e)
@@ -356,7 +374,7 @@ class StackRepositoryImpl(
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
                 stacks.forEach { stackDto ->
-                    stackDao.insertStack(stackDto.toDomain().toEntity(boardId))
+                    upsertStack(stackDto.toDomain().toEntity(boardId))
                 }
 
                 stacks.forEach { stackDto ->
@@ -480,7 +498,7 @@ class StackRepositoryImpl(
         }
 
         stackDao.deleteStackById(oldId)
-        stackDao.insertStack(
+        upsertStack(
             newStack.toEntity(newStack.boardId).copy(
                 syncStatus = SyncStatus.SYNCED
             )
@@ -519,5 +537,11 @@ class StackRepositoryImpl(
     override fun observeAllPendingDeleteStacks(): Flow<List<Stack>> {
         return stackDao.observeStacksBySyncStatus(SyncStatus.PENDING_DELETE)
             .map { stacks -> stacks.map { it.toDomain() } }
+    }
+
+    override suspend fun getStackIdForCard(cardId: Int): Int {
+        val card = cardDao.getCardById(cardId)
+            ?: throw IllegalStateException("Card $cardId not found")
+        return card.stackId
     }
 }

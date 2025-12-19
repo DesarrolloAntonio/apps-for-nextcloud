@@ -20,11 +20,11 @@ interface StackDao {
     @Query("SELECT * FROM stacks WHERE id = :stackId")
     suspend fun getStackById(stackId: Int): StackEntity?
     
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertStack(stack: StackEntity)
-    
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertStacks(stacks: List<StackEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertStackIfNotExists(stack: StackEntity): Long
+
+    @androidx.room.Update
+    suspend fun updateStack(stack: StackEntity)
     
     @Delete
     suspend fun deleteStack(stack: StackEntity)
