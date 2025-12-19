@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomainWithReplyTo
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
@@ -27,7 +28,7 @@ class CommentRepositoryImpl(
 
     override fun observeComments(cardId: Int): Flow<List<Comment>> {
         return commentDao.observeCommentsByCardId(cardId)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> entities.toDomainWithReplyTo() }
     }
 
     override suspend fun getComments(
@@ -51,11 +52,11 @@ class CommentRepositoryImpl(
             }
 
             // Return merged result (server + pending local)
-            commentDao.getVisibleCommentsByCardId(cardId).map { it.toDomain() }
+            commentDao.getVisibleCommentsByCardId(cardId).toDomainWithReplyTo()
         }.recoverCatching { e ->
             logger.w(e) { "Failed to get comments from server, using cached data" }
             // Return cached data on failure
-            commentDao.getVisibleCommentsByCardId(cardId).map { it.toDomain() }
+            commentDao.getVisibleCommentsByCardId(cardId).toDomainWithReplyTo()
         }
     }
 
@@ -190,34 +191,34 @@ class CommentRepositoryImpl(
     override suspend fun getPendingCreateComments(): List<Comment> = withContext(Dispatchers.IO) {
         commentDao.getPendingComments()
             .filter { it.syncStatus == SyncStatus.PENDING_CREATE }
-            .map { it.toDomain() }
+            .toDomainWithReplyTo()
     }
 
     override suspend fun getPendingUpdateComments(): List<Comment> = withContext(Dispatchers.IO) {
         commentDao.getPendingComments()
             .filter { it.syncStatus == SyncStatus.PENDING_UPDATE }
-            .map { it.toDomain() }
+            .toDomainWithReplyTo()
     }
 
     override suspend fun getPendingDeleteComments(): List<Comment> = withContext(Dispatchers.IO) {
         commentDao.getPendingComments()
             .filter { it.syncStatus == SyncStatus.PENDING_DELETE }
-            .map { it.toDomain() }
+            .toDomainWithReplyTo()
     }
 
     override fun observePendingCreateComments(): Flow<List<Comment>> {
         return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_CREATE)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> entities.toDomainWithReplyTo() }
     }
 
     override fun observePendingUpdateComments(): Flow<List<Comment>> {
         return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_UPDATE)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> entities.toDomainWithReplyTo() }
     }
 
     override fun observePendingDeleteComments(): Flow<List<Comment>> {
         return commentDao.observeCommentsBySyncStatus(SyncStatus.PENDING_DELETE)
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> entities.toDomainWithReplyTo() }
     }
 
     override suspend fun deletePendingComment(commentId: Int) = withContext(Dispatchers.IO) {

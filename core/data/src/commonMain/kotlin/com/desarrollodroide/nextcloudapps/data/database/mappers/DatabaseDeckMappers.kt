@@ -257,6 +257,26 @@ fun CommentEntity.toDomain(): Comment = Comment(
     replyTo = null
 )
 
+/**
+ * Maps a list of CommentEntity to Comment domain objects, resolving replyTo references.
+ * This is needed because CommentEntity only stores the parent comment ID,
+ * but the Comment domain model expects the full Comment object for replyTo.
+ */
+fun List<CommentEntity>.toDomainWithReplyTo(): List<Comment> {
+    // First pass: create a map of id -> basic Comment (without replyTo)
+    val commentMap = this.associate { entity ->
+        entity.id to entity.toDomain()
+    }
+
+    // Second pass: resolve replyTo references
+    return this.map { entity ->
+        val parentComment = entity.replyTo?.let { parentId ->
+            commentMap[parentId]
+        }
+        entity.toDomain().copy(replyTo = parentComment)
+    }
+}
+
 @OptIn(ExperimentalTime::class)
 fun Comment.toEntity(): CommentEntity = CommentEntity(
     id = id,
