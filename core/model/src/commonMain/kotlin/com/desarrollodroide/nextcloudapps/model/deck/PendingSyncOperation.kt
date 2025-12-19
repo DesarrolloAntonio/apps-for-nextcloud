@@ -27,5 +27,7 @@ enum class PendingSyncOperationType {
     LABEL_DELETE,
     COMMENT_CREATE,
     COMMENT_UPDATE,
-    COMMENT_DELETE
+    COMMENT_DELETE,
+    USER_ASSIGN,
+    USER_UNASSIGN
 }

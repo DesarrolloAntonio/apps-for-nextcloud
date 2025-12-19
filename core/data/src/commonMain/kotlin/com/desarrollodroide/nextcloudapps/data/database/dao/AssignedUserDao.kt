@@ -65,4 +65,12 @@ interface AssignedUserDao {
 
     @Query("SELECT * FROM assigned_users WHERE cardId = :cardId AND participantUid = :participantUid")
     suspend fun getAssignedUserByCardAndUser(cardId: Int, participantUid: String): AssignedUserEntity?
+
+    @Query("""
+        SELECT au.* FROM assigned_users au
+        INNER JOIN cards c ON au.cardId = c.id
+        INNER JOIN stacks s ON c.stackId = s.id
+        WHERE s.boardId = :boardId
+    """)
+    fun observeAssignedUsersByBoardId(boardId: Int): Flow<List<AssignedUserEntity>>
 }

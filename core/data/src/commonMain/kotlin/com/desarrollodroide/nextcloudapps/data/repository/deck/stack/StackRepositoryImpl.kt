@@ -89,15 +89,17 @@ class StackRepositoryImpl(
             stackDao.observeStacksByBoardId(boardId),
             cardDao.observeCardsByBoardId(boardId),
             database.attachmentDao().observeAttachmentsByBoardId(boardId),
-            labelDao.observeCardLabelCrossRefs()
-        ) { stackEntities, _, allAttachments, _ ->
-            logger.d { "📊 observeStacks combine triggered - ${stackEntities.size} stacks, ${allAttachments.size} total attachments in DB" }
-            stackEntities.map { stackEntity ->
+            labelDao.observeCardLabelCrossRefs(),
+            database.assignedUserDao().observeAssignedUsersByBoardId(boardId)
+        ) { stackEntities, allCards, allAttachments, _, _ ->
+            logger.d { "📊 observeStacks combine triggered - ${stackEntities.size} stacks, ${allCards.size} cards, ${allAttachments.size} attachments in DB" }
+            val result = stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
                     val labels = labelDao.getLabelsForCard(cardEntity.id).map { it.toDomain() }
+                    // Use getVisibleAssignedUsersForCard to exclude PENDING_DELETE users
                     val assignedUsers = database.assignedUserDao()
-                        .getAssignedUsersForCard(cardEntity.id)
+                        .getVisibleAssignedUsersForCard(cardEntity.id)
                         .map { it.toDomain() }
                     val attachments = database.attachmentDao()
                         .getAttachmentsForCard(cardEntity.id)
@@ -115,6 +117,8 @@ class StackRepositoryImpl(
                 }
                 stackEntity.toDomain().copy(cards = cards)
             }
+            logger.d { "📊 observeStacks returning ${result.size} stacks with total ${result.sumOf { it.cards.size }} cards" }
+            result
         }
     }
     

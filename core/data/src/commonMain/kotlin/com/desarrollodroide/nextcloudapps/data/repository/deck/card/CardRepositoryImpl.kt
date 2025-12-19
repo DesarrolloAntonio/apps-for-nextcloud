@@ -271,20 +271,28 @@ class CardRepositoryImpl(
         } catch (e: Exception) {
             logger.w(e) { "Failed to assign user online, creating offline" }
 
-            // Create offline assignment with temporary ID
-            val currentTime = Clock.System.now().epochSeconds
-            val localUser = AssignedUser(
-                id = -currentTime.toInt(),
-                participant = com.desarrollodroide.nextcloudapps.model.deck.Owner(
-                    primaryKey = userId,
-                    uid = userId,
-                    displayname = userId // Will be updated when synced
-                ),
-                cardId = cardId
-            )
+            // Check if user was previously marked for deletion (PENDING_DELETE)
+            val existingUser = assignedUserDao.getAssignedUserByCardAndUser(cardId, userId)
+            if (existingUser != null && existingUser.syncStatus == SyncStatus.PENDING_DELETE) {
+                // User was unassigned offline, now re-assigned - revert to SYNCED (cancel both operations)
+                assignedUserDao.updateSyncStatus(cardId, userId, SyncStatus.SYNCED)
+                Result.success(existingUser.toDomain())
+            } else {
+                // Create offline assignment with temporary ID
+                val currentTime = Clock.System.now().epochSeconds
+                val localUser = AssignedUser(
+                    id = -currentTime.toInt(),
+                    participant = com.desarrollodroide.nextcloudapps.model.deck.Owner(
+                        primaryKey = userId,
+                        uid = userId,
+                        displayname = userId // Will be updated when synced
+                    ),
+                    cardId = cardId
+                )
 
-            assignedUserDao.insertAssignedUser(localUser.toEntity(SyncStatus.PENDING_CREATE))
-            Result.success(localUser)
+                assignedUserDao.insertAssignedUser(localUser.toEntity(SyncStatus.PENDING_CREATE))
+                Result.success(localUser)
+            }
         }
     }
 

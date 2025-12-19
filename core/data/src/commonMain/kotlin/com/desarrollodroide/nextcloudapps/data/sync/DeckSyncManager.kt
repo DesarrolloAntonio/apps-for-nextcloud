@@ -783,6 +783,32 @@ class DeckSyncManager(
             )
         }
 
+        assignUsers.forEach { assignedUser ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "user_assign_${assignedUser.cardId}_${assignedUser.participant.uid}",
+                    type = PendingSyncOperationType.USER_ASSIGN,
+                    title = "Assign user",
+                    description = assignedUser.participant.displayname ?: assignedUser.participant.uid,
+                    entityId = assignedUser.cardId,
+                    timestamp = 0L
+                )
+            )
+        }
+
+        unassignUsers.forEach { assignedUser ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "user_unassign_${assignedUser.cardId}_${assignedUser.participant.uid}",
+                    type = PendingSyncOperationType.USER_UNASSIGN,
+                    title = "Unassign user",
+                    description = assignedUser.participant.displayname ?: assignedUser.participant.uid,
+                    entityId = assignedUser.cardId,
+                    timestamp = 0L
+                )
+            )
+        }
+
         return operations.sortedByDescending { it.timestamp }
     }
 }

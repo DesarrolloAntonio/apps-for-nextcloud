@@ -230,6 +230,8 @@ private fun getTypeColor(type: PendingSyncOperationType): androidx.compose.ui.gr
         PendingSyncOperationType.COMMENT_CREATE -> MaterialTheme.colorScheme.tertiary
         PendingSyncOperationType.COMMENT_UPDATE -> MaterialTheme.colorScheme.secondary
         PendingSyncOperationType.COMMENT_DELETE -> MaterialTheme.colorScheme.error
+        PendingSyncOperationType.USER_ASSIGN -> MaterialTheme.colorScheme.primary
+        PendingSyncOperationType.USER_UNASSIGN -> MaterialTheme.colorScheme.error
     }
 }
 
@@ -250,5 +252,7 @@ fun getIconForType(type: PendingSyncOperationType): ImageVector {
         PendingSyncOperationType.COMMENT_CREATE -> Icons.Outlined.Comment
         PendingSyncOperationType.COMMENT_UPDATE -> Icons.Outlined.Edit
         PendingSyncOperationType.COMMENT_DELETE -> Icons.Outlined.Delete
+        PendingSyncOperationType.USER_ASSIGN -> Icons.Outlined.PersonAdd
+        PendingSyncOperationType.USER_UNASSIGN -> Icons.Outlined.PersonRemove
     }
 }
