@@ -51,21 +51,17 @@ fun NextcloudNavHost(
         override fun goToDeck() {
             navController.navigate(NavigationRoutes.Deck.graph)
         }
-        
-        override fun goToProfile() {
-            navController.navigate(NavigationRoutes.Profile.screen)
-        }
-        
+
         override fun goToSettings() {
             navController.navigate(NavigationRoutes.Settings.screen)
         }
-        
+
         override fun goToLogin() {
             navController.navigate(NavigationRoutes.Login.graph) {
                 popUpTo(0) { inclusive = true }
             }
         }
-        
+
         override fun goBack() {
             navController.popBackStack()
         }

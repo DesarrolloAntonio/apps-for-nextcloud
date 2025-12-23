@@ -45,6 +45,7 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.ktor.client.android)
             implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.androidx.material) // For Material color utilities (Scheme class)
         }
 
         commonMain.dependencies {

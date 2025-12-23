@@ -11,10 +11,6 @@ object NavigationRoutes {
         const val screen = "home_screen"
     }
     
-    object Profile {
-        const val screen = "profile_screen"
-    }
-    
     object Settings {
         const val screen = "settings_screen"
     }

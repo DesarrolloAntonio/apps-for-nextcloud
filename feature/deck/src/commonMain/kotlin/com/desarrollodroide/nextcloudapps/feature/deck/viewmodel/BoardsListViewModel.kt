@@ -688,6 +688,10 @@ class BoardsListViewModel(
         _searchedUsers.value = emptyList()
     }
 
+    fun clearError() {
+        _error.value = null
+    }
+
     fun clearSelectedBoard() {
         _selectedBoard.value = null
     }

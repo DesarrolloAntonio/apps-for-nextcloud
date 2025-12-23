@@ -26,11 +26,13 @@ class SettingsRepositoryImpl(
     private val _themeMode by lazy { MutableStateFlow(getThemeModeFromSettings()) }
     private val _useDynamicColors by lazy { MutableStateFlow(getUseDynamicColorsFromSettings()) }
     private val _compactView by lazy { MutableStateFlow(getCompactViewFromSettings()) }
+    private val _seedColor by lazy { MutableStateFlow(getSeedColorFromSettings()) }
 
     private fun resetStateFlows() {
         _themeMode.value = ThemeMode.AUTO
         _useDynamicColors.value = true
         _compactView.value = false
+        _seedColor.value = null
     }
 
     override fun getThemeMode(): StateFlow<ThemeMode> = _themeMode
@@ -66,7 +68,26 @@ class SettingsRepositoryImpl(
     private fun getCompactViewFromSettings(): Boolean {
         return settings.getBoolean(KEY_COMPACT_VIEW, false)
     }
-    
+
+    override fun getSeedColor(): StateFlow<Int?> = _seedColor
+
+    override suspend fun setSeedColor(seedColor: Int?) {
+        if (seedColor != null) {
+            settings.putInt(KEY_SEED_COLOR, seedColor)
+        } else {
+            settings.remove(KEY_SEED_COLOR)
+        }
+        _seedColor.value = seedColor
+    }
+
+    private fun getSeedColorFromSettings(): Int? {
+        return if (settings.hasKey(KEY_SEED_COLOR)) {
+            settings.getInt(KEY_SEED_COLOR, 0)
+        } else {
+            null
+        }
+    }
+
     /**
      * Extension function to get a String value or null if not present
      */
@@ -93,5 +114,6 @@ class SettingsRepositoryImpl(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
         private const val KEY_COMPACT_VIEW = "compact_view"
+        private const val KEY_SEED_COLOR = "seed_color"
     }
 }

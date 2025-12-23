@@ -44,6 +44,8 @@ fun BoardDetailsScreen(
         onDispose {
             viewModel.clearSelectedBoard()
             viewModel.clearBoardActivity()
+            viewModel.clearUserSearch()
+            viewModel.clearError()
         }
     }
 

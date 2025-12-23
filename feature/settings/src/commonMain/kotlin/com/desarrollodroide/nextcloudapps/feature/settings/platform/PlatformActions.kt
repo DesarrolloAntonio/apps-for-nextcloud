@@ -5,4 +5,5 @@ interface PlatformActions {
     fun shareText(text: String)
     fun openUrl(url: String)
     fun getAppVersion(): String
+    fun isDynamicColorSupported(): Boolean
 }

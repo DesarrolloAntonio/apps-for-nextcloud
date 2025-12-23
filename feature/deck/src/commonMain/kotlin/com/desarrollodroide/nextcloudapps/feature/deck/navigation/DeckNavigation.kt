@@ -52,13 +52,13 @@ fun NavGraphBuilder.deckNavGraph(
             )
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-            
+
             val boardContentViewModel: BoardContentViewModel = koinInject()
-            
+
             LaunchedEffect(boardId) {
                 boardContentViewModel.loadBoard(boardId)
             }
-            
+
             BoardWorkspaceScreen(
                 boardId = boardId,
                 boardContentViewModel = boardContentViewModel,
@@ -70,7 +70,7 @@ fun NavGraphBuilder.deckNavGraph(
                 }
             )
         }
-        
+
         composable(
             route = NavigationRoutes.Deck.boardDetails,
             arguments = listOf(
@@ -78,24 +78,27 @@ fun NavGraphBuilder.deckNavGraph(
             )
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-            
+
             val viewModel: BoardsListViewModel = koinInject()
-            
+
             LaunchedEffect(boardId) {
                 viewModel.selectBoard(boardId)
             }
-            
+
             val uiState = viewModel.uiState.collectAsState()
-            
-            BoardDetailsScreen(
-                board = uiState.value.selectedBoard
-                    ?: uiState.value.boards.find { it.id == boardId }!!,
-                onBackClick = {
-                    navigator.navigateUp()
-                }
-            )
+            val board = uiState.value.selectedBoard
+                ?: uiState.value.boards.find { it.id == boardId }
+
+            if (board != null) {
+                BoardDetailsScreen(
+                    board = board,
+                    onBackClick = {
+                        navigator.navigateUp()
+                    }
+                )
+            }
         }
-        
+
         composable(
             route = NavigationRoutes.Deck.cardDetails,
             arguments = listOf(
@@ -103,8 +106,8 @@ fun NavGraphBuilder.deckNavGraph(
                 navArgument("cardId") { type = NavType.IntType }
             )
         ) { navBackStackEntry ->
-            val boardId = navBackStackEntry.arguments?.getInt("boardId") ?: 0
-            val cardId = navBackStackEntry.arguments?.getInt("cardId") ?: 0
+            val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
+            val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
 
             val viewModel: BoardContentViewModel = koinInject()
 

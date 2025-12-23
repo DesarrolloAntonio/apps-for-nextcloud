@@ -44,4 +44,16 @@ interface SettingsRepository {
      * @param compactView True to enable compact view, false otherwise
      */
     suspend fun setCompactView(compactView: Boolean)
+
+    /**
+     * Gets the seed color for theme generation as an observable StateFlow
+     * @return StateFlow of the seed color (ARGB Int), null means use default theme
+     */
+    fun getSeedColor(): StateFlow<Int?>
+
+    /**
+     * Sets the seed color for theme generation
+     * @param seedColor The ARGB color value, or null to use default theme
+     */
+    suspend fun setSeedColor(seedColor: Int?)
 }

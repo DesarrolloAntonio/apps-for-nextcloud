@@ -131,6 +131,7 @@ fun BoardListScreen(
             boardToDelete = null
         },
         onRetry = { viewModel.loadBoards() },
+        onErrorShown = { viewModel.clearError() },
         onBoardMenuAction = { board, action ->
             when (action) {
                 BoardMenuAction.Details -> onBoardClick(board.id)
@@ -179,6 +180,7 @@ internal fun DeckListBoardsContent(
     onDeleteBoardDismiss: () -> Unit,
     onDeleteBoardConfirm: () -> Unit,
     onRetry: () -> Unit,
+    onErrorShown: () -> Unit,
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit
 ) {
     // State to track scroll and show/hide FAB
@@ -341,6 +343,7 @@ internal fun DeckListBoardsContent(
                 LaunchedEffect(error, filteredBoards) {
                     if (error != null && filteredBoards.isNotEmpty()) {
                         snackbarHostState.showSnackbar(error)
+                        onErrorShown()
                     }
                 }
 
@@ -662,6 +665,7 @@ internal fun DeckListBoardsContentPreview() {
             onDeleteBoardDismiss = {},
             onDeleteBoardConfirm = {},
             onRetry = {},
+            onErrorShown = {},
             onBoardMenuAction = { _, _ -> }
         )
     }

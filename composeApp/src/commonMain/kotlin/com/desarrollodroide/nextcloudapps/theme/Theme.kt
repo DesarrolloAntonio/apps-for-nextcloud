@@ -261,25 +261,36 @@ expect val isDynamicColorSupported: Boolean
 expect fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme?
 
 @Composable
+expect fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme?
+
+@Composable
 fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val settingsRepository: SettingsRepository = koinInject()
     val themeMode by settingsRepository.getThemeMode().collectAsState()
     val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsState()
-    
+    val seedColor by settingsRepository.getSeedColor().collectAsState()
+
     // Determine if dark mode should be used based on the theme mode
     val isDarkTheme = when (themeMode) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
         ThemeMode.AUTO -> isSystemInDarkTheme()
     }
-    
+
     // Determine the color scheme to use
+    val currentSeedColor = seedColor
     val colorScheme = when {
+        // Priority 1: Dynamic colors from wallpaper (Android 12+ only)
         useDynamicColors && isDynamicColorSupported -> {
             getDynamicColorScheme(isDarkTheme) ?: if (isDarkTheme) darkScheme else lightScheme
         }
+        // Priority 2: Custom seed color
+        currentSeedColor != null -> {
+            getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: if (isDarkTheme) darkScheme else lightScheme
+        }
+        // Priority 3: Default theme
         isDarkTheme -> darkScheme
         else -> lightScheme
     }

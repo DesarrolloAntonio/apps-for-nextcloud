@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -65,7 +66,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 
@@ -77,20 +81,53 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
-    
+    var showThemeDialog by remember { mutableStateOf(false) }
+
     LaunchedEffect(state.shouldNavigateToLogin) {
         if (state.shouldNavigateToLogin) {
             onNavigateToLogin()
         }
     }
-    
+
+    val platformActions = remember { PlatformActionsProvider.getPlatformActions() }
+
+    val appVersion = remember {
+        try {
+            platformActions.getAppVersion()
+        } catch (e: Exception) {
+            "Unknown"
+        }
+    }
+
+    val isDynamicColorSupported = remember {
+        try {
+            platformActions.isDynamicColorSupported()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     SettingsContent(
         state = state,
-        onThemeToggle = viewModel::toggleTheme,
+        appVersion = appVersion,
+        onThemeClick = { showThemeDialog = true },
         onLogoutClick = { showLogoutDialog = true },
         onBackPress = onBackClick
     )
-    
+
+    if (showThemeDialog) {
+        ThemeDialog(
+            currentThemeMode = state.themeMode,
+            currentSeedColor = state.seedColor,
+            useDynamicColors = state.useDynamicColors,
+            showDynamicColorsOption = isDynamicColorSupported,
+            onThemeModeChanged = viewModel::setThemeMode,
+            onColorSelected = viewModel::setSeedColor,
+            onDynamicColorsChanged = viewModel::setUseDynamicColors,
+            onDismiss = { showThemeDialog = false }
+        )
+    }
+
     if (showLogoutDialog) {
         LogoutConfirmationDialog(
             onConfirm = {
@@ -100,7 +137,7 @@ fun SettingsScreen(
             onDismiss = { showLogoutDialog = false }
         )
     }
-    
+
     if (state.isLoading) {
         AlertDialog(
             onDismissRequest = { },
@@ -122,7 +159,8 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     state: SettingsState,
-    onThemeToggle: () -> Unit,
+    appVersion: String,
+    onThemeClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
@@ -204,10 +242,7 @@ fun SettingsContent(
                     icon = Icons.Default.Palette,
                     isLightTheme = isLightTheme
                 ) {
-                    ThemeToggleCard(
-                        isDarkMode = state.isDarkMode,
-                        onToggle = onThemeToggle
-                    )
+                    AppThemeCard(onClick = onThemeClick)
                 }
                 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -220,7 +255,18 @@ fun SettingsContent(
                 ) {
                     LogoutCard(onClick = onLogoutClick)
                 }
-                
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // About Section
+                SettingsSection(
+                    title = "About",
+                    icon = Icons.Default.Info,
+                    isLightTheme = isLightTheme
+                ) {
+                    AboutCard(appVersion = appVersion)
+                }
+
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
@@ -275,33 +321,14 @@ fun SettingsSection(
 }
 
 @Composable
-fun ThemeToggleCard(
-    isDarkMode: Boolean,
-    onToggle: () -> Unit
+fun AppThemeCard(
+    onClick: () -> Unit
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (isDarkMode) 1f else 0.95f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "scale"
-    )
-    
-    val iconColor by animateColorAsState(
-        targetValue = if (isDarkMode) 
-            MaterialTheme.colorScheme.primary 
-        else 
-            MaterialTheme.colorScheme.tertiary,
-        label = "iconColor"
-    )
-    
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(scale)
             .clip(RoundedCornerShape(16.dp))
-            .clickable { onToggle() },
+            .clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent
         ),
@@ -311,62 +338,37 @@ fun ThemeToggleCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isDarkMode) 
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                            else 
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                        contentDescription = "Theme Mode",
-                        tint = iconColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                
-                Spacer(modifier = Modifier.size(16.dp))
-                
-                Column {
-                    Text(
-                        text = if (isDarkMode) "Dark Mode" else "Light Mode",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = if (isDarkMode) 
-                            "Reduce eye strain in low light" 
-                        else 
-                            "Better visibility in bright light",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            
-            Switch(
-                checked = isDarkMode,
-                onCheckedChange = { onToggle() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.primary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                Icon(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = "App Theme",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
                 )
-            )
+            }
+
+            Spacer(modifier = Modifier.size(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App Theme",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Customize colors and appearance",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
         }
     }
 }
@@ -417,6 +419,58 @@ fun LogoutCard(
                 )
                 Text(
                     text = "Sign out from your Nextcloud account",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AboutCard(
+    appVersion: String
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.Transparent
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = "App Version",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.size(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Version",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = appVersion,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
@@ -489,7 +543,10 @@ fun LogoutConfirmationDialog(
 }
 
 data class SettingsState(
+    val themeMode: com.desarrollodroide.nextcloudapps.common.constants.ThemeMode = com.desarrollodroide.nextcloudapps.common.constants.ThemeMode.AUTO,
     val isDarkMode: Boolean = false,
+    val useDynamicColors: Boolean = true,
+    val seedColor: Int? = null,
     val isLoading: Boolean = false,
     val shouldNavigateToLogin: Boolean = false
 )
