@@ -1,0 +1,681 @@
+import SwiftUI
+import WebKit
+import ComposeApp
+
+/// Login screen for authenticating with Nextcloud server
+struct LoginView: View {
+    @StateObject private var viewModel = LoginViewModelWrapper()
+    @State private var animateGradient = false
+    @State private var showManualLogin = false
+    @FocusState private var focusedField: LoginField?
+
+    enum LoginField {
+        case serverUrl, username, password
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                // Animated gradient background
+                LinearGradient(
+                    colors: [
+                        Color.nextcloudBlue.opacity(0.8),
+                        Color.nextcloudDarkBlue,
+                        Color(hex: "001f3f")
+                    ],
+                    startPoint: animateGradient ? .topLeading : .bottomLeading,
+                    endPoint: animateGradient ? .bottomTrailing : .topTrailing
+                )
+                .ignoresSafeArea()
+                .onAppear {
+                    withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) {
+                        animateGradient.toggle()
+                    }
+                }
+
+                // Floating clouds decoration
+                FloatingCloudsView()
+
+                // Main content
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: geometry.size.height * 0.05)
+
+                        // Logo section
+                        logoSection
+                            .padding(.bottom, 30)
+
+                        // Login card
+                        loginCard
+                            .padding(.horizontal, 24)
+
+                        Spacer(minLength: 40)
+
+                        // Footer
+                        footerSection
+                            .padding(.bottom, 20)
+                    }
+                    .frame(minHeight: geometry.size.height)
+                }
+            }
+        }
+        .sheet(isPresented: $viewModel.showWebView) {
+            if let loginUrl = viewModel.loginUrl {
+                NextcloudWebViewSheet(
+                    url: loginUrl,
+                    onCancel: {
+                        viewModel.cancelLogin()
+                    }
+                )
+            }
+        }
+        .alert("Error", isPresented: $viewModel.showError) {
+            Button("OK") { viewModel.clearError() }
+        } message: {
+            Text(viewModel.error ?? "Unknown error")
+        }
+        .onTapGesture {
+            focusedField = nil
+        }
+    }
+
+    // MARK: - Logo Section
+
+    private var logoSection: some View {
+        VStack(spacing: 12) {
+            // Animated cloud icon
+            ZStack {
+                // Glow effect
+                Circle()
+                    .fill(Color.white.opacity(0.2))
+                    .frame(width: 120, height: 120)
+                    .blur(radius: 20)
+
+                // Cloud icon with shadow
+                Image(systemName: "cloud.fill")
+                    .font(.system(size: 70, weight: .medium))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+            }
+
+            Text("Nextcloud Apps")
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+
+            Text("Deck · Bookmarks · Notes")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.8))
+        }
+    }
+
+    // MARK: - Login Card
+
+    private var loginCard: some View {
+        VStack(spacing: 20) {
+            // Card header
+            VStack(spacing: 6) {
+                Text("Connect to Server")
+                    .font(.title3.bold())
+                    .foregroundStyle(.primary)
+
+                Text("Enter your Nextcloud server address")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            // Server URL input
+            serverUrlField
+
+            if showManualLogin {
+                // Username field
+                usernameField
+
+                // Password field
+                passwordField
+
+                // Remember me toggle
+                Toggle(isOn: $viewModel.rememberSession) {
+                    Text("Remember me")
+                        .font(.subheadline)
+                }
+                .tint(Color.nextcloudBlue)
+            }
+
+            // Connect button
+            connectButton
+
+            // Divider
+            dividerSection
+
+            // Manual login toggle
+            Button {
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    showManualLogin.toggle()
+                    viewModel.toggleManualLogin()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: showManualLogin ? "globe" : "person.badge.key")
+                    Text(showManualLogin ? "Login via Browser" : "Login with Credentials")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color(.systemGray6))
+                .foregroundStyle(.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .padding(24)
+        .background(
+            RoundedRectangle(cornerRadius: 24)
+                .fill(.regularMaterial)
+                .shadow(color: .black.opacity(0.2), radius: 20, x: 0, y: 10)
+        )
+    }
+
+    private var serverUrlField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "link")
+                    .foregroundStyle(Color.nextcloudBlue)
+                    .frame(width: 24)
+
+                TextField("cloud.example.com", text: $viewModel.serverUrl)
+                    .textContentType(.URL)
+                    .autocapitalization(.none)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .focused($focusedField, equals: .serverUrl)
+                    .submitLabel(showManualLogin ? .next : .go)
+                    .onSubmit {
+                        if showManualLogin {
+                            focusedField = .username
+                        } else {
+                            viewModel.startLogin()
+                        }
+                    }
+            }
+            .padding()
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.systemGray6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(
+                        viewModel.urlError ? Color.red :
+                            (focusedField == .serverUrl ? Color.nextcloudBlue : Color.clear),
+                        lineWidth: 2
+                    )
+            )
+
+            if viewModel.urlError {
+                Label("Please enter a valid server URL", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var usernameField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "person")
+                    .foregroundStyle(Color.nextcloudBlue)
+                    .frame(width: 24)
+
+                TextField("Username", text: $viewModel.username)
+                    .textContentType(.username)
+                    .autocapitalization(.none)
+                    .autocorrectionDisabled()
+                    .focused($focusedField, equals: .username)
+                    .submitLabel(.next)
+                    .onSubmit {
+                        focusedField = .password
+                    }
+            }
+            .padding()
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.systemGray6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(
+                        viewModel.usernameError != nil ? Color.red :
+                            (focusedField == .username ? Color.nextcloudBlue : Color.clear),
+                        lineWidth: 2
+                    )
+            )
+
+            if let error = viewModel.usernameError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private var passwordField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "lock")
+                    .foregroundStyle(Color.nextcloudBlue)
+                    .frame(width: 24)
+
+                SecureField("Password", text: $viewModel.password)
+                    .textContentType(.password)
+                    .focused($focusedField, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit {
+                        viewModel.performManualLogin()
+                    }
+            }
+            .padding()
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.systemGray6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(
+                        viewModel.passwordError != nil ? Color.red :
+                            (focusedField == .password ? Color.nextcloudBlue : Color.clear),
+                        lineWidth: 2
+                    )
+            )
+
+            if let error = viewModel.passwordError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private var connectButton: some View {
+        Button {
+            focusedField = nil
+            if showManualLogin {
+                viewModel.performManualLogin()
+            } else {
+                viewModel.startLogin()
+            }
+        } label: {
+            HStack(spacing: 12) {
+                if viewModel.isLoading {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    Text(showManualLogin ? "Sign In" : "Connect")
+                        .fontWeight(.semibold)
+                    Image(systemName: "arrow.right")
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(
+                LinearGradient(
+                    colors: canConnect ?
+                        [Color.nextcloudBlue, Color.nextcloudDarkBlue] :
+                        [Color.gray.opacity(0.5), Color.gray.opacity(0.3)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(color: Color.nextcloudBlue.opacity(canConnect ? 0.4 : 0),
+                    radius: 10, x: 0, y: 5)
+        }
+        .disabled(viewModel.isLoading || !canConnect)
+    }
+
+    private var canConnect: Bool {
+        if showManualLogin {
+            return !viewModel.serverUrl.isEmpty && !viewModel.username.isEmpty && !viewModel.password.isEmpty
+        } else {
+            return !viewModel.serverUrl.isEmpty
+        }
+    }
+
+    private var dividerSection: some View {
+        HStack {
+            Rectangle()
+                .fill(Color(.systemGray4))
+                .frame(height: 1)
+            Text("or")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Rectangle()
+                .fill(Color(.systemGray4))
+                .frame(height: 1)
+        }
+    }
+
+    // MARK: - Footer Section
+
+    private var footerSection: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield.fill")
+                Text("Your data stays on your server")
+            }
+            .font(.caption)
+            .foregroundStyle(.white.opacity(0.7))
+
+            HStack(spacing: 16) {
+                Button("Privacy Policy") {
+                    // TODO: Open privacy policy
+                }
+                Text("·")
+                Button("Help") {
+                    // TODO: Open help
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+}
+
+// MARK: - Floating Clouds Animation
+
+struct FloatingCloudsView: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            // Cloud 1
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 60))
+                .foregroundStyle(.white.opacity(0.1))
+                .offset(x: animate ? -20 : 20, y: animate ? -10 : 10)
+                .offset(x: -100, y: -200)
+
+            // Cloud 2
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 40))
+                .foregroundStyle(.white.opacity(0.08))
+                .offset(x: animate ? 30 : -30, y: animate ? 20 : -20)
+                .offset(x: 120, y: -150)
+
+            // Cloud 3
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 50))
+                .foregroundStyle(.white.opacity(0.06))
+                .offset(x: animate ? -15 : 15, y: animate ? -15 : 15)
+                .offset(x: 80, y: 250)
+
+            // Cloud 4
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 35))
+                .foregroundStyle(.white.opacity(0.05))
+                .offset(x: animate ? 25 : -25, y: animate ? 10 : -10)
+                .offset(x: -130, y: 180)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 8).repeatForever(autoreverses: true)) {
+                animate = true
+            }
+        }
+    }
+}
+
+// MARK: - Nextcloud WebView Sheet (OAuth)
+
+struct NextcloudWebViewSheet: View {
+    let url: String
+    let onCancel: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            NextcloudWebView(url: url)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle("Sign In")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            onCancel()
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+// MARK: - WKWebView wrapper for Nextcloud OAuth
+
+struct NextcloudWebView: UIViewRepresentable {
+    let url: String
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.allowsBackForwardNavigationGestures = true
+
+        if let loginURL = URL(string: url) {
+            let request = URLRequest(url: loginURL)
+            webView.load(request)
+        }
+
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        // No update needed
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    class Coordinator: NSObject, WKNavigationDelegate {
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // Nextcloud Login Flow v2 handles everything via polling
+            // Just allow all navigation
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Login completion is handled by polling in the ViewModel
+        }
+    }
+}
+
+// MARK: - ViewModel Wrapper
+
+@MainActor
+class LoginViewModelWrapper: ObservableObject {
+    @Published var serverUrl: String = ""
+    @Published var username: String = ""
+    @Published var password: String = ""
+    @Published var rememberSession: Bool = false
+    @Published var urlError: Bool = false
+    @Published var usernameError: String?
+    @Published var passwordError: String?
+    @Published var isLoading: Bool = false
+    @Published var error: String?
+    @Published var showError: Bool = false
+    @Published var showWebView: Bool = false
+    @Published var loginUrl: String?
+    @Published var isLoggedIn: Bool = false
+
+    private let viewModel: LoginViewModel
+    private var uiStateCancellable: Cancellable?
+    private var formStateCancellable: Cancellable?
+
+    init() {
+        self.viewModel = KoinHelper.shared.getLoginViewModel()
+        observeState()
+    }
+
+    private func observeState() {
+        // Observe UI State
+        let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
+        uiStateCancellable = uiStateWrapper.watch { [weak self] state in
+            DispatchQueue.main.async {
+                self?.handleUiState(state)
+            }
+        }
+
+        // Observe Form State
+        let formStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginFormState()
+        formStateCancellable = formStateWrapper.watch { [weak self] state in
+            DispatchQueue.main.async {
+                self?.handleFormState(state)
+            }
+        }
+    }
+
+    private func handleUiState(_ state: LoginUiState) {
+        print("🍎 [LoginView] UI State changed: \(type(of: state))")
+
+        switch state {
+        case is LoginUiState.Empty:
+            isLoading = false
+            showWebView = false
+
+        case is LoginUiState.Loading, is LoginUiState.CheckingServer:
+            isLoading = true
+            print("🍎 [LoginView] Loading/CheckingServer...")
+
+        case let waiting as LoginUiState.WaitingForBrowserLogin:
+            isLoading = false
+            loginUrl = waiting.loginUrl
+            showWebView = true
+            print("🍎 [LoginView] WaitingForBrowserLogin - URL: \(waiting.loginUrl)")
+            print("🍎 [LoginView] showWebView = \(showWebView), loginUrl = \(String(describing: loginUrl))")
+
+        case is LoginUiState.Success:
+            isLoading = false
+            showWebView = false
+            isLoggedIn = true
+            print("🍎 [LoginView] Login SUCCESS!")
+            NotificationCenter.default.post(name: .userDidLogin, object: nil)
+
+        case let errorState as LoginUiState.Error:
+            isLoading = false
+            showWebView = false
+            error = errorState.message
+            showError = true
+            print("🍎 [LoginView] Error: \(errorState.message)")
+
+        default:
+            print("🍎 [LoginView] Unknown state: \(state)")
+            break
+        }
+    }
+
+    private func handleFormState(_ state: LoginFormState) {
+        // Only update if different to avoid binding loop
+        if serverUrl.isEmpty && !state.serverUrl.isEmpty {
+            serverUrl = state.serverUrl
+        }
+        urlError = state.urlError
+        if state.isPolling {
+            isLoading = true
+        }
+    }
+
+    func startLogin() {
+        print("🍎 [LoginView] startLogin() called with serverUrl: \(serverUrl)")
+
+        guard !serverUrl.isEmpty else {
+            withAnimation {
+                urlError = true
+            }
+            return
+        }
+
+        withAnimation {
+            urlError = false
+        }
+
+        // Normalize URL
+        var url = serverUrl
+        if !url.hasPrefix("http://") && !url.hasPrefix("https://") {
+            url = "https://" + url
+        }
+
+        print("🍎 [LoginView] Calling viewModel.startLoginFlow() with URL: \(url)")
+        viewModel.updateServerUrl(newUrl: url)
+        viewModel.startLoginFlow()
+    }
+
+    func performManualLogin() {
+        var hasError = false
+
+        if serverUrl.isEmpty {
+            withAnimation { urlError = true }
+            hasError = true
+        }
+
+        if username.isEmpty {
+            withAnimation { usernameError = "Username is required" }
+            hasError = true
+        } else {
+            usernameError = nil
+        }
+
+        if password.isEmpty {
+            withAnimation { passwordError = "Password is required" }
+            hasError = true
+        } else {
+            passwordError = nil
+        }
+
+        guard !hasError else { return }
+
+        // Normalize URL
+        var url = serverUrl
+        if !url.hasPrefix("http://") && !url.hasPrefix("https://") {
+            url = "https://" + url
+        }
+
+        viewModel.updateServerUrl(newUrl: url)
+        viewModel.updateManualUsername(newUsername: username)
+        viewModel.updateManualPassword(newPassword: password)
+        viewModel.updateRememberSession(remember: rememberSession)
+        viewModel.performManualLogin()
+    }
+
+    func toggleManualLogin() {
+        viewModel.toggleManualLogin()
+    }
+
+    func cancelLogin() {
+        viewModel.cancelPolling()
+        showWebView = false
+    }
+
+    func clearError() {
+        viewModel.clearErrors()
+        error = nil
+        showError = false
+    }
+
+    deinit {
+        uiStateCancellable?.cancel()
+        formStateCancellable?.cancel()
+    }
+}
+
+// MARK: - Notification Names
+
+extension Notification.Name {
+    static let userDidLogin = Notification.Name("userDidLogin")
+    static let userDidLogout = Notification.Name("userDidLogout")
+}

@@ -2,7 +2,10 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -267,6 +270,9 @@ open class BaseFakeBoardRepository : BoardRepository {
     // Activity
     override suspend fun getBoardActivity(boardId: Int) = Result.success(emptyList<Activity>())
     override suspend fun getCardActivity(cardId: Int) = Result.success(emptyList<Activity>())
+
+    // Cache check
+    override suspend fun hasCachedBoards(): Boolean = storedBoards.isNotEmpty()
 }
 
 open class BaseFakeStackRepository : StackRepository {
@@ -317,6 +323,7 @@ open class BaseFakeStackRepository : StackRepository {
     override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
 
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
+    override suspend fun getStackIdForCard(cardId: Int): Int = 1
 }
 
 open class BaseFakeCardRepository : CardRepository {
@@ -375,6 +382,40 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun getCardsWithDueDate() = emptyList<Card>()
     override fun observeAllCards() = flowOf(emptyList<Card>())
     override suspend fun getAllCards() = emptyList<Card>()
+
+    // Assigned user sync methods
+    override suspend fun getPendingAssignUsers(): List<AssignedUser> = emptyList()
+    override suspend fun getPendingUnassignUsers(): List<AssignedUser> = emptyList()
+    override fun observePendingAssignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>> = flowOf(emptyList())
+    override fun observePendingUnassignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>> = flowOf(emptyList())
+    override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {}
+    override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {}
+}
+
+// Base Fake Comments Api
+open class BaseFakeCommentsApi : DeckCommentsApi {
+    override suspend fun getComments(cardId: Int, limit: Int, offset: Int): List<com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO> = emptyList()
+    override suspend fun createComment(cardId: Int, message: String, parentId: Int?): com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO = throw NotImplementedError()
+    override suspend fun updateComment(cardId: Int, commentId: Int, message: String): com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO = throw NotImplementedError()
+    override suspend fun deleteComment(cardId: Int, commentId: Int) = throw NotImplementedError()
+}
+
+// Base Fake Comment Repository
+open class BaseFakeCommentRepository : CommentRepository {
+    override fun observeComments(cardId: Int): Flow<List<Comment>> = flowOf(emptyList())
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun refreshComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
+    override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())
+    override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int): Result<Unit> = Result.failure(NotImplementedError())
+    override suspend fun getPendingCreateComments(): List<Comment> = emptyList()
+    override suspend fun getPendingUpdateComments(): List<Comment> = emptyList()
+    override suspend fun getPendingDeleteComments(): List<Comment> = emptyList()
+    override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun deletePendingComment(commentId: Int) {}
 }
 
 // Custom exceptions for error testing

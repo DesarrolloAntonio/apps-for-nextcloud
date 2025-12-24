@@ -24,25 +24,31 @@ import kotlin.test.assertTrue
 class DeckSyncManagerErrorTest {
     
     private lateinit var errorDeckApi: ErrorDeckApi
+    private lateinit var fakeCommentsApi: BaseFakeCommentsApi
     private lateinit var fakeBoardRepository: BaseFakeBoardRepository
     private lateinit var fakeStackRepository: BaseFakeStackRepository
     private lateinit var fakeCardRepository: BaseFakeCardRepository
+    private lateinit var fakeCommentRepository: BaseFakeCommentRepository
     private lateinit var syncManager: DeckSyncManager
-    
+
     private val testAccount = createTestAccount()
-    
+
     @BeforeTest
     fun setup() {
         errorDeckApi = ErrorDeckApi()
+        fakeCommentsApi = BaseFakeCommentsApi()
         fakeBoardRepository = BaseFakeBoardRepository()
         fakeStackRepository = BaseFakeStackRepository()
         fakeCardRepository = BaseFakeCardRepository()
-        
+        fakeCommentRepository = BaseFakeCommentRepository()
+
         syncManager = DeckSyncManager(
             deckApi = errorDeckApi,
+            commentsApi = fakeCommentsApi,
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
-            cardRepository = fakeCardRepository
+            cardRepository = fakeCardRepository,
+            commentRepository = fakeCommentRepository
         )
     }
     

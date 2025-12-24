@@ -1,6 +1,12 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
@@ -21,25 +27,31 @@ import kotlin.test.assertTrue
 class DeckSyncManagerCardsTest {
     
     private lateinit var fakeCardDeckApi: FakeCardDeckApi
+    private lateinit var fakeCommentsApi: FakeCardsCommentsApi
     private lateinit var fakeBoardRepository: BaseFakeBoardRepository
     private lateinit var fakeStackRepository: BaseFakeStackRepository
     private lateinit var fakeCardRepository: BaseFakeCardRepository
+    private lateinit var fakeCommentRepository: FakeCardsCommentRepository
     private lateinit var syncManager: DeckSyncManager
-    
+
     private val testAccount = createTestAccount()
-    
+
     @BeforeTest
     fun setup() {
         fakeCardDeckApi = FakeCardDeckApi()
+        fakeCommentsApi = FakeCardsCommentsApi()
         fakeBoardRepository = BaseFakeBoardRepository()
         fakeStackRepository = BaseFakeStackRepository()
         fakeCardRepository = BaseFakeCardRepository()
-        
+        fakeCommentRepository = FakeCardsCommentRepository()
+
         syncManager = DeckSyncManager(
             deckApi = fakeCardDeckApi,
+            commentsApi = fakeCommentsApi,
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
-            cardRepository = fakeCardRepository
+            cardRepository = fakeCardRepository,
+            commentRepository = fakeCommentRepository
         )
     }
     
@@ -413,4 +425,30 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+}
+
+// Fake Comments Api for Cards test
+class FakeCardsCommentsApi : DeckCommentsApi {
+    override suspend fun getComments(cardId: Int, limit: Int, offset: Int): List<com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO> = emptyList()
+    override suspend fun createComment(cardId: Int, message: String, parentId: Int?): com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO = throw NotImplementedError()
+    override suspend fun updateComment(cardId: Int, commentId: Int, message: String): com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO = throw NotImplementedError()
+    override suspend fun deleteComment(cardId: Int, commentId: Int) = throw NotImplementedError()
+}
+
+// Fake Comment Repository for Cards test
+class FakeCardsCommentRepository : CommentRepository {
+    override fun observeComments(cardId: Int): Flow<List<Comment>> = flowOf(emptyList())
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun refreshComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
+    override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())
+    override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int): Result<Unit> = Result.failure(NotImplementedError())
+    override suspend fun getPendingCreateComments(): List<Comment> = emptyList()
+    override suspend fun getPendingUpdateComments(): List<Comment> = emptyList()
+    override suspend fun getPendingDeleteComments(): List<Comment> = emptyList()
+    override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
+    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun deletePendingComment(commentId: Int) {}
 }

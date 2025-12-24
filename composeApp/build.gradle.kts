@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.composeHotReload)
+    // SKIE disabled - doesn't support Kotlin 2.2.10 yet
+    // alias(libs.plugins.skie)
 }
 
 // Load API keys from local.properties
@@ -34,6 +36,13 @@ kotlin {
             baseName = "ComposeApp"
             isStatic = true
             optimized = true
+
+            // Export modules for iOS
+            export(projects.core.model)
+            export(projects.core.domain)
+            export(projects.feature.deck)
+            export(projects.feature.bookmarks)
+            export(projects.feature.login)
         }
     }
     
@@ -49,19 +58,19 @@ kotlin {
         }
 
         commonMain.dependencies {
-            // Feature modules
-            implementation(projects.feature.login)
+            // Feature modules (api for iOS export)
+            api(projects.feature.login)
             implementation(projects.feature.home)
-            implementation(projects.feature.deck)
+            api(projects.feature.deck)
             implementation(projects.feature.settings)
-            implementation(projects.feature.bookmarks)
-            
-            // Core modules
-            implementation(projects.core.model)
+            api(projects.feature.bookmarks)
+
+            // Core modules (api for iOS export)
+            api(projects.core.model)
             implementation(projects.core.common)
             implementation(projects.core.network)
             implementation(projects.core.data)
-            implementation(projects.core.domain)
+            api(projects.core.domain)
 
             // Compose
             implementation(compose.material3)
@@ -138,3 +147,11 @@ android {
 composeCompiler {
     // Strong skipping is now enabled by default
 }
+
+// SKIE disabled - doesn't support Kotlin 2.2.10 yet
+// When SKIE adds support, uncomment this:
+// skie {
+//     features {
+//         coroutinesInterop.set(true)
+//     }
+// }

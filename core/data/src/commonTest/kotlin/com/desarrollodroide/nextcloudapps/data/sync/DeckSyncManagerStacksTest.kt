@@ -40,11 +40,13 @@ import kotlin.test.assertTrue
 class DeckSyncManagerStacksTest {
     
     private lateinit var fakeStackDeckApi: FakeStackDeckApi
+    private lateinit var fakeCommentsApi: BaseFakeCommentsApi
     private lateinit var fakeBoardRepository: BaseFakeBoardRepository
     private lateinit var fakeStackRepository: FakeStackStackRepository
     private lateinit var fakeCardRepository: BaseFakeCardRepository
+    private lateinit var fakeCommentRepository: BaseFakeCommentRepository
     private lateinit var syncManager: DeckSyncManager
-    
+
     private val testAccount = NextcloudAccount(
         id = "test-id",
         serverUrl = "https://test.com",
@@ -55,19 +57,23 @@ class DeckSyncManagerStacksTest {
         avatarUrl = null,
         isActive = true
     )
-    
+
     @BeforeTest
     fun setup() {
         fakeStackDeckApi = FakeStackDeckApi()
+        fakeCommentsApi = BaseFakeCommentsApi()
         fakeBoardRepository = BaseFakeBoardRepository()
         fakeStackRepository = FakeStackStackRepository()
         fakeCardRepository = BaseFakeCardRepository()
-        
+        fakeCommentRepository = BaseFakeCommentRepository()
+
         syncManager = DeckSyncManager(
             deckApi = fakeStackDeckApi,
+            commentsApi = fakeCommentsApi,
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
-            cardRepository = fakeCardRepository
+            cardRepository = fakeCardRepository,
+            commentRepository = fakeCommentRepository
         )
     }
     
