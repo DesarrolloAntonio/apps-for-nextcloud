@@ -66,6 +66,7 @@ struct BookmarksPlaceholderView: View {
 }
 
 struct SettingsPlaceholderView: View {
+    @EnvironmentObject private var authManager: AuthManager
     @State private var showLogoutAlert = false
     @State private var isLoggingOut = false
 
@@ -104,14 +105,9 @@ struct SettingsPlaceholderView: View {
 
     private func logout() {
         isLoggingOut = true
-
-        // Call Kotlin logout with callback
-        KoinIOSHelperKt.koinHelper.logout {
-            DispatchQueue.main.async {
-                self.isLoggingOut = false
-                // Post notification to trigger auth state change
-                NotificationCenter.default.post(name: .userDidLogout, object: nil)
-            }
+        Task {
+            await authManager.logout()
+            isLoggingOut = false
         }
     }
 }

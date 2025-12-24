@@ -525,67 +525,75 @@ struct CreateBoardSheet: View {
 
 // MARK: - ViewModel Wrapper
 
+/// Thin wrapper that observes Kotlin ViewModel state and exposes it to SwiftUI.
+/// Avoids duplicating state - just forwards the DeckUiState directly.
 @MainActor
 class BoardListViewModelWrapper: ObservableObject {
-    @Published var boards: [Board] = []
-    @Published var isLoading: Bool = false
+    /// The UI state from Kotlin ViewModel - single source of truth
+    @Published private(set) var uiState: DeckUiState
+
+    /// Pending sync count (separate flow)
+    @Published private(set) var pendingSyncCount: Int = 0
+
+    /// Error exposed for alert binding
     @Published var error: String?
-    @Published var searchQuery: String = ""
-    @Published var showArchived: Bool = false
-    @Published var pendingSyncCount: Int = 0
-    @Published private var boardsWithPendingSync: Set<Int32> = []
 
     private let viewModel: BoardsListViewModel
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
 
+    // MARK: - Computed Properties (derived from uiState)
+
+    var boards: [Board] { Array(uiState.boards) }
+    var isLoading: Bool { uiState.isLoading }
+    var showArchived: Bool { uiState.showArchived }
+    var searchQuery: String { uiState.searchQuery }
+
     var filteredBoards: [Board] {
-        var result = boards
-
-        // Filter by search
-        if !searchQuery.isEmpty {
-            result = result.filter { $0.title.lowercased().contains(searchQuery.lowercased()) }
-        }
-
-        return result
+        let query = uiState.searchQuery.lowercased()
+        guard !query.isEmpty else { return boards }
+        return boards.filter { $0.title.lowercased().contains(query) }
     }
 
     func hasPendingSync(boardId: Int32) -> Bool {
-        boardsWithPendingSync.contains(boardId)
+        // TODO: Track per-board sync status if needed
+        false
     }
 
     init() {
+        // Initialize with empty state
+        self.uiState = DeckUiState(
+            boards: [],
+            selectedBoard: nil,
+            isLoading: true,
+            error: nil,
+            searchQuery: "",
+            showArchived: false,
+            searchedUsers: [],
+            isSearchingUsers: false
+        )
         self.viewModel = KoinHelper.shared.getBoardsListViewModel()
         observeState()
     }
 
     private func observeState() {
-        // Observe UI State
+        // Observe UI State - FlowWrapper dispatches on Main already
         let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeBoardsListUiState()
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            DispatchQueue.main.async {
-                self?.handleUiState(state)
+            self?.uiState = state
+            if let errorMessage = state.error {
+                self?.error = errorMessage
             }
         }
 
         // Observe pending sync count
         let syncCountWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncCount()
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
-            DispatchQueue.main.async {
-                self?.pendingSyncCount = Int(count)
-            }
+            self?.pendingSyncCount = Int(count)
         }
     }
 
-    private func handleUiState(_ state: DeckUiState) {
-        self.boards = state.boards
-        self.isLoading = state.isLoading
-        self.showArchived = state.showArchived
-
-        if let errorMessage = state.error {
-            self.error = errorMessage
-        }
-    }
+    // MARK: - Actions (delegate to Kotlin ViewModel)
 
     func refresh() async {
         viewModel.refreshBoards()
@@ -593,7 +601,6 @@ class BoardListViewModelWrapper: ObservableObject {
     }
 
     func updateSearchQuery(_ query: String) {
-        searchQuery = query
         viewModel.updateSearchQuery(query: query)
     }
 

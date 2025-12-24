@@ -4,6 +4,7 @@ import ComposeApp
 
 /// Login screen for authenticating with Nextcloud server
 struct LoginView: View {
+    @EnvironmentObject private var authManager: AuthManager
     @StateObject private var viewModel = LoginViewModelWrapper()
     @State private var animateGradient = false
     @State private var showManualLogin = false
@@ -76,6 +77,11 @@ struct LoginView: View {
         }
         .onTapGesture {
             focusedField = nil
+        }
+        .onChange(of: viewModel.isLoggedIn) { _, isLoggedIn in
+            if isLoggedIn {
+                authManager.onLoginSuccess()
+            }
         }
     }
 
@@ -524,19 +530,16 @@ class LoginViewModelWrapper: ObservableObject {
 
     private func observeState() {
         // Observe UI State
+        // Note: FlowWrapper.watch already dispatches on Dispatchers.Main
         let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            DispatchQueue.main.async {
-                self?.handleUiState(state)
-            }
+            self?.handleUiState(state)
         }
 
         // Observe Form State
         let formStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginFormState()
         formStateCancellable = formStateWrapper.watch { [weak self] state in
-            DispatchQueue.main.async {
-                self?.handleFormState(state)
-            }
+            self?.handleFormState(state)
         }
     }
 
@@ -564,7 +567,6 @@ class LoginViewModelWrapper: ObservableObject {
             showWebView = false
             isLoggedIn = true
             print("🍎 [LoginView] Login SUCCESS!")
-            NotificationCenter.default.post(name: .userDidLogin, object: nil)
 
         case let errorState as LoginUiState.Error:
             isLoading = false
@@ -671,11 +673,4 @@ class LoginViewModelWrapper: ObservableObject {
         uiStateCancellable?.cancel()
         formStateCancellable?.cancel()
     }
-}
-
-// MARK: - Notification Names
-
-extension Notification.Name {
-    static let userDidLogin = Notification.Name("userDidLogin")
-    static let userDidLogout = Notification.Name("userDidLogout")
 }

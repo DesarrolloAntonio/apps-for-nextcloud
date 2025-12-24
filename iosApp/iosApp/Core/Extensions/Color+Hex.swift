@@ -41,10 +41,7 @@ extension Color {
     }
 }
 
-// MARK: - Nextcloud Brand Colors (from Assets.xcassets)
-
-extension Color {
-    static let nextcloudBlue = Color("NextcloudBlue")
-    static let nextcloudDarkBlue = Color("NextcloudDarkBlue")
-    static let nextcloudLightBlue = Color("NextcloudLightBlue")
-}
+// MARK: - Nextcloud Brand Colors
+// Note: Colors are defined in Assets.xcassets/Colors/
+// Xcode generates these automatically via GeneratedAssetSymbols.
+// Access via: Color.nextcloudBlue, Color.nextcloudDarkBlue, Color.nextcloudLightBlue

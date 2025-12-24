@@ -1,13 +1,14 @@
 import SwiftUI
 import ComposeApp
 
-/// Root view that handles authentication state and navigation
+/// Root view that handles authentication state and navigation.
+/// Uses AuthManager via @EnvironmentObject (injected from @main App).
 struct RootView: View {
-    @StateObject private var authState = AuthStateObserver()
+    @EnvironmentObject private var authManager: AuthManager
 
     var body: some View {
         Group {
-            switch authState.state {
+            switch authManager.state {
             case .loading:
                 LoadingView()
             case .loggedOut:
@@ -16,102 +17,7 @@ struct RootView: View {
                 MainTabView()
             }
         }
-        .animation(.easeInOut, value: authState.state)
-    }
-}
-
-// MARK: - Auth State
-
-enum AuthState: Equatable {
-    case loading
-    case loggedOut
-    case loggedIn
-}
-
-@MainActor
-class AuthStateObserver: ObservableObject {
-    @Published var state: AuthState = .loading
-
-    private var task: Task<Void, Never>?
-    private let loginViewModel: LoginViewModel
-    private var uiStateCancellable: Cancellable?
-
-    init() {
-        self.loginViewModel = KoinHelper.shared.getLoginViewModel()
-        setupNotificationObservers()
-        checkAuthState()
-    }
-
-    private func setupNotificationObservers() {
-        NotificationCenter.default.addObserver(
-            forName: .userDidLogin,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.onLoginSuccess()
-            }
-        }
-
-        NotificationCenter.default.addObserver(
-            forName: .userDidLogout,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.onLogout()
-            }
-        }
-    }
-
-    func checkAuthState() {
-        task?.cancel()
-        task = Task {
-            // Observe the LoginViewModel's UI state to check for existing session
-            let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
-
-            // Check current state immediately
-            if let currentState = uiStateWrapper.currentValue() {
-                if currentState is LoginUiState.Success {
-                    self.state = .loggedIn
-                    return
-                }
-            }
-
-            // Subscribe to state changes
-            uiStateCancellable = uiStateWrapper.watch { [weak self] newState in
-                guard let self = self else { return }
-
-                if newState is LoginUiState.Success {
-                    self.state = .loggedIn
-                } else if newState is LoginUiState.Empty || newState is LoginUiState.Error {
-                    if self.state == .loading {
-                        self.state = .loggedOut
-                    }
-                }
-            }
-
-            // Brief delay to let ViewModel check for saved session
-            try? await Task.sleep(nanoseconds: 500_000_000)
-
-            // If still loading, default to logged out
-            if self.state == .loading {
-                self.state = .loggedOut
-            }
-        }
-    }
-
-    func onLoginSuccess() {
-        state = .loggedIn
-    }
-
-    func onLogout() {
-        state = .loggedOut
-    }
-
-    deinit {
-        task?.cancel()
-        uiStateCancellable?.cancel()
+        .animation(.easeInOut, value: authManager.state)
     }
 }
 

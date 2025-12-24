@@ -3,6 +3,8 @@ import ComposeApp
 
 @main
 struct NextcloudAppsApp: App {
+    /// AuthManager is created once here and shared via EnvironmentObject
+    @StateObject private var authManager = AuthManager()
 
     init() {
         // Initialize Koin when app starts
@@ -12,6 +14,7 @@ struct NextcloudAppsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environmentObject(authManager)
         }
     }
 }
