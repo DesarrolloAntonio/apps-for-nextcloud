@@ -59,24 +59,22 @@ struct LoginView: View {
                     .frame(minHeight: geometry.size.height)
                 }
             }
-        }
-        .sheet(isPresented: $viewModel.showWebView) {
-            if let loginUrl = viewModel.loginUrl {
-                NextcloudWebViewSheet(
-                    url: loginUrl,
-                    onCancel: {
-                        viewModel.cancelLogin()
-                    }
-                )
+            .onTapGesture {
+                focusedField = nil
             }
+        }
+        .sheet(item: $viewModel.webViewURL) { urlItem in
+            NextcloudWebViewSheet(
+                url: urlItem.url,
+                onCancel: {
+                    viewModel.cancelLogin()
+                }
+            )
         }
         .alert("Error", isPresented: $viewModel.showError) {
             Button("OK") { viewModel.clearError() }
         } message: {
             Text(viewModel.error ?? "Unknown error")
-        }
-        .onTapGesture {
-            focusedField = nil
         }
         .onChange(of: viewModel.isLoggedIn) { _, isLoggedIn in
             if isLoggedIn {
@@ -501,6 +499,13 @@ struct NextcloudWebView: UIViewRepresentable {
     }
 }
 
+// MARK: - WebView URL Item (for sheet presentation)
+
+struct WebViewURL: Identifiable {
+    let id = UUID()
+    let url: String
+}
+
 // MARK: - ViewModel Wrapper
 
 @MainActor
@@ -515,8 +520,7 @@ class LoginViewModelWrapper: ObservableObject {
     @Published var isLoading: Bool = false
     @Published var error: String?
     @Published var showError: Bool = false
-    @Published var showWebView: Bool = false
-    @Published var loginUrl: String?
+    @Published var webViewURL: WebViewURL?  // For sheet(item:) presentation
     @Published var isLoggedIn: Bool = false
 
     private let viewModel: LoginViewModel
@@ -530,16 +534,21 @@ class LoginViewModelWrapper: ObservableObject {
 
     private func observeState() {
         // Observe UI State
-        // Note: FlowWrapper.watch already dispatches on Dispatchers.Main
+        // Note: Even though FlowWrapper uses Dispatchers.Main (Kotlin),
+        // we need MainActor.run to ensure SwiftUI @Published updates work correctly
         let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            self?.handleUiState(state)
+            Task { @MainActor in
+                self?.handleUiState(state)
+            }
         }
 
         // Observe Form State
         let formStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginFormState()
         formStateCancellable = formStateWrapper.watch { [weak self] state in
-            self?.handleFormState(state)
+            Task { @MainActor in
+                self?.handleFormState(state)
+            }
         }
     }
 
@@ -549,7 +558,7 @@ class LoginViewModelWrapper: ObservableObject {
         switch state {
         case is LoginUiState.Empty:
             isLoading = false
-            showWebView = false
+            webViewURL = nil
 
         case is LoginUiState.Loading, is LoginUiState.CheckingServer:
             isLoading = true
@@ -557,20 +566,19 @@ class LoginViewModelWrapper: ObservableObject {
 
         case let waiting as LoginUiState.WaitingForBrowserLogin:
             isLoading = false
-            loginUrl = waiting.loginUrl
-            showWebView = true
             print("🍎 [LoginView] WaitingForBrowserLogin - URL: \(waiting.loginUrl)")
-            print("🍎 [LoginView] showWebView = \(showWebView), loginUrl = \(String(describing: loginUrl))")
+            // Use webViewURL for sheet(item:) - this automatically shows the sheet
+            webViewURL = WebViewURL(url: waiting.loginUrl)
 
         case is LoginUiState.Success:
             isLoading = false
-            showWebView = false
+            webViewURL = nil
             isLoggedIn = true
             print("🍎 [LoginView] Login SUCCESS!")
 
         case let errorState as LoginUiState.Error:
             isLoading = false
-            showWebView = false
+            webViewURL = nil
             error = errorState.message
             showError = true
             print("🍎 [LoginView] Error: \(errorState.message)")
@@ -660,7 +668,7 @@ class LoginViewModelWrapper: ObservableObject {
 
     func cancelLogin() {
         viewModel.cancelPolling()
-        showWebView = false
+        webViewURL = nil
     }
 
     func clearError() {

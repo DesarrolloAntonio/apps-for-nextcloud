@@ -51,13 +51,15 @@ final class AuthManager: ObservableObject {
 
             // Subscribe to state changes
             uiStateCancellable = uiStateWrapper.watch { [weak self] newState in
-                guard let self = self else { return }
+                Task { @MainActor in
+                    guard let self = self else { return }
 
-                if newState is LoginUiState.Success {
-                    self.state = .loggedIn
-                } else if newState is LoginUiState.Empty || newState is LoginUiState.Error {
-                    if self.state == .loading {
-                        self.state = .loggedOut
+                    if newState is LoginUiState.Success {
+                        self.state = .loggedIn
+                    } else if newState is LoginUiState.Empty || newState is LoginUiState.Error {
+                        if self.state == .loading {
+                            self.state = .loggedOut
+                        }
                     }
                 }
             }
@@ -74,9 +76,10 @@ final class AuthManager: ObservableObject {
 
     /// Logout and clear session
     func logout() async {
-        KoinIOSHelperKt.koinHelper.logout {
-            // Callback already on main thread from Kotlin
-            self.state = .loggedOut
+        KoinIOSHelperKt.koinHelper.logout { [weak self] in
+            Task { @MainActor in
+                self?.state = .loggedOut
+            }
         }
     }
 

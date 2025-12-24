@@ -577,19 +577,24 @@ class BoardListViewModelWrapper: ObservableObject {
     }
 
     private func observeState() {
-        // Observe UI State - FlowWrapper dispatches on Main already
+        // Observe UI State
+        // Note: Need MainActor.run to ensure SwiftUI @Published updates work correctly
         let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeBoardsListUiState()
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            self?.uiState = state
-            if let errorMessage = state.error {
-                self?.error = errorMessage
+            Task { @MainActor in
+                self?.uiState = state
+                if let errorMessage = state.error {
+                    self?.error = errorMessage
+                }
             }
         }
 
         // Observe pending sync count
         let syncCountWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncCount()
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
-            self?.pendingSyncCount = Int(count)
+            Task { @MainActor in
+                self?.pendingSyncCount = Int(count)
+            }
         }
     }
 

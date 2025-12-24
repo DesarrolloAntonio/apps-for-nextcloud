@@ -20,20 +20,31 @@ import org.koin.core.component.get
 /**
  * Helper class to provide Koin dependencies to iOS/Swift code.
  * This class exposes ViewModels and other dependencies needed by SwiftUI.
+ *
+ * IMPORTANT: ViewModels are cached as lazy properties to ensure the same instance
+ * is used across the app. This is critical for state observation to work correctly.
  */
 class KoinIOSHelper : KoinComponent {
 
-    // MARK: - ViewModels
+    // MARK: - Cached ViewModels (lazy to ensure single instance per helper)
 
-    fun getLoginViewModel(): LoginViewModel = get()
+    private val loginViewModel: LoginViewModel by lazy { get() }
+    private val boardsListViewModel: BoardsListViewModel by lazy { get() }
+    private val boardContentViewModel: BoardContentViewModel by lazy { get() }
+    private val upcomingCardsViewModel: UpcomingCardsViewModel by lazy { get() }
+    private val bookmarksViewModel: BookmarksViewModel by lazy { get() }
 
-    fun getBoardsListViewModel(): BoardsListViewModel = get()
+    // MARK: - ViewModels (return cached instances)
 
-    fun getBoardContentViewModel(): BoardContentViewModel = get()
+    fun getLoginViewModel(): LoginViewModel = loginViewModel
 
-    fun getUpcomingCardsViewModel(): UpcomingCardsViewModel = get()
+    fun getBoardsListViewModel(): BoardsListViewModel = boardsListViewModel
 
-    fun getBookmarksViewModel(): BookmarksViewModel = get()
+    fun getBoardContentViewModel(): BoardContentViewModel = boardContentViewModel
+
+    fun getUpcomingCardsViewModel(): UpcomingCardsViewModel = upcomingCardsViewModel
+
+    fun getBookmarksViewModel(): BookmarksViewModel = bookmarksViewModel
 
     // MARK: - Repositories & UseCases (for auth state checking)
 
