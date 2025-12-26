@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps
 
 import android.app.Application
 import com.desarrollodroide.nextcloudapps.data.database.initDatabase
+import com.desarrollodroide.nextcloudapps.data.security.initSecureSettings
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.di.appModule
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatformActions
@@ -16,6 +17,9 @@ class NextcloudApplication : Application() {
 
         // Initialize Room database with application context
         initDatabase(this)
+
+        // Initialize secure settings with application context
+        initSecureSettings(this)
 
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 

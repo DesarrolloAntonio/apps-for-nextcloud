@@ -1,0 +1,974 @@
+import SwiftUI
+import ComposeApp
+
+/// Kanban board workspace showing stacks and cards
+struct BoardWorkspaceView: View {
+    let board: Board
+
+    @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
+    @State private var showAddStackSheet = false
+    @State private var showFilterPanel = false
+    @State private var selectedCard: Card?
+    @State private var addCardStackId: Int32?
+
+    init(board: Board) {
+        self.board = board
+        _viewModel = StateObject(wrappedValue: BoardWorkspaceViewModelWrapper(boardId: board.id))
+    }
+
+    var body: some View {
+        ZStack {
+            // Background
+            backgroundGradient
+
+            if viewModel.isLoading && viewModel.stacks.isEmpty {
+                loadingView
+            } else if viewModel.stacks.isEmpty {
+                emptyStateView
+            } else {
+                stacksContent
+            }
+
+            // FAB for adding stack
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    fabButton
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 16)
+                }
+            }
+        }
+        .navigationTitle(board.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            toolbarContent
+        }
+        .sheet(isPresented: $showAddStackSheet) {
+            AddStackSheet { title in
+                viewModel.createStack(title: title)
+            }
+        }
+        .sheet(item: $addCardStackId) { stackId in
+            AddCardSheet { title, description in
+                viewModel.createCard(stackId: stackId, title: title, description: description)
+            }
+        }
+        .sheet(isPresented: $showFilterPanel) {
+            FilterPanelView(viewModel: viewModel)
+        }
+        .sheet(item: $selectedCard) { card in
+            NavigationStack {
+                CardDetailsView(card: card, boardId: board.id)
+            }
+        }
+        .errorAlert(error: $viewModel.error)
+    }
+
+    // MARK: - Background
+
+    private var backgroundGradient: some View {
+        LinearGradient(
+            colors: [
+                Color(hex: board.color).opacity(0.1),
+                Color(hex: "F3F6FF"),
+                Color.white
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea()
+    }
+
+    // MARK: - Stacks Content
+
+    private var stacksContent: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(viewModel.stacks, id: \.id) { stack in
+                    StackColumnView(
+                        stack: stack,
+                        boardColor: board.color,
+                        onCardTap: { card in
+                            selectedCard = card
+                        },
+                        onAddCard: {
+                            addCardStackId = stack.id
+                        },
+                        onCardAction: { action, card in
+                            handleCardAction(action, card: card, stackId: stack.id)
+                        },
+                        onStackAction: { action in
+                            handleStackAction(action, stack: stack)
+                        }
+                    )
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: - FAB
+
+    private var fabButton: some View {
+        Button {
+            showAddStackSheet = true
+        } label: {
+            Image(systemName: "plus.rectangle.portrait")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(
+                    Circle()
+                        .fill(Color(hex: board.color))
+                        .shadow(color: Color(hex: board.color).opacity(0.4), radius: 8, x: 0, y: 4)
+                )
+        }
+    }
+
+    // MARK: - Loading & Empty States
+
+    private var loadingView: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .scaleEffect(1.2)
+            Text("Loading board...")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var emptyStateView: some View {
+        ContentUnavailableView {
+            Label("No Stacks", systemImage: "rectangle.split.3x3")
+        } description: {
+            Text("Create your first stack to start organizing cards.")
+        } actions: {
+            Button {
+                showAddStackSheet = true
+            } label: {
+                Text("Add Stack")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color(hex: board.color))
+        }
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: 12) {
+                // Filter button
+                Button {
+                    showFilterPanel = true
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+
+                        if viewModel.hasActiveFilters {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 8, height: 8)
+                                .offset(x: 4, y: -4)
+                        }
+                    }
+                }
+
+                // Sync button
+                if viewModel.pendingSyncCount > 0 {
+                    Button {
+                        viewModel.syncAll()
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
+
+                            Text("\(viewModel.pendingSyncCount)")
+                                .font(.caption2.bold())
+                                .foregroundStyle(.white)
+                                .padding(4)
+                                .background(Circle().fill(Color.red))
+                                .offset(x: 8, y: -8)
+                        }
+                    }
+                }
+
+                // Display options menu
+                Menu {
+                    Toggle(isOn: Binding(
+                        get: { viewModel.showArchivedCards },
+                        set: { _ in viewModel.toggleShowArchivedCards() }
+                    )) {
+                        Label("Show Archived", systemImage: "archivebox")
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { viewModel.showCardCoverImages },
+                        set: { _ in viewModel.toggleShowCardCoverImages() }
+                    )) {
+                        Label("Card Covers", systemImage: "photo")
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { viewModel.isCompactMode },
+                        set: { _ in viewModel.toggleCompactMode() }
+                    )) {
+                        Label("Compact Mode", systemImage: "rectangle.compress.vertical")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func handleCardAction(_ action: CardMenuAction, card: Card, stackId: Int32) {
+        switch action {
+        case .viewDetails:
+            selectedCard = card
+        case .toggleDone:
+            viewModel.toggleCardDone(cardId: card.id, stackId: stackId, isDone: card.done?.isEmpty == false)
+        case .archive:
+            viewModel.archiveCard(cardId: card.id, stackId: stackId)
+        case .unarchive:
+            viewModel.unarchiveCard(cardId: card.id, stackId: stackId)
+        case .delete:
+            viewModel.deleteCard(cardId: card.id, stackId: stackId)
+        case .assignSelf:
+            viewModel.assignCurrentUserToCard(cardId: card.id, stackId: stackId)
+        case .unassignSelf:
+            viewModel.unassignCurrentUserFromCard(cardId: card.id, stackId: stackId)
+        }
+    }
+
+    private func handleStackAction(_ action: StackMenuAction, stack: Stack) {
+        switch action {
+        case .rename:
+            // TODO: Show rename dialog
+            break
+        case .archiveAll:
+            viewModel.archiveAllCardsInStack(stackId: stack.id)
+        case .delete:
+            viewModel.deleteStack(stackId: stack.id)
+        }
+    }
+}
+
+// MARK: - Stack Column View
+
+struct StackColumnView: View {
+    let stack: Stack
+    let boardColor: String
+    let onCardTap: (Card) -> Void
+    let onAddCard: () -> Void
+    let onCardAction: (CardMenuAction, Card) -> Void
+    let onStackAction: (StackMenuAction) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Stack header
+            stackHeader
+
+            // Cards list
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(Array(stack.cards), id: \.id) { card in
+                        CardItemView(
+                            card: card,
+                            boardColor: boardColor,
+                            onTap: { onCardTap(card) },
+                            onAction: { action in onCardAction(action, card) }
+                        )
+                    }
+                }
+            }
+
+            // Add card button
+            addCardButton
+        }
+        .frame(width: 280)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(.systemBackground).opacity(0.9))
+        )
+    }
+
+    private var stackHeader: some View {
+        HStack {
+            Text(stack.title)
+                .font(.headline)
+                .lineLimit(1)
+
+            Spacer()
+
+            Text("\(stack.cards.count)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color(.systemGray5)))
+
+            Menu {
+                Button {
+                    onStackAction(.rename)
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+
+                Button {
+                    onStackAction(.archiveAll)
+                } label: {
+                    Label("Archive All Cards", systemImage: "archivebox")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    onStackAction(.delete)
+                } label: {
+                    Label("Delete Stack", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    private var addCardButton: some View {
+        Button {
+            onAddCard()
+        } label: {
+            HStack {
+                Image(systemName: "plus")
+                Text("Add Card")
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color(hex: boardColor))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color(hex: boardColor).opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5]))
+            )
+        }
+    }
+}
+
+// MARK: - Card Item View
+
+struct CardItemView: View {
+    let card: Card
+    let boardColor: String
+    let onTap: () -> Void
+    let onAction: (CardMenuAction) -> Void
+
+    var body: some View {
+        Button {
+            onTap()
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                // Title row
+                HStack {
+                    Text(card.title)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundStyle(card.archived ? .secondary : .primary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    Spacer()
+
+                    cardMenu
+                }
+
+                // Labels
+                if let labels = card.labels, !labels.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(Array(labels), id: \.id) { label in
+                                LabelBadgeView(label: label)
+                            }
+                        }
+                    }
+                }
+
+                // Footer info
+                HStack(spacing: 12) {
+                    // Due date
+                    if let dueDate = card.duedate, !dueDate.isEmpty {
+                        dueDateBadge(dueDate: dueDate)
+                    }
+
+                    // Attachments count
+                    if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "paperclip")
+                            Text("\(attachmentCount)")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    // Unread comments count
+                    if card.commentsUnread > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "bubble.left")
+                            Text("\(card.commentsUnread)")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    // Assigned users avatars
+                    if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
+                        let usersArray = Array(assignedUsers)
+                        HStack(spacing: -6) {
+                            ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
+                                UserAvatarView(user: assignment.participant, size: 22)
+                            }
+                            if usersArray.count > 3 {
+                                Text("+\(usersArray.count - 3)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+
+                // Status badges
+                HStack(spacing: 6) {
+                    if card.archived {
+                        StatusBadge(text: "Archived", color: .orange)
+                    }
+                    if card.done?.isEmpty == false {
+                        StatusBadge(text: "Done", color: .green)
+                    }
+                }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.systemBackground))
+                    .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cardMenu: some View {
+        Menu {
+            Button {
+                onAction(.viewDetails)
+            } label: {
+                Label("Details", systemImage: "info.circle")
+            }
+
+            Divider()
+
+            Button {
+                onAction(.toggleDone)
+            } label: {
+                Label(
+                    card.done?.isEmpty == false ? "Mark as Not Done" : "Mark as Done",
+                    systemImage: card.done?.isEmpty == false ? "xmark.circle" : "checkmark.circle"
+                )
+            }
+
+            if card.archived {
+                Button {
+                    onAction(.unarchive)
+                } label: {
+                    Label("Unarchive", systemImage: "tray.and.arrow.up")
+                }
+            } else {
+                Button {
+                    onAction(.archive)
+                } label: {
+                    Label("Archive", systemImage: "archivebox")
+                }
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                onAction(.delete)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+        }
+    }
+
+    private func dueDateBadge(dueDate: String) -> some View {
+        let isOverdue = isDueDateOverdue(dueDate)
+        return HStack(spacing: 2) {
+            Image(systemName: "calendar")
+            Text(formatDueDate(dueDate))
+        }
+        .font(.caption2)
+        .foregroundStyle(isOverdue ? .white : .secondary)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(
+            Capsule().fill(isOverdue ? Color.red : Color.clear)
+        )
+    }
+
+    private func isDueDateOverdue(_ dueDate: String) -> Bool {
+        // Simple check - would need proper date parsing
+        return false // TODO: Implement proper date comparison
+    }
+
+    private func formatDueDate(_ dueDate: String) -> String {
+        // Simple format - would need proper date formatting
+        if dueDate.count >= 10 {
+            return String(dueDate.prefix(10))
+        }
+        return dueDate
+    }
+}
+
+// MARK: - Supporting Views
+
+struct LabelBadgeView: View {
+    let label: ComposeApp.Label
+
+    var body: some View {
+        Text(label.title)
+            .font(.caption2)
+            .fontWeight(.medium)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                Capsule().fill(Color(hex: label.color))
+            )
+    }
+}
+
+struct UserAvatarView: View {
+    let user: Owner
+    var size: CGFloat = 28
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(hex: stringToColor(user.uid)))
+
+            Text(String((user.displayname ?? "?").prefix(1)).uppercased())
+                .font(.system(size: size * 0.45, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .frame(width: size, height: size)
+        .overlay(
+            Circle()
+                .stroke(Color(.systemBackground), lineWidth: 2)
+        )
+    }
+
+    private func stringToColor(_ string: String) -> String {
+        let colors = ["0082c9", "317CBA", "4169E1", "9C27B0", "E91E63", "4CAF50", "FF9800", "795548"]
+        let hash = abs(string.hashValue) % colors.count
+        return colors[hash]
+    }
+}
+
+struct StatusBadge: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(.caption2)
+            .fontWeight(.medium)
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(color.opacity(0.15))
+            )
+    }
+}
+
+// MARK: - Add Stack Sheet
+
+struct AddStackSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+
+    let onCreate: (String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Stack Name") {
+                    TextField("Enter stack name", text: $title)
+                }
+            }
+            .navigationTitle("New Stack")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        onCreate(title)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: - Add Card Sheet
+
+struct AddCardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var description = ""
+
+    let onCreate: (String, String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Card Title") {
+                    TextField("Enter card title", text: $title)
+                }
+
+                Section("Description (Optional)") {
+                    TextEditor(text: $description)
+                        .frame(minHeight: 100)
+                }
+            }
+            .navigationTitle("New Card")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        onCreate(title, description)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: - Filter Panel View
+
+struct FilterPanelView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var viewModel: BoardWorkspaceViewModelWrapper
+
+    var body: some View {
+        NavigationStack {
+            List {
+                // Status filter
+                Section("Status") {
+                    ForEach(CardFilterStatusOption.allCases, id: \.self) { status in
+                        Button {
+                            viewModel.setStatusFilter(status)
+                        } label: {
+                            HStack {
+                                Text(status.displayName)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if viewModel.filterByStatus == status {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Color.nextcloudBlue)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Labels filter (if board has labels)
+                if !viewModel.availableLabels.isEmpty {
+                    Section("Labels") {
+                        ForEach(viewModel.availableLabels, id: \.id) { label in
+                            Button {
+                                viewModel.toggleTagFilter(label)
+                            } label: {
+                                HStack {
+                                    Circle()
+                                        .fill(Color(hex: label.color))
+                                        .frame(width: 12, height: 12)
+                                    Text(label.title)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    if viewModel.filterByTags.contains(where: { $0.id == label.id }) {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(Color.nextcloudBlue)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Clear filters
+                if viewModel.hasActiveFilters {
+                    Section {
+                        Button(role: .destructive) {
+                            viewModel.clearAllFilters()
+                        } label: {
+                            HStack {
+                                Spacer()
+                                Text("Clear All Filters")
+                                Spacer()
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Filters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Enums
+
+enum CardMenuAction {
+    case viewDetails
+    case toggleDone
+    case archive
+    case unarchive
+    case delete
+    case assignSelf
+    case unassignSelf
+}
+
+enum StackMenuAction {
+    case rename
+    case archiveAll
+    case delete
+}
+
+enum CardFilterStatusOption: String, CaseIterable {
+    case all = "ALL"
+    case active = "ACTIVE"
+    case completed = "COMPLETED"
+    case archived = "ARCHIVED"
+
+    var displayName: String {
+        switch self {
+        case .all: return "All Cards"
+        case .active: return "Active"
+        case .completed: return "Completed"
+        case .archived: return "Archived"
+        }
+    }
+}
+
+// MARK: - Int32 Identifiable Extension
+
+extension Int32: @retroactive Identifiable {
+    public var id: Int32 { self }
+}
+
+// MARK: - Card Identifiable Extension
+
+extension Card: @retroactive Identifiable {
+    // Kotlin's 'id' property satisfies Identifiable requirement
+}
+
+// MARK: - ViewModel Wrapper
+
+@MainActor
+class BoardWorkspaceViewModelWrapper: ObservableObject {
+    @Published private(set) var uiState: BoardUiState
+    @Published private(set) var pendingSyncCount: Int = 0
+    @Published var error: String?
+
+    private let viewModel: BoardContentViewModel
+    private let boardId: Int32
+    private var uiStateCancellable: Cancellable?
+    private var syncCountCancellable: Cancellable?
+
+    // Computed properties from uiState
+    var stacks: [Stack] { Array(uiState.stacks) }
+    var board: Board? { uiState.board }
+    var isLoading: Bool { uiState.isLoading }
+    var showArchivedCards: Bool { uiState.showArchivedCards }
+    var showCardCoverImages: Bool { uiState.showCardCoverImages }
+    var isCompactMode: Bool { uiState.isCompactMode }
+    var hasActiveFilters: Bool { uiState.hasActiveFilters }
+    var filterByTags: Set<ComposeApp.Label> { uiState.filterByTags as! Set<ComposeApp.Label> }
+    var filterByStatus: CardFilterStatusOption {
+        switch uiState.filterByStatus {
+        case .all: return .all
+        case .active: return .active
+        case .completed: return .completed
+        case .archived: return .archived
+        default: return .all
+        }
+    }
+
+    var availableLabels: [ComposeApp.Label] {
+        board?.labels.compactMap { $0 } ?? []
+    }
+
+    init(boardId: Int32) {
+        self.boardId = boardId
+        self.uiState = BoardUiState(
+            board: nil,
+            stacks: [],
+            isLoading: true,
+            error: nil,
+            showArchivedCards: false,
+            showCardCoverImages: true,
+            isCompactMode: false,
+            filterByTags: Set(),
+            filterByUsers: Set(),
+            filterByStatus: .all,
+            filterByDueDate: .all,
+            hasActiveFilters: false
+        )
+        self.viewModel = KoinHelper.shared.getBoardContentViewModel()
+
+        observeState()
+        viewModel.loadBoard(boardId: boardId)
+    }
+
+    private func observeState() {
+        let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeBoardContentUiState()
+        uiStateCancellable = uiStateWrapper.watch { [weak self] state in
+            Task { @MainActor in
+                self?.uiState = state
+                if let errorMessage = state.error {
+                    self?.error = errorMessage
+                }
+            }
+        }
+
+        let syncCountWrapper = KoinIOSHelperKt.koinHelper.observeBoardContentPendingSyncCount()
+        syncCountCancellable = syncCountWrapper.watch { [weak self] count in
+            Task { @MainActor in
+                self?.pendingSyncCount = Int(count)
+            }
+        }
+    }
+
+    // MARK: - Stack Actions
+
+    func createStack(title: String) {
+        viewModel.createStack(title: title)
+    }
+
+    func deleteStack(stackId: Int32) {
+        viewModel.deleteStack(stackId: stackId)
+    }
+
+    func archiveAllCardsInStack(stackId: Int32) {
+        viewModel.archiveAllCardsInStack(stackId: stackId)
+    }
+
+    // MARK: - Card Actions
+
+    func createCard(stackId: Int32, title: String, description: String) {
+        viewModel.createCard(stackId: stackId, title: title, description: description)
+    }
+
+    func deleteCard(cardId: Int32, stackId: Int32) {
+        viewModel.deleteCard(cardId: cardId, stackId: stackId)
+    }
+
+    func toggleCardDone(cardId: Int32, stackId: Int32, isDone: Bool) {
+        viewModel.toggleCardDone(cardId: cardId, stackId: stackId, currentlyDone: isDone)
+    }
+
+    func archiveCard(cardId: Int32, stackId: Int32) {
+        viewModel.archiveCard(cardId: cardId, stackId: stackId)
+    }
+
+    func unarchiveCard(cardId: Int32, stackId: Int32) {
+        viewModel.unarchiveCard(cardId: cardId, stackId: stackId)
+    }
+
+    func assignCurrentUserToCard(cardId: Int32, stackId: Int32) {
+        viewModel.assignCurrentUserToCard(cardId: cardId, stackId: stackId)
+    }
+
+    func unassignCurrentUserFromCard(cardId: Int32, stackId: Int32) {
+        viewModel.unassignCurrentUserFromCard(cardId: cardId, stackId: stackId)
+    }
+
+    // MARK: - Display Options
+
+    func toggleShowArchivedCards() {
+        viewModel.toggleShowArchivedCards()
+    }
+
+    func toggleShowCardCoverImages() {
+        viewModel.toggleShowCardCoverImages()
+    }
+
+    func toggleCompactMode() {
+        viewModel.toggleCompactMode()
+    }
+
+    // MARK: - Filters
+
+    func toggleTagFilter(_ label: ComposeApp.Label) {
+        viewModel.toggleTagFilter(label: label)
+    }
+
+    func setStatusFilter(_ status: CardFilterStatusOption) {
+        switch status {
+        case .all:
+            viewModel.setStatusFilter(status: .all)
+        case .active:
+            viewModel.setStatusFilter(status: .active)
+        case .completed:
+            viewModel.setStatusFilter(status: .completed)
+        case .archived:
+            viewModel.setStatusFilter(status: .archived)
+        }
+    }
+
+    func clearAllFilters() {
+        viewModel.clearAllFilters()
+    }
+
+    // MARK: - Sync
+
+    func syncAll() {
+        viewModel.syncAll()
+    }
+
+    deinit {
+        uiStateCancellable?.cancel()
+        syncCountCancellable?.cancel()
+    }
+}

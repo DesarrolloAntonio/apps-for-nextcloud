@@ -76,11 +76,7 @@ struct LoginView: View {
         } message: {
             Text(viewModel.error ?? "Unknown error")
         }
-        .onChange(of: viewModel.isLoggedIn) { _, isLoggedIn in
-            if isLoggedIn {
-                authManager.onLoginSuccess()
-            }
-        }
+        // Note: Login success is auto-detected by AuthManager via LoginUiState watcher
     }
 
     // MARK: - Logo Section
@@ -526,6 +522,7 @@ class LoginViewModelWrapper: ObservableObject {
     private let viewModel: LoginViewModel
     private var uiStateCancellable: Cancellable?
     private var formStateCancellable: Cancellable?
+    private var manualLoginStateCancellable: Cancellable?
 
     init() {
         self.viewModel = KoinHelper.shared.getLoginViewModel()
@@ -533,6 +530,8 @@ class LoginViewModelWrapper: ObservableObject {
     }
 
     private func observeState() {
+        print("🍎 [LoginViewModelWrapper] observeState() called - setting up observers")
+
         // Observe UI State
         // Note: Even though FlowWrapper uses Dispatchers.Main (Kotlin),
         // we need MainActor.run to ensure SwiftUI @Published updates work correctly
@@ -550,6 +549,25 @@ class LoginViewModelWrapper: ObservableObject {
                 self?.handleFormState(state)
             }
         }
+
+        // Observe Manual Login State (for saved credentials)
+        print("🍎 [LoginViewModelWrapper] Setting up ManualLoginState observer...")
+        let manualLoginWrapper = KoinIOSHelperKt.koinHelper.observeManualLoginState()
+
+        // Check current value immediately
+        if let currentValue = manualLoginWrapper.currentValue() {
+            print("🍎 [LoginViewModelWrapper] ManualLoginState current value - username: '\(currentValue.username)', password length: \(currentValue.password.count), rememberSession: \(currentValue.rememberSession)")
+        } else {
+            print("🍎 [LoginViewModelWrapper] ManualLoginState current value is nil")
+        }
+
+        manualLoginStateCancellable = manualLoginWrapper.watch { [weak self] state in
+            print("🍎 [LoginViewModelWrapper] ManualLoginState watch callback received")
+            Task { @MainActor in
+                self?.handleManualLoginState(state)
+            }
+        }
+        print("🍎 [LoginViewModelWrapper] All observers set up")
     }
 
     private func handleUiState(_ state: LoginUiState) {
@@ -597,6 +615,39 @@ class LoginViewModelWrapper: ObservableObject {
         urlError = state.urlError
         if state.isPolling {
             isLoading = true
+        }
+    }
+
+    private func handleManualLoginState(_ state: ManualLoginState) {
+        print("🍎 [LoginView] ManualLoginState received:")
+        print("🍎   - username: '\(state.username)' (isEmpty: \(state.username.isEmpty))")
+        print("🍎   - password: '\(state.password.isEmpty ? "(empty)" : "(has value, length: \(state.password.count))")'")
+        print("🍎   - rememberSession: \(state.rememberSession)")
+        print("🍎   - Current Swift username: '\(username)'")
+        print("🍎   - Current Swift password isEmpty: \(password.isEmpty)")
+
+        // Sync saved credentials from Kotlin ViewModel
+        // Update username if Kotlin has a value and it's different from current
+        if !state.username.isEmpty && state.username != username {
+            username = state.username
+            print("🍎   -> Updated Swift username to: '\(username)'")
+        }
+        // Update password if Kotlin has a value and it's different from current
+        if !state.password.isEmpty && state.password != password {
+            password = state.password
+            print("🍎   -> Updated Swift password (length: \(password.count))")
+        }
+        // Always sync rememberSession from Kotlin
+        if state.rememberSession != rememberSession {
+            rememberSession = state.rememberSession
+            print("🍎   -> Updated Swift rememberSession to: \(rememberSession)")
+        }
+        // Sync errors
+        if let error = state.usernameError {
+            usernameError = error
+        }
+        if let error = state.passwordError {
+            passwordError = error
         }
     }
 
@@ -680,5 +731,6 @@ class LoginViewModelWrapper: ObservableObject {
     deinit {
         uiStateCancellable?.cancel()
         formStateCancellable?.cancel()
+        manualLoginStateCancellable?.cancel()
     }
 }

@@ -10,14 +10,18 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
             api(projects.core.network)
-            
+
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.datastore.preferences)
+            implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.no.arg)
             implementation(libs.koin.core)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.kotlinx.datetime)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.security.crypto)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

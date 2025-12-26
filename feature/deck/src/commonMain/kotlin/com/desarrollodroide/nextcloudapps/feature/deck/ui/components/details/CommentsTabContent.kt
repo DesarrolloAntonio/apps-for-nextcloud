@@ -36,7 +36,7 @@ fun CommentsTabContent(
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
 
     // Delete confirmation dialog
-    if (commentToDelete != null) {
+    commentToDelete?.let { comment ->
         AlertDialog(
             onDismissRequest = { commentToDelete = null },
             title = { Text("Delete comment") },
@@ -44,7 +44,7 @@ fun CommentsTabContent(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeleteComment(commentToDelete!!.id)
+                        onDeleteComment(comment.id)
                         commentToDelete = null
                     }
                 ) {
@@ -91,7 +91,7 @@ fun CommentsTabContent(
 
             Column(modifier = Modifier.weight(1f)) {
                 // Reply indicator
-                if (replyingTo != null) {
+                replyingTo?.let { reply ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -114,13 +114,13 @@ fun CommentsTabContent(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = replyingTo!!.actorDisplayName,
+                                    text = reply.actorDisplayName,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = replyingTo!!.message,
+                                    text = reply.message,
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -333,7 +333,7 @@ private fun CommentItem(
             }
 
             // Reply indicator (if replying to another comment)
-            if (comment.replyTo != null) {
+            comment.replyTo?.let { parentComment ->
                 Surface(
                     modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -355,13 +355,13 @@ private fun CommentItem(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = comment.replyTo!!.actorDisplayName,
+                                text = parentComment.actorDisplayName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = comment.replyTo!!.message,
+                                text = parentComment.message,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,

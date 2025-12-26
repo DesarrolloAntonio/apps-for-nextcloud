@@ -1,7 +1,5 @@
 package com.desarrollodroide.nextcloudapps.di
 
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
@@ -11,7 +9,13 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsState
+import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
 import org.koin.core.component.KoinComponent
@@ -29,6 +33,7 @@ class KoinIOSHelper : KoinComponent {
     // MARK: - Cached ViewModels (lazy to ensure single instance per helper)
 
     private val loginViewModel: LoginViewModel by lazy { get() }
+    private val settingsViewModel: SettingsViewModel by lazy { get() }
     private val boardsListViewModel: BoardsListViewModel by lazy { get() }
     private val boardContentViewModel: BoardContentViewModel by lazy { get() }
     private val upcomingCardsViewModel: UpcomingCardsViewModel by lazy { get() }
@@ -37,6 +42,8 @@ class KoinIOSHelper : KoinComponent {
     // MARK: - ViewModels (return cached instances)
 
     fun getLoginViewModel(): LoginViewModel = loginViewModel
+
+    fun getSettingsViewModel(): SettingsViewModel = settingsViewModel
 
     fun getBoardsListViewModel(): BoardsListViewModel = boardsListViewModel
 
@@ -94,17 +101,76 @@ class KoinIOSHelper : KoinComponent {
         return getLoginViewModel().loginFormState.asWrapper()
     }
 
+    /**
+     * Get a wrapper for observing LoginViewModel's manual login state.
+     * Contains: username, password, rememberSession, usernameError, passwordError
+     */
+    fun observeManualLoginState(): FlowWrapper<ManualLoginState> {
+        return getLoginViewModel().manualLoginState.asWrapper()
+    }
+
+    // MARK: - Settings Flow Wrappers
+
+    /**
+     * Get a wrapper for observing SettingsViewModel's state.
+     * Used to detect logout completion via shouldNavigateToLogin flag.
+     */
+    fun observeSettingsState(): FlowWrapper<SettingsState> {
+        return getSettingsViewModel().state.asWrapper()
+    }
+
+    // MARK: - Board Content Flow Wrappers
+
+    /**
+     * Get a wrapper for observing BoardContentViewModel's UI state.
+     * Contains: board, stacks, cards, filters, loading state
+     */
+    fun observeBoardContentUiState(): FlowWrapper<BoardUiState> {
+        return getBoardContentViewModel().uiState.asWrapper()
+    }
+
+    /**
+     * Get a wrapper for observing pending sync count for current board
+     */
+    fun observeBoardContentPendingSyncCount(): FlowWrapper<Int> {
+        return getBoardContentViewModel().pendingSyncCount.asWrapper()
+    }
+
+    // MARK: - Upcoming Cards Flow Wrappers
+
+    /**
+     * Get a wrapper for observing UpcomingCardsViewModel's UI state.
+     * Contains: cards grouped by due date categories
+     */
+    fun observeUpcomingCardsUiState(): FlowWrapper<UpcomingCardsUiState> {
+        return getUpcomingCardsViewModel().uiState.asWrapper()
+    }
+
+    // MARK: - Bookmarks Flow Wrappers
+
+    /**
+     * Get a wrapper for observing BookmarksViewModel's UI state.
+     */
+    fun observeBookmarksUiState(): FlowWrapper<BookmarksUiState> {
+        return getBookmarksViewModel().uiState.asWrapper()
+    }
+
     // MARK: - Actions
 
     /**
      * Logout the current user and clear session.
-     * This launches a coroutine to handle the suspend call.
+     * Uses SettingsViewModel.logout() same as Android.
      */
-    fun logout(onComplete: () -> Unit) {
-        MainScope().launch {
-            getSessionUseCase().clearPersistedSession()
-            onComplete()
-        }
+    fun logout() {
+        getSettingsViewModel().logout()
+    }
+
+    /**
+     * Reloads saved credentials in the LoginViewModel.
+     * Call this when returning to login screen after logout.
+     */
+    fun reloadLoginCredentials() {
+        getLoginViewModel().reloadSavedCredentials()
     }
 }
 

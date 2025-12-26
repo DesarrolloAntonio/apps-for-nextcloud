@@ -27,6 +27,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
+ * Helper data class for type-safe combine operations with 4 elements
+ */
+private data class Tuple4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/**
  * UI State for the board list screen
  */
 data class DeckUiState(
@@ -93,40 +98,15 @@ class BoardsListViewModel(
     val boardActivities: StateFlow<List<Activity>> = _boardActivities
     val isLoadingActivities: StateFlow<Boolean> = _isLoadingActivities
 
+    // Use nested combine for type safety (avoids unchecked casts with vararg combine)
     val uiState: StateFlow<DeckUiState> = combine(
-        _boards,
-        _selectedBoard,
-        _searchQuery,
-        _showArchived,
-        _isLoading,
-        _error,
-        _searchedUsers,
-        _isSearchingUsers
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val boards = values[0] as List<Board>
-
-        @Suppress("UNCHECKED_CAST")
-        val selectedBoard = values[1] as Board?
-
-        @Suppress("UNCHECKED_CAST")
-        val searchQuery = values[2] as String
-
-        @Suppress("UNCHECKED_CAST")
-        val showArchived = values[3] as Boolean
-
-        @Suppress("UNCHECKED_CAST")
-        val isLoading = values[4] as Boolean
-
-        @Suppress("UNCHECKED_CAST")
-        val error = values[5] as String?
-
-        @Suppress("UNCHECKED_CAST")
-        val searchedUsers = values[6] as List<User>
-
-        @Suppress("UNCHECKED_CAST")
-        val isSearchingUsers = values[7] as Boolean
-
+        combine(_boards, _selectedBoard, _searchQuery, _showArchived) { boards, selectedBoard, searchQuery, showArchived ->
+            Tuple4(boards, selectedBoard, searchQuery, showArchived)
+        },
+        combine(_isLoading, _error, _searchedUsers, _isSearchingUsers) { isLoading, error, searchedUsers, isSearchingUsers ->
+            Tuple4(isLoading, error, searchedUsers, isSearchingUsers)
+        }
+    ) { (boards, selectedBoard, searchQuery, showArchived), (isLoading, error, searchedUsers, isSearchingUsers) ->
         DeckUiState(
             boards = boards,
             selectedBoard = selectedBoard,

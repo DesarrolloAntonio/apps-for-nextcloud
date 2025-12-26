@@ -22,6 +22,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepo
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.UserRepository
 import com.desarrollodroide.nextcloudapps.data.repository.UserRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
+import com.desarrollodroide.nextcloudapps.data.security.createSecureSettings
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
@@ -35,22 +37,26 @@ import org.koin.dsl.module
 
 val dataModule = module {
     includes(
-        commonModule, 
-        networkModule, 
-        authNetworkModule, 
-        deckNetworkModule, 
+        commonModule,
+        networkModule,
+        authNetworkModule,
+        deckNetworkModule,
         bookmarksNetworkModule,
         databaseModule
     )
-    
+
     single<Settings> {
         Settings()
     }
-    
+
+    single<SecureSettings> {
+        createSecureSettings()
+    }
+
     single<AuthRepository> {
         AuthRepositoryImpl(
             authApi = get(),
-            settings = get(),
+            secureSettings = get(),
             networkSession = get(),
             ioDispatcher = get(named("IO"))
         )

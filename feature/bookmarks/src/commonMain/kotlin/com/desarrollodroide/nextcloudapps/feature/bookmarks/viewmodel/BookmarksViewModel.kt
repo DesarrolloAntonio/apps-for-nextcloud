@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.*
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
@@ -23,10 +24,12 @@ class BookmarksViewModel(
     private val manageTagsUseCase: ManageTagsUseCase,
     private val sessionUseCase: SessionUseCase
 ) : ViewModel() {
-    
+
+    private val logger = Logger.withTag("BookmarksViewModel")
+
     private val _uiState = MutableStateFlow(BookmarksUiState())
     val uiState: StateFlow<BookmarksUiState> = _uiState.asStateFlow()
-    
+
     private var currentAccount: NextcloudAccount? = null
     
     init {
@@ -104,26 +107,32 @@ class BookmarksViewModel(
     
     fun loadFolders() {
         val account = currentAccount ?: return
-        
+
         viewModelScope.launch {
             manageFoldersUseCase.getFolderHierarchy(account).fold(
                 onSuccess = { folders ->
                     _uiState.update { it.copy(folders = folders) }
                 },
-                onFailure = { /* Ignore folder errors */ }
+                onFailure = { error ->
+                    logger.w(error) { "Failed to load folders" }
+                    // Don't update error state as folders are secondary data
+                }
             )
         }
     }
-    
+
     fun loadTags() {
         val account = currentAccount ?: return
-        
+
         viewModelScope.launch {
             manageTagsUseCase.getTags(account).fold(
                 onSuccess = { tags ->
                     _uiState.update { it.copy(tags = tags) }
                 },
-                onFailure = { /* Ignore tag errors */ }
+                onFailure = { error ->
+                    logger.w(error) { "Failed to load tags" }
+                    // Don't update error state as tags are secondary data
+                }
             )
         }
     }

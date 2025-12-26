@@ -31,7 +31,8 @@ class LoginViewModel(
         private const val POLL_DELAY = 3000L
     }
 
-    private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Empty)
+    // Start with Loading while checking for saved session
+    private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Loading)
     val uiState: StateFlow<LoginUiState> = _uiState
 
     private val _loginFormState = MutableStateFlow(LoginFormState())
@@ -71,21 +72,7 @@ class LoginViewModel(
                     }
                 }
                 
-                val savedCredentials = sessionUseCase.getSavedCredentials()
-                if (savedCredentials != null && savedCredentials.rememberCredentials) {
-                    logger.d { "Found saved credentials for: ${savedCredentials.username}" }
-                    
-                    _loginFormState.update { 
-                        it.copy(serverUrl = savedCredentials.serverUrl) 
-                    }
-                    _manualLoginState.update {
-                        it.copy(
-                            username = savedCredentials.username,
-                            password = savedCredentials.password,
-                            rememberSession = true
-                        )
-                    }
-                }
+                loadSavedCredentialsToState()
                 
                 _uiState.update { LoginUiState.Empty }
                 
@@ -248,7 +235,7 @@ class LoginViewModel(
                 when (result) {
                     is AuthResult.Success -> {
                         loginUseCase.saveSession(result.account)
-                        
+
                         if (rememberSession) {
                             val credentials = SavedCredentials(
                                 serverUrl = serverUrl,
@@ -260,7 +247,7 @@ class LoginViewModel(
                         } else {
                             loginUseCase.clearSavedCredentials()
                         }
-                        
+
                         handleLoginSuccess(result.account)
                     }
                     is AuthResult.Error -> {
@@ -347,7 +334,7 @@ class LoginViewModel(
 
     private fun handleLoginSuccess(account: NextcloudAccount) {
         logger.d { "Login successful for user: ${account.username}" }
-        
+
         val user = User(
             id = account.id,
             username = account.username,
@@ -355,11 +342,47 @@ class LoginViewModel(
             email = account.email,
             avatarUrl = account.avatarUrl
         )
-        
+
         _uiState.update { LoginUiState.Success(user) }
-        
-        _manualLoginState.update { 
-            it.copy(password = "", passwordError = null, usernameError = null)
+
+        // Clear only password error, keep password for "remember me" scenarios
+        _manualLoginState.update {
+            it.copy(passwordError = null, usernameError = null)
+        }
+    }
+
+    /**
+     * Loads saved credentials from storage into the form state.
+     */
+    private suspend fun loadSavedCredentialsToState() {
+        val savedCredentials = sessionUseCase.getSavedCredentials()
+        if (savedCredentials != null && savedCredentials.rememberCredentials) {
+            logger.d { "Found saved credentials for: ${savedCredentials.username}" }
+            _loginFormState.update {
+                it.copy(serverUrl = savedCredentials.serverUrl)
+            }
+            _manualLoginState.update {
+                it.copy(
+                    username = savedCredentials.username,
+                    password = savedCredentials.password,
+                    rememberSession = true
+                )
+            }
+        }
+    }
+
+    /**
+     * Reloads saved credentials from storage.
+     * Call this when returning to the login screen after logout.
+     */
+    fun reloadSavedCredentials() {
+        viewModelScope.launch {
+            try {
+                loadSavedCredentialsToState()
+                _uiState.update { LoginUiState.Empty }
+            } catch (e: Exception) {
+                logger.e(e) { "Error reloading saved credentials" }
+            }
         }
     }
 
@@ -367,10 +390,10 @@ class LoginViewModel(
         if (_uiState.value is LoginUiState.Error) {
             _uiState.update { LoginUiState.Empty }
         }
-        _loginFormState.update { 
-            it.copy(urlError = false) 
+        _loginFormState.update {
+            it.copy(urlError = false)
         }
-        _manualLoginState.update { 
+        _manualLoginState.update {
             it.copy(
                 usernameError = null,
                 passwordError = null

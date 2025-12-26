@@ -383,15 +383,15 @@ fun BoardWorkspaceScreen(
         )
     }
 
-    if (showAddCardDialog && selectedStack != null) {
+    selectedStack?.takeIf { showAddCardDialog }?.let { stack ->
         AddCardDialog(
-            stackTitle = selectedStack!!.title,
+            stackTitle = stack.title,
             onDismiss = {
                 showAddCardDialog = false
                 selectedStack = null
             },
             onAdd = { title, description ->
-                boardContentViewModel.createCard(selectedStack!!.id, title, description)
+                boardContentViewModel.createCard(stack.id, title, description)
                 showAddCardDialog = false
                 selectedStack = null
             }

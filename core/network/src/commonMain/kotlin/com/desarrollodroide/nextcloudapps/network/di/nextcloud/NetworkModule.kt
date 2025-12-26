@@ -5,10 +5,10 @@ import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import co.touchlab.kermit.Logger as KermitLogger
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
-import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
@@ -34,23 +34,27 @@ val networkModule = module {
                 json(get())
             }
             install(Logging) {
+                val kermitLogger = KermitLogger.withTag("HttpClient")
                 logger = object : Logger {
                     override fun log(message: String) {
-                        // Redactar headers sensibles para no exponer credenciales
+                        // Redact sensitive headers to avoid exposing credentials
                         val sanitized = message
                             .replace(Regex("Authorization: [^\\n]+"), "Authorization: [REDACTED]")
                             .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
+                            .replace(Regex("password=[^&\\s]+"), "password=[REDACTED]")
+                            .replace(Regex("\"password\"\\s*:\\s*\"[^\"]+\""), "\"password\": \"[REDACTED]\"")
 
-                        if (sanitized.contains("{") || sanitized.contains("[")) {
+                        // Use Kermit logger instead of println
+                        if (sanitized.length > 3000) {
                             sanitized.chunked(3000).forEach { chunk ->
-                                println(chunk)
+                                kermitLogger.v { chunk }
                             }
                         } else {
-                            println(sanitized)
+                            kermitLogger.v { sanitized }
                         }
                     }
                 }
-                level = LogLevel.ALL
+                level = LogLevel.HEADERS // Reduced from ALL to HEADERS for production
             }
         }
     }

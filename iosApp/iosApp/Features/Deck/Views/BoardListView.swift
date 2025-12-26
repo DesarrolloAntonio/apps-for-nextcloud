@@ -1,7 +1,7 @@
 import SwiftUI
 import ComposeApp
 
-/// Board list view showing all Deck boards - iOS native version matching Android design
+/// Board list view showing all Deck boards - iOS native version with Notes app style
 struct BoardListView: View {
     @StateObject private var viewModel = BoardListViewModelWrapper()
     @State private var showCreateSheet = false
@@ -9,72 +9,69 @@ struct BoardListView: View {
     @State private var showArchived = false
 
     var body: some View {
-        ZStack {
-            // Background gradient similar to Android
-            backgroundGradient
+        List {
+            if viewModel.isLoading && viewModel.boards.isEmpty {
+                loadingView
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else if filteredBoards.isEmpty && !viewModel.isLoading {
+                emptyStateView
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else {
+                // Upcoming cards card
+                Section {
+                    NavigationLink {
+                        UpcomingCardsView()
+                    } label: {
+                        upcomingCardsRow
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    // Search bar
-                    searchBar
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-
-                    if viewModel.isLoading && viewModel.boards.isEmpty {
-                        loadingView
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 100)
-                    } else if viewModel.filteredBoards.isEmpty && !viewModel.isLoading {
-                        emptyStateView
-                            .padding(.top, 60)
-                    } else {
-                        // Upcoming cards card
-                        upcomingCardsCard
-                            .padding(.horizontal, 16)
-
-                        // Active boards
-                        ForEach(activeBoards, id: \.id) { board in
-                            NavigationLink {
-                                BoardDetailPlaceholderView(board: board)
-                            } label: {
-                                BoardCardView(
-                                    board: board,
-                                    hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
-                                    onMenuAction: { action in
-                                        handleMenuAction(action, for: board)
-                                    }
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, 16)
-                        }
-
-                        // Archived boards section
-                        if !archivedBoards.isEmpty {
-                            archivedSection
-                                .padding(.horizontal, 16)
+                // Active boards section
+                Section {
+                    ForEach(activeBoards, id: \.id) { board in
+                        NavigationLink {
+                            BoardWorkspaceView(board: board)
+                        } label: {
+                            BoardRowView(
+                                board: board,
+                                hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
+                                onMenuAction: { action in
+                                    handleMenuAction(action, for: board)
+                                }
+                            )
                         }
                     }
                 }
-                .padding(.bottom, 100) // Space for FAB
-            }
-            .refreshable {
-                await viewModel.refresh()
-            }
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
 
-            // Floating Action Button
-            VStack {
-                Spacer()
-                HStack {
-                    Spacer()
-                    fabButton
-                        .padding(.trailing, 16)
-                        .padding(.bottom, 16)
+                // Archived boards section
+                if !archivedBoards.isEmpty {
+                    Section {
+                        archivedSection
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(backgroundGradient)
+        .refreshable {
+            await viewModel.refresh()
+        }
         .navigationTitle("Boards")
         .navigationBarTitleDisplayMode(.large)
+        .searchable(text: $searchText, prompt: "Search")
         .toolbar {
             toolbarContent
         }
@@ -91,12 +88,18 @@ struct BoardListView: View {
 
     // MARK: - Computed Properties
 
+    private var filteredBoards: [Board] {
+        let query = searchText.lowercased()
+        guard !query.isEmpty else { return viewModel.boards }
+        return viewModel.boards.filter { $0.title.lowercased().contains(query) }
+    }
+
     private var activeBoards: [Board] {
-        viewModel.filteredBoards.filter { !$0.archived }
+        filteredBoards.filter { !$0.archived }
     }
 
     private var archivedBoards: [Board] {
-        viewModel.filteredBoards.filter { $0.archived }
+        filteredBoards.filter { $0.archived }
     }
 
     // MARK: - Background
@@ -114,103 +117,44 @@ struct BoardListView: View {
         .ignoresSafeArea()
     }
 
-    // MARK: - Search Bar
+    // MARK: - Upcoming Cards Row
 
-    private var searchBar: some View {
+    private var upcomingCardsRow: some View {
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+            Image(systemName: "clock")
+                .font(.title3)
+                .foregroundStyle(.white)
 
-            TextField("Search boards...", text: $searchText)
-                .textFieldStyle(.plain)
-        }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 28)
-                .fill(Color(.systemBackground).opacity(0.9))
-        )
-    }
-
-    // MARK: - Upcoming Cards Card
-
-    private var upcomingCardsCard: some View {
-        Button {
-            // TODO: Navigate to upcoming cards
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "clock")
-                    .font(.title3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Upcoming cards")
+                    .font(.headline)
                     .foregroundStyle(.white)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Upcoming cards")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-
-                    Text("View all upcoming cards")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                }
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.white.opacity(0.7))
+                Text("View all upcoming cards")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.8))
             }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color.nextcloudBlue)
-            )
+
+            Spacer()
         }
-        .buttonStyle(.plain)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color.nextcloudBlue)
+        )
     }
 
     // MARK: - Archived Section
 
     private var archivedSection: some View {
-        VStack(spacing: 12) {
-            // Archived header
-            Button {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    showArchived.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: showArchived ? "chevron.down" : "chevron.right")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-
-                    Image(systemName: "archivebox")
-                        .foregroundStyle(.white)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Archived boards")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-
-                        Text("\(archivedBoards.count) \(archivedBoards.count == 1 ? "board" : "boards")")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-
-                    Spacer()
-                }
-                .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color.gray.opacity(0.6))
-                )
-            }
-            .buttonStyle(.plain)
-
-            // Archived boards
-            if showArchived {
+        DisclosureGroup(
+            isExpanded: $showArchived,
+            content: {
                 ForEach(archivedBoards, id: \.id) { board in
                     NavigationLink {
-                        BoardDetailPlaceholderView(board: board)
+                        BoardWorkspaceView(board: board)
                     } label: {
-                        BoardCardView(
+                        BoardRowView(
                             board: board,
                             isArchived: true,
                             hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
@@ -219,29 +163,33 @@ struct BoardListView: View {
                             }
                         )
                     }
-                    .buttonStyle(.plain)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-            }
-        }
-    }
+            },
+            label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "archivebox.fill")
+                        .font(.title2)
+                        .foregroundStyle(.gray)
+                        .frame(width: 32)
 
-    // MARK: - FAB
+                    Text("Archived")
+                        .font(.body)
 
-    private var fabButton: some View {
-        Button {
-            showCreateSheet = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
+                    Spacer()
+
+                    Text("\(archivedBoards.count)")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
                 .background(
-                    Circle()
-                        .fill(Color.nextcloudBlue)
-                        .shadow(color: Color.nextcloudBlue.opacity(0.4), radius: 8, x: 0, y: 4)
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color(.systemBackground))
                 )
-        }
+            }
+        )
+        .tint(.primary)
     }
 
     // MARK: - Loading & Empty States
@@ -276,20 +224,30 @@ struct BoardListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            if viewModel.pendingSyncCount > 0 {
-                Button {
-                    viewModel.syncAll()
-                } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: "arrow.triangle.2.circlepath.icloud")
+            HStack(spacing: 16) {
+                // Sync button (if pending)
+                if viewModel.pendingSyncCount > 0 {
+                    Button {
+                        viewModel.syncAll()
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
 
-                        Text("\(viewModel.pendingSyncCount)")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .padding(4)
-                            .background(Circle().fill(Color.red))
-                            .offset(x: 8, y: -8)
+                            Text("\(viewModel.pendingSyncCount)")
+                                .font(.caption2.bold())
+                                .foregroundStyle(.white)
+                                .padding(4)
+                                .background(Circle().fill(Color.red))
+                                .offset(x: 8, y: -8)
+                        }
                     }
+                }
+
+                // Create board button
+                Button {
+                    showCreateSheet = true
+                } label: {
+                    Image(systemName: "square.and.pencil")
                 }
             }
         }
@@ -315,121 +273,97 @@ struct BoardListView: View {
     }
 }
 
-// MARK: - Board Card View (matching Android design)
+// MARK: - Board Row View (iOS Notes style)
 
-struct BoardCardView: View {
+struct BoardRowView: View {
     let board: Board
     var isArchived: Bool = false
     var hasPendingSync: Bool = false
     var onMenuAction: ((BoardMenuAction) -> Void)?
 
-    @State private var showMenu = false
-
     var body: some View {
-        HStack(spacing: 16) {
-            // Board icon with color background
-            boardIcon
+        HStack(spacing: 12) {
+            // Board icon with color
+            Image(systemName: isArchived ? "archivebox.fill" : "rectangle.split.3x3.fill")
+                .font(.title2)
+                .foregroundStyle(Color(hex: board.color).opacity(isArchived ? 0.5 : 1.0))
+                .frame(width: 32)
 
             // Board info
-            VStack(alignment: .leading, spacing: 4) {
-                Text(board.title)
-                    .font(.headline)
-                    .foregroundStyle(isArchived ? .secondary : .primary)
-                    .lineLimit(1)
-
-                // Members info row
-                HStack(spacing: 4) {
-                    Image(systemName: "person.2")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Text("\(board.users.count) members")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(board.title)
+                        .font(.body)
+                        .foregroundStyle(isArchived ? .secondary : .primary)
+                        .lineLimit(1)
 
                     if hasPendingSync {
                         Image(systemName: "icloud.slash")
-                            .font(.caption)
+                            .font(.caption2)
                             .foregroundStyle(.red)
                     }
 
                     if isArchived {
                         Text("Archived")
                             .font(.caption2)
-                            .fontWeight(.medium)
                             .foregroundStyle(.orange)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.orange.opacity(0.15))
-                            )
                     }
                 }
+
+                Text("\(board.users.count) members")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            // Menu button
-            if onMenuAction != nil {
-                Menu {
-                    if isArchived {
-                        Button {
-                            onMenuAction?(.unarchive)
-                        } label: {
-                            Label("Unarchive", systemImage: "tray.and.arrow.up")
-                        }
-                    } else {
-                        Button {
-                            onMenuAction?(.edit)
-                        } label: {
-                            Label("Edit", systemImage: "pencil")
-                        }
-
-                        Button {
-                            onMenuAction?(.clone)
-                        } label: {
-                            Label("Clone", systemImage: "doc.on.doc")
-                        }
-
-                        Button {
-                            onMenuAction?(.archive)
-                        } label: {
-                            Label("Archive", systemImage: "archivebox")
-                        }
-                    }
-
-                    Divider()
-
-                    Button(role: .destructive) {
-                        onMenuAction?(.delete)
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, height: 40)
-                }
-            }
+            // Item count (like Notes app)
+            Text("\(board.users.count)")
+                .font(.body)
+                .foregroundStyle(.secondary)
         }
-        .padding(16)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
         .background(
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: 12)
                 .fill(Color(.systemBackground))
         )
-    }
+        .contextMenu {
+            if let onMenuAction = onMenuAction {
+                if isArchived {
+                    Button {
+                        onMenuAction(.unarchive)
+                    } label: {
+                        SwiftUI.Label("Unarchive", systemImage: "tray.and.arrow.up")
+                    }
+                } else {
+                    Button {
+                        onMenuAction(.edit)
+                    } label: {
+                        SwiftUI.Label("Edit", systemImage: "pencil")
+                    }
 
-    private var boardIcon: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(hex: board.color).opacity(isArchived ? 0.08 : 0.15))
-                .frame(width: 48, height: 48)
+                    Button {
+                        onMenuAction(.clone)
+                    } label: {
+                        SwiftUI.Label("Clone", systemImage: "doc.on.doc")
+                    }
 
-            Image(systemName: isArchived ? "archivebox" : "rectangle.split.3x3")
-                .font(.title3)
-                .foregroundStyle(Color(hex: board.color).opacity(isArchived ? 0.6 : 1.0))
+                    Button {
+                        onMenuAction(.archive)
+                    } label: {
+                        SwiftUI.Label("Archive", systemImage: "archivebox")
+                    }
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    onMenuAction(.delete)
+                } label: {
+                    SwiftUI.Label("Delete", systemImage: "trash")
+                }
+            }
         }
     }
 }
@@ -442,22 +376,6 @@ enum BoardMenuAction {
     case archive
     case unarchive
     case delete
-}
-
-// MARK: - Board Detail Placeholder
-
-struct BoardDetailPlaceholderView: View {
-    let board: Board
-
-    var body: some View {
-        ContentUnavailableView(
-            board.title,
-            systemImage: "rectangle.stack",
-            description: Text("Board detail view coming in Sprint 4")
-        )
-        .navigationTitle(board.title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
 }
 
 // MARK: - Create Board Sheet

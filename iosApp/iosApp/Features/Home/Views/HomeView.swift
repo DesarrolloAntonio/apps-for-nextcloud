@@ -48,9 +48,10 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationTitle("")
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .principal) {
+                    // Icon + title centered
                     HStack(spacing: 12) {
                         Image(systemName: "square.grid.2x2.fill")
                             .font(.system(size: 18))
@@ -77,7 +78,16 @@ struct HomeView: View {
                 destinationView(for: app)
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView()
+                NavigationStack {
+                    SettingsFullView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") {
+                                    showSettings = false
+                                }
+                            }
+                        }
+                }
             }
         }
     }
@@ -231,62 +241,3 @@ struct ScaleButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Settings View
-
-struct SettingsView: View {
-    @EnvironmentObject private var authManager: AuthManager
-    @Environment(\.dismiss) private var dismiss
-    @State private var showLogoutAlert = false
-    @State private var isLoggingOut = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Account") {
-                    Button(role: .destructive) {
-                        showLogoutAlert = true
-                    } label: {
-                        HStack {
-                            Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-                            if isLoggingOut {
-                                Spacer()
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(isLoggingOut)
-                }
-
-                Section("About") {
-                    LabeledContent("Version", value: "1.0.0")
-                }
-            }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
-            }
-            .alert("Sign Out", isPresented: $showLogoutAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Sign Out", role: .destructive) {
-                    logout()
-                }
-            } message: {
-                Text("Are you sure you want to sign out?")
-            }
-        }
-    }
-
-    private func logout() {
-        isLoggingOut = true
-        Task {
-            await authManager.logout()
-            isLoggingOut = false
-            dismiss()
-        }
-    }
-}

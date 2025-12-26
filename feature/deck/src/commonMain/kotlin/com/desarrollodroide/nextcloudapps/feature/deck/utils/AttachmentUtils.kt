@@ -28,14 +28,11 @@ object AttachmentUtils {
             val aspectRatioParam = if (height <= 0) "&a=1" else ""
             
             val url = "$baseUrl/index.php/core/preview?fileId=$fileId&x=$width&y=$useHeight$aspectRatioParam"
-            println("DEBUG AttachmentUtils: Building simplified Nextcloud preview URL for fileId $fileId: $url")
             return url
         }
-        
+
         // Fallback to the legacy deck attachment endpoint
-        val url = "$baseUrl/index.php/apps/deck/cards/$cardId/attachment/$attachmentId"
-        println("DEBUG AttachmentUtils: Building legacy attachment URL for attachment $attachmentId: $url")
-        return url
+        return "$baseUrl/index.php/apps/deck/cards/$cardId/attachment/$attachmentId"
     }
     
     /**

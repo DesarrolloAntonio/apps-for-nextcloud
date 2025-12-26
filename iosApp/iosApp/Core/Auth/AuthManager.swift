@@ -14,23 +14,13 @@ enum AuthState: Equatable {
 final class AuthManager: ObservableObject {
     @Published private(set) var state: AuthState = .loading
 
-    private var uiStateCancellable: Cancellable?
+    private var loginStateCancellable: Cancellable?
+    private var settingsStateCancellable: Cancellable?
     private var checkTask: Task<Void, Never>?
 
     init() {
         checkAuthState()
-    }
-
-    // MARK: - Public API
-
-    /// Call when login succeeds
-    func onLoginSuccess() {
-        state = .loggedIn
-    }
-
-    /// Call when logout completes
-    func onLogout() {
-        state = .loggedOut
+        observeSettingsState()
     }
 
     // MARK: - Private
@@ -47,44 +37,60 @@ final class AuthManager: ObservableObject {
                     self.state = .loggedIn
                     return
                 }
+                if currentState is LoginUiState.Empty || currentState is LoginUiState.Error {
+                    self.state = .loggedOut
+                    return
+                }
             }
 
-            // Subscribe to state changes
-            uiStateCancellable = uiStateWrapper.watch { [weak self] newState in
+            // Subscribe to login state changes
+            loginStateCancellable = uiStateWrapper.watch { [weak self] newState in
                 Task { @MainActor in
                     guard let self = self else { return }
 
                     if newState is LoginUiState.Success {
                         self.state = .loggedIn
                     } else if newState is LoginUiState.Empty || newState is LoginUiState.Error {
-                        if self.state == .loading {
-                            self.state = .loggedOut
-                        }
+                        self.state = .loggedOut
                     }
                 }
             }
 
-            // Brief delay for ViewModel to check saved session
-            try? await Task.sleep(nanoseconds: 500_000_000)
+            // Wait for ViewModel to finish checking saved session
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
 
-            // Default to logged out if still loading
+            // Fallback: if still loading after timeout, assume no session
             if self.state == .loading {
                 self.state = .loggedOut
             }
         }
     }
 
-    /// Logout and clear session
-    func logout() async {
-        KoinIOSHelperKt.koinHelper.logout { [weak self] in
+    /// Observe SettingsViewModel for logout (same as Android)
+    private func observeSettingsState() {
+        let settingsWrapper = KoinIOSHelperKt.koinHelper.observeSettingsState()
+        settingsStateCancellable = settingsWrapper.watch { [weak self] (settingsState: SettingsSettingsState) in
             Task { @MainActor in
-                self?.state = .loggedOut
+                guard let self = self else { return }
+                // SettingsViewModel sets shouldNavigateToLogin = true after logout
+                if settingsState.shouldNavigateToLogin {
+                    print("🍎 [AuthManager] Logout detected, reloading login credentials...")
+                    // Reload saved credentials in LoginViewModel for "remember me" functionality
+                    KoinIOSHelperKt.koinHelper.reloadLoginCredentials()
+                    self.state = .loggedOut
+                }
             }
         }
     }
 
+    /// Logout using SettingsViewModel (same as Android)
+    func logout() {
+        KoinIOSHelperKt.koinHelper.logout()
+    }
+
     deinit {
         checkTask?.cancel()
-        uiStateCancellable?.cancel()
+        loginStateCancellable?.cancel()
+        settingsStateCancellable?.cancel()
     }
 }

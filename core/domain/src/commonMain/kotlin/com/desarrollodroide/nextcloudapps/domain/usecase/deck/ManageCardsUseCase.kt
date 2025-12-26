@@ -54,7 +54,6 @@ class ManageCardsUseCase(
             }
         }
 
-        println("ManageCardsUseCase: updateCard - account.username = '${account.username}'")
         
         val request = UpdateCardRequest(
             title = title,
@@ -65,8 +64,6 @@ class ManageCardsUseCase(
             done = done,
             duedate = dueDate
         )
-
-        println("ManageCardsUseCase: updateCard - request = $request")
 
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }

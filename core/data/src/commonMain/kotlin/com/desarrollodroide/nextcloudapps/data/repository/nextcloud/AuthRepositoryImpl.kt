@@ -1,38 +1,38 @@
 package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class AuthRepositoryImpl(
     private val authApi: NextcloudAuthApi,
-    private val settings: Settings,
+    private val secureSettings: SecureSettings,
     private val networkSession: NextcloudNetworkSession,
     private val ioDispatcher: CoroutineDispatcher,
-    private val json: Json = Json { 
+    private val json: Json = Json {
         ignoreUnknownKeys = true
         prettyPrint = true
     }
 ) : AuthRepository {
-    
+
     private val logger = Logger.withTag("AuthRepositoryImpl")
-    
+
     companion object {
-        private const val KEY_CURRENT_SESSION = "nextcloud_session"
-        private const val KEY_SAVED_CREDENTIALS = "saved_credentials"
+        private const val KEY_CURRENT_SESSION = "nextcloud_session_secure"
+        private const val KEY_SAVED_CREDENTIALS = "saved_credentials_secure"
     }
-    
+
     init {
         loadSessionFromSettings()
     }
-    
+
     private fun loadSessionFromSettings() {
-        val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+        val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
         if (sessionJson != null) {
             try {
                 val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
@@ -41,9 +41,9 @@ class AuthRepositoryImpl(
                     username = account.username,
                     appPassword = account.appPassword
                 )
-                logger.d { "Session loaded: ${account.username}@${account.serverUrl}" }
+                logger.d { "Session loaded from secure storage: ${account.username}@${account.serverUrl}" }
             } catch (e: Exception) {
-                logger.e(e) { "Error loading session from settings" }
+                logger.e(e) { "Error loading session from secure storage" }
                 networkSession.clearSession()
             }
         }
@@ -146,7 +146,7 @@ class AuthRepositoryImpl(
     
     override suspend fun getCurrentSession(): NextcloudAccount? = withContext(ioDispatcher) {
         if (!networkSession.hasSession()) {
-            val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+            val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
             if (sessionJson != null) {
                 try {
                     val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
@@ -157,52 +157,52 @@ class AuthRepositoryImpl(
                     )
                     return@withContext account
                 } catch (e: Exception) {
-                    logger.e(e) { "Error parsing saved session" }
+                    logger.e(e) { "Error parsing saved session from secure storage" }
                     return@withContext null
                 }
             }
             return@withContext null
         }
-        
-        val sessionJson = settings.getStringOrNull(KEY_CURRENT_SESSION)
+
+        val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
         return@withContext if (sessionJson != null) {
             try {
                 json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
             } catch (e: Exception) {
-                logger.e(e) { "Error parsing saved session" }
+                logger.e(e) { "Error parsing saved session from secure storage" }
                 null
             }
         } else {
             null
         }
     }
-    
+
     override suspend fun saveSession(account: NextcloudAccount) = withContext(ioDispatcher) {
         try {
             val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
-            settings.putString(KEY_CURRENT_SESSION, sessionJson)
-            
+            secureSettings.putString(KEY_CURRENT_SESSION, sessionJson)
+
             networkSession.initializeSession(
                 serverUrl = account.serverUrl,
                 username = account.username,
                 appPassword = account.appPassword
             )
-            
-            logger.d { "Session saved for: ${account.username}@${account.serverUrl}" }
+
+            logger.d { "Session saved securely for: ${account.username}@${account.serverUrl}" }
         } catch (e: Exception) {
-            logger.e(e) { "Error saving session" }
+            logger.e(e) { "Error saving session to secure storage" }
         }
     }
-    
+
     override suspend fun clearSession() = withContext(ioDispatcher) {
-        settings.remove(KEY_CURRENT_SESSION)
+        secureSettings.remove(KEY_CURRENT_SESSION)
         networkSession.clearSession()
-        logger.d { "Session cleared" }
+        logger.d { "Session cleared from secure storage" }
     }
-    
+
     override suspend fun clearPersistedSession() = withContext(ioDispatcher) {
-        settings.remove(KEY_CURRENT_SESSION)
-        logger.d { "Persisted session cleared (keeping runtime session)" }
+        secureSettings.remove(KEY_CURRENT_SESSION)
+        logger.d { "Persisted session cleared from secure storage (keeping runtime session)" }
     }
     
     override suspend fun createAccountFromPollResponse(
@@ -266,32 +266,43 @@ class AuthRepositoryImpl(
     override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
         try {
             val credentialsJson = json.encodeToString(SavedCredentials.serializer(), credentials)
-            settings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
-            logger.d { "Credentials saved for: ${credentials.username}@${credentials.serverUrl}" }
+            logger.d { "Saving credentials JSON (length: ${credentialsJson.length})" }
+            logger.d { "Password in credentials: length=${credentials.password.length}" }
+            secureSettings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
+            logger.d { "Credentials saved securely for: ${credentials.username}@${credentials.serverUrl}" }
+
+            // Verify save was successful
+            val verifyRead = secureSettings.getString(KEY_SAVED_CREDENTIALS)
+            logger.d { "Verify read back: ${if (verifyRead != null) "SUCCESS (length: ${verifyRead.length})" else "FAILED - null returned"}" }
         } catch (e: Exception) {
-            logger.e(e) { "Error saving credentials" }
+            logger.e(e) { "Error saving credentials to secure storage" }
         }
     }
-    
+
     override suspend fun getSavedCredentials(): SavedCredentials? = withContext(ioDispatcher) {
-        val credentialsJson = settings.getStringOrNull(KEY_SAVED_CREDENTIALS)
+        logger.d { "getSavedCredentials called" }
+        val credentialsJson = secureSettings.getString(KEY_SAVED_CREDENTIALS)
+        logger.d { "credentialsJson from secure storage: ${if (credentialsJson != null) "found (length: ${credentialsJson.length})" else "null"}" }
         return@withContext if (credentialsJson != null) {
             try {
-                json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
+                val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
+                logger.d { "Parsed credentials - username: ${credentials.username}, password length: ${credentials.password.length}, remember: ${credentials.rememberCredentials}" }
+                credentials
             } catch (e: Exception) {
-                logger.e(e) { "Error parsing saved credentials" }
+                logger.e(e) { "Error parsing saved credentials from secure storage" }
                 null
             }
         } else {
+            logger.d { "No saved credentials found in secure storage" }
             null
         }
     }
-    
+
     override suspend fun clearSavedCredentials() = withContext(ioDispatcher) {
-        settings.remove(KEY_SAVED_CREDENTIALS)
-        logger.d { "Saved credentials cleared" }
+        secureSettings.remove(KEY_SAVED_CREDENTIALS)
+        logger.d { "Saved credentials cleared from secure storage" }
     }
-    
+
     override suspend fun updateRememberCredentialsState(remember: Boolean) = withContext(ioDispatcher) {
         val credentials = getSavedCredentials()
         if (credentials != null) {
