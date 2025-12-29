@@ -1,4 +1,13 @@
 import SwiftUI
+import ComposeApp
+
+// MARK: - Kotlin Model Identifiable Extensions
+// Use typealias to work around Swift's requirement for Identifiable.id
+// without causing infinite recursion on existing id properties
+
+extension Board: @retroactive Identifiable {
+    public typealias ID = Int32
+}
 
 extension View {
     /// Conditionally apply a modifier

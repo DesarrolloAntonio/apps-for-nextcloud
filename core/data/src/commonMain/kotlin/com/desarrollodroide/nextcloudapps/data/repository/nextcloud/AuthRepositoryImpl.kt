@@ -6,6 +6,9 @@ import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -27,6 +30,9 @@ class AuthRepositoryImpl(
         private const val KEY_SAVED_CREDENTIALS = "saved_credentials_secure"
     }
 
+    private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
+    override val sessionState: StateFlow<NextcloudAccount?> = _sessionState.asStateFlow()
+
     init {
         loadSessionFromSettings()
     }
@@ -41,11 +47,15 @@ class AuthRepositoryImpl(
                     username = account.username,
                     appPassword = account.appPassword
                 )
+                _sessionState.value = account
                 logger.d { "Session loaded from secure storage: ${account.username}@${account.serverUrl}" }
             } catch (e: Exception) {
                 logger.e(e) { "Error loading session from secure storage" }
                 networkSession.clearSession()
+                _sessionState.value = null
             }
+        } else {
+            _sessionState.value = null
         }
     }
     
@@ -188,6 +198,7 @@ class AuthRepositoryImpl(
                 appPassword = account.appPassword
             )
 
+            _sessionState.value = account
             logger.d { "Session saved securely for: ${account.username}@${account.serverUrl}" }
         } catch (e: Exception) {
             logger.e(e) { "Error saving session to secure storage" }
@@ -197,6 +208,7 @@ class AuthRepositoryImpl(
     override suspend fun clearSession() = withContext(ioDispatcher) {
         secureSettings.remove(KEY_CURRENT_SESSION)
         networkSession.clearSession()
+        _sessionState.value = null
         logger.d { "Session cleared from secure storage" }
     }
 

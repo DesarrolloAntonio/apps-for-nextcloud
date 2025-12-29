@@ -407,7 +407,8 @@ class StackRepositoryImpl(
 
                 card.labels?.forEach { label ->
                     try {
-                        labelDao.insertLabel(label.toEntity(boardId))
+                        // Use IGNORE to avoid CASCADE deletes when label already exists
+                        labelDao.insertLabelIfNotExists(label.toEntity(boardId))
                         labelDao.insertCardLabelCrossRef(
                             CardLabelCrossRef(
                                 cardId = card.id,

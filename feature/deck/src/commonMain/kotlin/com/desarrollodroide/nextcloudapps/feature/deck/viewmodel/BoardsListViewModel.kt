@@ -18,12 +18,15 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -60,7 +63,9 @@ class BoardsListViewModel(
     private val searchUsersUseCase: SearchUsersUseCase
 ) : ViewModel() {
 
+    private val logger = Logger.withTag("BoardsListViewModel")
     private var boardsObserveJob: Job? = null
+    private var sessionObserveJob: Job? = null
 
     private val _searchQuery = MutableStateFlow("")
     private val _showArchived = MutableStateFlow(false)
@@ -76,7 +81,44 @@ class BoardsListViewModel(
     private val _isLoadingActivities = MutableStateFlow(false)
 
     init {
-        loadBoards()
+        observeSessionState()
+    }
+
+    /**
+     * Observes the session state and reloads boards when the user logs in.
+     * This ensures boards are loaded after login without requiring an app restart.
+     */
+    private fun observeSessionState() {
+        sessionObserveJob?.cancel()
+        sessionObserveJob = viewModelScope.launch {
+            authRepository.sessionState
+                .map { it?.id }
+                .distinctUntilChanged()
+                .collect { accountId ->
+                    if (accountId != null) {
+                        logger.d { "Session changed (account: $accountId), reloading boards..." }
+                        clearStateForNewSession()
+                        loadBoards()
+                    } else {
+                        logger.d { "Session cleared, clearing boards state" }
+                        clearStateForNewSession()
+                    }
+                }
+        }
+    }
+
+    /**
+     * Clears the ViewModel state when switching sessions or logging out.
+     */
+    private fun clearStateForNewSession() {
+        boardsObserveJob?.cancel()
+        _boards.value = emptyList()
+        _selectedBoard.value = null
+        _error.value = null
+        _searchQuery.value = ""
+        _showArchived.value = false
+        _searchedUsers.value = emptyList()
+        _boardActivities.value = emptyList()
     }
 
     val pendingSyncCount: StateFlow<Int> = syncPendingOperationsUseCase.observePendingSyncCount()

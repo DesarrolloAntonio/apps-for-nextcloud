@@ -39,6 +39,13 @@ interface LabelDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLabel(label: LabelEntity)
 
+    /**
+     * Insert label only if it doesn't exist. Use this when saving card-label relationships
+     * to avoid CASCADE deletes that would remove existing cross-references.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLabelIfNotExists(label: LabelEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLabels(labels: List<LabelEntity>)
 

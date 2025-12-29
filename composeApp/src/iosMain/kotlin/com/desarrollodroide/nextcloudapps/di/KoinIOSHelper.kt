@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.di
 
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
@@ -16,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsVie
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
 import org.koin.core.component.KoinComponent
@@ -58,6 +61,22 @@ class KoinIOSHelper : KoinComponent {
     fun getAuthRepository(): AuthRepository = get()
 
     fun getSessionUseCase(): SessionUseCase = get()
+
+    // MARK: - Network Session (for authenticated image loading)
+
+    private val networkSession: NextcloudNetworkSession by lazy { get() }
+
+    /**
+     * Get current session info for authenticated image loading.
+     * Returns SessionInfo with baseUrl, username, appPassword, authHeader.
+     */
+    fun getSessionInfo(): SessionInfo = networkSession.getSessionInfo()
+
+    /**
+     * Get the auth header for authenticated requests (e.g., image loading).
+     * Returns "Basic <base64>" format.
+     */
+    fun getAuthHeader(): String = networkSession.getAuthHeader()
 
     // MARK: - Flow Wrappers for SwiftUI observation
 
@@ -153,6 +172,23 @@ class KoinIOSHelper : KoinComponent {
      */
     fun observeBookmarksUiState(): FlowWrapper<BookmarksUiState> {
         return getBookmarksViewModel().uiState.asWrapper()
+    }
+
+    // MARK: - Board Details Flow Wrappers
+
+    /**
+     * Get a wrapper for observing board activities.
+     * Used by BoardDetailsSheet Activity tab.
+     */
+    fun observeBoardActivities(): FlowWrapper<List<Activity>> {
+        return getBoardsListViewModel().boardActivities.asWrapper()
+    }
+
+    /**
+     * Get a wrapper for observing activity loading state.
+     */
+    fun observeIsLoadingActivities(): FlowWrapper<Boolean> {
+        return getBoardsListViewModel().isLoadingActivities.asWrapper()
     }
 
     // MARK: - Actions

@@ -4,8 +4,15 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
+
+    /**
+     * Observable session state. Emits the current account when logged in, null when logged out.
+     * ViewModels should observe this to react to login/logout events.
+     */
+    val sessionState: StateFlow<NextcloudAccount?>
     suspend fun loginDirect(
         serverUrl: String,
         username: String,

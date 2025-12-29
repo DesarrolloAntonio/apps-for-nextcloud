@@ -26,6 +26,33 @@ class CardRepositoryImpl(
     private val cardDao = database.cardDao()
     private val labelDao = database.labelDao()
     private val assignedUserDao = database.assignedUserDao()
+
+    /**
+     * Saves card-label relationships to the database.
+     * This ensures labels are persisted when cards are created or updated.
+     */
+    private suspend fun saveCardLabelRelations(card: Card, boardId: Int) {
+        card.labels?.let { labels ->
+            // Clear existing associations for this card
+            labelDao.deleteCardLabelsByCardId(card.id)
+
+            // Insert each label and create cross-reference
+            // Use IGNORE to avoid CASCADE deletes when label already exists
+            labels.forEach { label ->
+                try {
+                    labelDao.insertLabelIfNotExists(label.toEntity(boardId))
+                    labelDao.insertCardLabelCrossRef(
+                        CardLabelCrossRef(
+                            cardId = card.id,
+                            labelId = label.id
+                        )
+                    )
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to insert label ${label.id} for card ${card.id}, may already exist" }
+                }
+            }
+        }
+    }
     
     override suspend fun getCard(
         account: NextcloudAccount,
@@ -66,17 +93,21 @@ class CardRepositoryImpl(
             
             // Remove any pending create for this card
             val pendingCards = cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
-            pendingCards.filter { 
-                it.title == request.title && it.stackId == stackId 
+            pendingCards.filter {
+                it.title == request.title && it.stackId == stackId
             }.forEach { pendingCard ->
                 cardDao.deleteCardById(pendingCard.id)
             }
-            
+
             // Save to database as synced
-            val syncedEntity = card.toDomain().toEntity().copy(syncStatus = SyncStatus.SYNCED)
+            val domainCard = card.toDomain()
+            val syncedEntity = domainCard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
             cardDao.insertCard(syncedEntity)
-            
-            Result.success(card.toDomain())
+
+            // Save label relationships
+            saveCardLabelRelations(domainCard, boardId)
+
+            Result.success(domainCard)
         } catch (e: Exception) {
             logger.e(e) { "Failed to create card online, creating offline" }
             try {
@@ -137,10 +168,15 @@ class CardRepositoryImpl(
                 archived = request.archived,
                 done = request.done
             )
-            
+
             // Update in database as synced
-            cardDao.updateCard(card.toDomain().toEntity())
-            Result.success(card.toDomain())
+            val domainCard = card.toDomain()
+            cardDao.updateCard(domainCard.toEntity())
+
+            // Save label relationships
+            saveCardLabelRelations(domainCard, boardId)
+
+            Result.success(domainCard)
         } catch (e: Exception) {
             logger.w(e) { "Failed to update card on server, updating locally" }
             
@@ -221,12 +257,15 @@ class CardRepositoryImpl(
                 order = order,
                 newStackId = if (newStackId != stackId) newStackId else null
             )
-            
-            cards.forEach { card ->
-                cardDao.updateCard(card.toDomain().toEntity())
+
+            val domainCards = cards.map { it.toDomain() }
+            domainCards.forEach { card ->
+                cardDao.updateCard(card.toEntity())
+                // Save label relationships
+                saveCardLabelRelations(card, boardId)
             }
-            
-            Result.success(cards.map { it.toDomain() })
+
+            Result.success(domainCards)
         } catch (e: Exception) {
             logger.w(e) { "Failed to reorder card on server, updating locally" }
             
@@ -415,6 +454,12 @@ class CardRepositoryImpl(
         // Atomic transaction: delete old + insert new
         cardDao.deleteCardById(oldId)
         cardDao.insertCard(newCard.toEntity())
+
+        // Save label relationships if the card has labels
+        if (!newCard.labels.isNullOrEmpty()) {
+            val boardId = getBoardIdForStack(newCard.stackId)
+            saveCardLabelRelations(newCard, boardId)
+        }
     }
     
     override suspend fun markCardAsSynced(cardId: Int) {

@@ -90,6 +90,10 @@ struct BoardWorkspaceView: View {
                     StackColumnView(
                         stack: stack,
                         boardColor: board.color,
+                        boardId: board.id,
+                        authHeader: viewModel.authHeader,
+                        serverUrl: viewModel.serverUrl,
+                        showImages: viewModel.showCardCoverImages,
                         onCardTap: { card in
                             selectedCard = card
                         },
@@ -101,6 +105,9 @@ struct BoardWorkspaceView: View {
                         },
                         onStackAction: { action in
                             handleStackAction(action, stack: stack)
+                        },
+                        onLoadImages: {
+                            viewModel.loadImagesForStack(stackId: stack.id)
                         }
                     )
                 }
@@ -263,10 +270,15 @@ struct BoardWorkspaceView: View {
 struct StackColumnView: View {
     let stack: Stack
     let boardColor: String
+    let boardId: Int32
+    let authHeader: String
+    let serverUrl: String
+    let showImages: Bool
     let onCardTap: (Card) -> Void
     let onAddCard: () -> Void
     let onCardAction: (CardMenuAction, Card) -> Void
     let onStackAction: (StackMenuAction) -> Void
+    let onLoadImages: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -275,17 +287,24 @@ struct StackColumnView: View {
 
             // Cards list
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 14) {
                     ForEach(Array(stack.cards), id: \.id) { card in
                         CardItemView(
                             card: card,
                             boardColor: boardColor,
+                            boardId: boardId,
+                            authHeader: authHeader,
+                            serverUrl: serverUrl,
+                            showImages: showImages,
                             onTap: { onCardTap(card) },
                             onAction: { action in onCardAction(action, card) }
                         )
                     }
                 }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
             }
+            .padding(.horizontal, -4)
 
             // Add card button
             addCardButton
@@ -296,6 +315,12 @@ struct StackColumnView: View {
             RoundedRectangle(cornerRadius: 16)
                 .fill(Color(.systemBackground).opacity(0.9))
         )
+        .onAppear {
+            // Trigger image loading when stack becomes visible
+            if showImages {
+                onLoadImages()
+            }
+        }
     }
 
     private var stackHeader: some View {
@@ -366,102 +391,170 @@ struct StackColumnView: View {
 struct CardItemView: View {
     let card: Card
     let boardColor: String
+    let boardId: Int32
+    let authHeader: String
+    let serverUrl: String
+    let showImages: Bool
     let onTap: () -> Void
     let onAction: (CardMenuAction) -> Void
+
+    // Get image attachments for preview
+    private var imageAttachments: [Attachment] {
+        guard let attachments = card.attachments else { return [] }
+        return AttachmentUtils.getPreviewImages(Array(attachments), maxCount: 3)
+    }
+
+    private var hasImages: Bool {
+        !imageAttachments.isEmpty
+    }
+
+    private var shouldShowImagePreview: Bool {
+        showImages && hasImages && boardId != 0
+    }
 
     var body: some View {
         Button {
             onTap()
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                // Title row
-                HStack {
-                    Text(card.title)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(card.archived ? .secondary : .primary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-
-                    Spacer()
-
-                    cardMenu
+            VStack(alignment: .leading, spacing: 0) {
+                // Image preview section
+                if shouldShowImagePreview {
+                    imagePreviewSection
                 }
 
-                // Labels
-                if let labels = card.labels, !labels.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach(Array(labels), id: \.id) { label in
-                                LabelBadgeView(label: label)
+                // Card content
+                VStack(alignment: .leading, spacing: 8) {
+                    // Title row
+                    HStack {
+                        Text(card.title)
+                            .font(.subheadline)
+                            .fontWeight(.medium)
+                            .foregroundStyle(card.archived ? .secondary : .primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+
+                        Spacer()
+
+                        cardMenu
+                    }
+
+                    // Labels
+                    if let labels = card.labels, !labels.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 4) {
+                                ForEach(Array(labels), id: \.id) { label in
+                                    LabelBadgeView(label: label)
+                                }
                             }
                         }
                     }
-                }
 
-                // Footer info
-                HStack(spacing: 12) {
-                    // Due date
-                    if let dueDate = card.duedate, !dueDate.isEmpty {
-                        dueDateBadge(dueDate: dueDate)
-                    }
-
-                    // Attachments count
-                    if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
-                        HStack(spacing: 2) {
-                            Image(systemName: "paperclip")
-                            Text("\(attachmentCount)")
+                    // Footer info
+                    HStack(spacing: 12) {
+                        // Due date
+                        if let dueDate = card.duedate, !dueDate.isEmpty {
+                            dueDateBadge(dueDate: dueDate)
                         }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
 
-                    // Unread comments count
-                    if card.commentsUnread > 0 {
-                        HStack(spacing: 2) {
-                            Image(systemName: "bubble.left")
-                            Text("\(card.commentsUnread)")
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    // Assigned users avatars
-                    if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
-                        let usersArray = Array(assignedUsers)
-                        HStack(spacing: -6) {
-                            ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
-                                UserAvatarView(user: assignment.participant, size: 22)
+                        // Attachments count
+                        if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
+                            HStack(spacing: 2) {
+                                Image(systemName: "paperclip")
+                                Text("\(attachmentCount)")
                             }
-                            if usersArray.count > 3 {
-                                Text("+\(usersArray.count - 3)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        // Unread comments count
+                        if card.commentsUnread > 0 {
+                            HStack(spacing: 2) {
+                                Image(systemName: "bubble.left")
+                                Text("\(card.commentsUnread)")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        // Assigned users avatars
+                        if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
+                            let usersArray = Array(assignedUsers)
+                            HStack(spacing: -6) {
+                                ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
+                                    UserAvatarView(user: assignment.participant, size: 22)
+                                }
+                                if usersArray.count > 3 {
+                                    Text("+\(usersArray.count - 3)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
-                }
 
-                // Status badges
-                HStack(spacing: 6) {
-                    if card.archived {
-                        StatusBadge(text: "Archived", color: .orange)
-                    }
-                    if card.done?.isEmpty == false {
-                        StatusBadge(text: "Done", color: .green)
+                    // Status badges
+                    HStack(spacing: 6) {
+                        if card.archived {
+                            StatusBadge(text: "Archived", color: .orange)
+                        }
+                        if card.done?.isEmpty == false {
+                            StatusBadge(text: "Done", color: .green)
+                        }
                     }
                 }
+                .padding(12)
             }
-            .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemBackground))
-                    .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
+                    .fill(Color(.secondarySystemBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.black.opacity(0.04), lineWidth: 0.5)
             )
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - Image Preview Section
+
+    private var imagePreviewSection: some View {
+        let imageHeight: CGFloat = 90
+        let cornerRadius: CGFloat = 11 // Slightly less than card's 12 to account for border
+
+        return HStack(spacing: 2) {
+            ForEach(imageAttachments, id: \.id) { attachment in
+                let imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
+                    serverUrl: serverUrl,
+                    boardId: boardId,
+                    stackId: card.stackId,
+                    cardId: card.id,
+                    attachmentId: attachment.id,
+                    attachment: attachment,
+                    width: imageAttachments.count == 1 ? 1024 : (imageAttachments.count == 2 ? 512 : 340),
+                    height: 0
+                )
+
+                ZStack {
+                    // Placeholder background
+                    Color(.systemGray5)
+
+                    AuthenticatedAsyncImage(
+                        url: imageUrl,
+                        authHeader: authHeader,
+                        contentMode: .fill,
+                        showLoadingIndicator: false,
+                        showErrorIcon: false
+                    )
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: imageHeight)
+            }
+        }
+        .frame(height: imageHeight)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: cornerRadius, topTrailingRadius: cornerRadius))
     }
 
     private var cardMenu: some View {
@@ -816,6 +909,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
 
+    // Session info for authenticated image loading
+    private(set) var authHeader: String = ""
+    private(set) var serverUrl: String = ""
+
     // Computed properties from uiState
     var stacks: [Stack] { Array(uiState.stacks) }
     var board: Board? { uiState.board }
@@ -856,6 +953,11 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             hasActiveFilters: false
         )
         self.viewModel = KoinHelper.shared.getBoardContentViewModel()
+
+        // Load session info for authenticated image loading
+        let sessionInfo = KoinIOSHelperKt.koinHelper.getSessionInfo()
+        self.authHeader = sessionInfo.authHeader
+        self.serverUrl = sessionInfo.baseUrl
 
         observeState()
         viewModel.loadBoard(boardId: boardId)
@@ -959,6 +1061,13 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     func clearAllFilters() {
         viewModel.clearAllFilters()
+    }
+
+    // MARK: - Image Loading
+
+    /// Load images for cards in a stack (lazy loading)
+    func loadImagesForStack(stackId: Int32) {
+        viewModel.loadImagesForStack(stackId: stackId)
     }
 
     // MARK: - Sync
