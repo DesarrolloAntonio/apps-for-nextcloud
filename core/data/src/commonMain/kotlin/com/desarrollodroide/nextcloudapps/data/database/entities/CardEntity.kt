@@ -36,6 +36,7 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val createdAt: Long, // Unix timestamp in seconds
     val deletedAt: Int,
     val commentsUnread: Int,
+    val commentsCount: Int,
     val attachmentCount: Int,
     val overdue: Int,
     val etag: String?,

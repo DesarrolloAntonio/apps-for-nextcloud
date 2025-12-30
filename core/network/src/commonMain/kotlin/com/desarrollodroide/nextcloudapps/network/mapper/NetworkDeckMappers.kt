@@ -141,6 +141,7 @@ fun CardDTO.toDomain(): Card = Card(
     duedate = duedate,
     deletedAt = deletedAt,
     commentsUnread = commentsUnread,
+    commentsCount = commentsCount,
     overdue = overdue,
     etag = etag
 )

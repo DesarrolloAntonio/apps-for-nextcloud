@@ -231,15 +231,15 @@ fun DetailsTabContent(
                         )
                     }
 
-                    // Expand/collapse icon (only show if not archived)
+                    // Add user icon (only show if not archived)
                     if (unassignedUsers.isNotEmpty() && !isArchived) {
                         Icon(
                             imageVector = if (isUserSelectorExpanded)
-                                Icons.Outlined.KeyboardArrowUp
+                                Icons.Outlined.Close
                             else
-                                Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = if (isUserSelectorExpanded) "Collapse" else "Expand",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                Icons.Outlined.Add,
+                            contentDescription = if (isUserSelectorExpanded) "Close" else "Add user",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -281,6 +281,12 @@ fun DetailsTabContent(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Tap to assign:",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),

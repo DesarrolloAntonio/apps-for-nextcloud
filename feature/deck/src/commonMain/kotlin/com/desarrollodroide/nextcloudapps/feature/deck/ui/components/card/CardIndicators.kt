@@ -90,7 +90,7 @@ private fun RegularCardIndicatorsContent(
 
         val showIndicators = (!isDone && card.duedate != null) ||
                 attachmentCount > 0 ||
-                card.commentsUnread > 0 ||
+                card.commentsCount > 0 ||
                 !card.description.isNullOrBlank() ||
                 !assignedUsers.isNullOrEmpty()
 
@@ -125,9 +125,9 @@ private fun RegularCardIndicatorsContent(
                     AttachmentIndicator(count = attachmentCount)
                 }
 
-                // Comments indicator
-                if (card.commentsUnread > 0) {
-                    CommentsIndicator(count = card.commentsUnread)
+                // Comments indicator (show total count)
+                if (card.commentsCount > 0) {
+                    CommentsIndicator(count = card.commentsCount)
                 }
 
                 // Assigned users

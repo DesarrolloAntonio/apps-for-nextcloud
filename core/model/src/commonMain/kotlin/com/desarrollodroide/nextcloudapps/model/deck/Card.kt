@@ -23,6 +23,7 @@ data class Card(
     val duedate: String? = null, // ISO-8601 format or null
     val deletedAt: Int = 0,
     val commentsUnread: Int = 0,
+    val commentsCount: Int = 0,
     val overdue: Int = 0,
     @SerialName("ETag")
     val etag: String? = null

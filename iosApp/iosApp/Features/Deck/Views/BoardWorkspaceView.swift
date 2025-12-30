@@ -466,11 +466,11 @@ struct CardItemView: View {
                             .foregroundStyle(.secondary)
                         }
 
-                        // Unread comments count
-                        if card.commentsUnread > 0 {
+                        // Comments count
+                        if card.commentsCount > 0 {
                             HStack(spacing: 2) {
                                 Image(systemName: "bubble.left")
-                                Text("\(card.commentsUnread)")
+                                Text("\(card.commentsCount)")
                             }
                             .font(.caption2)
                             .foregroundStyle(.secondary)

@@ -1,11 +1,15 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation
 
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksListScreen
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
+import org.koin.compose.viewmodel.koinViewModel
 
 interface BookmarksNavigator {
     fun navigateToAdd()
@@ -21,20 +25,24 @@ fun NavGraphBuilder.bookmarksNavGraph(
         startDestination = NavigationRoutes.Bookmarks.list
     ) {
         composable(route = NavigationRoutes.Bookmarks.list) {
-            // TODO: Uncomment when BookmarksScreen is ready
-            // BookmarksScreen(
-            //     onNavigateToAdd = navigator::navigateToAdd,
-            //     onNavigateToEdit = navigator::navigateToEdit
-            // )
+            val viewModel = koinViewModel<BookmarksViewModel>()
+            val uriHandler = LocalUriHandler.current
+
+            BookmarksListScreen(
+                viewModel = viewModel,
+                onBookmarkClick = { bookmark ->
+                    bookmark.url?.let { url ->
+                        uriHandler.openUri(url)
+                    }
+                },
+                onBackClick = navigator::navigateUp
+            )
         }
-        
+
         composable(route = NavigationRoutes.Bookmarks.add) {
-            // TODO: Uncomment when AddEditBookmarkScreen is ready
-            // AddEditBookmarkScreen(
-            //     onNavigateBack = navigator::navigateUp
-            // )
+            // TODO: Implement AddEditBookmarkScreen
         }
-        
+
         composable(
             route = NavigationRoutes.Bookmarks.edit,
             arguments = listOf(
@@ -42,13 +50,9 @@ fun NavGraphBuilder.bookmarksNavGraph(
                     type = NavType.LongType
                 }
             )
-        ) { backStackEntry ->
-            val bookmarkId = backStackEntry.savedStateHandle.get<Long>("bookmarkId") ?: 0L
-            // TODO: Uncomment when AddEditBookmarkScreen is ready
-            // AddEditBookmarkScreen(
-            //     bookmarkId = bookmarkId,
-            //     onNavigateBack = navigator::navigateUp
-            // )
+        ) { navBackStackEntry ->
+            val bookmarkId = navBackStackEntry.savedStateHandle.get<Long>("bookmarkId") ?: 0L
+            // TODO: Implement AddEditBookmarkScreen with bookmarkId
         }
     }
 }

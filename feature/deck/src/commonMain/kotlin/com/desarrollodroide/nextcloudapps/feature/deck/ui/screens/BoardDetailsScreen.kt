@@ -116,10 +116,6 @@ internal fun BoardDetailsContent(
     ) {
         GradientBackground()
 
-        BottomGradientBackground(
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

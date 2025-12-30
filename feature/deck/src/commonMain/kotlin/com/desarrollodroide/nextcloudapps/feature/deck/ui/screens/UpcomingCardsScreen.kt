@@ -86,7 +86,6 @@ fun UpcomingCardsScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         GradientBackground()
-        BottomGradientBackground(modifier = Modifier.align(Alignment.BottomCenter))
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),

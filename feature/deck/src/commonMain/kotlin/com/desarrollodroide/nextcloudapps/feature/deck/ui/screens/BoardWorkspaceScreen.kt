@@ -142,13 +142,8 @@ fun BoardWorkspaceScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradients
+        // Background gradient
         GradientBackground()
-
-        // Bottom gradient
-        BottomGradientBackground(
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),

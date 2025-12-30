@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Rocket
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -18,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,7 +32,7 @@ fun ComingSoonCard(
         modifier = modifier.height(140.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0082C9).copy(alpha = 0.1f)
+            containerColor = Color.White
         )
     ) {
         Box(
@@ -56,7 +54,7 @@ fun ComingSoonCard(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Icon(
-                    imageVector = Icons.Default.AutoAwesome,
+                    imageVector = Icons.Default.Rocket,
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
                     tint = Color(0xFF0082C9)
@@ -64,39 +62,20 @@ fun ComingSoonCard(
 
                 Column {
                     Text(
-                        text = "Más próximamente",
+                        text = "More coming soon",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0082C9)
                     )
 
                     Text(
-                        text = "Nuevas apps en camino",
+                        text = "New apps on the way",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF0082C9).copy(alpha = 0.7f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-
-            // Badge decorativo
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .background(
-                        Color(0xFF0082C9).copy(alpha = 0.2f),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Rocket,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Color(0xFF0082C9)
-                )
             }
         }
     }

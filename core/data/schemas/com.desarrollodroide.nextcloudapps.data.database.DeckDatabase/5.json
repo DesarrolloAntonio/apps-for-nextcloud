@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "acc0f68eb66de2940dc1cd06aae19d8e",
+    "identityHash": "56c01df7d6fa1d1b938e5e8db98977ca",
     "entities": [
       {
         "tableName": "boards",
@@ -213,7 +213,7 @@
       },
       {
         "tableName": "cards",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `stackId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `type` TEXT NOT NULL, `order` INTEGER NOT NULL, `archived` INTEGER NOT NULL, `done` TEXT, `duedate` TEXT, `owner` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `deletedAt` INTEGER NOT NULL, `commentsUnread` INTEGER NOT NULL, `attachmentCount` INTEGER NOT NULL, `overdue` INTEGER NOT NULL, `etag` TEXT, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`stackId`) REFERENCES `stacks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `stackId` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `type` TEXT NOT NULL, `order` INTEGER NOT NULL, `archived` INTEGER NOT NULL, `done` TEXT, `duedate` TEXT, `owner` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `deletedAt` INTEGER NOT NULL, `commentsUnread` INTEGER NOT NULL, `commentsCount` INTEGER NOT NULL, `attachmentCount` INTEGER NOT NULL, `overdue` INTEGER NOT NULL, `etag` TEXT, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`stackId`) REFERENCES `stacks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -293,6 +293,12 @@
           {
             "fieldPath": "commentsUnread",
             "columnName": "commentsUnread",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "commentsCount",
+            "columnName": "commentsCount",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -696,7 +702,7 @@
       },
       {
         "tableName": "acl_rules",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `boardId` INTEGER NOT NULL, `participantPrimaryKey` TEXT NOT NULL, `participantUid` TEXT NOT NULL, `participantDisplayname` TEXT, `participantType` INTEGER, `type` INTEGER NOT NULL, `permissionEdit` INTEGER NOT NULL, `permissionShare` INTEGER NOT NULL, `permissionManage` INTEGER NOT NULL, `owner` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, `originalPermissionEdit` INTEGER, `originalPermissionShare` INTEGER, `originalPermissionManage` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`boardId`) REFERENCES `boards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `boardId` INTEGER NOT NULL, `participantPrimaryKey` TEXT NOT NULL, `participantUid` TEXT NOT NULL, `participantDisplayname` TEXT, `participantType` INTEGER, `type` INTEGER NOT NULL, `permissionEdit` INTEGER NOT NULL, `permissionShare` INTEGER NOT NULL, `permissionManage` INTEGER NOT NULL, `owner` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`boardId`) REFERENCES `boards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -761,27 +767,6 @@
             "columnName": "owner",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "syncStatus",
-            "columnName": "syncStatus",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "originalPermissionEdit",
-            "columnName": "originalPermissionEdit",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "originalPermissionShare",
-            "columnName": "originalPermissionShare",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "originalPermissionManage",
-            "columnName": "originalPermissionManage",
-            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -799,15 +784,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_acl_rules_boardId` ON `${TABLE_NAME}` (`boardId`)"
-          },
-          {
-            "name": "index_acl_rules_syncStatus",
-            "unique": false,
-            "columnNames": [
-              "syncStatus"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_acl_rules_syncStatus` ON `${TABLE_NAME}` (`syncStatus`)"
           }
         ],
         "foreignKeys": [
@@ -946,7 +922,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'acc0f68eb66de2940dc1cd06aae19d8e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '56c01df7d6fa1d1b938e5e8db98977ca')"
     ]
   }
 }

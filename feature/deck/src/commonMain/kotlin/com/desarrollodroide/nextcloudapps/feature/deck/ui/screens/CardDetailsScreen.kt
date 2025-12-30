@@ -223,14 +223,8 @@ internal fun CardDetailsContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradients - use larger height for better coverage with tabs
-        GradientBackground(height = 500.dp)
-
-        // Bottom gradient
-        BottomGradientBackground(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            height = 250.dp
-        )
+        // Background gradient
+        GradientBackground()
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -266,15 +260,7 @@ internal fun CardDetailsContent(
                             )
                         }
                     },
-                    actions = {
-                        IconButton(onClick = { /* TODO: More options */ }) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    },
+                    actions = {},
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         scrolledContainerColor = Color.Transparent

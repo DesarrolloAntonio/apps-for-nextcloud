@@ -80,13 +80,9 @@ fun BookmarksListScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradients
+        // Background gradient
         GradientBackground()
-        
-        BottomGradientBackground(
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-        
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

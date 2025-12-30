@@ -83,11 +83,11 @@ fun NavGraphBuilder.newsNavGraph(
                     type = NavType.LongType
                 }
             )
-        ) { backStackEntry ->
+        ) { navBackStackEntry ->
             val viewModel: NewsViewModel = koinInject()
             val uiState by viewModel.uiState.collectAsState()
 
-            val itemId = backStackEntry.arguments?.getLong("itemId") ?: 0L
+            val itemId = navBackStackEntry.savedStateHandle.get<Long>("itemId") ?: 0L
             val item = uiState.selectedItem ?: uiState.items.find { it.id == itemId }
             val feed = item?.let { uiState.feeds.find { f -> f.id == it.feedId } }
 

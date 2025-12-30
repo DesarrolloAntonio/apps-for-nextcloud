@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -15,21 +16,22 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GradientBackground(
     modifier: Modifier = Modifier,
-    height: Dp = 400.dp,
-    alphaTop: Float = 0.25f,
-    alphaMiddle: Float = 0.12f
+    alphaEdges: Float = 0.06f,
+    alphaCenter: Float = 0.16f
 ) {
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(height)
+            .fillMaxSize()
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = alphaTop),
-                        MaterialTheme.colorScheme.primary.copy(alpha = alphaMiddle),
-                        Color.Transparent
-                    )
+                        MaterialTheme.colorScheme.primary.copy(alpha = alphaEdges),
+                        MaterialTheme.colorScheme.primary.copy(alpha = alphaCenter),
+                        MaterialTheme.colorScheme.primary.copy(alpha = alphaCenter),
+                        MaterialTheme.colorScheme.primary.copy(alpha = alphaEdges)
+                    ),
+                    startY = 0f,
+                    endY = Float.POSITIVE_INFINITY
                 )
             )
     )
@@ -39,21 +41,9 @@ fun GradientBackground(
 fun BottomGradientBackground(
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
-    alphaBottom: Float = 0.25f,
-    alphaMiddle: Float = 0.12f
+    alphaBottom: Float = 0.08f,
+    alphaMiddle: Float = 0.18f
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        MaterialTheme.colorScheme.primary.copy(alpha = alphaMiddle),
-                        MaterialTheme.colorScheme.primary.copy(alpha = alphaBottom)
-                    )
-                )
-            )
-    )
+    // Keep for backwards compatibility but no longer needed
+    Box(modifier = modifier)
 }
