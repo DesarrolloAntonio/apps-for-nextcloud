@@ -131,7 +131,7 @@ enum class NextcloudApp(
         icon = Icons.Outlined.Newspaper,
         selectedIcon = Icons.Filled.Newspaper,
         route = "news",
-        isComingSoon = true,
+        isAvailable = true,
         category = AppCategory.TOOLS
     );
     

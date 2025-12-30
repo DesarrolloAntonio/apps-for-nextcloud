@@ -13,6 +13,10 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.loginNavGr
 import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.HomeNavigator
 import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.homeNavGraph
 import com.desarrollodroide.nextcloudapps.feature.deck.navigation.deckNavGraph
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation.BookmarksNavigator
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation.bookmarksNavGraph
+import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
+import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import org.koin.compose.koinInject
 
@@ -52,6 +56,14 @@ fun NextcloudNavHost(
             navController.navigate(NavigationRoutes.Deck.graph)
         }
 
+        override fun goToBookmarks() {
+            navController.navigate(NavigationRoutes.Bookmarks.graph)
+        }
+
+        override fun goToNews() {
+            navController.navigate(NavigationRoutes.News.graph)
+        }
+
         override fun goToSettings() {
             navController.navigate(NavigationRoutes.Settings.screen)
         }
@@ -88,7 +100,35 @@ fun NextcloudNavHost(
             navController.navigateUp()
         }
     }
-    
+
+    val bookmarksNavigator = object : BookmarksNavigator {
+        override fun navigateToAdd() {
+            navController.navigate(NavigationRoutes.Bookmarks.add)
+        }
+
+        override fun navigateToEdit(bookmarkId: Long) {
+            navController.navigate(NavigationRoutes.Bookmarks.createEditRoute(bookmarkId))
+        }
+
+        override fun navigateUp() {
+            navController.navigateUp()
+        }
+    }
+
+    val newsNavigator = object : NewsNavigator {
+        override fun navigateToArticles() {
+            navController.navigate(NavigationRoutes.News.articles)
+        }
+
+        override fun navigateToArticleDetail(itemId: Long) {
+            navController.navigate(NavigationRoutes.News.createArticleDetailRoute(itemId))
+        }
+
+        override fun navigateUp() {
+            navController.navigateUp()
+        }
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -97,13 +137,21 @@ fun NextcloudNavHost(
         loginNavGraph(
             navigator = loginNavigator
         )
-        
+
         homeNavGraph(
             navigator = homeNavigator
         )
-        
+
         deckNavGraph(
             navigator = deckNavigator
+        )
+
+        bookmarksNavGraph(
+            navigator = bookmarksNavigator
+        )
+
+        newsNavGraph(
+            navigator = newsNavigator
         )
     }
 }

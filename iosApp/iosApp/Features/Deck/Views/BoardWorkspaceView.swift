@@ -910,8 +910,13 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     private var syncCountCancellable: Cancellable?
 
     // Session info for authenticated image loading
-    private(set) var authHeader: String = ""
-    private(set) var serverUrl: String = ""
+    // These are computed properties to always get fresh values after login
+    var authHeader: String {
+        KoinIOSHelperKt.koinHelper.getSessionInfo().authHeader
+    }
+    var serverUrl: String {
+        KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
+    }
 
     // Computed properties from uiState
     var stacks: [Stack] { Array(uiState.stacks) }
@@ -953,11 +958,6 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             hasActiveFilters: false
         )
         self.viewModel = KoinHelper.shared.getBoardContentViewModel()
-
-        // Load session info for authenticated image loading
-        let sessionInfo = KoinIOSHelperKt.koinHelper.getSessionInfo()
-        self.authHeader = sessionInfo.authHeader
-        self.serverUrl = sessionInfo.baseUrl
 
         observeState()
         viewModel.loadBoard(boardId: boardId)

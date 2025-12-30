@@ -1,4 +1,5 @@
 import SwiftUI
+import ComposeApp
 
 /// AsyncImage that loads images with authentication headers.
 /// Used for loading Nextcloud images that require auth (attachments, avatars, previews).
@@ -13,6 +14,12 @@ struct AuthenticatedAsyncImage: View {
     @State private var image: UIImage?
     @State private var isLoading = true
     @State private var hasError = false
+
+    /// Gets the current auth header, preferring fresh value from session if available
+    private var currentAuthHeader: String {
+        let sessionAuth = KoinIOSHelperKt.koinHelper.getSessionInfo().authHeader
+        return sessionAuth.isEmpty ? authHeader : sessionAuth
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -50,8 +57,28 @@ struct AuthenticatedAsyncImage: View {
             return
         }
 
+        // Get fresh auth header at load time, not at view creation time
+        let authToUse = currentAuthHeader
+        guard !authToUse.isEmpty else {
+            // Auth not ready yet, retry after a short delay
+            try? await Task.sleep(nanoseconds: 500_000_000) // 0.5 seconds
+            let retryAuth = currentAuthHeader
+            if retryAuth.isEmpty {
+                isLoading = false
+                hasError = true
+                return
+            }
+            // Retry with fresh auth
+            await loadImageWithAuth(url: imageUrl, auth: retryAuth)
+            return
+        }
+
+        await loadImageWithAuth(url: imageUrl, auth: authToUse)
+    }
+
+    private func loadImageWithAuth(url imageUrl: URL, auth authToUse: String) async {
         var request = URLRequest(url: imageUrl)
-        request.setValue(authHeader, forHTTPHeaderField: "Authorization")
+        request.setValue(authToUse, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         do {

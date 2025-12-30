@@ -25,11 +25,13 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -60,6 +62,7 @@ class BoardContentViewModel(
 
     private val loadingStacks = mutableSetOf<String>()
     private var currentLoadingBoardId: Int? = null
+    private var autoLoadImagesJob: Job? = null
 
     // Stacks derived from boardId using flatMapLatest - Room emits automatically on changes (SSOT)
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -178,6 +181,41 @@ class BoardContentViewModel(
         initialValue = BoardUiState()
     )
 
+    init {
+        // Automatically load images when stacks are populated with cards that need attachments
+        observeStacksForAutoImageLoading()
+    }
+
+    /**
+     * Observes stack changes and automatically triggers image loading for stacks that have
+     * cards with attachmentCount > 0 but no attachments loaded yet.
+     * This ensures images are loaded even if SwiftUI's onAppear fires before stacks are ready.
+     */
+    private fun observeStacksForAutoImageLoading() {
+        autoLoadImagesJob?.cancel()
+        autoLoadImagesJob = viewModelScope.launch {
+            _stacks
+                .map { stacks ->
+                    // Get IDs of stacks that need image loading
+                    stacks.filter { stack ->
+                        stack.cards.any { card ->
+                            (card.attachmentCount ?: 0) > 0 && card.attachments.isNullOrEmpty()
+                        }
+                    }.map { it.id }.toSet()
+                }
+                .distinctUntilChanged()
+                .collect { stackIdsNeedingImages ->
+                    if (stackIdsNeedingImages.isNotEmpty() && showCardCoverImages.value) {
+                        logger.d { "🖼️ Auto-loading images for stacks: $stackIdsNeedingImages" }
+                        val currentStacks = _stacks.value
+                        stackIdsNeedingImages.forEach { stackId ->
+                            loadImagesForStackInternal(stackId, currentStacks)
+                        }
+                    }
+                }
+        }
+    }
+
     fun loadBoard(boardId: Int) {
         // Prevent duplicate loads for the same board
         if (currentLoadingBoardId == boardId) {
@@ -217,10 +255,14 @@ class BoardContentViewModel(
     }
 
     fun loadImagesForStack(stackId: Int) {
+        loadImagesForStackInternal(stackId, _stacks.value)
+    }
+
+    private fun loadImagesForStackInternal(stackId: Int, stacks: List<Stack>) {
         if (!showCardCoverImages.value) return
 
         val boardId = _boardId.value ?: return
-        val stack = _stacks.value.find { it.id == stackId } ?: return
+        val stack = stacks.find { it.id == stackId } ?: return
 
         // Check if all cards already have their attachments loaded
         val needsLoading = stack.cards.any { card ->

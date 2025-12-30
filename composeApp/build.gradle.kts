@@ -64,6 +64,7 @@ kotlin {
             api(projects.feature.deck)
             implementation(projects.feature.settings)
             api(projects.feature.bookmarks)
+            implementation(projects.feature.news)
 
             // Core modules (api for iOS export)
             api(projects.core.model)

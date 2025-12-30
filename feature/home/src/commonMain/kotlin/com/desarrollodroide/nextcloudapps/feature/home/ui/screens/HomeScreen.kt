@@ -134,7 +134,23 @@ fun HomeScreen(
                             onClick = { onAppClick(NextcloudApp.DECK) }
                         )
                     }
-                    
+
+                    // Bookmarks - Available app
+                    item {
+                        AppCard(
+                            app = NextcloudApp.BOOKMARKS,
+                            onClick = { onAppClick(NextcloudApp.BOOKMARKS) }
+                        )
+                    }
+
+                    // News - Available app
+                    item {
+                        AppCard(
+                            app = NextcloudApp.NEWS,
+                            onClick = { onAppClick(NextcloudApp.NEWS) }
+                        )
+                    }
+
                     // Coming soon card
                     item {
                         ComingSoonCard()

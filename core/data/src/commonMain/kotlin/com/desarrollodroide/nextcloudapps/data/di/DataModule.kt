@@ -18,6 +18,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.Attach
 import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.UserRepository
@@ -30,6 +32,7 @@ import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.bookmarks.bookmarksNetworkModule
+import com.desarrollodroide.nextcloudapps.network.di.news.newsNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
 import org.koin.core.qualifier.named
@@ -42,6 +45,7 @@ val dataModule = module {
         authNetworkModule,
         deckNetworkModule,
         bookmarksNetworkModule,
+        newsNetworkModule,
         databaseModule
     )
 
@@ -132,6 +136,12 @@ val dataModule = module {
     single<UserRepository> {
         UserRepositoryImpl(
             userApi = get()
+        )
+    }
+
+    single<NewsRepository> {
+        NewsRepositoryImpl(
+            newsApi = get()
         )
     }
 }

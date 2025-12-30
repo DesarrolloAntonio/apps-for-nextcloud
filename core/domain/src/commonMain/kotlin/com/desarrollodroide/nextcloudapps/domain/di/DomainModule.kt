@@ -8,7 +8,8 @@ import org.koin.dsl.module
 val nextcloudDomainModule = module {
     includes(
         deckDomainModule,
-        bookmarksDomainModule
+        bookmarksDomainModule,
+        newsDomainModule
     )
     
     factory {

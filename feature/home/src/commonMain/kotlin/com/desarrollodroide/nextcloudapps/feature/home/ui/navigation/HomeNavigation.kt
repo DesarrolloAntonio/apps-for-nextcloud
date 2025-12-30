@@ -12,6 +12,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 interface HomeNavigator {
     fun goToDeck()
+    fun goToBookmarks()
+    fun goToNews()
     fun goToSettings()
     fun goToLogin()
     fun goBack()
@@ -29,6 +31,8 @@ fun NavGraphBuilder.homeNavGraph(
                 onAppClick = { app ->
                     when (app) {
                         NextcloudApp.DECK -> navigator.goToDeck()
+                        NextcloudApp.BOOKMARKS -> navigator.goToBookmarks()
+                        NextcloudApp.NEWS -> navigator.goToNews()
                         else -> {
                             // TODO: Handle other apps
                         }

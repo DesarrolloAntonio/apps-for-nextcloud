@@ -1,0 +1,47 @@
+package com.desarrollodroide.nextcloudapps.feature.news.ui.models
+
+import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+
+data class NewsUiState(
+    val folders: List<NewsFolder> = emptyList(),
+    val feeds: List<NewsFeed> = emptyList(),
+    val items: List<NewsItem> = emptyList(),
+    val selectedFeed: NewsFeed? = null,
+    val selectedFolder: NewsFolder? = null,
+    val selectedItem: NewsItem? = null,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val error: String? = null,
+    val searchQuery: String = "",
+    val currentFilter: NewsFilter = NewsFilter.ALL,
+    val totalUnreadCount: Int = 0,
+    val totalStarredCount: Int = 0
+)
+
+enum class NewsFilter {
+    ALL,
+    UNREAD,
+    STARRED
+}
+
+sealed class NewsUiAction {
+    data object Refresh : NewsUiAction()
+    data object ClearError : NewsUiAction()
+    data class SelectFeed(val feed: NewsFeed) : NewsUiAction()
+    data class SelectFolder(val folder: NewsFolder) : NewsUiAction()
+    data class SelectItem(val item: NewsItem) : NewsUiAction()
+    data class ToggleItemRead(val itemId: Long, val isCurrentlyRead: Boolean) : NewsUiAction()
+    data class ToggleItemStarred(val itemId: Long, val isCurrentlyStarred: Boolean) : NewsUiAction()
+    data class MarkAllRead(val newestItemId: Long) : NewsUiAction()
+    data class UpdateSearchQuery(val query: String) : NewsUiAction()
+    data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
+    data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()
+    data class DeleteFeed(val feedId: Long) : NewsUiAction()
+    data class RenameFeed(val feedId: Long, val newTitle: String) : NewsUiAction()
+    data class CreateFolder(val name: String) : NewsUiAction()
+    data class DeleteFolder(val folderId: Long) : NewsUiAction()
+    data class RenameFolder(val folderId: Long, val newName: String) : NewsUiAction()
+    data object ClearSelection : NewsUiAction()
+}

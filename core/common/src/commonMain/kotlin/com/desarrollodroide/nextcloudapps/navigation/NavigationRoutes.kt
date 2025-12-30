@@ -35,7 +35,16 @@ object NavigationRoutes {
         const val edit = "bookmarks_edit/{bookmarkId}"
         const val folders = "bookmarks_folders"
         const val tags = "bookmarks_tags"
-        
+
         fun createEditRoute(bookmarkId: Long) = "bookmarks_edit/$bookmarkId"
+    }
+
+    object News {
+        const val graph = "news_graph"
+        const val feeds = "news_feeds"
+        const val articles = "news_articles"
+        const val articleDetail = "news_article/{itemId}"
+
+        fun createArticleDetailRoute(itemId: Long) = "news_article/$itemId"
     }
 }
