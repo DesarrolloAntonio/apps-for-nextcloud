@@ -111,16 +111,25 @@ fun DetailsTabContent(
                         )
                     }
 
-                    // Expand/collapse icon (only show if not archived)
+                    // Add label icon (only show if not archived)
                     if (unselectedLabels.isNotEmpty() && !isArchived) {
-                        Icon(
-                            imageVector = if (isLabelSelectorExpanded)
-                                Icons.Outlined.KeyboardArrowUp
-                            else
-                                Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = if (isLabelSelectorExpanded) "Collapse" else "Expand",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isLabelSelectorExpanded)
+                                    Icons.Outlined.Close
+                                else
+                                    Icons.Outlined.Add,
+                                contentDescription = if (isLabelSelectorExpanded) "Close" else "Add label",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
 
@@ -160,6 +169,12 @@ fun DetailsTabContent(
                             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Tap to add:",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),

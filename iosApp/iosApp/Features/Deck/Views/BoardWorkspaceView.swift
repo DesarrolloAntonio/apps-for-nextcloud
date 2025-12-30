@@ -60,7 +60,12 @@ struct BoardWorkspaceView: View {
         }
         .sheet(item: $selectedCard) { card in
             NavigationStack {
-                CardDetailsView(card: card, boardId: board.id)
+                CardDetailsView(
+                    card: card,
+                    boardId: board.id,
+                    availableLabels: viewModel.availableLabels,
+                    availableUsers: viewModel.availableUsers
+                )
             }
         }
         .errorAlert(error: $viewModel.error)
@@ -974,6 +979,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     var availableLabels: [ComposeApp.Label] {
         board?.labels.compactMap { $0 } ?? []
+    }
+
+    var availableUsers: [Owner] {
+        board?.users.compactMap { $0 } ?? []
     }
 
     init(boardId: Int32) {
