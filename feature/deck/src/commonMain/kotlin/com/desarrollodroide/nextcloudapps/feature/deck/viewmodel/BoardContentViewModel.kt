@@ -618,7 +618,8 @@ class BoardContentViewModel(
                         boardId = boardId,
                         stackId = card.stackId,
                         cardId = card.id,
-                        title = newTitle
+                        title = newTitle,
+                        description = card.description
                     )
                         .onSuccess {
                             _error.value = null
@@ -651,7 +652,8 @@ class BoardContentViewModel(
                             stackId = stackId,
                             cardId = cardId,
                             isDone = currentlyDone,
-                            currentTitle = card.title
+                            currentTitle = card.title,
+                            currentDescription = card.description
                         )
                             .onSuccess {
                                 _error.value = null
@@ -686,7 +688,8 @@ class BoardContentViewModel(
                             boardId = boardId,
                             stackId = stackId,
                             cardId = cardId,
-                            currentTitle = card.title
+                            currentTitle = card.title,
+                            currentDescription = card.description
                         )
                             .onSuccess {
                                 _error.value = null
@@ -721,7 +724,8 @@ class BoardContentViewModel(
                             boardId = boardId,
                             stackId = stackId,
                             cardId = cardId,
-                            currentTitle = card.title
+                            currentTitle = card.title,
+                            currentDescription = card.description
                         )
                             .onSuccess {
                                 _error.value = null
@@ -917,7 +921,8 @@ class BoardContentViewModel(
                                     boardId = boardId,
                                     stackId = stackId,
                                     cardId = card.id,
-                                    currentTitle = card.title
+                                    currentTitle = card.title,
+                                    currentDescription = card.description
                                 )
                             }
                         }
@@ -1078,6 +1083,7 @@ class BoardContentViewModel(
                             stackId = stackId,
                             cardId = cardId,
                             title = card.title,
+                            description = card.description,
                             dueDate = dueDate
                         )
                             .onSuccess {
@@ -1085,6 +1091,42 @@ class BoardContentViewModel(
                             }
                             .onFailure { error ->
                                 _error.value = error.message ?: "Error updating due date"
+                            }
+                    } else {
+                        _error.value = "Card not found"
+                    }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun updateCardDescription(cardId: Int, stackId: Int, newDescription: String) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    val card = _stacks.value
+                        .flatMap { it.cards }
+                        .find { it.id == cardId }
+
+                    if (card != null) {
+                        manageCardsUseCase.updateCard(
+                            account = account,
+                            boardId = boardId,
+                            stackId = stackId,
+                            cardId = cardId,
+                            title = card.title,
+                            description = newDescription
+                        )
+                            .onSuccess {
+                                _error.value = null
+                            }
+                            .onFailure { error ->
+                                _error.value = error.message ?: "Error updating description"
                             }
                     } else {
                         _error.value = "Card not found"

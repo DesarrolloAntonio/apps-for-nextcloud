@@ -143,12 +143,14 @@ class ManageCardsUseCase(
         stackId: Int,
         cardId: Int,
         isDone: Boolean,
-        currentTitle: String
+        currentTitle: String,
+        currentDescription: String? = null
     ): Result<Card> {
         val doneValue = if (!isDone) getCurrentTimestamp() else null
-        
+
         val request = UpdateCardRequest(
             title = currentTitle,
+            description = currentDescription,
             type = "plain",
             owner = account.username,
             done = doneValue
@@ -161,10 +163,12 @@ class ManageCardsUseCase(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        currentTitle: String
+        currentTitle: String,
+        currentDescription: String? = null
     ): Result<Card> {
         val request = UpdateCardRequest(
             title = currentTitle,
+            description = currentDescription,
             type = "plain",
             owner = account.username,
             archived = true
@@ -177,10 +181,12 @@ class ManageCardsUseCase(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        currentTitle: String
+        currentTitle: String,
+        currentDescription: String? = null
     ): Result<Card> {
         val request = UpdateCardRequest(
             title = currentTitle,
+            description = currentDescription,
             type = "plain",
             owner = account.username,
             archived = false

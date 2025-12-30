@@ -494,6 +494,8 @@ private fun DescriptionSection(
     isArchived: Boolean
 ) {
     var isEditing by remember { mutableStateOf(false) }
+    // Local state for editing - only sync to server when user saves
+    var editingDescription by remember(description) { mutableStateOf(description) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // Header with title and edit button - OUTSIDE the card
@@ -520,16 +522,45 @@ private fun DescriptionSection(
             }
 
             if (!isArchived) {
-                IconButton(
-                    onClick = { isEditing = !isEditing },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                        contentDescription = if (isEditing) "Done editing" else "Edit",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                Row {
+                    if (isEditing) {
+                        // Cancel button
+                        IconButton(
+                            onClick = {
+                                editingDescription = description // Reset to original
+                                isEditing = false
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Cancel",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            if (isEditing) {
+                                // Save the description
+                                if (editingDescription != description) {
+                                    onDescriptionChange(editingDescription)
+                                }
+                                isEditing = false
+                            } else {
+                                isEditing = true
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
+                            contentDescription = if (isEditing) "Save" else "Edit",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -547,7 +578,7 @@ private fun DescriptionSection(
                     // Markdown toolbar
                     MarkdownToolbar(
                         onInsertMarkdown = { markdown ->
-                            onDescriptionChange(description + markdown)
+                            editingDescription = editingDescription + markdown
                         }
                     )
 
@@ -555,8 +586,8 @@ private fun DescriptionSection(
 
                     // Edit mode - simple TextField without border
                     BasicTextField(
-                        value = description,
-                        onValueChange = onDescriptionChange,
+                        value = editingDescription,
+                        onValueChange = { editingDescription = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 150.dp)
@@ -571,7 +602,7 @@ private fun DescriptionSection(
                         ),
                         decorationBox = { innerTextField ->
                             Box {
-                                if (description.isEmpty()) {
+                                if (editingDescription.isEmpty()) {
                                     Text(
                                         text = "Add a description (supports Markdown)...",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),

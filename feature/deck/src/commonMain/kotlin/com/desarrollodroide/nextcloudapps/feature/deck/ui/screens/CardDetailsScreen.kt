@@ -90,7 +90,9 @@ fun CardDetailsScreen(
         boardId = boardId,
         onBackClick = onBackClick,
         onTitleChange = { /* TODO */ },
-        onDescriptionChange = { /* TODO */ },
+        onDescriptionChange = { newDescription ->
+            viewModel.updateCardDescription(cardId, card.stackId, newDescription)
+        },
         onMarkAsDone = {
             val isDone = !card.done.isNullOrEmpty()
             viewModel.toggleCardDone(cardId, card.stackId, isDone)

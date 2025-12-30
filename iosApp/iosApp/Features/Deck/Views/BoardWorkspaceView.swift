@@ -423,9 +423,9 @@ struct CardItemView: View {
                 }
 
                 // Card content
-                VStack(alignment: .leading, spacing: 8) {
-                    // Title row
-                    HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    // Title row with menu
+                    HStack(alignment: .top) {
                         Text(card.title)
                             .font(.subheadline)
                             .fontWeight(.medium)
@@ -438,24 +438,17 @@ struct CardItemView: View {
                         cardMenu
                     }
 
-                    // Labels
+                    // Labels - FlowLayout like Android
                     if let labels = card.labels, !labels.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 4) {
-                                ForEach(Array(labels), id: \.id) { label in
-                                    LabelBadgeView(label: label)
-                                }
+                        CardFlowLayout(spacing: 4) {
+                            ForEach(Array(labels), id: \.id) { label in
+                                LabelBadgeView(label: label)
                             }
                         }
                     }
 
-                    // Footer info
-                    HStack(spacing: 12) {
-                        // Due date
-                        if let dueDate = card.duedate, !dueDate.isEmpty {
-                            dueDateBadge(dueDate: dueDate)
-                        }
-
+                    // Footer row: attachments, description, comments, spacer, avatars
+                    HStack(spacing: 8) {
                         // Attachments count
                         if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
                             HStack(spacing: 2) {
@@ -464,6 +457,13 @@ struct CardItemView: View {
                             }
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                        }
+
+                        // Description indicator (icon only, no text)
+                        if let description = card.description_, !description.isEmpty {
+                            Image(systemName: "text.alignleft")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
 
                         // Comments count
@@ -493,18 +493,8 @@ struct CardItemView: View {
                             }
                         }
                     }
-
-                    // Status badges
-                    HStack(spacing: 6) {
-                        if card.archived {
-                            StatusBadge(text: "Archived", color: .orange)
-                        }
-                        if card.done?.isEmpty == false {
-                            StatusBadge(text: "Done", color: .green)
-                        }
-                    }
                 }
-                .padding(12)
+                .padding(10)
             }
             .background(
                 RoundedRectangle(cornerRadius: 12)
@@ -694,6 +684,51 @@ struct StatusBadge: View {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(color.opacity(0.15))
             )
+    }
+}
+
+// MARK: - Card Flow Layout (for wrapping labels)
+
+struct CardFlowLayout: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let result = flowResult(in: proposal.width ?? 0, subviews: subviews)
+        return result.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = flowResult(in: bounds.width, subviews: subviews)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + result.positions[index].x,
+                           y: bounds.minY + result.positions[index].y),
+                proposal: .unspecified
+            )
+        }
+    }
+
+    private func flowResult(in maxWidth: CGFloat, subviews: Subviews) -> (size: CGSize, positions: [CGPoint]) {
+        var positions: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxX: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x + size.width > maxWidth && x > 0 {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            positions.append(CGPoint(x: x, y: y))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+            maxX = max(maxX, x)
+        }
+
+        return (CGSize(width: maxX, height: y + rowHeight), positions)
     }
 }
 
@@ -955,7 +990,9 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             filterByUsers: Set(),
             filterByStatus: .all,
             filterByDueDate: .all,
-            hasActiveFilters: false
+            hasActiveFilters: false,
+            initialLoadComplete: false,
+            stacksReady: false
         )
         self.viewModel = KoinHelper.shared.getBoardContentViewModel()
 
