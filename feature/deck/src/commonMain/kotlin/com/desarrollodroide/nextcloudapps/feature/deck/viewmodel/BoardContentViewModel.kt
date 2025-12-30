@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,8 +58,10 @@ class BoardContentViewModel(
 
     private val _boardId = MutableStateFlow<Int?>(null)
     private val _board = MutableStateFlow<Board?>(null)
-    private val _isLoading = MutableStateFlow(false)
+    private val _isLoading = MutableStateFlow(true) // Start as loading to avoid showing "Board not found" initially
     private val _error = MutableStateFlow<String?>(null)
+    private val _initialLoadComplete = MutableStateFlow(false)
+    private val _apiLoadComplete = MutableStateFlow(false) // True when API call has finished
 
     private val loadingStacks = mutableSetOf<String>()
     private var currentLoadingBoardId: Int? = null
@@ -72,6 +75,7 @@ class BoardContentViewModel(
                 flowOf(emptyList())
             } else {
                 observeBoardsUseCase.observeStacks(boardId)
+                    .onStart { emit(emptyList()) }
                     .map { stacks ->
                         stacks.map { it.copy(cards = it.cards.sortedBy { c -> c.order }) }
                     }
@@ -87,6 +91,44 @@ class BoardContentViewModel(
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
     private val _filterByDueDate = MutableStateFlow(DueDateFilter.ALL)
+
+    private val showArchivedCards = preferencesUseCase.getShowArchivedCards()
+    private val showCardCoverImages = preferencesUseCase.getShowCardCoverImages()
+    private val isCompactMode = preferencesUseCase.getCompactMode()
+
+    // --- Intermediate Flows for Clean Architecture ---
+
+    private val filterState: Flow<BoardFilters> = combine(
+        _filterByTags,
+        _filterByUsers,
+        _filterByStatus,
+        _filterByDueDate
+    ) { tags, users, status, dueDate ->
+        BoardFilters(tags, users, status, dueDate)
+    }
+
+    private val preferencesState: Flow<BoardPreferences> = combine(
+        showArchivedCards,
+        showCardCoverImages,
+        isCompactMode
+    ) { archived, covers, compact ->
+        BoardPreferences(archived, covers, compact)
+    }
+
+    // stacksReady is true when:
+    // 1. We have ANY stacks loaded (even if they are empty columns) - This allows showing cached empty boards immediately.
+    // 2. API load has completed (confirming that an empty state is real).
+    private val loadingState: Flow<LoadingState> = combine(
+        _isLoading,
+        _error,
+        _initialLoadComplete,
+        _apiLoadComplete,
+        _stacks
+    ) { loading, error, initial, apiComplete, stacks ->
+        val hasLocalContent = stacks.isNotEmpty()
+        val stacksReady = hasLocalContent || apiComplete
+        LoadingState(loading, error, initial, stacksReady, apiComplete)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val pendingSyncCount: StateFlow<Int> = combine(
@@ -114,44 +156,28 @@ class BoardContentViewModel(
                 initialValue = emptyList()
             )
 
-    private val showArchivedCards = preferencesUseCase.getShowArchivedCards()
-    private val showCardCoverImages = preferencesUseCase.getShowCardCoverImages()
-    private val isCompactMode = preferencesUseCase.getCompactMode()
-
+    // Combined UI State
     val uiState: StateFlow<BoardUiState> = combine(
         _board,
         _stacks,
-        _isLoading,
-        _error,
-        showArchivedCards,
-        showCardCoverImages,
-        isCompactMode,
-        _filterByTags,
-        _filterByUsers,
-        _filterByStatus,
-        _filterByDueDate
-    ) { values ->
-        val board = values[0] as Board?
-        val stacks = values[1] as List<Stack>
-        val isLoading = values[2] as Boolean
-        val error = values[3] as String?
-        val showArchivedCards = values[4] as Boolean
-        val showCardCoverImages = values[5] as Boolean
-        val isCompactMode = values[6] as Boolean
-        val filterByTags = values[7] as Set<Label>
-        val filterByUsers = values[8] as Set<Owner>
-        val filterByStatus = values[9] as CardFilterStatus
-        val filterByDueDate = values[10] as DueDateFilter
+        filterState,
+        preferencesState,
+        loadingState
+    ) { board, stacks, filters, prefs, loadState ->
+
+        // FIX: Only stop loading when we are truly ready (have cards OR API finished)
+        // This prevents the "No cards yet" flash when local board exists but stacks haven't emitted yet.
+        val effectiveIsLoading = !loadState.stacksReady
 
         val filteredStacks = stacks.map { stack ->
             stack.copy(
                 cards = filterCards(
                     cards = stack.cards,
-                    showArchived = showArchivedCards,
-                    filterByTags = filterByTags,
-                    filterByUsers = filterByUsers,
-                    filterByStatus = filterByStatus,
-                    filterByDueDate = filterByDueDate
+                    showArchived = prefs.showArchived,
+                    filterByTags = filters.tags,
+                    filterByUsers = filters.users,
+                    filterByStatus = filters.status,
+                    filterByDueDate = filters.dueDate
                 )
             )
         }
@@ -159,21 +185,23 @@ class BoardContentViewModel(
         BoardUiState(
             board = board,
             stacks = filteredStacks,
-            isLoading = isLoading,
-            error = error,
-            showArchivedCards = showArchivedCards,
-            showCardCoverImages = showCardCoverImages,
-            isCompactMode = isCompactMode,
-            filterByTags = filterByTags,
-            filterByUsers = filterByUsers,
-            filterByStatus = filterByStatus,
-            filterByDueDate = filterByDueDate,
+            isLoading = effectiveIsLoading,
+            error = loadState.error,
+            showArchivedCards = prefs.showArchived,
+            showCardCoverImages = prefs.showCoverImages,
+            isCompactMode = prefs.isCompact,
+            filterByTags = filters.tags,
+            filterByUsers = filters.users,
+            filterByStatus = filters.status,
+            filterByDueDate = filters.dueDate,
             hasActiveFilters = hasActiveFilters(
-                filterByTags,
-                filterByUsers,
-                filterByStatus,
-                filterByDueDate
-            )
+                filters.tags,
+                filters.users,
+                filters.status,
+                filters.dueDate
+            ),
+            initialLoadComplete = loadState.initialLoadComplete,
+            stacksReady = loadState.stacksReady
         )
     }.stateIn(
         scope = viewModelScope,
@@ -224,6 +252,14 @@ class BoardContentViewModel(
         }
         currentLoadingBoardId = boardId
 
+        // Reset states when changing to a different board
+        val isNewBoard = _boardId.value != boardId
+        if (isNewBoard) {
+            _apiLoadComplete.value = false
+            _initialLoadComplete.value = false
+            _board.value = null
+        }
+
         loadingStacks.clear()
         _boardId.value = boardId
 
@@ -233,23 +269,38 @@ class BoardContentViewModel(
                 if (account != null) {
                     logger.d { "🔄 Loading board $boardId" }
 
-                    // SSOT: Only show loading if there's no local data at all
-                    val hasLocalData = loadBoardUseCase.hasLocalData(boardId)
-                    if (!hasLocalData) {
-                        _isLoading.value = true
+                    // FIRST: Load board from local cache immediately to avoid "Board not found" flash
+                    val localBoard = observeBoardsUseCase.getBoard(boardId)
+                    if (localBoard != null) {
+                        _board.value = localBoard
+                        _isLoading.value = false // We have local data, hide loading
+                        logger.d { "📦 Loaded board from local cache: ${localBoard.title}" }
                     }
 
+                    // SECOND: Fetch from API to get latest data (stacks will update reactively)
                     loadBoardUseCase(boardId)
+                        .onSuccess {
+                            _apiLoadComplete.value = true
+                        }
                         .onFailure { error ->
-                            _error.value = error.message
-                            logger.e(error) { "Error loading board" }
+                            // Only show error if we don't have local data
+                            if (_board.value == null) {
+                                _error.value = error.message
+                            }
+                            logger.e(error) { "Error loading board from API" }
+                            _apiLoadComplete.value = true // Mark as complete even on failure
                         }
 
-                    _board.value = observeBoardsUseCase.getBoard(boardId)
+                    // THIRD: Update board with fresh data from API
+                    val updatedBoard = observeBoardsUseCase.getBoard(boardId)
+                    if (updatedBoard != null) {
+                        _board.value = updatedBoard
+                    }
                 }
             } finally {
                 currentLoadingBoardId = null
                 _isLoading.value = false
+                _initialLoadComplete.value = true
             }
         }
     }
@@ -1115,7 +1166,7 @@ class BoardContentViewModel(
 data class BoardUiState(
     val board: Board? = null,
     val stacks: List<Stack> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true, // Start as true to show loading initially
     val error: String? = null,
     val showArchivedCards: Boolean = false,
     val showCardCoverImages: Boolean = true,
@@ -1124,5 +1175,28 @@ data class BoardUiState(
     val filterByUsers: Set<Owner> = emptySet(),
     val filterByStatus: CardFilterStatus = CardFilterStatus.ALL,
     val filterByDueDate: DueDateFilter = DueDateFilter.ALL,
-    val hasActiveFilters: Boolean = false
+    val hasActiveFilters: Boolean = false,
+    val initialLoadComplete: Boolean = false,
+    val stacksReady: Boolean = false // True when stacks for current board have loaded
+)
+
+data class BoardFilters(
+    val tags: Set<Label>,
+    val users: Set<Owner>,
+    val status: CardFilterStatus,
+    val dueDate: DueDateFilter
+)
+
+data class BoardPreferences(
+    val showArchived: Boolean,
+    val showCoverImages: Boolean,
+    val isCompact: Boolean
+)
+
+data class LoadingState(
+    val isLoading: Boolean,
+    val error: String?,
+    val initialLoadComplete: Boolean,
+    val stacksReady: Boolean,
+    val apiLoadComplete: Boolean
 )

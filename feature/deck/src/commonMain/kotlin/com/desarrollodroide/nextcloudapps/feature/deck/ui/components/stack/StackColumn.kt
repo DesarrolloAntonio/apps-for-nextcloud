@@ -43,12 +43,13 @@ fun StackColumn(
     isCompactMode: Boolean,
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
+    stacksReady: Boolean = true,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
     cardMenuActions: CardMenuActions? = null
 ) {
-    var localCards by remember(stack.id, stack.cards) {
+    var localCards by remember(stack.id) {
         mutableStateOf(stack.cards.sortedBy { it.order })
     }
 
@@ -59,10 +60,13 @@ fun StackColumn(
         pendingMove = null
     }
 
+    // Only show empty state if stacksReady is true (data has loaded)
+    val showEmptyState = localCards.isEmpty() && stacksReady
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        if (localCards.isEmpty()) {
+        if (showEmptyState) {
             EmptyCardsContent(
                 modifier = Modifier
                     .fillMaxSize()

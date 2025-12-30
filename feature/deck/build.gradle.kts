@@ -20,6 +20,7 @@ kotlin {
             implementation(libs.navigation.compose)
             implementation(libs.reorderable)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.multiplatform.markdown.renderer.m3)
         }
         
         androidMain.dependencies {

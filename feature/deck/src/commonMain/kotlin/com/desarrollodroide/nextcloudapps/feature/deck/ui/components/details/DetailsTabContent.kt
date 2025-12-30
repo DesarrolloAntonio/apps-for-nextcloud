@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.mikepenz.markdown.m3.Markdown
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -477,6 +479,61 @@ fun DetailsTabContent(
         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
         // Description section
+        DescriptionSection(
+            description = description,
+            onDescriptionChange = onDescriptionChange,
+            isArchived = isArchived
+        )
+    }
+}
+
+@Composable
+private fun DescriptionSection(
+    description: String,
+    onDescriptionChange: (String) -> Unit,
+    isArchived: Boolean
+) {
+    var isEditing by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Header with title and edit button - OUTSIDE the card
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Description,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Description",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+
+            if (!isArchived) {
+                IconButton(
+                    onClick = { isEditing = !isEditing },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
+                        contentDescription = if (isEditing) "Done editing" else "Edit",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -486,31 +543,153 @@ fun DetailsTabContent(
             Column(
                 modifier = Modifier.padding(16.dp)
             ) {
-                Text(
-                    text = "Description",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = onDescriptionChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 200.dp),
-                    placeholder = { Text(if (isArchived) "" else "Add a description...") },
-                    enabled = !isArchived,
-                    readOnly = isArchived,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        disabledTextColor = MaterialTheme.colorScheme.onSurface
+                if (isEditing && !isArchived) {
+                    // Markdown toolbar
+                    MarkdownToolbar(
+                        onInsertMarkdown = { markdown ->
+                            onDescriptionChange(description + markdown)
+                        }
                     )
-                )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Edit mode - simple TextField without border
+                    BasicTextField(
+                        value = description,
+                        onValueChange = onDescriptionChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 150.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                            )
+                            .padding(12.dp),
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp
+                        ),
+                        decorationBox = { innerTextField ->
+                            Box {
+                                if (description.isEmpty()) {
+                                    Text(
+                                        text = "Add a description (supports Markdown)...",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+                } else {
+                    // View mode - rendered Markdown
+                    if (description.isNotEmpty()) {
+                        Markdown(
+                            content = description,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            text = if (isArchived) "No description" else "Tap edit to add a description...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            fontSize = 14.sp
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun MarkdownToolbar(
+    onInsertMarkdown: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+            )
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        // Bold
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.FormatBold,
+            contentDescription = "Bold",
+            onClick = { onInsertMarkdown("**text**") }
+        )
+
+        // Italic
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.FormatItalic,
+            contentDescription = "Italic",
+            onClick = { onInsertMarkdown("*text*") }
+        )
+
+        // Strikethrough
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.FormatStrikethrough,
+            contentDescription = "Strikethrough",
+            onClick = { onInsertMarkdown("~~text~~") }
+        )
+
+        // Heading
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.Title,
+            contentDescription = "Heading",
+            onClick = { onInsertMarkdown("\n# Heading\n") }
+        )
+
+        // Bullet list
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.FormatListBulleted,
+            contentDescription = "Bullet list",
+            onClick = { onInsertMarkdown("\n- Item\n") }
+        )
+
+        // Numbered list
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.FormatListNumbered,
+            contentDescription = "Numbered list",
+            onClick = { onInsertMarkdown("\n1. Item\n") }
+        )
+
+        // Code
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.Code,
+            contentDescription = "Code",
+            onClick = { onInsertMarkdown("`code`") }
+        )
+
+        // Link
+        MarkdownToolbarButton(
+            icon = Icons.Outlined.Link,
+            contentDescription = "Link",
+            onClick = { onInsertMarkdown("[text](url)") }
+        )
+    }
+}
+
+@Composable
+private fun MarkdownToolbarButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

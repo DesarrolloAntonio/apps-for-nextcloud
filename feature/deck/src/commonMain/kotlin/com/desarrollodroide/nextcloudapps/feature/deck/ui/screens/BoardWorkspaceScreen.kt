@@ -248,7 +248,8 @@ fun BoardWorkspaceScreen(
                     .padding(paddingValues)
             ) {
                 when {
-                    uiState.isLoading -> {
+                    // Show loading only if we don't have board data yet
+                    uiState.isLoading && board == null -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
@@ -259,7 +260,8 @@ fun BoardWorkspaceScreen(
                         }
                     }
 
-                    board == null -> {
+                    // Only show "Board not found" after initial load is complete and board is still null
+                    board == null && uiState.initialLoadComplete -> {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
@@ -283,6 +285,18 @@ fun BoardWorkspaceScreen(
                         }
                     }
 
+                    // Show loading while initial load is not complete and we have no board
+                    board == null -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
                     else -> {
                         BoardTabsContent(
                             board = board,
@@ -293,6 +307,7 @@ fun BoardWorkspaceScreen(
                             isCompactMode = uiState.isCompactMode,
                             showCardCoverImages = uiState.showCardCoverImages,
                             isDragDropEnabled = true,
+                            stacksReady = uiState.stacksReady,
                             onCardClick = { card ->
                                 onNavigateToCardDetails(boardId, card.id)
                             },
