@@ -110,9 +110,9 @@ fun HomeScreen(
                     )
                 }
                 
-                // Apps grid
+                // Apps grid - adaptive for tablets
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Adaptive(minSize = 160.dp),
                     contentPadding = PaddingValues(
                         start = 20.dp,
                         end = 20.dp,
