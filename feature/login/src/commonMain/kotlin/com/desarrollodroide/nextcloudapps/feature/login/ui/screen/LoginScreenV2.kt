@@ -1,0 +1,936 @@
+package com.desarrollodroide.nextcloudapps.feature.login.ui.screen
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
+import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginWebView
+import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
+import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import org.koin.compose.koinInject
+
+// Nextcloud brand colors
+private val NextcloudBlue = Color(0xFF0082C9)
+private val NextcloudDarkBlue = Color(0xFF00639B)
+private val DarkNavy = Color(0xFF001F3F)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LoginScreenV2Route(
+    navigator: LoginNavigator,
+    viewModel: LoginViewModel = koinInject()
+) {
+    val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
+    val manualLoginState by viewModel.manualLoginState.collectAsStateWithLifecycle()
+
+    LoginScreenV2(
+        loginUiState = loginUiState,
+        loginFormState = loginFormState,
+        manualLoginState = manualLoginState,
+        onNavigateToHome = { navigator.goToHome() },
+        onServerUrlChange = viewModel::updateServerUrl,
+        onStartLoginFlow = viewModel::startLoginFlow,
+        onToggleManualLogin = viewModel::toggleManualLogin,
+        onManualUsernameChange = viewModel::updateManualUsername,
+        onManualPasswordChange = viewModel::updateManualPassword,
+        onRememberSessionChange = viewModel::updateRememberSession,
+        onManualLogin = viewModel::performManualLogin,
+        onDismissWebView = viewModel::dismissWebView,
+        clearErrors = viewModel::clearErrors
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LoginScreenV2(
+    loginUiState: LoginUiState,
+    loginFormState: LoginFormState,
+    manualLoginState: ManualLoginState,
+    onNavigateToHome: () -> Unit,
+    onServerUrlChange: (String) -> Unit,
+    onStartLoginFlow: () -> Unit,
+    onToggleManualLogin: () -> Unit,
+    onManualUsernameChange: (String) -> Unit,
+    onManualPasswordChange: (String) -> Unit,
+    onRememberSessionChange: (Boolean) -> Unit,
+    onManualLogin: () -> Unit,
+    onDismissWebView: () -> Unit,
+    clearErrors: () -> Unit
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val webViewSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val credentialsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
+
+    // Handle credentials sheet visibility
+    LaunchedEffect(manualLoginState.isVisible) {
+        if (manualLoginState.isVisible) {
+            credentialsSheetState.show()
+        } else {
+            if (credentialsSheetState.isVisible) {
+                credentialsSheetState.hide()
+            }
+        }
+    }
+
+    LaunchedEffect(loginUiState) {
+        when (loginUiState) {
+            is LoginUiState.Success -> onNavigateToHome()
+            is LoginUiState.Error -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = loginUiState.message,
+                        duration = SnackbarDuration.Short
+                    )
+                }
+                clearErrors()
+            }
+            is LoginUiState.WaitingForBrowserLogin -> webViewSheetState.show()
+            else -> {
+                if (webViewSheetState.isVisible) {
+                    webViewSheetState.hide()
+                }
+            }
+        }
+    }
+
+    if (loginUiState is LoginUiState.Success) return
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        NextcloudBlue.copy(alpha = 0.8f),
+                        NextcloudDarkBlue,
+                        DarkNavy
+                    )
+                )
+            )
+    ) {
+        // Floating clouds decoration
+        FloatingCloudsDecoration()
+
+        // Main content
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Content container with max width for tablets
+            Column(
+                modifier = Modifier.widthIn(max = 450.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Logo section
+                LogoSectionV2()
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // Login card
+                LoginCardV2(
+                    loginFormState = loginFormState,
+                    loginUiState = loginUiState,
+                    onServerUrlChange = onServerUrlChange,
+                    onStartLoginFlow = {
+                        focusManager.clearFocus()
+                        onStartLoginFlow()
+                    },
+                    onToggleManualLogin = onToggleManualLogin
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Footer
+            FooterSectionV2()
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // Loading dialog
+        if (loginUiState is LoginUiState.CheckingServer) {
+            LoadingDialog(
+                isLoading = true,
+                message = "Connecting to server..."
+            )
+        }
+
+        // Snackbar
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
+    // Credentials bottom sheet
+    if (manualLoginState.isVisible) {
+        CredentialsBottomSheet(
+            serverUrl = loginFormState.serverUrl,
+            manualLoginState = manualLoginState,
+            loginUiState = loginUiState,
+            onManualUsernameChange = onManualUsernameChange,
+            onManualPasswordChange = onManualPasswordChange,
+            onRememberSessionChange = onRememberSessionChange,
+            onManualLogin = {
+                focusManager.clearFocus()
+                onManualLogin()
+            },
+            onDismiss = onToggleManualLogin,
+            sheetState = credentialsSheetState
+        )
+    }
+
+    // WebView bottom sheet
+    if (loginUiState is LoginUiState.WaitingForBrowserLogin) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissWebView,
+            sheetState = webViewSheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = null
+        ) {
+            LoginWebViewSheet(
+                url = loginUiState.loginUrl,
+                onClose = onDismissWebView
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingCloudsDecoration() {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Cloud 1 - top left
+        Icon(
+            imageVector = Icons.Default.Cloud,
+            contentDescription = null,
+            modifier = Modifier
+                .size(80.dp)
+                .offset(x = (-20).dp, y = 60.dp),
+            tint = Color.White.copy(alpha = 0.1f)
+        )
+
+        // Cloud 2 - top right
+        Icon(
+            imageVector = Icons.Default.Cloud,
+            contentDescription = null,
+            modifier = Modifier
+                .size(60.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 10.dp, y = 100.dp),
+            tint = Color.White.copy(alpha = 0.08f)
+        )
+
+        // Cloud 3 - middle
+        Icon(
+            imageVector = Icons.Default.Cloud,
+            contentDescription = null,
+            modifier = Modifier
+                .size(50.dp)
+                .align(Alignment.CenterEnd)
+                .offset(x = 20.dp, y = (-50).dp),
+            tint = Color.White.copy(alpha = 0.06f)
+        )
+
+        // Cloud 4 - bottom left
+        Icon(
+            imageVector = Icons.Default.Cloud,
+            contentDescription = null,
+            modifier = Modifier
+                .size(45.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = 30.dp, y = (-100).dp),
+            tint = Color.White.copy(alpha = 0.05f)
+        )
+    }
+}
+
+@Composable
+private fun LogoSectionV2() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Glow effect behind cloud icon
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(140.dp)
+        ) {
+            // Glow circle
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.2f))
+                    .blur(20.dp)
+            )
+
+            // Circular shadow with radial gradient
+            Box(
+                modifier = Modifier
+                    .size(110.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.3f),
+                                Color.Black.copy(alpha = 0.15f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+
+            // Cloud icon
+            Icon(
+                imageVector = Icons.Default.Cloud,
+                contentDescription = "Nextcloud",
+                modifier = Modifier.size(80.dp),
+                tint = Color.White
+            )
+        }
+
+        Text(
+            text = "Nextcloud Apps",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+
+        Text(
+            text = "Deck · Bookmarks · Notes",
+            fontSize = 14.sp,
+            color = Color.White.copy(alpha = 0.8f)
+        )
+    }
+}
+
+@Composable
+private fun LoginCardV2(
+    loginFormState: LoginFormState,
+    loginUiState: LoginUiState,
+    onServerUrlChange: (String) -> Unit,
+    onStartLoginFlow: () -> Unit,
+    onToggleManualLogin: () -> Unit
+) {
+    val isLoading = loginUiState is LoginUiState.Loading ||
+            loginUiState is LoginUiState.CheckingServer ||
+            loginFormState.isPolling
+
+    val canConnect = loginFormState.serverUrl.isNotBlank()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Card header
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Connect to Server",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Enter your Nextcloud server address",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // Server URL field
+            StyledTextFieldV2(
+                value = loginFormState.serverUrl,
+                onValueChange = onServerUrlChange,
+                placeholder = "cloud.example.com",
+                leadingIcon = Icons.Default.Link,
+                isError = loginFormState.urlError,
+                errorMessage = if (loginFormState.urlError) "Please enter a valid server URL" else null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Go
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = { onStartLoginFlow() }
+                )
+            )
+
+            // Connect button
+            Button(
+                onClick = onStartLoginFlow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                enabled = canConnect && !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NextcloudBlue,
+                    disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
+                ),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = if (canConnect) 8.dp else 0.dp
+                )
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Connect",
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+            }
+
+            // Divider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Text(
+                    text = "or",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+
+            // Login with credentials button
+            OutlinedButton(
+                onClick = onToggleManualLogin,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PersonOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Login with Credentials")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CredentialsBottomSheet(
+    serverUrl: String,
+    manualLoginState: ManualLoginState,
+    loginUiState: LoginUiState,
+    onManualUsernameChange: (String) -> Unit,
+    onManualPasswordChange: (String) -> Unit,
+    onRememberSessionChange: (Boolean) -> Unit,
+    onManualLogin: () -> Unit,
+    onDismiss: () -> Unit,
+    sheetState: SheetState
+) {
+    val usernameFocusRequester = remember { FocusRequester() }
+    val passwordFocusRequester = remember { FocusRequester() }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    val isLoading = loginUiState is LoginUiState.Loading ||
+            loginUiState is LoginUiState.CheckingServer
+
+    val canSignIn = serverUrl.isNotBlank() &&
+            manualLoginState.username.isNotBlank() &&
+            manualLoginState.password.isNotBlank()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        modifier = Modifier.widthIn(max = 500.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header with close button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Login with Credentials",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Text(
+                text = "Enter your username and password for $serverUrl",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Username field
+            StyledTextFieldV2(
+                value = manualLoginState.username,
+                onValueChange = onManualUsernameChange,
+                placeholder = "Username",
+                leadingIcon = Icons.Default.Person,
+                isError = manualLoginState.usernameError != null,
+                errorMessage = manualLoginState.usernameError,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { passwordFocusRequester.requestFocus() }
+                ),
+                modifier = Modifier.focusRequester(usernameFocusRequester)
+            )
+
+            // Password field
+            StyledTextFieldV2(
+                value = manualLoginState.password,
+                onValueChange = onManualPasswordChange,
+                placeholder = "Password",
+                leadingIcon = Icons.Default.Lock,
+                isError = manualLoginState.passwordError != null,
+                errorMessage = manualLoginState.passwordError,
+                isPassword = true,
+                passwordVisible = passwordVisible,
+                onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Go
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = { onManualLogin() }
+                ),
+                modifier = Modifier.focusRequester(passwordFocusRequester)
+            )
+
+            // Remember me toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Switch(
+                    checked = manualLoginState.rememberSession,
+                    onCheckedChange = onRememberSessionChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = NextcloudBlue
+                    )
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Remember me",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Sign In button
+            Button(
+                onClick = onManualLogin,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                enabled = canSignIn && !isLoading,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NextcloudBlue,
+                    disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
+                ),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = if (canSignIn) 8.dp else 0.dp
+                )
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Sign In",
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledTextFieldV2(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    isError: Boolean = false,
+    errorMessage: String? = null,
+    isPassword: Boolean = false,
+    passwordVisible: Boolean = false,
+    onTogglePasswordVisibility: (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(placeholder) },
+            leadingIcon = {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (isError) MaterialTheme.colorScheme.error else NextcloudBlue
+                )
+            },
+            trailingIcon = if (isPassword && onTogglePasswordVisibility != null) {
+                {
+                    IconButton(onClick = onTogglePasswordVisibility) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                        )
+                    }
+                }
+            } else null,
+            visualTransformation = if (isPassword && !passwordVisible) {
+                PasswordVisualTransformation()
+            } else {
+                VisualTransformation.None
+            },
+            isError = isError,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = NextcloudBlue,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            )
+        )
+
+        if (isError && errorMessage != null) {
+            Row(
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Cloud,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FooterSectionV2() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = Color.White.copy(alpha = 0.7f)
+            )
+            Text(
+                text = "Your data stays on your server",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.7f)
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            TextButton(onClick = { /* TODO: Privacy policy */ }) {
+                Text(
+                    text = "Privacy Policy",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+            Text(
+                text = "·",
+                color = Color.White.copy(alpha = 0.6f)
+            )
+            TextButton(onClick = { /* TODO: Help */ }) {
+                Text(
+                    text = "Help",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}
+
+// ============== PREVIEWS ==============
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenV2PreviewEmpty() {
+    MaterialTheme {
+        LoginScreenV2(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenV2PreviewWithUrl() {
+    MaterialTheme {
+        LoginScreenV2(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenV2PreviewManualLogin() {
+    MaterialTheme {
+        LoginScreenV2(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(
+                isVisible = true,
+                username = "admin",
+                password = "password123"
+            ),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenV2PreviewLoading() {
+    MaterialTheme {
+        LoginScreenV2(
+            loginUiState = LoginUiState.Loading,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenV2PreviewError() {
+    MaterialTheme {
+        LoginScreenV2(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "invalid", urlError = true),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+
+
