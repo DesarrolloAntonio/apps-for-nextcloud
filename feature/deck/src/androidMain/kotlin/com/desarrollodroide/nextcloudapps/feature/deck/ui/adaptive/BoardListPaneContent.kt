@@ -16,7 +16,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
@@ -86,6 +91,14 @@ fun BoardListPaneContent(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Clear focus and hide keyboard when this composable is first displayed
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -154,15 +167,23 @@ fun BoardListPaneContent(
                         )
                     )
 
-                    // Search bar - use interactionSource to prevent auto-focus
-                    val interactionSource = remember { MutableInteractionSource() }
+                    // Search bar with controlled focus to prevent auto-focus on screen entry
+                    // searchCanFocus starts as false and becomes true after initial composition
+                    var searchCanFocus by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        // Small delay to allow initial composition without focus
+                        kotlinx.coroutines.delay(300)
+                        searchCanFocus = true
+                    }
+
                     TextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .padding(bottom = 12.dp),
+                            .padding(bottom = 12.dp)
+                            .focusProperties { canFocus = searchCanFocus },
                         placeholder = {
                             Text(
                                 text = "Search boards...",
@@ -176,6 +197,21 @@ fun BoardListPaneContent(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
                         },
+                        trailingIcon = {
+                            // Show clear button when there's text
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    onSearchQueryChange("")
+                                    focusManager.clearFocus()
+                                }) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                             unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
@@ -184,8 +220,7 @@ fun BoardListPaneContent(
                             cursorColor = MaterialTheme.colorScheme.primary
                         ),
                         shape = RoundedCornerShape(28.dp),
-                        singleLine = true,
-                        interactionSource = interactionSource
+                        singleLine = true
                     )
                 }
             },

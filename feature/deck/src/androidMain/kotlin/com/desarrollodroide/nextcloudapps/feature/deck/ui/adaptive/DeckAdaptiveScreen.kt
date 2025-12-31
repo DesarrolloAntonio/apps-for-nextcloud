@@ -69,8 +69,16 @@ fun DeckAdaptiveScreen(
     val isExpanded = navigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
 
     // Get the first active (non-archived) board for auto-selection
-    val firstActiveBoard = remember(uiState.boards) {
-        uiState.boards.firstOrNull { !it.archived }
+    // Apply the same filtering as BoardListContent to ensure consistency
+    val firstActiveBoard = remember(uiState.boards, uiState.searchQuery) {
+        val filteredBoards = if (uiState.searchQuery.isBlank()) {
+            uiState.boards
+        } else {
+            uiState.boards.filter { board ->
+                board.title.contains(uiState.searchQuery, ignoreCase = true)
+            }
+        }
+        filteredBoards.firstOrNull { !it.archived }
     }
 
     // Auto-select first ACTIVE board ONLY in expanded mode (tablets)
