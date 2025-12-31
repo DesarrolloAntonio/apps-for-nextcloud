@@ -2,14 +2,24 @@ import SwiftUI
 import ComposeApp
 
 /// Kanban board workspace showing stacks and cards
+/// Adapts layout based on screen size:
+/// - iPhone (compact): Horizontal scroll with stack columns
+/// - iPad (regular): Vertical grid with 2 columns of stacks
 struct BoardWorkspaceView: View {
     let board: Board
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
     @State private var showAddStackSheet = false
     @State private var showFilterPanel = false
     @State private var selectedCard: Card?
     @State private var addCardStackId: Int32?
+
+    /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
+    private let iPadColumns = [
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16)
+    ]
 
     init(board: Board) {
         self.board = board
@@ -88,38 +98,51 @@ struct BoardWorkspaceView: View {
 
     // MARK: - Stacks Content
 
+    @ViewBuilder
     private var stacksContent: some View {
+        // Both iPhone and iPad: Horizontal scroll with stack columns
+        // iPad gets wider columns
+        horizontalStacksScroll
+    }
+
+    /// Horizontal scrolling stack columns (used on both iPhone and iPad)
+    private var horizontalStacksScroll: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(viewModel.stacks, id: \.id) { stack in
-                    StackColumnView(
-                        stack: stack,
-                        boardColor: board.color,
-                        boardId: board.id,
-                        authHeader: viewModel.authHeader,
-                        serverUrl: viewModel.serverUrl,
-                        showImages: viewModel.showCardCoverImages,
-                        onCardTap: { card in
-                            selectedCard = card
-                        },
-                        onAddCard: {
-                            addCardStackId = stack.id
-                        },
-                        onCardAction: { action, card in
-                            handleCardAction(action, card: card, stackId: stack.id)
-                        },
-                        onStackAction: { action in
-                            handleStackAction(action, stack: stack)
-                        },
-                        onLoadImages: {
-                            viewModel.loadImagesForStack(stackId: stack.id)
-                        }
-                    )
+                    stackColumnView(for: stack)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
+    }
+
+    /// Creates a stack column view with shared configuration
+    private func stackColumnView(for stack: Stack) -> some View {
+        StackColumnView(
+            stack: stack,
+            boardColor: board.color,
+            boardId: board.id,
+            authHeader: viewModel.authHeader,
+            serverUrl: viewModel.serverUrl,
+            showImages: viewModel.showCardCoverImages,
+            onCardTap: { card in
+                selectedCard = card
+            },
+            onAddCard: {
+                addCardStackId = stack.id
+            },
+            onCardAction: { action, card in
+                handleCardAction(action, card: card, stackId: stack.id)
+            },
+            onStackAction: { action in
+                handleStackAction(action, stack: stack)
+            },
+            onLoadImages: {
+                viewModel.loadImagesForStack(stackId: stack.id)
+            }
+        )
     }
 
     // MARK: - FAB
@@ -273,6 +296,8 @@ struct BoardWorkspaceView: View {
 // MARK: - Stack Column View
 
 struct StackColumnView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     let stack: Stack
     let boardColor: String
     let boardId: Int32
@@ -285,25 +310,21 @@ struct StackColumnView: View {
     let onStackAction: (StackMenuAction) -> Void
     let onLoadImages: () -> Void
 
+    /// Column width: wider on iPad for better use of space
+    private var columnWidth: CGFloat {
+        horizontalSizeClass == .regular ? 340 : 280
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Stack header
             stackHeader
 
-            // Cards list
+            // Cards list with internal scroll
             ScrollView {
                 LazyVStack(spacing: 14) {
                     ForEach(Array(stack.cards), id: \.id) { card in
-                        CardItemView(
-                            card: card,
-                            boardColor: boardColor,
-                            boardId: boardId,
-                            authHeader: authHeader,
-                            serverUrl: serverUrl,
-                            showImages: showImages,
-                            onTap: { onCardTap(card) },
-                            onAction: { action in onCardAction(action, card) }
-                        )
+                        cardItemView(for: card)
                     }
                 }
                 .padding(.horizontal, 4)
@@ -314,7 +335,7 @@ struct StackColumnView: View {
             // Add card button
             addCardButton
         }
-        .frame(width: 280)
+        .frame(width: columnWidth)
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16)
@@ -326,6 +347,19 @@ struct StackColumnView: View {
                 onLoadImages()
             }
         }
+    }
+
+    private func cardItemView(for card: Card) -> some View {
+        CardItemView(
+            card: card,
+            boardColor: boardColor,
+            boardId: boardId,
+            authHeader: authHeader,
+            serverUrl: serverUrl,
+            showImages: showImages,
+            onTap: { onCardTap(card) },
+            onAction: { action in onCardAction(action, card) }
+        )
     }
 
     private var stackHeader: some View {

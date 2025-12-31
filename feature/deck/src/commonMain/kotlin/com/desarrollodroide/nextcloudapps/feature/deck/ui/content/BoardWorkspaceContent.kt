@@ -51,6 +51,8 @@ fun BoardWorkspaceContent(
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
     stacksReady: Boolean,
+    useHorizontalScroll: Boolean = true, // true = horizontal scroll (tablet), false = pager (phone)
+    columnWidth: Int = 300, // Column width in dp for horizontal scroll mode
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
@@ -122,6 +124,8 @@ fun BoardWorkspaceContent(
                 showCardCoverImages = showCardCoverImages,
                 isDragDropEnabled = true,
                 stacksReady = stacksReady,
+                useHorizontalScroll = useHorizontalScroll,
+                columnWidth = columnWidth,
                 onCardClick = onCardClick,
                 onAddCard = onAddCard,
                 onAddStack = onAddStack,

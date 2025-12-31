@@ -5,6 +5,7 @@ import ComposeApp
 /// Login screen for authenticating with Nextcloud server
 struct LoginView: View {
     @EnvironmentObject private var authManager: AuthManager
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var viewModel = LoginViewModelWrapper()
     @State private var animateGradient = false
     @State private var showManualLogin = false
@@ -46,8 +47,9 @@ struct LoginView: View {
                         logoSection
                             .padding(.bottom, 30)
 
-                        // Login card
+                        // Login card - limit width on iPad for better layout
                         loginCard
+                            .frame(maxWidth: horizontalSizeClass == .regular ? 500 : .infinity)
                             .padding(.horizontal, 24)
 
                         Spacer(minLength: 40)

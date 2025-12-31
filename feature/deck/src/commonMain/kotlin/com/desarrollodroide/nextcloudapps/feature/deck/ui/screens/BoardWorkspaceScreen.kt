@@ -255,6 +255,7 @@ fun BoardWorkspaceScreen(
                     isCompactMode = uiState.isCompactMode,
                     showCardCoverImages = uiState.showCardCoverImages,
                     stacksReady = uiState.stacksReady,
+                    useHorizontalScroll = false, // Phone: ViewPager-style, one stack per screen
                     onCardClick = { card ->
                         onNavigateToCardDetails(boardId, card.id)
                     },

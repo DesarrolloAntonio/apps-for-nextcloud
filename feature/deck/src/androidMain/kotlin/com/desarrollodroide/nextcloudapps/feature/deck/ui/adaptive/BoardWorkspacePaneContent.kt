@@ -259,6 +259,8 @@ fun BoardWorkspacePaneContent(
                     isCompactMode = uiState.isCompactMode,
                     showCardCoverImages = uiState.showCardCoverImages,
                     stacksReady = uiState.stacksReady,
+                    useHorizontalScroll = true, // Tablet: horizontal scroll with multiple columns
+                    columnWidth = 320, // Column width for tablet
                     onCardClick = { card ->
                         onCardClick(card.id)
                     },

@@ -7,6 +7,7 @@ struct BoardRowView: View {
     let board: Board
     var isArchived: Bool = false
     var hasPendingSync: Bool = false
+    var isSelected: Bool = false
     var onMenuAction: ((BoardMenuAction) -> Void)?
 
     var body: some View {
@@ -108,7 +109,11 @@ struct BoardRowView: View {
         .padding(.horizontal, 12)
         .background(
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.systemBackground))
+                .fill(isSelected ? Color(hex: board.color).opacity(0.15) : Color(.systemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(isSelected ? Color(hex: board.color) : Color.clear, lineWidth: 2)
         )
     }
 }
