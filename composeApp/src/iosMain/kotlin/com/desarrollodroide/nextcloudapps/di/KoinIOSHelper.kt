@@ -19,6 +19,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
 import org.koin.core.component.KoinComponent
@@ -207,6 +209,41 @@ class KoinIOSHelper : KoinComponent {
      */
     fun reloadLoginCredentials() {
         getLoginViewModel().reloadSavedCredentials()
+    }
+
+    // MARK: - Card Details Helpers (unwrap Result for iOS)
+
+    /**
+     * Get attachments for a card, returning the list directly (throws on failure).
+     * This avoids Swift having to deal with Kotlin Result type.
+     */
+    @Throws(Exception::class)
+    suspend fun getCardAttachments(cardId: Int, stackId: Int): List<Attachment> {
+        return getBoardContentViewModel().getAttachments(cardId, stackId).getOrThrow()
+    }
+
+    /**
+     * Get comments for a card, returning the list directly (throws on failure).
+     */
+    @Throws(Exception::class)
+    suspend fun getCardComments(cardId: Int): List<Comment> {
+        return getBoardContentViewModel().getComments(cardId).getOrThrow()
+    }
+
+    /**
+     * Get activity for a card, returning the list directly (throws on failure).
+     */
+    @Throws(Exception::class)
+    suspend fun getCardActivity(cardId: Int): List<Activity> {
+        return getBoardContentViewModel().getCardActivity(cardId).getOrThrow()
+    }
+
+    /**
+     * Create a comment on a card, returning the created comment (throws on failure).
+     */
+    @Throws(Exception::class)
+    suspend fun createCardComment(cardId: Int, message: String, parentId: Int?): Comment {
+        return getBoardContentViewModel().createComment(cardId, message, parentId).getOrThrow()
     }
 }
 

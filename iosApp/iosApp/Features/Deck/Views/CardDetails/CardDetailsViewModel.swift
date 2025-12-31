@@ -1,0 +1,150 @@
+import SwiftUI
+import ComposeApp
+
+@MainActor
+class CardDetailsViewModelWrapper: ObservableObject {
+    @Published var card: Card
+    @Published var error: String?
+    @Published var newCommentText: String = ""
+
+    @Published private(set) var attachments: [Attachment] = []
+    @Published private(set) var comments: [Comment] = []
+    @Published private(set) var activities: [ComposeApp.Activity] = []
+    @Published private(set) var isLoadingAttachments = false
+    @Published private(set) var isLoadingComments = false
+    @Published private(set) var isLoadingActivity = false
+
+    private let boardId: Int32
+    private let viewModel: BoardContentViewModel
+    private let koinHelper = KoinIOSHelperKt.koinHelper
+
+    init(card: Card, boardId: Int32) {
+        self.card = card
+        self.boardId = boardId
+        self.viewModel = KoinHelper.shared.getBoardContentViewModel()
+        // Load board so that attachments/comments/activity work
+        viewModel.loadBoard(boardId: boardId)
+    }
+
+    // MARK: - Card Actions
+
+    func toggleDone() {
+        let currentlyDone = !(card.done?.isEmpty ?? true)
+        viewModel.toggleCardDone(cardId: card.id, stackId: card.stackId, currentlyDone: currentlyDone)
+        let formatter = ISO8601DateFormatter()
+        let newDoneValue = currentlyDone ? nil : formatter.string(from: Date())
+        self.card = card.copyWith(done: newDoneValue)
+    }
+
+    func archiveCard() {
+        viewModel.archiveCard(cardId: card.id, stackId: card.stackId)
+        self.card = card.copyWith(archived: true)
+    }
+
+    func unarchiveCard() {
+        viewModel.unarchiveCard(cardId: card.id, stackId: card.stackId)
+        self.card = card.copyWith(archived: false)
+    }
+
+    func toggleLabel(_ label: ComposeApp.Label) {
+        let currentLabels = Array(card.labels ?? [])
+        if currentLabels.contains(where: { $0.id == label.id }) {
+            viewModel.removeLabelFromCard(stackId: card.stackId, cardId: card.id, labelId: label.id)
+            let newLabels = currentLabels.filter { $0.id != label.id }
+            self.card = card.copyWith(labels: newLabels.isEmpty ? nil : newLabels)
+        } else {
+            viewModel.assignLabelToCard(stackId: card.stackId, cardId: card.id, labelId: label.id)
+            var newLabels = currentLabels
+            newLabels.append(label)
+            self.card = card.copyWith(labels: newLabels)
+        }
+    }
+
+    func assignUser(_ user: Owner) {
+        viewModel.assignUserToCard(cardId: card.id, stackId: card.stackId, user: user)
+        var currentUsers = Array(card.assignedUsers ?? [])
+        let newAssignment = AssignedUser(id: Int32.random(in: 1...Int32.max), participant: user, cardId: card.id)
+        currentUsers.append(newAssignment)
+        self.card = card.copyWith(assignedUsers: currentUsers)
+    }
+
+    func unassignUser(_ userId: String) {
+        viewModel.unassignUserFromCard(cardId: card.id, stackId: card.stackId, userId: userId)
+        let currentUsers = Array(card.assignedUsers ?? [])
+        let newUsers = currentUsers.filter { $0.participant.uid != userId }
+        self.card = card.copyWith(assignedUsers: newUsers.isEmpty ? nil : newUsers)
+    }
+
+    func updateDueDate(_ date: String?) {
+        viewModel.updateCardDueDate(cardId: card.id, stackId: card.stackId, dueDate: date)
+        self.card = card.copyWith(duedate: date)
+    }
+
+    func updateDescription(_ description: String) {
+        viewModel.updateCardDescription(cardId: card.id, stackId: card.stackId, newDescription: description)
+        self.card = card.copyWith(description: description)
+    }
+
+    // MARK: - Load Data
+
+    func loadAttachments() {
+        guard !isLoadingAttachments else { return }
+        isLoadingAttachments = true
+
+        Task {
+            do {
+                // Use the helper that returns List directly (unwraps Result in Kotlin)
+                let result = try await koinHelper.getCardAttachments(cardId: card.id, stackId: card.stackId)
+                self.attachments = Array(result)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            self.isLoadingAttachments = false
+        }
+    }
+
+    func loadComments() {
+        guard !isLoadingComments else { return }
+        isLoadingComments = true
+
+        Task {
+            do {
+                let result = try await koinHelper.getCardComments(cardId: card.id)
+                self.comments = Array(result)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            self.isLoadingComments = false
+        }
+    }
+
+    func loadActivity() {
+        guard !isLoadingActivity else { return }
+        isLoadingActivity = true
+
+        Task {
+            do {
+                let result = try await koinHelper.getCardActivity(cardId: card.id)
+                self.activities = Array(result)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            self.isLoadingActivity = false
+        }
+    }
+
+    func addComment() {
+        let text = newCommentText.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+
+        Task {
+            do {
+                _ = try await koinHelper.createCardComment(cardId: card.id, message: text, parentId: nil)
+                newCommentText = ""
+                loadComments()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}

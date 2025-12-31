@@ -250,14 +250,23 @@ fun DetailsTabContent(
 
                     // Add user icon (only show if not archived)
                     if (unassignedUsers.isNotEmpty() && !isArchived) {
-                        Icon(
-                            imageVector = if (isUserSelectorExpanded)
-                                Icons.Outlined.Close
-                            else
-                                Icons.Outlined.Add,
-                            contentDescription = if (isUserSelectorExpanded) "Close" else "Add user",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isUserSelectorExpanded)
+                                    Icons.Outlined.Close
+                                else
+                                    Icons.Outlined.Add,
+                                contentDescription = if (isUserSelectorExpanded) "Close" else "Add user",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
 
