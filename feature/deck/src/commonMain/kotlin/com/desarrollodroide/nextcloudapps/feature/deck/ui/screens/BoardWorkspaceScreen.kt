@@ -7,16 +7,15 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardTabsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardWorkspaceContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
@@ -30,8 +29,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncShe
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
-import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
@@ -247,96 +244,44 @@ fun BoardWorkspaceScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                when {
-                    // Show loading only if we don't have board data yet
-                    uiState.isLoading && board == null -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                BoardWorkspaceContent(
+                    board = board,
+                    stacks = uiState.stacks,
+                    authHeader = networkSession.getAuthHeader(),
+                    serverUrl = sessionInfo.baseUrl,
+                    currentUserId = sessionInfo.username,
+                    isLoading = uiState.isLoading,
+                    initialLoadComplete = uiState.initialLoadComplete,
+                    isCompactMode = uiState.isCompactMode,
+                    showCardCoverImages = uiState.showCardCoverImages,
+                    stacksReady = uiState.stacksReady,
+                    onCardClick = { card ->
+                        onNavigateToCardDetails(boardId, card.id)
+                    },
+                    onAddCard = { stack ->
+                        selectedStack = stack
+                        showAddCardDialog = true
+                    },
+                    onAddStack = {
+                        showAddStackDialog = true
+                    },
+                    onCardMoved = { card, fromStackId, toStackId, newIndex ->
+                        boardContentViewModel.moveCard(card, fromStackId, toStackId, newIndex)
+                    },
+                    onRenameStack = { stack ->
+                        renamingStack = stack
+                    },
+                    onArchiveAllCards = { stack ->
+                        boardContentViewModel.archiveAllCardsInStack(stack.id)
+                    },
+                    onDeleteStack = { stack ->
+                        deletingStack = stack
+                    },
+                    cardMenuActions = cardMenuActions,
+                    onLoadStackImages = { stackId ->
+                        boardContentViewModel.loadImagesForStack(stackId)
                     }
-
-                    // Only show "Board not found" after initial load is complete and board is still null
-                    board == null && uiState.initialLoadComplete -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ErrorOutline,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "Board not found",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                            }
-                        }
-                    }
-
-                    // Show loading while initial load is not complete and we have no board
-                    board == null -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    else -> {
-                        BoardTabsContent(
-                            board = board,
-                            stacks = uiState.stacks,
-                            authHeader = networkSession.getAuthHeader(),
-                            serverUrl = sessionInfo.baseUrl,
-                            currentUserId = sessionInfo.username,
-                            isCompactMode = uiState.isCompactMode,
-                            showCardCoverImages = uiState.showCardCoverImages,
-                            isDragDropEnabled = true,
-                            stacksReady = uiState.stacksReady,
-                            onCardClick = { card ->
-                                onNavigateToCardDetails(boardId, card.id)
-                            },
-                            onAddCard = { stack ->
-                                selectedStack = stack
-                                showAddCardDialog = true
-                            },
-                            onAddStack = {
-                                showAddStackDialog = true
-                            },
-                            onCardMoved = { card, fromStackId, toStackId, newIndex ->
-                                boardContentViewModel.moveCard(card, fromStackId, toStackId, newIndex)
-                            },
-                            onRenameStack = { stack ->
-                                renamingStack = stack
-                            },
-                            onArchiveAllCards = { stack ->
-                                boardContentViewModel.archiveAllCardsInStack(stack.id)
-                            },
-                            onDeleteStack = { stack ->
-                                deletingStack = stack
-                            },
-                            cardMenuActions = cardMenuActions,
-                            onLoadStackImages = { stackId ->
-                                boardContentViewModel.loadImagesForStack(stackId)
-                            }
-                        )
-                    }
-                }
+                )
 
                 // Filter panel bottom sheet
                 FilterPanel(

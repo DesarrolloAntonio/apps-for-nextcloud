@@ -7,8 +7,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.DeckBoardsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardWorkspaceScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.UpcomingCardsScreen
@@ -25,10 +25,11 @@ fun NavGraphBuilder.deckNavGraph(
         startDestination = NavigationRoutes.Deck.boards,
         route = NavigationRoutes.Deck.graph
     ) {
+        // Main boards screen - uses adaptive layout on Android tablets
         composable(NavigationRoutes.Deck.boards) {
             val viewModel: BoardsListViewModel = koinInject()
 
-            BoardListScreen(
+            DeckBoardsScreen(
                 viewModel = viewModel,
                 onBoardClick = { boardId ->
                     navigator.navigateToBoardDetail(boardId)
@@ -41,6 +42,9 @@ fun NavGraphBuilder.deckNavGraph(
                 },
                 onUpcomingCardsClick = {
                     navigator.navigateToUpcomingCards()
+                },
+                onNavigateToCardDetails = { boardId, cardId ->
+                    navigator.navigateToCardDetails(boardId, cardId)
                 }
             )
         }

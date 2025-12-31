@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Comment
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,20 +14,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ActivityTabContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.AttachmentsTabContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CommentsTabContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.DetailsTabContent
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
-import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
-import com.desarrollodroide.nextcloudapps.model.deck.Label
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -75,8 +65,15 @@ fun CardDetailsScreen(
         return
     }
 
-    CardDetailsContent(
+    // State for description
+    var description by remember(card.description) { mutableStateOf(card.description ?: "") }
+    var title by remember(card.title) { mutableStateOf(card.title) }
+    val isArchived = card.archived
+
+    CardDetailsScreenContent(
         card = card,
+        title = title,
+        isArchived = isArchived,
         availableLabels = availableLabels,
         availableUsers = availableUsers,
         activities = activities,
@@ -88,9 +85,14 @@ fun CardDetailsScreen(
         serverUrl = serverUrl,
         authHeader = authHeader,
         boardId = boardId,
+        description = description,
         onBackClick = onBackClick,
-        onTitleChange = { /* TODO */ },
+        onTitleChange = { newTitle ->
+            title = newTitle
+            // TODO: Implement title update
+        },
         onDescriptionChange = { newDescription ->
+            description = newDescription
             viewModel.updateCardDescription(cardId, card.stackId, newDescription)
         },
         onMarkAsDone = {
@@ -182,12 +184,18 @@ fun CardDetailsScreen(
     )
 }
 
+/**
+ * Internal wrapper composable that provides the Scaffold with TopAppBar
+ * and uses the reusable CardDetailsContent from the content package.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CardDetailsContent(
-    card: Card,
-    availableLabels: List<Label>,
-    availableUsers: List<Owner>,
+internal fun CardDetailsScreenContent(
+    card: com.desarrollodroide.nextcloudapps.model.deck.Card,
+    title: String,
+    isArchived: Boolean,
+    availableLabels: List<com.desarrollodroide.nextcloudapps.model.deck.Label>,
+    availableUsers: List<com.desarrollodroide.nextcloudapps.model.deck.Owner>,
     activities: List<Activity>,
     isLoadingActivity: Boolean,
     comments: List<Comment>,
@@ -197,14 +205,15 @@ internal fun CardDetailsContent(
     serverUrl: String,
     authHeader: String,
     boardId: Int,
+    description: String,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onMarkAsDone: () -> Unit,
     onArchiveCard: () -> Unit,
     onUnarchiveCard: () -> Unit,
-    onToggleLabel: (Label) -> Unit,
-    onAssignUser: (Owner) -> Unit,
+    onToggleLabel: (com.desarrollodroide.nextcloudapps.model.deck.Label) -> Unit,
+    onAssignUser: (com.desarrollodroide.nextcloudapps.model.deck.Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
     onDueDateChange: (String?) -> Unit,
     onAddAttachment: () -> Unit,
@@ -215,10 +224,7 @@ internal fun CardDetailsContent(
     onLoadComments: () -> Unit,
     onLoadAttachments: () -> Unit
 ) {
-    var selectedTabIndex by remember { mutableStateOf(0) }
-    var title by remember { mutableStateOf(card.title) }
-    var description by remember { mutableStateOf(card.description ?: "") }
-    val isArchived = card.archived
+    var localTitle by remember(title) { mutableStateOf(title) }
 
     Box(
         modifier = Modifier
@@ -236,10 +242,10 @@ internal fun CardDetailsContent(
                     title = {
                         // Editable title (read-only if archived)
                         BasicTextField(
-                            value = title,
+                            value = localTitle,
                             onValueChange = {
                                 if (!isArchived) {
-                                    title = it
+                                    localTitle = it
                                     onTitleChange(it)
                                 }
                             },
@@ -270,121 +276,41 @@ internal fun CardDetailsContent(
                 )
             }
         ) { paddingValues ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                // Modified and Created info
-                Text(
-                    text = "Modified ${DateUtils.formatTimestamp(card.lastModified)} · Created ${DateUtils.formatTimestamp(card.createdAt)}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                CardDetailsContent(
+                    card = card,
+                    availableLabels = availableLabels,
+                    availableUsers = availableUsers,
+                    activities = activities,
+                    isLoadingActivity = isLoadingActivity,
+                    comments = comments,
+                    isLoadingComments = isLoadingComments,
+                    attachments = attachments,
+                    isLoadingAttachments = isLoadingAttachments,
+                    serverUrl = serverUrl,
+                    authHeader = authHeader,
+                    boardId = boardId,
+                    description = description,
+                    onDescriptionChange = onDescriptionChange,
+                    onMarkAsDone = onMarkAsDone,
+                    onArchiveCard = onArchiveCard,
+                    onUnarchiveCard = onUnarchiveCard,
+                    onToggleLabel = onToggleLabel,
+                    onAssignUser = onAssignUser,
+                    onUnassignUser = onUnassignUser,
+                    onDueDateChange = onDueDateChange,
+                    onAddAttachment = onAddAttachment,
+                    onDeleteAttachment = onDeleteAttachment,
+                    onAddComment = onAddComment,
+                    onDeleteComment = onDeleteComment,
+                    onLoadActivity = onLoadActivity,
+                    onLoadComments = onLoadComments,
+                    onLoadAttachments = onLoadAttachments
                 )
-
-                // Tab Row with icons only
-                TabRow(
-                    selectedTabIndex = selectedTabIndex,
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                ) {
-                    Tab(
-                        selected = selectedTabIndex == 0,
-                        onClick = { selectedTabIndex = 0 },
-                        icon = {
-                            Icon(
-                                Icons.Outlined.Home,
-                                contentDescription = "Details",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 1,
-                        onClick = {
-                            selectedTabIndex = 1
-                            onLoadAttachments()
-                        },
-                        icon = {
-                            Icon(
-                                Icons.Outlined.AttachFile,
-                                contentDescription = "Attachments",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 2,
-                        onClick = {
-                            selectedTabIndex = 2
-                            onLoadComments()
-                        },
-                        icon = {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.Comment,
-                                contentDescription = "Comments",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTabIndex == 3,
-                        onClick = {
-                            selectedTabIndex = 3
-                            onLoadActivity()
-                        },
-                        icon = {
-                            Icon(
-                                Icons.Outlined.Bolt,
-                                contentDescription = "Activity",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    )
-                }
-
-                // Tab Content
-                when (selectedTabIndex) {
-                    0 -> DetailsTabContent(
-                        card = card,
-                        availableLabels = availableLabels,
-                        availableUsers = availableUsers,
-                        description = description,
-                        onDescriptionChange = {
-                            description = it
-                            onDescriptionChange(it)
-                        },
-                        onMarkAsDone = onMarkAsDone,
-                        onArchiveCard = onArchiveCard,
-                        onUnarchiveCard = onUnarchiveCard,
-                        onToggleLabel = onToggleLabel,
-                        onAssignUser = onAssignUser,
-                        onUnassignUser = onUnassignUser,
-                        onDueDateChange = onDueDateChange
-                    )
-                    1 -> AttachmentsTabContent(
-                        attachments = attachments,
-                        isLoading = isLoadingAttachments,
-                        serverUrl = serverUrl,
-                        authHeader = authHeader,
-                        boardId = boardId,
-                        cardId = card.id,
-                        stackId = card.stackId,
-                        onAddAttachment = onAddAttachment,
-                        onDeleteAttachment = onDeleteAttachment
-                    )
-                    2 -> CommentsTabContent(
-                        comments = comments,
-                        isLoading = isLoadingComments,
-                        onAddComment = onAddComment,
-                        onDeleteComment = onDeleteComment
-                    )
-                    3 -> ActivityTabContent(
-                        activities = activities,
-                        isLoading = isLoadingActivity
-                    )
-                }
             }
         }
     }

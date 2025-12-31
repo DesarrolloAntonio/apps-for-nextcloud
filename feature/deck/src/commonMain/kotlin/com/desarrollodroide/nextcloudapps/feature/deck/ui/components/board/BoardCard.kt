@@ -47,17 +47,20 @@ fun BoardCard(
     onMenuClick: ((BoardMenuAction) -> Unit)? = null,
     isArchived: Boolean = false,
     hasPendingSync: Boolean = false,
-
+    isSelected: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = if (isSelected)
+                MaterialTheme.colorScheme.primaryContainer
+            else
+                MaterialTheme.colorScheme.surfaceContainerLowest
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp

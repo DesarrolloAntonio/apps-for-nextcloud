@@ -6,31 +6,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardCard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardListContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
@@ -41,7 +32,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncIte
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -185,11 +175,10 @@ internal fun DeckListBoardsContent(
 ) {
     // State to track scroll and show/hide FAB
     var showFab by remember { mutableStateOf(true) }
-    var previousScrollOffset by remember { mutableStateOf(0) }
-    
+
     // State for pull to refresh
     var isRefreshing by remember { mutableStateOf(false) }
-    
+
     // Handle refresh completion
     LaunchedEffect(isLoading) {
         if (!isLoading) {
@@ -324,240 +313,30 @@ internal fun DeckListBoardsContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                val filteredBoards = if (searchQuery.isBlank()) {
-                    boards
-                } else {
-                    boards.filter { board ->
-                        board.title.contains(searchQuery, ignoreCase = true)
-                    }
-                }
-
-                val activeBoards = filteredBoards.filter { !it.archived }
-                val archivedBoards = filteredBoards.filter { it.archived }
-
-                LaunchedEffect(error, filteredBoards) {
-                    if (error != null && filteredBoards.isNotEmpty()) {
-                        snackbarHostState.showSnackbar(error)
-                        onErrorShown()
-                    }
-                }
-
-                when {
-                    error != null && filteredBoards.isEmpty() -> {
-                        ErrorContent(
-                            error = error,
-                            onRetry = onRetry
-                        )
-                    }
-                    filteredBoards.isEmpty() && isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    filteredBoards.isEmpty() -> {
-                        EmptyBoardsContent(
-                            onCreateBoard = onAddBoardClick
-                        )
-                    }
-
-                    else -> {
-                        // Create a LazyListState to track scroll
-                        val listState = rememberLazyListState()
-                        
-                        // Pull to refresh state
-                        val pullToRefreshState = rememberPullToRefreshState()
-                        
-                        // Track scroll direction to show/hide FAB
-                        LaunchedEffect(listState.firstVisibleItemScrollOffset) {
-                            val currentOffset = listState.firstVisibleItemScrollOffset
-                            
-                            // Only hide/show if we've scrolled a meaningful amount
-                            if (kotlin.math.abs(currentOffset - previousScrollOffset) > 10) {
-                                // Show FAB when scrolling up or at the top
-                                showFab = currentOffset < previousScrollOffset || 
-                                         listState.firstVisibleItemIndex == 0
-                                previousScrollOffset = currentOffset
-                            }
-                        }
-                        
-                        PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = {
-                                isRefreshing = true
-                                onRetry()
-                            },
-                            state = pullToRefreshState,
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 16.dp,
-                                    bottom = 80.dp // Add padding for FAB
-                                )
-                            ) {
-                            // Upcoming cards card
-                            item {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 12.dp)
-                                        .clickable { onUpcomingCardsClick() },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.primary
-                                    ),
-                                    elevation = CardDefaults.cardElevation(
-                                        defaultElevation = 2.dp
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Schedule,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column {
-                                            Text(
-                                                text = "Upcoming cards",
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Text(
-                                                text = "View all upcoming cards",
-                                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                                                fontSize = 13.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            // Active boards
-                            items(
-                                items = activeBoards,
-                                key = { it.id }
-                            ) { board ->
-                                Column(
-                                    modifier = Modifier.padding(bottom = 12.dp)
-                                ) {
-                                    BoardCard(
-                                        board = board,
-                                        onClick = { onBoardClick(board.id) },
-                                        onMenuClick = { action ->
-                                            onBoardMenuAction(board, action)
-                                        },
-                                        hasPendingSync = boardsWithPendingSync.contains(board.id)
-                                    )
-                                }
-                            }
-                            
-                            // Archived boards section
-                            if (archivedBoards.isNotEmpty()) {
-                                item {
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 8.dp)
-                                            .clickable { onToggleShowArchived() },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.secondary
-                                        ),
-                                        elevation = CardDefaults.cardElevation(
-                                            defaultElevation = 2.dp
-                                        )
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = if (showArchived)
-                                                    Icons.Outlined.ExpandLess
-                                                else
-                                                    Icons.Outlined.ExpandMore,
-                                                contentDescription = if (showArchived) "Collapse" else "Expand",
-                                                tint = MaterialTheme.colorScheme.onSecondary,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Icon(
-                                                imageVector = Icons.Outlined.Archive,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSecondary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column(
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(
-                                                    text = "Archived boards",
-                                                    color = MaterialTheme.colorScheme.onSecondary,
-                                                    fontSize = 16.sp,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                                Text(
-                                                    text = "${archivedBoards.size} ${if (archivedBoards.size == 1) "board" else "boards"}",
-                                                    color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.8f),
-                                                    fontSize = 13.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                
-                                // Show archived boards if expanded
-                                items(
-                                    items = archivedBoards,
-                                    key = { it.id }
-                                ) { board ->
-                                    AnimatedVisibility(
-                                        visible = showArchived,
-                                        enter = fadeIn() + slideInVertically(
-                                            initialOffsetY = { -it / 4 }
-                                        ),
-                                        exit = fadeOut() + slideOutVertically(
-                                            targetOffsetY = { -it / 4 }
-                                        ),
-                                        modifier = Modifier.padding(bottom = 12.dp)
-                                    ) {
-                                        BoardCard(
-                                            board = board,
-                                            onClick = { onBoardClick(board.id) },
-                                            onMenuClick = { action ->
-                                                onBoardMenuAction(board, action)
-                                            },
-                                            isArchived = true,
-                                            hasPendingSync = boardsWithPendingSync.contains(board.id)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        } // End of PullToRefreshBox
-                    }
-                }
+                BoardListContent(
+                    boards = boards,
+                    searchQuery = searchQuery,
+                    isLoading = isLoading,
+                    isRefreshing = isRefreshing,
+                    error = error,
+                    showArchived = showArchived,
+                    boardsWithPendingSync = boardsWithPendingSync,
+                    onBoardClick = onBoardClick,
+                    onBoardMenuAction = onBoardMenuAction,
+                    onUpcomingCardsClick = onUpcomingCardsClick,
+                    onToggleShowArchived = onToggleShowArchived,
+                    onRefresh = {
+                        isRefreshing = true
+                        onRetry()
+                    },
+                    onAddBoardClick = onAddBoardClick,
+                    onRetry = onRetry,
+                    onErrorShown = onErrorShown,
+                    onScrollDirectionChanged = { isScrollingUp ->
+                        showFab = isScrollingUp
+                    },
+                    snackbarHostState = snackbarHostState
+                )
             }
         }
     }
