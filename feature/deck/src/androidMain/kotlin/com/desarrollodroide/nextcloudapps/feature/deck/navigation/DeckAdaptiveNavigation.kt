@@ -42,9 +42,6 @@ fun NavGraphBuilder.deckAdaptiveNavGraph(
                 },
                 onBoardDetailsClick = { boardId ->
                     navigator.navigateToBoardDetails(boardId)
-                },
-                onUpcomingCardsClick = {
-                    navigator.navigateToUpcomingCards()
                 }
             )
         }

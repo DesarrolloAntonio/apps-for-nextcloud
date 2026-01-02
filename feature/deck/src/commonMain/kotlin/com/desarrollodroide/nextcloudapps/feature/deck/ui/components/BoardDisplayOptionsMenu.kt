@@ -29,11 +29,16 @@ fun BoardDisplayOptionsMenu(
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
+        FilledIconButton(
+            onClick = { expanded = true },
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        ) {
             Icon(
                 imageVector = Icons.Outlined.MoreVert,
-                contentDescription = "View options",
-                tint = MaterialTheme.colorScheme.onBackground
+                contentDescription = "View options"
             )
         }
 

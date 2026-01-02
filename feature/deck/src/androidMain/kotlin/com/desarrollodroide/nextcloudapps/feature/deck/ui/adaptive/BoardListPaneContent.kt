@@ -1,12 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +46,7 @@ fun BoardListPaneContent(
     boardsWithPendingSync: Set<Int>,
     pendingSyncItems: List<PendingSyncItem>,
     selectedBoardId: Int?,
+    isUpcomingSelected: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
     onToggleShowArchived: () -> Unit,
     onBoardClick: (Int) -> Unit,
@@ -75,9 +70,6 @@ fun BoardListPaneContent(
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
     var boardToDelete by remember { mutableStateOf<Board?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
-
-    // State for FAB visibility
-    var showFab by remember { mutableStateOf(true) }
 
     // State for pull to refresh
     var isRefreshing by remember { mutableStateOf(false) }
@@ -122,11 +114,16 @@ fun BoardListPaneContent(
                             )
                         },
                         navigationIcon = {
-                            IconButton(onClick = onBackClick) {
+                            FilledIconButton(
+                                onClick = onBackClick,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    contentDescription = "Back"
                                 )
                             }
                         },
@@ -143,21 +140,32 @@ fun BoardListPaneContent(
                                         }
                                     }
                                 ) {
-                                    IconButton(onClick = { showPendingSyncSheet = true }) {
+                                    FilledIconButton(
+                                        onClick = { showPendingSyncSheet = true },
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Outlined.CloudSync,
-                                            contentDescription = "Pending sync",
-                                            tint = MaterialTheme.colorScheme.onBackground
+                                            contentDescription = "Pending sync"
                                         )
                                     }
                                 }
                             }
 
-                            IconButton(onClick = { /* TODO: Navigate to settings */ }) {
+                            // Add board button
+                            FilledIconButton(
+                                onClick = { showCreateBoardDialog = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Settings,
-                                    contentDescription = "Settings",
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Add board"
                                 )
                             }
                         },
@@ -224,29 +232,14 @@ fun BoardListPaneContent(
                     )
                 }
             },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    visible = showFab && error == null,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
-                ) {
-                    FloatingActionButton(
-                        onClick = { showCreateBoardDialog = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = "Add Board"
-                        )
-                    }
-                }
-            }
         ) { paddingValues ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(
+                        top = paddingValues.calculateTopPadding(),
+                        bottom = 0.dp
+                    )
             ) {
                 BoardListContent(
                     boards = boards,
@@ -257,6 +250,8 @@ fun BoardListPaneContent(
                     showArchived = showArchived,
                     boardsWithPendingSync = boardsWithPendingSync,
                     selectedBoardId = selectedBoardId,
+                    isUpcomingSelected = isUpcomingSelected,
+                    bottomPadding = 0.dp,
                     onBoardClick = onBoardClick,
                     onBoardMenuAction = { board, action ->
                         when (action) {
@@ -278,9 +273,6 @@ fun BoardListPaneContent(
                     onAddBoardClick = { showCreateBoardDialog = true },
                     onRetry = onRefresh,
                     onErrorShown = onErrorShown,
-                    onScrollDirectionChanged = { isScrollingUp ->
-                        showFab = isScrollingUp
-                    },
                     snackbarHostState = snackbarHostState
                 )
             }

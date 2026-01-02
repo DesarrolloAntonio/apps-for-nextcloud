@@ -56,6 +56,7 @@ fun CreateBoardDialog(
     ) {
         Card(
             modifier = Modifier
+                .widthIn(max = 400.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
             shape = RoundedCornerShape(16.dp),

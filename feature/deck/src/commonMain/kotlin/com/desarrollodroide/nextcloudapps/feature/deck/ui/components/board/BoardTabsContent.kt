@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -129,8 +126,6 @@ fun BoardTabsContent(
             )
         }
 
-        // FAB for adding new stack
-        AddStackFab(onAddStack = onAddStack)
     }
 }
 
@@ -255,27 +250,6 @@ private fun PagerContent(
             onArchiveAllCards = { onArchiveAllCards(stack) },
             onDeleteStack = { onDeleteStack(stack) },
             cardMenuActions = cardMenuActions
-        )
-    }
-}
-
-/**
- * Simple FAB for adding new stacks
- */
-@Composable
-private fun BoxScope.AddStackFab(onAddStack: () -> Unit) {
-    FloatingActionButton(
-        onClick = onAddStack,
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(16.dp),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = "Add stack"
         )
     }
 }

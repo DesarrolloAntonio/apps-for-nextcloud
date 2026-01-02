@@ -293,7 +293,14 @@ private fun EmptyStackContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = onAddCard) {
+            Button(
+                onClick = onAddCard,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = null,
@@ -466,12 +473,13 @@ private fun StaticCardsList(
 
 @Composable
 private fun AddCardButton(onAddCard: () -> Unit) {
-    OutlinedButton(
+    Button(
         onClick = onAddCard,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
     ) {
         Icon(

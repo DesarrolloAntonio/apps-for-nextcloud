@@ -22,7 +22,6 @@ actual fun DeckBoardsScreen(
     DeckAdaptiveScreen(
         boardsListViewModel = viewModel,
         onBackClick = onBackClick,
-        onBoardDetailsClick = onBoardDetailsClick,
-        onUpcomingCardsClick = onUpcomingCardsClick
+        onBoardDetailsClick = onBoardDetailsClick
     )
 }

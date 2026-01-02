@@ -48,7 +48,7 @@ fun BoardWorkspacePaneContent(
     boardId: Int,
     viewModel: BoardContentViewModel,
     onCardClick: (Int) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
@@ -173,15 +173,23 @@ fun BoardWorkspacePaneContent(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
+                        if (onBackClick != null) {
+                            FilledIconButton(
+                                onClick = onBackClick,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Back"
+                                )
+                            }
                         }
                     },
                     actions = {
+                        // Pending sync button (conditional)
                         if (pendingSyncCount > 0) {
                             BadgedBox(
                                 badge = {
@@ -193,14 +201,33 @@ fun BoardWorkspacePaneContent(
                                     }
                                 }
                             ) {
-                                IconButton(onClick = { showPendingSyncSheet = true }) {
+                                FilledIconButton(
+                                    onClick = { showPendingSyncSheet = true },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
                                     Icon(
                                         imageVector = Icons.Outlined.CloudSync,
-                                        contentDescription = "Sync pending changes",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        contentDescription = "Sync pending changes"
                                     )
                                 }
                             }
+                        }
+
+                        // Add stack button (first action for easy access)
+                        FilledIconButton(
+                            onClick = { showAddStackDialog = true },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Add stack"
+                            )
                         }
 
                         // Filter icon with badge
@@ -217,16 +244,21 @@ fun BoardWorkspacePaneContent(
                                 }
                             }
                         ) {
-                            IconButton(onClick = { showFilterPanel = true }) {
+                            FilledIconButton(
+                                onClick = { showFilterPanel = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = "Filters",
-                                    tint = MaterialTheme.colorScheme.onBackground
+                                    contentDescription = "Filters"
                                 )
                             }
                         }
 
-                        // View options menu
+                        // View options menu (last)
                         BoardDisplayOptionsMenu(
                             showArchivedCards = uiState.showArchivedCards,
                             isCompactMode = uiState.isCompactMode,

@@ -15,12 +15,14 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
  * @param boardId The ID of the board to display
  * @param boardContentViewModel ViewModel for board content
  * @param onBackToList Callback when navigating back to the list (on compact screens)
+ * @param isExpanded Whether the layout is in expanded mode (tablet with both panes visible)
  */
 @Composable
 fun BoardDetailPaneContent(
     boardId: Int,
     boardContentViewModel: BoardContentViewModel,
-    onBackToList: () -> Unit
+    onBackToList: () -> Unit,
+    isExpanded: Boolean = false
 ) {
     val detailNavController = rememberNavController()
 
@@ -45,7 +47,8 @@ fun BoardDetailPaneContent(
                 onCardClick = { cardId ->
                     detailNavController.navigate("card/$cardId")
                 },
-                onBackClick = onBackToList
+                // Only show back button in compact mode (phones), not in expanded mode (tablets)
+                onBackClick = if (isExpanded) null else onBackToList
             )
         }
 

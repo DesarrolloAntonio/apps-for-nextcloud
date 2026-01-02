@@ -59,22 +59,6 @@ fun FilterPanel(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 16.dp)
             ) {
-                // Header with drag handle
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .width(32.dp)
-                            .height(4.dp),
-                        shape = RoundedCornerShape(2.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    ) {}
-                }
-                
                 // Title
                 Row(
                     modifier = Modifier

@@ -42,6 +42,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
  * @param showArchived Whether archived boards section is expanded
  * @param boardsWithPendingSync Set of board IDs that have pending sync operations
  * @param selectedBoardId Currently selected board ID (for highlighting in adaptive layout)
+ * @param isUpcomingSelected Whether the Upcoming Cards card is selected (for highlighting in adaptive layout)
  * @param listState LazyListState for scroll position preservation
  * @param onBoardClick Callback when a board is clicked
  * @param onBoardMenuAction Callback when a menu action is performed on a board
@@ -52,6 +53,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
  * @param onRetry Callback to retry loading boards
  * @param onErrorShown Callback when error has been shown
  * @param onScrollDirectionChanged Callback when scroll direction changes (for FAB visibility)
+ * @param bottomPadding Bottom padding for the content (useful for tablets where no extra padding is needed)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +66,9 @@ fun BoardListContent(
     showArchived: Boolean,
     boardsWithPendingSync: Set<Int>,
     selectedBoardId: Int? = null,
+    isUpcomingSelected: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
+    bottomPadding: androidx.compose.ui.unit.Dp = 16.dp,
     onBoardClick: (Int) -> Unit,
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit,
     onUpcomingCardsClick: () -> Unit,
@@ -151,7 +155,7 @@ fun BoardListContent(
                         start = 16.dp,
                         end = 16.dp,
                         top = 16.dp,
-                        bottom = 80.dp // Add padding for FAB
+                        bottom = bottomPadding
                     )
                 ) {
                     // Upcoming cards card
@@ -167,7 +171,13 @@ fun BoardListContent(
                             ),
                             elevation = CardDefaults.cardElevation(
                                 defaultElevation = 2.dp
-                            )
+                            ),
+                            border = if (isUpcomingSelected) {
+                                androidx.compose.foundation.BorderStroke(
+                                    width = 3.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else null
                         ) {
                             Row(
                                 modifier = Modifier
