@@ -246,6 +246,22 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.DeleteFeed(feedId))
     }
 
+    fun newsRenameFeed(feedId: Long, newTitle: String) {
+        getNewsViewModel().onAction(NewsUiAction.RenameFeed(feedId, newTitle))
+    }
+
+    fun newsCreateFolder(name: String) {
+        getNewsViewModel().onAction(NewsUiAction.CreateFolder(name))
+    }
+
+    fun newsDeleteFolder(folderId: Long) {
+        getNewsViewModel().onAction(NewsUiAction.DeleteFolder(folderId))
+    }
+
+    fun newsRenameFolder(folderId: Long, newName: String) {
+        getNewsViewModel().onAction(NewsUiAction.RenameFolder(folderId, newName))
+    }
+
     // MARK: - Board Details Flow Wrappers
 
     /**

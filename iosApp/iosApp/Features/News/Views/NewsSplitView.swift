@@ -13,9 +13,12 @@ struct NewsSplitView: View {
     @State private var selectedFeed: NewsFeed?
     @State private var selectedArticle: NewsItem?
     @State private var showAddFeedSheet = false
+    @State private var showAddFolderSheet = false
     @State private var showSettingsSheet = false
     @State private var showAllArticles = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var expandedFolders: Set<Int64> = []
+    @State private var selectedFolder: NewsFolder?
 
     /// First feed for auto-selection
     private var firstFeed: NewsFeed? {
@@ -38,8 +41,13 @@ struct NewsSplitView: View {
             }
         }
         .sheet(isPresented: $showAddFeedSheet) {
-            AddFeedSheet { url, folderId in
+            AddFeedSheet(folders: viewModel.folders) { url, folderId in
                 viewModel.createFeed(url: url, folderId: folderId)
+            }
+        }
+        .sheet(isPresented: $showAddFolderSheet) {
+            AddFolderSheet { name in
+                viewModel.createFolder(name: name)
             }
         }
         .sheet(isPresented: $showSettingsSheet) {
@@ -210,13 +218,55 @@ struct NewsSplitView: View {
         )
     }
 
-    // MARK: - Feeds Section
+    // MARK: - Feeds & Folders Section
 
     private var feedsSection: some View {
         Section("Feeds") {
-            ForEach(viewModel.filteredFeeds, id: \.id) { feed in
+            // Folders with their nested feeds
+            ForEach(viewModel.folders, id: \.id) { folder in
+                FolderRowView(
+                    folder: folder,
+                    feeds: viewModel.feeds(inFolder: folder.id),
+                    unreadCount: viewModel.unreadCount(forFolder: folder.id),
+                    isExpanded: Binding(
+                        get: { expandedFolders.contains(folder.id) },
+                        set: { isExpanded in
+                            if isExpanded {
+                                expandedFolders.insert(folder.id)
+                            } else {
+                                expandedFolders.remove(folder.id)
+                            }
+                        }
+                    ),
+                    isSelected: selectedFolder?.id == folder.id && !showAllArticles,
+                    onFolderTap: {
+                        showAllArticles = false
+                        selectedFeed = nil
+                        selectedFolder = folder
+                        selectedArticle = nil
+                        viewModel.selectFolder(folder)
+                    },
+                    onFeedSelect: { feed in
+                        showAllArticles = false
+                        selectedFolder = nil
+                        selectedFeed = feed
+                        selectedArticle = nil
+                        viewModel.selectFeed(feed)
+                    },
+                    onDeleteFolder: {
+                        viewModel.deleteFolder(folderId: folder.id)
+                    },
+                    onDeleteFeed: { feed in
+                        viewModel.deleteFeed(feedId: feed.id)
+                    }
+                )
+            }
+
+            // Feeds without folder
+            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
                 Button {
                     showAllArticles = false
+                    selectedFolder = nil
                     selectedFeed = feed
                     selectedArticle = nil
                     viewModel.selectFeed(feed)
@@ -241,11 +291,11 @@ struct NewsSplitView: View {
 
     @ViewBuilder
     private var detailContent: some View {
-        if showAllArticles || selectedFeed != nil {
+        if showAllArticles || selectedFeed != nil || selectedFolder != nil {
             NavigationStack {
                 ArticlesListView(
                     viewModel: viewModel,
-                    feedTitle: selectedFeed?.title ?? filterTitle,
+                    feedTitle: selectedFeed?.title ?? selectedFolder?.name ?? filterTitle,
                     selectedArticle: $selectedArticle
                 )
             }
@@ -253,7 +303,7 @@ struct NewsSplitView: View {
             ContentUnavailableView(
                 "Select a Feed",
                 systemImage: "newspaper",
-                description: Text("Choose a feed from the sidebar to view its articles")
+                description: Text("Choose a feed or folder from the sidebar to view articles")
             )
         }
     }
@@ -331,9 +381,19 @@ struct NewsSplitView: View {
             }
             .disabled(viewModel.isRefreshing)
 
-            // Add feed button
-            Button {
-                showAddFeedSheet = true
+            // Add menu (feed or folder)
+            Menu {
+                Button {
+                    showAddFeedSheet = true
+                } label: {
+                    SwiftUI.Label("Add Feed", systemImage: "plus.circle")
+                }
+
+                Button {
+                    showAddFolderSheet = true
+                } label: {
+                    SwiftUI.Label("New Folder", systemImage: "folder.badge.plus")
+                }
             } label: {
                 Image(systemName: "plus")
             }

@@ -124,6 +124,41 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsDeleteFeed(feedId: feedId)
     }
 
+    func renameFeed(feedId: Int64, newTitle: String) {
+        helper.newsRenameFeed(feedId: feedId, newTitle: newTitle)
+    }
+
+    // MARK: - Folder Actions
+
+    func createFolder(name: String) {
+        helper.newsCreateFolder(name: name)
+    }
+
+    func deleteFolder(folderId: Int64) {
+        helper.newsDeleteFolder(folderId: folderId)
+    }
+
+    func renameFolder(folderId: Int64, newName: String) {
+        helper.newsRenameFolder(folderId: folderId, newName: newName)
+    }
+
+    // MARK: - Computed helpers for folder/feed grouping
+
+    /// Feeds that don't belong to any folder
+    var feedsWithoutFolder: [NewsFeed] {
+        feeds.filter { $0.folderId == nil || $0.folderId?.int64Value == 0 }
+    }
+
+    /// Feeds belonging to a specific folder
+    func feeds(inFolder folderId: Int64) -> [NewsFeed] {
+        feeds.filter { $0.folderId?.int64Value == folderId }
+    }
+
+    /// Unread count for a specific folder (sum of all feeds in folder)
+    func unreadCount(forFolder folderId: Int64) -> Int {
+        feeds(inFolder: folderId).reduce(0) { $0 + Int($1.unreadCount) }
+    }
+
     deinit {
         uiStateCancellable?.cancel()
     }

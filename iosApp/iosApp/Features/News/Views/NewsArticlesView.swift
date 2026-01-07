@@ -1,14 +1,21 @@
 import SwiftUI
 import ComposeApp
 
-/// Articles list view - displays news items from a feed or filter
+/// Articles list view - displays news items from a feed, folder, or filter
 struct NewsArticlesView: View {
     let feed: NewsFeed?
+    let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @State private var selectedArticle: NewsItem?
 
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
+        self.feed = feed
+        self.folder = folder
+        self.viewModel = viewModel
+    }
+
     var title: String {
-        feed?.title ?? "Articles"
+        feed?.title ?? folder?.name ?? "Articles"
     }
 
     var body: some View {
@@ -32,6 +39,8 @@ struct NewsArticlesView: View {
         .onAppear {
             if let feed = feed {
                 viewModel.selectFeed(feed)
+            } else if let folder = folder {
+                viewModel.selectFolder(folder)
             }
         }
     }

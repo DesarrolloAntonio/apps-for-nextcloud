@@ -7,9 +7,12 @@ struct NewsFeedsView: View {
     @StateObject private var viewModel = NewsViewModelWrapper()
     @State private var searchText = ""
     @State private var selectedFeed: NewsFeed?
+    @State private var selectedFolder: NewsFolder?
     @State private var showAddFeedSheet = false
+    @State private var showAddFolderSheet = false
     @State private var showSettingsSheet = false
     @State private var showAllArticles = false
+    @State private var expandedFolders: Set<Int64> = []
 
     var body: some View {
         List {
@@ -33,8 +36,19 @@ struct NewsFeedsView: View {
         .navigationTitle("News")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    showAddFeedSheet = true
+                // Add menu (feed or folder)
+                Menu {
+                    Button {
+                        showAddFeedSheet = true
+                    } label: {
+                        SwiftUI.Label("Add Feed", systemImage: "plus.circle")
+                    }
+
+                    Button {
+                        showAddFolderSheet = true
+                    } label: {
+                        SwiftUI.Label("New Folder", systemImage: "folder.badge.plus")
+                    }
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -59,9 +73,17 @@ struct NewsFeedsView: View {
         .navigationDestination(item: $selectedFeed) { feed in
             NewsArticlesView(feed: feed, viewModel: viewModel)
         }
+        .navigationDestination(item: $selectedFolder) { folder in
+            NewsArticlesView(folder: folder, viewModel: viewModel)
+        }
         .sheet(isPresented: $showAddFeedSheet) {
-            AddFeedSheet { url, folderId in
+            AddFeedSheet(folders: viewModel.folders) { url, folderId in
                 viewModel.createFeed(url: url, folderId: folderId)
+            }
+        }
+        .sheet(isPresented: $showAddFolderSheet) {
+            AddFolderSheet { name in
+                viewModel.createFolder(name: name)
             }
         }
         .sheet(isPresented: $showSettingsSheet) {
@@ -190,12 +212,48 @@ struct NewsFeedsView: View {
         )
     }
 
-    // MARK: - Feeds Section
+    // MARK: - Feeds & Folders Section
 
     private var feedsSection: some View {
         Section("Feeds") {
-            ForEach(viewModel.filteredFeeds, id: \.id) { feed in
+            // Folders with their nested feeds
+            ForEach(viewModel.folders, id: \.id) { folder in
+                FolderRowView(
+                    folder: folder,
+                    feeds: viewModel.feeds(inFolder: folder.id),
+                    unreadCount: viewModel.unreadCount(forFolder: folder.id),
+                    isExpanded: Binding(
+                        get: { expandedFolders.contains(folder.id) },
+                        set: { isExpanded in
+                            if isExpanded {
+                                expandedFolders.insert(folder.id)
+                            } else {
+                                expandedFolders.remove(folder.id)
+                            }
+                        }
+                    ),
+                    isSelected: false,
+                    onFolderTap: {
+                        viewModel.selectFolder(folder)
+                        selectedFolder = folder
+                    },
+                    onFeedSelect: { feed in
+                        viewModel.selectFeed(feed)
+                        selectedFeed = feed
+                    },
+                    onDeleteFolder: {
+                        viewModel.deleteFolder(folderId: folder.id)
+                    },
+                    onDeleteFeed: { feed in
+                        viewModel.deleteFeed(feedId: feed.id)
+                    }
+                )
+            }
+
+            // Feeds without folder
+            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
                 Button {
+                    viewModel.selectFeed(feed)
                     selectedFeed = feed
                 } label: {
                     HStack {
@@ -266,7 +324,14 @@ struct NewsFeedsView: View {
 struct AddFeedSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var feedUrl = ""
+    @State private var selectedFolderId: Int64?
+    let folders: [NewsFolder]
     let onCreate: (String, Int64?) -> Void
+
+    init(folders: [NewsFolder] = [], onCreate: @escaping (String, Int64?) -> Void) {
+        self.folders = folders
+        self.onCreate = onCreate
+    }
 
     var body: some View {
         NavigationStack {
@@ -282,6 +347,21 @@ struct AddFeedSheet: View {
                 } footer: {
                     Text("Enter the URL of an RSS or Atom feed")
                 }
+
+                if !folders.isEmpty {
+                    Section {
+                        Picker("Folder", selection: $selectedFolderId) {
+                            Text("No folder").tag(nil as Int64?)
+                            ForEach(folders, id: \.id) { folder in
+                                Text(folder.name).tag(folder.id as Int64?)
+                            }
+                        }
+                    } header: {
+                        Text("Organization")
+                    } footer: {
+                        Text("Optionally add this feed to a folder")
+                    }
+                }
             }
             .navigationTitle("Add Feed")
             .navigationBarTitleDisplayMode(.inline)
@@ -293,10 +373,49 @@ struct AddFeedSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
-                        onCreate(feedUrl, nil)
+                        onCreate(feedUrl, selectedFolderId)
                         dismiss()
                     }
                     .disabled(feedUrl.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Add Folder Sheet
+
+struct AddFolderSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var folderName = ""
+    let onCreate: (String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Folder name", text: $folderName)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Name")
+                } footer: {
+                    Text("Enter a name for the new folder")
+                }
+            }
+            .navigationTitle("New Folder")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        onCreate(folderName)
+                        dismiss()
+                    }
+                    .disabled(folderName.isEmpty)
                 }
             }
         }
