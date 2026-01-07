@@ -60,8 +60,7 @@ struct DescriptionSection: View {
                             .font(.body)
                     }
                 } else if !description.isEmpty {
-                    Text(description)
-                        .font(.body)
+                    MarkdownText(description)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(isArchived ? "No description" : "Tap edit to add a description...")

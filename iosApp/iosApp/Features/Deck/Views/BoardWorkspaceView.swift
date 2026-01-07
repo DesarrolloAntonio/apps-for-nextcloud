@@ -14,6 +14,7 @@ struct BoardWorkspaceView: View {
     @State private var showFilterPanel = false
     @State private var selectedCard: Card?
     @State private var addCardStackId: Int32?
+    @State private var cardToEditTitle: Card?
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -68,14 +69,23 @@ struct BoardWorkspaceView: View {
         .sheet(isPresented: $showFilterPanel) {
             FilterPanelView(viewModel: viewModel)
         }
-        .sheet(item: $selectedCard) { card in
-            NavigationStack {
-                CardDetailsView(
-                    card: card,
-                    boardId: board.id,
-                    availableLabels: viewModel.availableLabels,
-                    availableUsers: viewModel.availableUsers
-                )
+        .sheet(item: $cardToEditTitle) { card in
+            EditCardTitleSheet(card: card) { newTitle in
+                viewModel.updateCardTitle(card: card, newTitle: newTitle)
+            }
+        }
+        .navigationDestination(item: $selectedCard) { card in
+            CardDetailsView(
+                card: card,
+                boardId: board.id,
+                availableLabels: viewModel.availableLabels,
+                availableUsers: viewModel.availableUsers
+            )
+        }
+        .onChange(of: selectedCard) { oldValue, newValue in
+            // Refresh board when returning from card details
+            if oldValue != nil && newValue == nil {
+                viewModel.refreshBoard()
             }
         }
         .errorAlert(error: $viewModel.error)
@@ -265,6 +275,8 @@ struct BoardWorkspaceView: View {
         switch action {
         case .viewDetails:
             selectedCard = card
+        case .editTitle:
+            cardToEditTitle = card
         case .toggleDone:
             viewModel.toggleCardDone(cardId: card.id, stackId: stackId, isDone: card.done?.isEmpty == false)
         case .archive:
@@ -591,40 +603,59 @@ struct CardItemView: View {
             Button {
                 onAction(.viewDetails)
             } label: {
-                Label("Details", systemImage: "info.circle")
+                Label("Card details", systemImage: "doc.text")
             }
 
-            Divider()
+            Button {
+                onAction(.editTitle)
+            } label: {
+                Label("Edit title", systemImage: "pencil")
+            }
+
+            // Assign/Unassign self
+            if isCurrentUserAssigned {
+                Button {
+                    onAction(.unassignSelf)
+                } label: {
+                    Label("Unassign from me", systemImage: "person.badge.minus")
+                }
+            } else {
+                Button {
+                    onAction(.assignSelf)
+                } label: {
+                    Label("Assign to me", systemImage: "person.badge.plus")
+                }
+            }
 
             Button {
                 onAction(.toggleDone)
             } label: {
                 Label(
-                    card.done?.isEmpty == false ? "Mark as Not Done" : "Mark as Done",
+                    card.done?.isEmpty == false ? "Mark as not done" : "Mark as done",
                     systemImage: card.done?.isEmpty == false ? "xmark.circle" : "checkmark.circle"
                 )
             }
+
+            Divider()
 
             if card.archived {
                 Button {
                     onAction(.unarchive)
                 } label: {
-                    Label("Unarchive", systemImage: "tray.and.arrow.up")
+                    Label("Unarchive card", systemImage: "tray.and.arrow.up")
                 }
             } else {
                 Button {
                     onAction(.archive)
                 } label: {
-                    Label("Archive", systemImage: "archivebox")
+                    Label("Archive card", systemImage: "archivebox")
                 }
             }
-
-            Divider()
 
             Button(role: .destructive) {
                 onAction(.delete)
             } label: {
-                Label("Delete", systemImage: "trash")
+                Label("Delete card", systemImage: "trash")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -632,6 +663,13 @@ struct CardItemView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
         }
+    }
+
+    /// Check if current user is assigned to this card
+    private var isCurrentUserAssigned: Bool {
+        guard let assignedUsers = card.assignedUsers else { return false }
+        let currentUserId = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        return assignedUsers.contains { $0.participant.uid == currentUserId }
     }
 
     private func dueDateBadge(dueDate: String) -> some View {
@@ -845,6 +883,47 @@ struct AddCardSheet: View {
     }
 }
 
+// MARK: - Edit Card Title Sheet
+
+struct EditCardTitleSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let card: Card
+    let onSave: (String) -> Void
+
+    @State private var title: String
+
+    init(card: Card, onSave: @escaping (String) -> Void) {
+        self.card = card
+        self.onSave = onSave
+        _title = State(initialValue: card.title)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Card Title") {
+                    TextField("Enter card title", text: $title)
+                }
+            }
+            .navigationTitle("Edit Card")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(title)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
 // MARK: - Filter Panel View
 
 struct FilterPanelView: View {
@@ -928,6 +1007,7 @@ struct FilterPanelView: View {
 
 enum CardMenuAction {
     case viewDetails
+    case editTitle
     case toggleDone
     case archive
     case unarchive
@@ -1086,6 +1166,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.deleteCard(cardId: cardId, stackId: stackId)
     }
 
+    func updateCardTitle(card: Card, newTitle: String) {
+        viewModel.updateCardTitle(card: card, newTitle: newTitle)
+    }
+
     func toggleCardDone(cardId: Int32, stackId: Int32, isDone: Bool) {
         viewModel.toggleCardDone(cardId: cardId, stackId: stackId, currentlyDone: isDone)
     }
@@ -1154,6 +1238,12 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     func syncAll() {
         viewModel.syncAll()
+    }
+
+    // MARK: - Refresh
+
+    func refreshBoard() {
+        viewModel.loadBoard(boardId: boardId)
     }
 
     deinit {

@@ -14,11 +14,14 @@ struct HomeView: View {
     }
 
     var body: some View {
-        // iPad: Use fullScreenCover for Deck to avoid nested navigation
+        // iPad: Use fullScreenCover for apps to avoid nested navigation
         // iPhone: Use NavigationStack with push navigation
         if horizontalSizeClass == .regular && selectedApp == .deck {
             // iPad: Present DeckSplitView directly with custom back action
             DeckSplitView(onDismiss: { selectedApp = nil })
+        } else if horizontalSizeClass == .regular && selectedApp == .news {
+            // iPad: Present NewsRootView directly with custom back action
+            NewsRootView(onDismiss: { selectedApp = nil })
         } else {
             NavigationStack {
                 ZStack {
@@ -41,11 +44,16 @@ struct HomeView: View {
                                 .padding(.top, 8)
                                 .padding(.bottom, 32)
 
-                            // Apps grid - Only Deck + Coming Soon card (like Android)
+                            // Apps grid - Available apps + Coming Soon card
                             LazyVGrid(columns: columns, spacing: 16) {
                                 // Deck - Available
                                 AppCard(app: .deck) {
                                     selectedApp = .deck
+                                }
+
+                                // News - Available
+                                AppCard(app: .news) {
+                                    selectedApp = .news
                                 }
 
                                 // Coming Soon placeholder
@@ -123,6 +131,9 @@ struct HomeView: View {
         case .deck:
             // Use DeckRootView which automatically switches between iPhone/iPad layouts
             DeckRootView()
+        case .news:
+            // Use NewsRootView for News app
+            NewsRootView()
         case .bookmarks:
             // TODO: BookmarksView()
             Text("Bookmarks coming soon")

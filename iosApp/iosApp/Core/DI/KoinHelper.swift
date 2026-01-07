@@ -33,6 +33,10 @@ final class KoinHelper {
         helper.getBookmarksViewModel()
     }
 
+    func getNewsViewModel() -> NewsNewsViewModel {
+        helper.getNewsViewModel()
+    }
+
     // MARK: - Auth (using Any to avoid export issues)
 
     /// Get auth repository - returns as Any since type isn't exported

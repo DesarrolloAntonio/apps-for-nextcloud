@@ -15,15 +15,40 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var isLoadingActivity = false
 
     private let boardId: Int32
+    private let cardId: Int32
+    private let stackId: Int32
     private let viewModel: BoardContentViewModel
     private let koinHelper = KoinIOSHelperKt.koinHelper
+    private var uiStateCancellable: Cancellable?
 
     init(card: Card, boardId: Int32) {
         self.card = card
         self.boardId = boardId
+        self.cardId = card.id
+        self.stackId = card.stackId
         self.viewModel = KoinHelper.shared.getBoardContentViewModel()
-        // Load board so that attachments/comments/activity work
-        viewModel.loadBoard(boardId: boardId)
+        observeState()
+    }
+
+    private func observeState() {
+        // Observe BoardUiState to get updated card data
+        let uiStateWrapper = koinHelper.observeBoardContentUiState()
+        uiStateCancellable = uiStateWrapper.watch { [weak self] state in
+            guard let self = self else { return }
+            Task { @MainActor in
+                // Find the updated card in the stacks
+                for stack in state.stacks {
+                    if let updatedCard = stack.cards.first(where: { $0.id == self.cardId }) {
+                        self.card = updatedCard
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    deinit {
+        uiStateCancellable?.cancel()
     }
 
     // MARK: - Card Actions

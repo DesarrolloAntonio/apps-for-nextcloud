@@ -9,6 +9,13 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
@@ -43,6 +50,7 @@ class KoinIOSHelper : KoinComponent {
     private val boardContentViewModel: BoardContentViewModel by lazy { get() }
     private val upcomingCardsViewModel: UpcomingCardsViewModel by lazy { get() }
     private val bookmarksViewModel: BookmarksViewModel by lazy { get() }
+    private val newsViewModel: NewsViewModel by lazy { get() }
 
     // MARK: - ViewModels (return cached instances)
 
@@ -57,6 +65,8 @@ class KoinIOSHelper : KoinComponent {
     fun getUpcomingCardsViewModel(): UpcomingCardsViewModel = upcomingCardsViewModel
 
     fun getBookmarksViewModel(): BookmarksViewModel = bookmarksViewModel
+
+    fun getNewsViewModel(): NewsViewModel = newsViewModel
 
     // MARK: - Repositories & UseCases (for auth state checking)
 
@@ -174,6 +184,66 @@ class KoinIOSHelper : KoinComponent {
      */
     fun observeBookmarksUiState(): FlowWrapper<BookmarksUiState> {
         return getBookmarksViewModel().uiState.asWrapper()
+    }
+
+    // MARK: - News Flow Wrappers
+
+    /**
+     * Get a wrapper for observing NewsViewModel's UI state.
+     * Contains: feeds, folders, items, filters, loading state
+     */
+    fun observeNewsUiState(): FlowWrapper<NewsUiState> {
+        return getNewsViewModel().uiState.asWrapper()
+    }
+
+    // MARK: - News Actions (wrapper methods for sealed class actions)
+
+    fun newsRefresh() {
+        getNewsViewModel().onAction(NewsUiAction.Refresh)
+    }
+
+    fun newsClearError() {
+        getNewsViewModel().onAction(NewsUiAction.ClearError)
+    }
+
+    fun newsSelectFeed(feed: NewsFeed) {
+        getNewsViewModel().onAction(NewsUiAction.SelectFeed(feed))
+    }
+
+    fun newsSelectFolder(folder: NewsFolder) {
+        getNewsViewModel().onAction(NewsUiAction.SelectFolder(folder))
+    }
+
+    fun newsSelectItem(item: NewsItem) {
+        getNewsViewModel().onAction(NewsUiAction.SelectItem(item))
+    }
+
+    fun newsToggleItemRead(itemId: Long, isCurrentlyRead: Boolean) {
+        getNewsViewModel().onAction(NewsUiAction.ToggleItemRead(itemId, isCurrentlyRead))
+    }
+
+    fun newsToggleItemStarred(itemId: Long, isCurrentlyStarred: Boolean) {
+        getNewsViewModel().onAction(NewsUiAction.ToggleItemStarred(itemId, isCurrentlyStarred))
+    }
+
+    fun newsUpdateSearchQuery(query: String) {
+        getNewsViewModel().onAction(NewsUiAction.UpdateSearchQuery(query))
+    }
+
+    fun newsUpdateFilter(filter: NewsFilter) {
+        getNewsViewModel().onAction(NewsUiAction.UpdateFilter(filter))
+    }
+
+    fun newsClearSelection() {
+        getNewsViewModel().onAction(NewsUiAction.ClearSelection)
+    }
+
+    fun newsCreateFeed(url: String, folderId: Long?) {
+        getNewsViewModel().onAction(NewsUiAction.CreateFeed(url, folderId))
+    }
+
+    fun newsDeleteFeed(feedId: Long) {
+        getNewsViewModel().onAction(NewsUiAction.DeleteFeed(feedId))
     }
 
     // MARK: - Board Details Flow Wrappers

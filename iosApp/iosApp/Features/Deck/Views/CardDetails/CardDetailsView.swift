@@ -101,16 +101,16 @@ struct CardDetailsView: View {
                         break
                     }
                 } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 4) {
                         Image(systemName: tab.icon)
-                            .font(.system(size: 18))
+                            .font(.system(size: 16))
 
                         Text(tab.title)
                             .font(.caption2)
                     }
                     .foregroundStyle(selectedTab == tab ? Color.nextcloudBlue : .secondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 8)
                     .background(
                         selectedTab == tab ?
                         Color.nextcloudBlue.opacity(0.1) :
@@ -119,6 +119,7 @@ struct CardDetailsView: View {
                 }
             }
         }
+        .padding(.top, 8)
         .background(Color(.systemBackground))
         .overlay(alignment: .bottom) {
             Divider()

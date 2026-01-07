@@ -21,10 +21,8 @@ struct UpcomingCardsView: View {
         }
         .navigationTitle("Upcoming Cards")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(item: $selectedCard) { item in
-            NavigationStack {
-                CardDetailsView(card: item.card, boardId: item.boardId)
-            }
+        .navigationDestination(item: $selectedCard) { item in
+            CardDetailsView(card: item.card, boardId: item.boardId)
         }
     }
 
@@ -333,11 +331,20 @@ enum UpcomingCategory: String, CaseIterable {
 
 // MARK: - Card BoardId Tuple Identifiable
 
-struct CardWithBoardId: Identifiable {
+struct CardWithBoardId: Identifiable, Hashable {
     let card: Card
     let boardId: Int32
 
     var id: Int32 { card.id }
+
+    static func == (lhs: CardWithBoardId, rhs: CardWithBoardId) -> Bool {
+        lhs.card.id == rhs.card.id && lhs.boardId == rhs.boardId
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(card.id)
+        hasher.combine(boardId)
+    }
 }
 
 // MARK: - Optional Binding Helper
@@ -378,6 +385,22 @@ extension View {
         )
         return self.sheet(item: identifiableBinding) { cardWithBoard in
             content((card: cardWithBoard.card, boardId: cardWithBoard.boardId))
+        }
+    }
+
+    func navigationDestination(item: Binding<(card: Card, boardId: Int32)?>, @ViewBuilder destination: @escaping ((card: Card, boardId: Int32)) -> some View) -> some View {
+        let identifiableBinding = Binding<CardWithBoardId?>(
+            get: { item.wrappedValue.map { CardWithBoardId(card: $0.card, boardId: $0.boardId) } },
+            set: { newValue in
+                if let value = newValue {
+                    item.wrappedValue = (card: value.card, boardId: value.boardId)
+                } else {
+                    item.wrappedValue = nil
+                }
+            }
+        )
+        return self.navigationDestination(item: identifiableBinding) { cardWithBoard in
+            destination((card: cardWithBoard.card, boardId: cardWithBoard.boardId))
         }
     }
 }

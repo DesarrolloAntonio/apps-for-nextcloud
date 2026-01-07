@@ -17,6 +17,21 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Primary accent color for this app (uses Nextcloud blue for consistency)
+    var accentColor: Color {
+        .nextcloudBlue
+    }
+
+    /// Background gradient colors for this app's views
+    var gradientColors: [Color] {
+        // All apps use the same Nextcloud blue-tinted gradient for consistency
+        [
+            Color(hex: "F3F6FF"),
+            Color(hex: "EDF1FF"),
+            Color(hex: "F5F7FF")
+        ]
+    }
+
     var displayName: String {
         switch self {
         case .deck: return "Deck"
@@ -88,6 +103,7 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
     var isAvailable: Bool {
         switch self {
         case .deck: return true
+        case .news: return true
         case .bookmarks: return false  // Coming soon
         default: return false
         }

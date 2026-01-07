@@ -7,6 +7,7 @@ struct DeckSplitView: View {
     /// Optional callback to dismiss and return to Home (for iPad)
     var onDismiss: (() -> Void)?
 
+    @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = BoardListViewModelWrapper()
     @State private var showCreateSheet = false
     @State private var searchText = ""
@@ -18,6 +19,13 @@ struct DeckSplitView: View {
     @State private var boardForDetails: Board?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
+    /// First active (non-archived) board for auto-selection
+    private var firstActiveBoard: Board? {
+        let query = searchText.lowercased()
+        let filtered = query.isEmpty ? viewModel.boards : viewModel.boards.filter { $0.title.lowercased().contains(query) }
+        return filtered.first { !$0.archived }
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             // Sidebar: Board list (without selection binding to avoid ugly border)
@@ -27,6 +35,14 @@ struct DeckSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        // Auto-select first active board when boards finish loading and nothing is selected
+        .onChange(of: viewModel.isLoading) { _, isLoading in
+            if !isLoading && selectedBoard == nil && !showUpcomingCards {
+                if let firstActive = viewModel.boards.first(where: { !$0.archived }) {
+                    selectedBoard = firstActive
+                }
+            }
+        }
         .sheet(isPresented: $showCreateSheet) {
             createBoardSheetContent
         }
@@ -181,7 +197,7 @@ struct DeckSplitView: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16)
-                .fill(Color.nextcloudBlue)
+                .fill(themeManager.accentColor)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16)
                         .stroke(isSelected ? Color.white : Color.clear, lineWidth: 3)
@@ -246,11 +262,7 @@ struct DeckSplitView: View {
 
     private var backgroundGradient: some View {
         LinearGradient(
-            colors: [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
+            colors: themeManager.gradientColors,
             startPoint: .top,
             endPoint: .bottom
         )
@@ -280,7 +292,7 @@ struct DeckSplitView: View {
                 Text("Create Board")
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.nextcloudBlue)
+            .tint(themeManager.accentColor)
         }
     }
 
