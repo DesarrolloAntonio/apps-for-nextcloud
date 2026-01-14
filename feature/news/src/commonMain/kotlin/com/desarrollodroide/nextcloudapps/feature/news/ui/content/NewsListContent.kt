@@ -1,0 +1,136 @@
+package com.desarrollodroide.nextcloudapps.feature.news.ui.content
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.SwipeableNewsItemCard
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+
+/**
+ * Reusable content for the articles list.
+ * Can be used in both full-screen mode and as a pane in adaptive layouts.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewsListContent(
+    items: List<NewsItem>,
+    feeds: List<NewsFeed>,
+    currentFilter: NewsFilter,
+    selectedItem: NewsItem?,
+    isLoading: Boolean,
+    isRefreshing: Boolean,
+    settings: NewsSettings,
+    onItemClick: (NewsItem) -> Unit,
+    onToggleItemRead: (Long, Boolean) -> Unit,
+    onToggleItemStarred: (Long, Boolean) -> Unit,
+    onShareItem: (NewsItem) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    bottomPadding: PaddingValues = PaddingValues(0.dp)
+) {
+    val feedsMap = remember(feeds) {
+        feeds.associateBy { it.id }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
+        when {
+            isLoading && items.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            items.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RssFeed,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = when (currentFilter) {
+                                NewsFilter.UNREAD -> "No unread articles"
+                                NewsFilter.STARRED -> "No starred articles"
+                                NewsFilter.ALL -> "No articles yet"
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (feeds.isEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Add a feed to get started",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = bottomPadding.calculateBottomPadding() + 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = items,
+                        key = { it.id }
+                    ) { item ->
+                        SwipeableNewsItemCard(
+                            item = item,
+                            feedTitle = feedsMap[item.feedId]?.title,
+                            isSelected = selectedItem?.id == item.id,
+                            showThumbnails = settings.showThumbnails,
+                            dimReadArticles = settings.dimReadArticles,
+                            swipeLeftAction = settings.swipeLeftAction,
+                            swipeRightAction = settings.swipeRightAction,
+                            onClick = { onItemClick(item) },
+                            onStarClick = {
+                                onToggleItemStarred(item.id, item.starred)
+                            },
+                            onToggleRead = {
+                                onToggleItemRead(item.id, !item.unread)
+                            },
+                            onShare = {
+                                onShareItem(item)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -36,32 +40,37 @@ fun BoardDetailPaneContent(
         )
     }
 
-    NavHost(
-        navController = detailNavController,
-        startDestination = "workspace"
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        composable("workspace") {
-            BoardWorkspacePaneContent(
-                boardId = boardId,
-                viewModel = boardContentViewModel,
-                onCardClick = { cardId ->
-                    detailNavController.navigate("card/$cardId")
-                },
-                // Only show back button in compact mode (phones), not in expanded mode (tablets)
-                onBackClick = if (isExpanded) null else onBackToList
-            )
-        }
+        NavHost(
+            navController = detailNavController,
+            startDestination = "workspace"
+        ) {
+            composable("workspace") {
+                BoardWorkspacePaneContent(
+                    boardId = boardId,
+                    viewModel = boardContentViewModel,
+                    onCardClick = { cardId ->
+                        detailNavController.navigate("card/$cardId")
+                    },
+                    // Only show back button in compact mode (phones), not in expanded mode (tablets)
+                    onBackClick = if (isExpanded) null else onBackToList
+                )
+            }
 
-        composable(
-            route = "card/{cardId}",
-            arguments = listOf(navArgument("cardId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
-            CardDetailsPaneContent(
-                cardId = cardId,
-                viewModel = boardContentViewModel,
-                onBackClick = { detailNavController.popBackStack() }
-            )
+            composable(
+                route = "card/{cardId}",
+                arguments = listOf(navArgument("cardId") { type = NavType.IntType })
+            ) { backStackEntry ->
+                val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
+                CardDetailsPaneContent(
+                    cardId = cardId,
+                    viewModel = boardContentViewModel,
+                    onBackClick = { detailNavController.popBackStack() }
+                )
+            }
         }
     }
 }

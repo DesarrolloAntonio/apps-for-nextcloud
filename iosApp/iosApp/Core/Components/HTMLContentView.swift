@@ -1,0 +1,274 @@
+import SwiftUI
+
+/// A view that renders HTML content using iOS native NSAttributedString for text
+/// and AsyncImage for images
+struct HTMLContentView: View {
+    let html: String
+
+    /// Parsed content segments (text blocks and images)
+    private var segments: [ContentSegment] {
+        ContentSegment.parse(html)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(segments.indices, id: \.self) { index in
+                switch segments[index] {
+                case .text(let htmlBlock):
+                    NativeHTMLText(html: htmlBlock)
+
+                case .image(let url, let alt):
+                    if isValidContentImage(url) {
+                        AsyncImage(url: URL(string: url)) { phase in
+                            switch phase {
+                            case .empty:
+                                Rectangle()
+                                    .fill(Color.gray.opacity(0.1))
+                                    .aspectRatio(16/9, contentMode: .fit)
+                                    .overlay { ProgressView() }
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                            case .failure:
+                                if let altText = alt, !altText.isEmpty {
+                                    Text(altText)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .italic()
+                                } else {
+                                    EmptyView()
+                                }
+                            @unknown default:
+                                EmptyView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Filter out tracking pixels
+    private func isValidContentImage(_ url: String) -> Bool {
+        let lowercaseUrl = url.lowercased()
+        let invalidPatterns = [
+            "tracking", "pixel", "beacon", "analytics",
+            "1x1", "spacer", "blank", "transparent",
+            "feedburner", "feedproxy", "stat", "counter"
+        ]
+        for pattern in invalidPatterns {
+            if lowercaseUrl.contains(pattern) { return false }
+        }
+        return lowercaseUrl.hasPrefix("http")
+    }
+}
+
+// MARK: - Native HTML Text View
+
+/// Uses iOS native NSAttributedString to render HTML with full formatting support
+struct NativeHTMLText: View {
+    let html: String
+
+    @State private var attributedString: AttributedString?
+    @State private var isLoading = true
+
+    var body: some View {
+        Group {
+            if let attributed = attributedString {
+                Text(attributed)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if isLoading {
+                Text(stripHTML(html))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .task {
+            attributedString = await parseHTML(html)
+            isLoading = false
+        }
+    }
+
+    /// Parse HTML using iOS native NSAttributedString on background thread
+    private func parseHTML(_ html: String) async -> AttributedString? {
+        // Wrap in basic HTML structure with styling
+        let styledHTML = """
+        <html>
+        <head>
+        <style>
+        body {
+            font-family: -apple-system, system-ui;
+            font-size: 17px;
+            line-height: 1.6;
+        }
+        h1 { font-size: 28px; font-weight: bold; margin: 20px 0 12px 0; }
+        h2 { font-size: 22px; font-weight: bold; margin: 28px 0 12px 0; }
+        h3 { font-size: 20px; font-weight: 600; margin: 16px 0 8px 0; }
+        h4, h5, h6 { font-size: 17px; font-weight: 600; margin: 14px 0 6px 0; }
+        p { margin: 0 0 16px 0; }
+        br { display: block; margin: 8px 0; content: ""; }
+        a { color: #007AFF; }
+        blockquote {
+            border-left: 3px solid #888;
+            padding-left: 12px;
+            margin: 8px 0;
+            color: #666;
+        }
+        pre, code {
+            font-family: Menlo, monospace;
+            font-size: 15px;
+            background-color: #f5f5f5;
+        }
+        ul, ol { margin: 8px 0 24px 0; padding-left: 20px; }
+        li { margin: 4px 0; }
+        </style>
+        </head>
+        <body>\(html)</body>
+        </html>
+        """
+
+        return await Task.detached {
+            // Preprocesar: añadir saltos de línea antes de headers para simular márgenes
+            var processedHTML = styledHTML
+                .replacingOccurrences(of: "<h1", with: "<br><br><h1")
+                .replacingOccurrences(of: "<h2", with: "<br><br><h2")
+                .replacingOccurrences(of: "<h3", with: "<br><h3")
+
+            guard let data = processedHTML.data(using: .utf8) else { return nil }
+
+            do {
+                let nsAttributed = try NSAttributedString(
+                    data: data,
+                    options: [
+                        .documentType: NSAttributedString.DocumentType.html,
+                        .characterEncoding: String.Encoding.utf8.rawValue
+                    ],
+                    documentAttributes: nil
+                )
+                return AttributedString(nsAttributed)
+            } catch {
+                return nil
+            }
+        }.value
+    }
+
+    private func stripHTML(_ html: String) -> String {
+        html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Content Segment
+
+enum ContentSegment {
+    case text(String)
+    case image(url: String, alt: String?)
+
+    /// Parse HTML into segments, separating images from text
+    static func parse(_ html: String) -> [ContentSegment] {
+        var segments: [ContentSegment] = []
+
+        let imgPattern = try? NSRegularExpression(
+            pattern: "<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>",
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        )
+
+        guard let regex = imgPattern else {
+            return [.text(html)]
+        }
+
+        let nsString = html as NSString
+        let range = NSRange(location: 0, length: nsString.length)
+        let matches = regex.matches(in: html, options: [], range: range)
+
+        var lastIndex = 0
+
+        for match in matches {
+            // Add text before this image
+            if match.range.location > lastIndex {
+                let textRange = NSRange(location: lastIndex, length: match.range.location - lastIndex)
+                let textBefore = nsString.substring(with: textRange)
+                let trimmed = textBefore.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty && !isEmptyHTML(trimmed) {
+                    segments.append(.text(textBefore))
+                }
+            }
+
+            // Extract image URL and alt
+            if match.numberOfRanges > 1 {
+                let urlRange = match.range(at: 1)
+                let imageUrl = nsString.substring(with: urlRange)
+
+                // Extract alt text
+                let matchString = nsString.substring(with: match.range)
+                let alt = extractAttribute(from: matchString, name: "alt")
+
+                segments.append(.image(url: imageUrl, alt: alt))
+            }
+
+            lastIndex = match.range.location + match.range.length
+        }
+
+        // Add remaining text after last image
+        if lastIndex < nsString.length {
+            let remainingText = nsString.substring(from: lastIndex)
+            let trimmed = remainingText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty && !isEmptyHTML(trimmed) {
+                segments.append(.text(remainingText))
+            }
+        }
+
+        // If no images found, return the whole HTML as text
+        if segments.isEmpty {
+            segments.append(.text(html))
+        }
+
+        return segments
+    }
+
+    private static func extractAttribute(from tag: String, name: String) -> String? {
+        let pattern = "\(name)\\s*=\\s*[\"']([^\"']+)[\"']"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let match = regex.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
+              match.numberOfRanges >= 2,
+              let valueRange = Range(match.range(at: 1), in: tag) else {
+            return nil
+        }
+        return String(tag[valueRange])
+    }
+
+    private static func isEmptyHTML(_ html: String) -> Bool {
+        let stripped = html
+            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty
+    }
+}
+
+// MARK: - Preview
+
+#Preview {
+    ScrollView {
+        HTMLContentView(html: """
+            <h1>Main Title</h1>
+            <p>This is a paragraph with <strong>bold</strong> and <em>italic</em> text.</p>
+            <p>Here's a paragraph with a <a href="https://example.com">link</a> in it.</p>
+            <img src="https://picsum.photos/800/400" alt="Sample image">
+            <h2>Section Header</h2>
+            <p>More content after the image.</p>
+            <ul>
+                <li>First item</li>
+                <li>Second item</li>
+            </ul>
+            <blockquote>This is a quote.</blockquote>
+        """)
+        .padding()
+    }
+}

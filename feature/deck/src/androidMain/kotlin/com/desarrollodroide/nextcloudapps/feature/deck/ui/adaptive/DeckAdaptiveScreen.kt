@@ -2,14 +2,17 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
 import android.os.Parcel
 import android.os.Parcelable
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
+import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
@@ -101,8 +104,14 @@ fun DeckAdaptiveScreen(
             .toSet()
     }
 
-    // Navigator for the list-detail scaffold using DetailPaneContent
-    val navigator = rememberListDetailPaneScaffoldNavigator<DetailPaneContent>()
+    // Get current window adaptive info for proper scaffold directive calculation
+    val windowAdaptiveInfo = currentWindowAdaptiveInfo()
+
+    // Navigator for the list-detail scaffold with explicit scaffold directive
+    // This ensures the scaffold correctly calculates single vs dual pane mode
+    val navigator = rememberListDetailPaneScaffoldNavigator<DetailPaneContent>(
+        scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
+    )
     val scope = rememberCoroutineScope()
 
     // Check if we're in expanded mode (tablet) where both panes are visible
@@ -134,8 +143,12 @@ fun DeckAdaptiveScreen(
         }
     }
 
-    // Handle back navigation
-    BackHandler(navigator.canNavigateBack()) {
+    // NOTE: NavigableListDetailPaneScaffold has its own internal BackHandler
+    // Do NOT add a duplicate BackHandler here as it interferes with the scaffold's navigation
+    // FIXED: We are adding it because the internal one seems to be causing issues/glitches.
+    
+    val canNavigateBack = navigator.canNavigateBack()
+    BackHandler(enabled = canNavigateBack) {
         scope.launch { navigator.navigateBack() }
     }
 
@@ -151,6 +164,7 @@ fun DeckAdaptiveScreen(
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
+        defaultBackBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange,
         listPane = {
             AnimatedPane {
                 BoardListPaneContent(

@@ -116,14 +116,6 @@ fun NextcloudNavHost(
     }
 
     val newsNavigator = object : NewsNavigator {
-        override fun navigateToArticles() {
-            navController.navigate(NavigationRoutes.News.articles)
-        }
-
-        override fun navigateToArticleDetail(itemId: Long) {
-            navController.navigate(NavigationRoutes.News.createArticleDetailRoute(itemId))
-        }
-
         override fun navigateUp() {
             navController.navigateUp()
         }

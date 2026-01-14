@@ -1,0 +1,298 @@
+package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+
+/**
+ * Content for the feeds list pane in the adaptive layout.
+ * Contains the TopAppBar, NewsFeedsContent, and dialogs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewsFeedsPaneContent(
+    folders: List<NewsFolder>,
+    feeds: List<NewsFeed>,
+    selectedFeed: NewsFeed?,
+    selectedFolder: NewsFolder?,
+    currentFilter: NewsFilter,
+    totalUnreadCount: Int,
+    totalStarredCount: Int,
+    isLoading: Boolean,
+    isRefreshing: Boolean,
+    expandedFolders: Set<Long>,
+    onFeedClick: (NewsFeed) -> Unit,
+    onFolderClick: (NewsFolder) -> Unit,
+    onAllArticlesClick: () -> Unit,
+    onUnreadClick: () -> Unit,
+    onStarredClick: () -> Unit,
+    onRefresh: () -> Unit,
+    onToggleFolderExpand: (Long) -> Unit,
+    onBackClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onCreateFeed: (String, Long?) -> Unit,
+    onCreateFolder: (String) -> Unit
+) {
+    var showAddFeedDialog by remember { mutableStateOf(false) }
+    var showAddFolderDialog by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        // Background gradient
+        GradientBackground()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "News",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    },
+                    navigationIcon = {
+                        FilledIconButton(
+                            onClick = onBackClick,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        // Settings button
+                        FilledIconButton(
+                            onClick = onSettingsClick,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = "Settings"
+                            )
+                        }
+
+                        // Add folder button
+                        FilledIconButton(
+                            onClick = { showAddFolderDialog = true },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CreateNewFolder,
+                                contentDescription = "Add folder"
+                            )
+                        }
+
+                        // Add feed button
+                        FilledIconButton(
+                            onClick = { showAddFeedDialog = true },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RssFeed,
+                                contentDescription = "Add feed"
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    )
+                )
+            }
+        ) { paddingValues ->
+            NewsFeedsContent(
+                folders = folders,
+                feeds = feeds,
+                selectedFeed = selectedFeed,
+                selectedFolder = selectedFolder,
+                currentFilter = currentFilter,
+                totalUnreadCount = totalUnreadCount,
+                totalStarredCount = totalStarredCount,
+                isLoading = isLoading,
+                isRefreshing = isRefreshing,
+                expandedFolders = expandedFolders,
+                onFeedClick = onFeedClick,
+                onFolderClick = onFolderClick,
+                onAllArticlesClick = onAllArticlesClick,
+                onUnreadClick = onUnreadClick,
+                onStarredClick = onStarredClick,
+                onRefresh = onRefresh,
+                onToggleFolderExpand = onToggleFolderExpand,
+                modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
+            )
+        }
+    }
+
+    // Add feed dialog
+    if (showAddFeedDialog) {
+        AddFeedDialog(
+            folders = folders,
+            onDismiss = { showAddFeedDialog = false },
+            onConfirm = { url, folderId ->
+                onCreateFeed(url, folderId)
+                showAddFeedDialog = false
+            }
+        )
+    }
+
+    // Add folder dialog
+    if (showAddFolderDialog) {
+        AddFolderDialog(
+            onDismiss = { showAddFolderDialog = false },
+            onConfirm = { name ->
+                onCreateFolder(name)
+                showAddFolderDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddFeedDialog(
+    folders: List<NewsFolder>,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Long?) -> Unit
+) {
+    var feedUrl by remember { mutableStateOf("") }
+    var selectedFolderId by remember { mutableStateOf<Long?>(null) }
+    var showFolderDropdown by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Feed") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = feedUrl,
+                    onValueChange = { feedUrl = it },
+                    label = { Text("Feed URL") },
+                    placeholder = { Text("https://example.com/feed.xml") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (folders.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Box {
+                        OutlinedTextField(
+                            value = folders.find { it.id == selectedFolderId }?.name ?: "No folder",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Folder (optional)") },
+                            trailingIcon = {
+                                IconButton(onClick = { showFolderDropdown = true }) {
+                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        DropdownMenu(
+                            expanded = showFolderDropdown,
+                            onDismissRequest = { showFolderDropdown = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("No folder") },
+                                onClick = {
+                                    selectedFolderId = null
+                                    showFolderDropdown = false
+                                }
+                            )
+                            folders.forEach { folder ->
+                                DropdownMenuItem(
+                                    text = { Text(folder.name) },
+                                    onClick = {
+                                        selectedFolderId = folder.id
+                                        showFolderDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(feedUrl, selectedFolderId) },
+                enabled = feedUrl.isNotBlank()
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddFolderDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var folderName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Folder") },
+        text = {
+            OutlinedTextField(
+                value = folderName,
+                onValueChange = { folderName = it },
+                label = { Text("Folder Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(folderName) },
+                enabled = folderName.isNotBlank()
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}

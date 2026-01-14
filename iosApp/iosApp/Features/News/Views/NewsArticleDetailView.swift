@@ -83,10 +83,9 @@ struct NewsArticleDetailView: View {
 
                 Divider()
 
-                // Body content
+                // Body content with inline images
                 if let body = article.body {
-                    Text(stripHTML(body))
-                        .font(.body)
+                    HTMLContentView(html: body)
                         .padding(.horizontal)
                 }
 
