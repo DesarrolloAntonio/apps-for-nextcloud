@@ -54,6 +54,27 @@ fun NewsFeedsContent(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
+        // Loading indicator while fetching folders/feeds
+        if (isLoading && feeds.isEmpty() && folders.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Loading feeds...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -62,7 +83,7 @@ fun NewsFeedsContent(
                 top = 16.dp,
                 bottom = bottomPadding.calculateBottomPadding() + 16.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Quick filters
             item {
@@ -127,10 +148,8 @@ fun NewsFeedsContent(
                         isSelected = selectedFolder?.id == folder.id,
                         isExpanded = isExpanded,
                         onFolderClick = {
-                            if (feedsInFolder.isNotEmpty()) {
-                                onToggleFolderExpand(folder.id)
-                            }
-                            onFolderClick(folder)
+                            // Only toggle expand/collapse, don't navigate to folder articles
+                            onToggleFolderExpand(folder.id)
                         },
                         onFeedClick = onFeedClick,
                         selectedFeed = selectedFeed

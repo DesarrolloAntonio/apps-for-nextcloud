@@ -5,14 +5,13 @@ import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
-import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
@@ -119,8 +118,9 @@ fun NewsAdaptiveScreen(
     val scope = rememberCoroutineScope()
 
     // Check if we're in expanded mode (tablet) where both panes are visible
-    val isListPaneVisible = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
-    val isExpanded = isListPaneVisible
+    // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
+    // MEDIUM breakpoint is 600dp - devices wider than this show dual pane
+    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     // State for expanded folders
     var expandedFolders by remember { mutableStateOf(setOf<Long>()) }
@@ -136,15 +136,6 @@ fun NewsAdaptiveScreen(
                 NewsDetailPaneContent.ArticlesList(filter = NewsFilter.ALL)
             )
         }
-    }
-
-    // NOTE: NavigableListDetailPaneScaffold has its own internal BackHandler
-    // Do NOT add a duplicate BackHandler here as it interferes with the scaffold's navigation
-    // FIXED: We are adding it because the internal one seems to be causing issues/glitches.
-    
-    val canNavigateBack = navigator.canNavigateBack()
-    BackHandler(enabled = canNavigateBack) {
-        scope.launch { navigator.navigateBack() }
     }
 
     NavigableListDetailPaneScaffold(
@@ -281,7 +272,7 @@ fun NewsAdaptiveScreen(
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
                             },
                             onBackClick = if (isExpanded) null else {
-                                { scope.launch { navigator.navigateBack() } }
+                                { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
                             },
                             onCreateFeed = { url, folderId ->
                                 viewModel.onAction(NewsUiAction.CreateFeed(url, folderId))
@@ -311,7 +302,7 @@ fun NewsAdaptiveScreen(
                                     viewModel.onAction(NewsUiAction.ToggleItemStarred(item.id, item.starred))
                                 },
                                 onBackClick = if (isExpanded) null else {
-                                    { scope.launch { navigator.navigateBack() } }
+                                    { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
                                 },
                                 hasPreviousItem = hasPrevious,
                                 hasNextItem = hasNext,
@@ -356,7 +347,7 @@ fun NewsAdaptiveScreen(
                                 }
                             },
                             onBackClick = if (isExpanded) null else {
-                                { scope.launch { navigator.navigateBack() } }
+                                { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
                             }
                         )
                     }

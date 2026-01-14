@@ -5,14 +5,13 @@ import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
-import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
@@ -115,9 +114,9 @@ fun DeckAdaptiveScreen(
     val scope = rememberCoroutineScope()
 
     // Check if we're in expanded mode (tablet) where both panes are visible
-    // On phones, the list pane is Hidden when showing detail, on tablets it's Expanded
-    val isListPaneVisible = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
-    val isExpanded = isListPaneVisible
+    // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
+    // MEDIUM breakpoint is 600dp - devices wider than this show dual pane
+    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     // Get the first active (non-archived) board for auto-selection
     // Apply the same filtering as BoardListContent to ensure consistency
@@ -141,15 +140,6 @@ fun DeckAdaptiveScreen(
                 DetailPaneContent.Board(firstActiveBoard.id)
             )
         }
-    }
-
-    // NOTE: NavigableListDetailPaneScaffold has its own internal BackHandler
-    // Do NOT add a duplicate BackHandler here as it interferes with the scaffold's navigation
-    // FIXED: We are adding it because the internal one seems to be causing issues/glitches.
-    
-    val canNavigateBack = navigator.canNavigateBack()
-    BackHandler(enabled = canNavigateBack) {
-        scope.launch { navigator.navigateBack() }
     }
 
     // Derive the selected board ID from the current destination
