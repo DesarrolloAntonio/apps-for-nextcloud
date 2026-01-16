@@ -221,7 +221,7 @@ struct NewsSplitView: View {
     // MARK: - Feeds & Folders Section
 
     private var feedsSection: some View {
-        Section("Feeds") {
+        Section {
             // Folders with their nested feeds
             ForEach(viewModel.folders, id: \.id) { folder in
                 FolderRowView(
@@ -281,6 +281,8 @@ struct NewsSplitView: View {
                 }
                 .buttonStyle(.plain)
             }
+        } header: {
+            Text("Feeds")
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
         .listRowBackground(Color.clear)
@@ -293,10 +295,10 @@ struct NewsSplitView: View {
     private var detailContent: some View {
         if showAllArticles || selectedFeed != nil || selectedFolder != nil {
             NavigationStack {
-                ArticlesListView(
-                    viewModel: viewModel,
-                    feedTitle: selectedFeed?.title ?? selectedFolder?.name ?? filterTitle,
-                    selectedArticle: $selectedArticle
+                NewsArticlesView(
+                    feed: selectedFeed,
+                    folder: selectedFolder,
+                    viewModel: viewModel
                 )
             }
         } else {
@@ -404,76 +406,6 @@ struct NewsSplitView: View {
             } label: {
                 Image(systemName: "gearshape")
             }
-        }
-    }
-}
-
-// MARK: - Articles List View (for detail pane)
-
-struct ArticlesListView: View {
-    @ObservedObject var viewModel: NewsViewModelWrapper
-    let feedTitle: String
-    @Binding var selectedArticle: NewsItem?
-
-    var body: some View {
-        Group {
-            if viewModel.isLoading && viewModel.items.isEmpty {
-                VStack(spacing: 16) {
-                    ProgressView()
-                    Text("Loading articles...")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.items.isEmpty {
-                ContentUnavailableView(
-                    "No Articles",
-                    systemImage: "doc.text",
-                    description: Text("No articles found")
-                )
-            } else {
-                List(viewModel.items, id: \.id, selection: Binding(
-                    get: { selectedArticle?.id },
-                    set: { newId in
-                        selectedArticle = viewModel.items.first { $0.id == newId }
-                    }
-                )) { article in
-                    ArticleRowView(article: article) {
-                        selectedArticle = article
-                    }
-                    .tag(article.id)
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        Button {
-                            viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
-                        } label: {
-                            Label(
-                                article.unread ? "Read" : "Unread",
-                                systemImage: article.unread ? "envelope.open" : "envelope.badge"
-                            )
-                        }
-                        .tint(.blue)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button {
-                            viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
-                        } label: {
-                            Label(
-                                article.starred ? "Unstar" : "Star",
-                                systemImage: article.starred ? "star.slash" : "star"
-                            )
-                        }
-                        .tint(.yellow)
-                    }
-                }
-                .listStyle(.plain)
-            }
-        }
-        .navigationTitle(feedTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            viewModel.refresh()
-        }
-        .navigationDestination(item: $selectedArticle) { article in
-            NewsArticleDetailView(article: article, viewModel: viewModel)
         }
     }
 }

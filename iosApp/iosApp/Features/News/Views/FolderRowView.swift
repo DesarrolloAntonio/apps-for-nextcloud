@@ -1,7 +1,7 @@
 import SwiftUI
 import ComposeApp
 
-// MARK: - Folder Row View (uses native DisclosureGroup for proper iOS animations)
+// MARK: - Folder Row View (custom expandable with configurable tap behavior)
 
 struct FolderRowView: View {
     let folder: NewsFolder
@@ -14,12 +14,30 @@ struct FolderRowView: View {
     var onDeleteFolder: (() -> Void)?
     var onDeleteFeed: ((NewsFeed) -> Void)?
 
+    /// Read user preference for folder tap behavior
+    @AppStorage("news_folder_tap_behavior") private var folderTapBehavior = FolderTapBehavior.entireRow.rawValue
+
     /// Access theme via shared instance for reusable components
     private var accentColor: Color {
         ThemeManager.shared.accentColor
     }
 
+    private var tapBehavior: FolderTapBehavior {
+        FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow
+    }
+
     var body: some View {
+        switch tapBehavior {
+        case .entireRow:
+            entireRowTapView
+        case .chevronOnly:
+            chevronOnlyTapView
+        }
+    }
+
+    // MARK: - Entire Row Tap View (tap row to expand, long press to view articles)
+
+    private var entireRowTapView: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             // Nested feeds content
             ForEach(feeds, id: \.id) { feed in
@@ -31,7 +49,34 @@ struct FolderRowView: View {
                 .buttonStyle(.plain)
             }
         } label: {
-            // Folder header (tappable to view folder articles)
+            folderLabel
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation {
+                        isExpanded.toggle()
+                    }
+                }
+                .onLongPressGesture(minimumDuration: 0.5) {
+                    onFolderTap()
+                }
+        }
+        .tint(accentColor)
+    }
+
+    // MARK: - Chevron Only Tap View (tap chevron to expand, tap row to view articles)
+
+    private var chevronOnlyTapView: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            // Nested feeds content
+            ForEach(feeds, id: \.id) { feed in
+                Button {
+                    onFeedSelect(feed)
+                } label: {
+                    nestedFeedRow(feed: feed)
+                }
+                .buttonStyle(.plain)
+            }
+        } label: {
             Button {
                 onFolderTap()
             } label: {

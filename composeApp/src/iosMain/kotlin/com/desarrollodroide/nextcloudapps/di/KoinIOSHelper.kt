@@ -262,6 +262,14 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.RenameFolder(folderId, newName))
     }
 
+    fun newsMarkAllRead(newestItemId: Long) {
+        getNewsViewModel().onAction(NewsUiAction.MarkAllRead(newestItemId))
+    }
+
+    fun newsMarkFeedRead(feedId: Long, newestItemId: Long) {
+        getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
+    }
+
     // MARK: - Board Details Flow Wrappers
 
     /**

@@ -215,7 +215,7 @@ struct NewsFeedsView: View {
     // MARK: - Feeds & Folders Section
 
     private var feedsSection: some View {
-        Section("Feeds") {
+        Section {
             // Folders with their nested feeds
             ForEach(viewModel.folders, id: \.id) { folder in
                 FolderRowView(
@@ -274,6 +274,8 @@ struct NewsFeedsView: View {
                 }
                 .buttonStyle(.plain)
             }
+        } header: {
+            Text("Feeds")
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)

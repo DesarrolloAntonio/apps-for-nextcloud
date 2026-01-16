@@ -35,6 +35,7 @@ fun NewsFeedsPaneContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     expandedFolders: Set<Long>,
+    isExpanded: Boolean = false,
     onFeedClick: (NewsFeed) -> Unit,
     onFolderClick: (NewsFolder) -> Unit,
     onAllArticlesClick: () -> Unit,

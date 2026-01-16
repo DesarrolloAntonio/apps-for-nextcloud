@@ -1,12 +1,104 @@
 import SwiftUI
 import ComposeApp
 
+/// Sort options for articles
+enum ArticleSortOption: String, CaseIterable {
+    case newest = "Newest First"
+    case oldest = "Oldest First"
+    case unreadFirst = "Unread First"
+}
+
+/// Filter options for articles with display properties
+enum ArticleFilterOption: String, CaseIterable {
+    case all = "All"
+    case unread = "Unread"
+    case starred = "Starred"
+
+    var symbol: String {
+        switch self {
+        case .all: return "tray.full"
+        case .unread: return "envelope.badge"
+        case .starred: return "star"
+        }
+    }
+
+    var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    /// Convert to NewsFilter for ViewModel
+    var newsFilter: NewsFilter {
+        switch self {
+        case .all: return .all
+        case .unread: return .unread
+        case .starred: return .starred
+        }
+    }
+}
+
+// MARK: - Glass Segmented Filter Bar
+
+struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
+    var size: CGSize
+    var activeTint: Color = .primary
+    var inactiveTint: Color = .primary.opacity(0.45)
+    var barTint: Color = .gray.opacity(0.2)
+    @Binding var activeFilter: ArticleFilterOption
+    @ViewBuilder var tabItemView: (ArticleFilterOption) -> TabItemView
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let items = ArticleFilterOption.allCases.map(\.rawValue)
+        let control = UISegmentedControl(items: items)
+        control.selectedSegmentIndex = activeFilter.index
+
+        for (index, filter) in ArticleFilterOption.allCases.enumerated() {
+            let renderer = ImageRenderer(content: tabItemView(filter))
+            renderer.scale = 2
+            control.setImage(renderer.uiImage, forSegmentAt: index)
+        }
+
+        DispatchQueue.main.async {
+            control.subviews.forEach { view in
+                if view is UIImageView, view != control.subviews.last {
+                    view.alpha = 0
+                }
+            }
+        }
+
+        control.selectedSegmentTintColor = UIColor(barTint)
+        control.setTitleTextAttributes([.foregroundColor: UIColor(activeTint)], for: .selected)
+        control.setTitleTextAttributes([.foregroundColor: UIColor(inactiveTint)], for: .normal)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.filterSelected(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ uiView: UISegmentedControl, context: Context) {
+        uiView.selectedSegmentIndex = activeFilter.index
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        size
+    }
+
+    final class Coordinator: NSObject {
+        var parent: GlassSegmentedFilterBar
+        init(parent: GlassSegmentedFilterBar) { self.parent = parent }
+
+        @objc func filterSelected(_ control: UISegmentedControl) {
+            parent.activeFilter = ArticleFilterOption.allCases[control.selectedSegmentIndex]
+        }
+    }
+}
+
 /// Articles list view - displays news items from a feed, folder, or filter
 struct NewsArticlesView: View {
     let feed: NewsFeed?
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @State private var selectedArticle: NewsItem?
+    @State private var selectedFilter: ArticleFilterOption = .all
+    @State private var sortOption: ArticleSortOption = .newest
+    @State private var showMarkAllReadAlert = false
 
     init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
         self.feed = feed
@@ -18,11 +110,42 @@ struct NewsArticlesView: View {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
+    /// Filtered items based on current filter (applied locally to current feed/folder)
+    private var filteredItems: [NewsItem] {
+        let items = viewModel.items
+        switch selectedFilter {
+        case .all:
+            return items
+        case .unread:
+            return items.filter { $0.unread }
+        case .starred:
+            return items.filter { $0.starred }
+        }
+    }
+
+    /// Sorted items based on current sort option
+    private var sortedItems: [NewsItem] {
+        let items = filteredItems
+        switch sortOption {
+        case .newest:
+            return items.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
+        case .oldest:
+            return items.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
+        case .unreadFirst:
+            return items.sorted { item1, item2 in
+                if item1.unread != item2.unread {
+                    return item1.unread && !item2.unread
+                }
+                return (item1.pubDate?.int64Value ?? 0) > (item2.pubDate?.int64Value ?? 0)
+            }
+        }
+    }
+
     var body: some View {
         Group {
             if viewModel.isLoading && viewModel.items.isEmpty {
                 loadingView
-            } else if viewModel.items.isEmpty {
+            } else if sortedItems.isEmpty {
                 emptyStateView
             } else {
                 articleListContent
@@ -30,11 +153,38 @@ struct NewsArticlesView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            viewModel.refresh()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            filterToolbar
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
         }
         .navigationDestination(item: $selectedArticle) { article in
-            NewsArticleDetailView(article: article, viewModel: viewModel)
+            if let index = sortedItems.firstIndex(where: { $0.id == article.id }) {
+                NewsArticleDetailView(
+                    article: article,
+                    articles: sortedItems,
+                    currentIndex: index,
+                    viewModel: viewModel,
+                    onNavigateToArticle: { newArticle in
+                        selectedArticle = newArticle
+                    }
+                )
+            } else {
+                NewsArticleDetailView(article: article, viewModel: viewModel)
+            }
+        }
+        .alert("Mark All as Read", isPresented: $showMarkAllReadAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Mark All Read", role: .destructive) {
+                if let feed = feed {
+                    viewModel.markFeedRead(feedId: feed.id)
+                } else {
+                    // For folders, mark all read globally (or implement folder-specific later)
+                    viewModel.markAllRead()
+                }
+            }
+        } message: {
+            Text("This will mark all articles in this feed as read.")
         }
         .onAppear {
             if let feed = feed {
@@ -43,6 +193,102 @@ struct NewsArticlesView: View {
                 viewModel.selectFolder(folder)
             }
         }
+    }
+
+    // MARK: - Filter Toolbar
+
+    @ViewBuilder
+    private var filterToolbar: some View {
+        if #available(iOS 26.0, *) {
+            glassFilterToolbar
+        } else {
+            legacyFilterToolbar
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private var glassFilterToolbar: some View {
+        HStack(spacing: 8) {
+            // Segmented filter with glass effect
+            GlassSegmentedFilterBar(
+                size: CGSize(width: 220, height: 44),
+                barTint: .gray.opacity(0.3),
+                activeFilter: $selectedFilter
+            ) { filter in
+                VStack(spacing: 2) {
+                    Image(systemName: filter.symbol)
+                        .font(.system(size: 14))
+                    Text(filter.rawValue)
+                        .font(.system(size: 10))
+                        .fontWeight(.medium)
+                }
+                .symbolVariant(.fill)
+                .frame(maxWidth: .infinity)
+            }
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .frame(width: 220, height: 44)
+
+            // Sort button with glass effect
+            Menu {
+                Picker("Sort", selection: $sortOption) {
+                    ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 18, weight: .medium))
+            }
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+
+            // Mark all as read button with glass effect
+            Button {
+                showMarkAllReadAlert = true
+            } label: {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 18, weight: .medium))
+            }
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .disabled(!sortedItems.contains { $0.unread })
+        }
+    }
+
+    private var legacyFilterToolbar: some View {
+        HStack(spacing: 12) {
+            // Segmented picker for filters
+            Picker("Filter", selection: $selectedFilter) {
+                ForEach(ArticleFilterOption.allCases, id: \.self) { filter in
+                    Text(filter.rawValue).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Spacer()
+
+            // Sort menu
+            Menu {
+                Picker("Sort", selection: $sortOption) {
+                    ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+
+            // Mark all as read button
+            Button {
+                showMarkAllReadAlert = true
+            } label: {
+                Image(systemName: "checkmark.circle")
+            }
+            .disabled(!sortedItems.contains { $0.unread })
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - Views
@@ -66,7 +312,7 @@ struct NewsArticlesView: View {
 
     private var articleListContent: some View {
         List {
-            ForEach(viewModel.items, id: \.id) { article in
+            ForEach(sortedItems, id: \.id) { article in
                 ArticleRowView(article: article) {
                     selectedArticle = article
                 }
@@ -93,9 +339,14 @@ struct NewsArticlesView: View {
                     .tint(.yellow)
                 }
             }
+
         }
         .listStyle(.plain)
+        .refreshable {
+            viewModel.refresh()
+        }
     }
+
 }
 
 // MARK: - Article Row View
@@ -104,8 +355,15 @@ struct ArticleRowView: View {
     let article: NewsItem
     let onTap: () -> Void
 
+    // Settings from AppStorage
+    @AppStorage("news_show_thumbnails") private var showThumbnails = true
+    @AppStorage("news_image_position") private var imagePosition = ArticleImagePosition.right.rawValue
+    @AppStorage("news_image_size") private var imageSize = ArticleImageSize.compact.rawValue
+    @AppStorage("news_dim_read_articles") private var dimReadArticles = false
+
     /// Get the thumbnail URL from mediaThumbnail or enclosureLink (if image)
     private var thumbnailURL: URL? {
+        guard showThumbnails else { return nil }
         if let thumbnail = article.mediaThumbnail, !thumbnail.isEmpty {
             return URL(string: thumbnail)
         }
@@ -117,11 +375,36 @@ struct ArticleRowView: View {
         return nil
     }
 
+    private var currentImagePosition: ArticleImagePosition {
+        ArticleImagePosition(rawValue: imagePosition) ?? .right
+    }
+
+    private var currentImageSize: ArticleImageSize {
+        ArticleImageSize(rawValue: imageSize) ?? .compact
+    }
+
+    /// Image dimensions based on size setting
+    private var imageFrame: (width: CGFloat, height: CGFloat) {
+        switch currentImageSize {
+        case .compact:
+            return (60, 60)
+        case .large:
+            return (160, 120)
+        case .square:
+            return (70, 70)
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: currentImageSize == .large ? .center : .top, spacing: 12) {
+                // Image on left
+                if currentImagePosition == .left {
+                    thumbnailView
+                }
+
                 // Unread indicator
-                if article.unread {
+                if article.unread && currentImagePosition != .left {
                     Circle()
                         .fill(Color.accentColor)
                         .frame(width: 8, height: 8)
@@ -129,71 +412,16 @@ struct ArticleRowView: View {
                 }
 
                 // Text content
-                VStack(alignment: .leading, spacing: 4) {
-                    // Title
-                    Text(article.title ?? "Untitled")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(2)
-                        .fontWeight(article.unread ? .semibold : .regular)
-
-                    // Author and date
-                    HStack(spacing: 8) {
-                        if let author = article.author, !author.isEmpty {
-                            Text(author)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        if let pubDate = article.pubDate?.int64Value {
-                            Text(formatDate(pubDate))
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-
-                    // Preview of body
-                    if let body = article.body {
-                        Text(stripHTML(body))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                }
+                textContent
 
                 Spacer()
 
-                // Thumbnail image
-                if let url = thumbnailURL {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .empty:
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.gray.opacity(0.2))
-                                .overlay {
-                                    ProgressView()
-                                        .scaleEffect(0.7)
-                                }
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        case .failure:
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(Color.gray.opacity(0.1))
-                                .overlay {
-                                    Image(systemName: "photo")
-                                        .foregroundStyle(.tertiary)
-                                }
-                        @unknown default:
-                            EmptyView()
-                        }
-                    }
-                    .frame(width: 80, height: 60)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                // Image on right (default)
+                if currentImagePosition == .right {
+                    thumbnailView
                 }
 
-                // Star indicator (if no thumbnail or alongside)
+                // Star indicator (if no thumbnail)
                 if article.starred && thumbnailURL == nil {
                     Image(systemName: "star.fill")
                         .foregroundStyle(.yellow)
@@ -201,21 +429,112 @@ struct ArticleRowView: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                // Star indicator overlaid on thumbnail
-                if article.starred && thumbnailURL != nil {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
-                        .font(.caption)
-                        .padding(4)
-                        .background(.ultraThinMaterial, in: Circle())
+                // Star indicator overlaid on thumbnail (right position)
+                if article.starred && thumbnailURL != nil && currentImagePosition == .right {
+                    starBadge
                         .offset(x: 4, y: -4)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // Star indicator overlaid on thumbnail (left position)
+                if article.starred && thumbnailURL != nil && currentImagePosition == .left {
+                    starBadge
+                        .offset(x: -4, y: -4)
                 }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
+            .opacity(dimReadArticles && !article.unread ? 0.6 : 1.0)
         }
         .buttonStyle(.plain)
     }
+
+    // MARK: - Subviews
+
+    private var textContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // Unread indicator for left image position
+            HStack(spacing: 8) {
+                if article.unread && currentImagePosition == .left {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 8, height: 8)
+                }
+
+                // Title
+                Text(article.title ?? "Untitled")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fontWeight(article.unread ? .semibold : .regular)
+            }
+
+            // Author and date
+            HStack(spacing: 8) {
+                if let author = article.author, !author.isEmpty {
+                    Text(author)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let pubDate = article.pubDate?.int64Value {
+                    Text(formatDate(pubDate))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+
+            // Preview of body
+            if let body = article.body {
+                Text(stripHTML(body))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(currentImageSize == .large ? 3 : 2)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnailView: some View {
+        if let url = thumbnailURL {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .empty:
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.gray.opacity(0.2))
+                        .overlay {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        }
+                case .success(let image):
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                case .failure:
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.gray.opacity(0.1))
+                        .overlay {
+                            Image(systemName: "photo")
+                                .foregroundStyle(.tertiary)
+                        }
+                @unknown default:
+                    EmptyView()
+                }
+            }
+            .frame(width: imageFrame.width, height: imageFrame.height)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private var starBadge: some View {
+        Image(systemName: "star.fill")
+            .foregroundStyle(.yellow)
+            .font(.caption)
+            .padding(4)
+            .background(.ultraThinMaterial, in: Circle())
+    }
+
+    // MARK: - Helpers
 
     private func formatDate(_ timestamp: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(timestamp))

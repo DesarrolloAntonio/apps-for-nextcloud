@@ -35,6 +35,7 @@ sealed class NewsUiAction {
     data class ToggleItemRead(val itemId: Long, val isCurrentlyRead: Boolean) : NewsUiAction()
     data class ToggleItemStarred(val itemId: Long, val isCurrentlyStarred: Boolean) : NewsUiAction()
     data class MarkAllRead(val newestItemId: Long) : NewsUiAction()
+    data class MarkFeedRead(val feedId: Long, val newestItemId: Long) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()

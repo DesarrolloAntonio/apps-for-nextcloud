@@ -146,14 +146,15 @@ fun NewsAdaptiveScreen(
                 NewsFeedsPaneContent(
                     folders = uiState.folders,
                     feeds = uiState.feeds,
-                    selectedFeed = uiState.selectedFeed,
-                    selectedFolder = uiState.selectedFolder,
+                    selectedFeed = if (isExpanded) uiState.selectedFeed else null,
+                    selectedFolder = if (isExpanded) uiState.selectedFolder else null,
                     currentFilter = uiState.currentFilter,
                     totalUnreadCount = uiState.totalUnreadCount,
                     totalStarredCount = uiState.totalStarredCount,
                     isLoading = uiState.isLoading,
                     isRefreshing = uiState.isRefreshing,
                     expandedFolders = expandedFolders,
+                    isExpanded = isExpanded,
                     onFeedClick = { feed ->
                         viewModel.onAction(NewsUiAction.SelectFeed(feed))
                         scope.launch {
@@ -235,7 +236,7 @@ fun NewsAdaptiveScreen(
                             feeds = uiState.feeds,
                             selectedFeed = uiState.selectedFeed,
                             selectedFolder = uiState.selectedFolder,
-                            selectedItem = uiState.selectedItem,
+                            selectedItem = if (isExpanded) uiState.selectedItem else null,
                             currentFilter = uiState.currentFilter,
                             totalUnreadCount = uiState.totalUnreadCount,
                             totalStarredCount = uiState.totalStarredCount,

@@ -142,6 +142,16 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsRenameFolder(folderId: folderId, newName: newName)
     }
 
+    func markAllRead() {
+        guard let newestId = items.map({ $0.id }).max() else { return }
+        helper.newsMarkAllRead(newestItemId: newestId)
+    }
+
+    func markFeedRead(feedId: Int64) {
+        guard let newestId = items.map({ $0.id }).max() else { return }
+        helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
+    }
+
     // MARK: - Computed helpers for folder/feed grouping
 
     /// Feeds that don't belong to any folder

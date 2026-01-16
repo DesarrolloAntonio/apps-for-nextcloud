@@ -60,6 +60,7 @@ class NewsViewModel(
             is NewsUiAction.ToggleItemRead -> toggleItemRead(action.itemId, action.isCurrentlyRead)
             is NewsUiAction.ToggleItemStarred -> toggleItemStarred(action.itemId, action.isCurrentlyStarred)
             is NewsUiAction.MarkAllRead -> markAllRead(action.newestItemId)
+            is NewsUiAction.MarkFeedRead -> markFeedRead(action.feedId, action.newestItemId)
             is NewsUiAction.UpdateSearchQuery -> updateSearchQuery(action.query)
             is NewsUiAction.UpdateFilter -> updateFilter(action.filter)
             is NewsUiAction.CreateFeed -> createFeed(action.url, action.folderId)
@@ -302,6 +303,24 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(error = "Failed to mark all as read: ${exception.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    private fun markFeedRead(feedId: Long, newestItemId: Long) {
+        val account = currentAccount ?: return
+
+        viewModelScope.launch {
+            manageNewsFeedsUseCase.markFeedRead(account, feedId, newestItemId).fold(
+                onSuccess = {
+                    loadItems()
+                    loadFeeds()
+                },
+                onFailure = { exception ->
+                    _uiState.update {
+                        it.copy(error = "Failed to mark feed as read: ${exception.message}")
                     }
                 }
             )

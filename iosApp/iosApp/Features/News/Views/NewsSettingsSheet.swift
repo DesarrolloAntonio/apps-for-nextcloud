@@ -29,6 +29,85 @@ enum NewsSwipeAction: String, CaseIterable, Identifiable {
     }
 }
 
+/// Image position in article row
+enum ArticleImagePosition: String, CaseIterable, Identifiable {
+    case right = "right"
+    case left = "left"
+    case hidden = "hidden"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .right: return "Right"
+        case .left: return "Left"
+        case .hidden: return "Hidden"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .right: return "rectangle.righthalf.inset.filled"
+        case .left: return "rectangle.lefthalf.inset.filled"
+        case .hidden: return "rectangle.slash"
+        }
+    }
+}
+
+/// Image size in article row
+enum ArticleImageSize: String, CaseIterable, Identifiable {
+    case compact = "compact"
+    case large = "large"
+    case square = "square"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .compact: return "Compact"
+        case .large: return "Large"
+        case .square: return "Square"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .compact: return "Small thumbnail"
+        case .large: return "Full height image"
+        case .square: return "Square thumbnail"
+        }
+    }
+}
+
+/// Folder tap behavior options
+enum FolderTapBehavior: String, CaseIterable, Identifiable {
+    case chevronOnly = "chevronOnly"
+    case entireRow = "entireRow"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .chevronOnly: return "Chevron only"
+        case .entireRow: return "Entire row"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .chevronOnly: return "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder."
+        case .entireRow: return "Tap anywhere on the folder row to expand/collapse it. Long press (hold) on the folder to view all its articles."
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .chevronOnly: return "chevron.right"
+        case .entireRow: return "hand.tap"
+        }
+    }
+}
+
 /// Settings sheet for News app configuration
 /// Based on NEWS_SETTINGS_ANALYSIS.md - MVP features
 struct NewsSettingsSheet: View {
@@ -37,7 +116,9 @@ struct NewsSettingsSheet: View {
 
     // MARK: - Display Settings (MVP)
     @AppStorage("news_show_thumbnails") private var showThumbnails = true
-    @AppStorage("news_dim_read_articles") private var dimReadArticles = false // v1.1 but easy to add
+    @AppStorage("news_dim_read_articles") private var dimReadArticles = false
+    @AppStorage("news_image_position") private var imagePosition = ArticleImagePosition.right.rawValue
+    @AppStorage("news_image_size") private var imageSize = ArticleImageSize.compact.rawValue
 
     // MARK: - Reading Settings (MVP)
     @AppStorage("news_mark_read_on_open") private var markReadOnOpen = true
@@ -52,11 +133,17 @@ struct NewsSettingsSheet: View {
     @AppStorage("news_swipe_left") private var swipeLeftAction = NewsSwipeAction.star.rawValue
     @AppStorage("news_swipe_right") private var swipeRightAction = NewsSwipeAction.markRead.rawValue
 
+    // MARK: - Navigation Settings
+    @AppStorage("news_folder_tap_behavior") private var folderTapBehavior = FolderTapBehavior.entireRow.rawValue
+
     var body: some View {
         NavigationStack {
             Form {
                 // MARK: - Display Section
                 displaySection
+
+                // MARK: - Navigation Section
+                navigationSection
 
                 // MARK: - Reading Section
                 readingSection
@@ -92,11 +179,62 @@ struct NewsSettingsSheet: View {
         Section {
             Toggle("Show thumbnails", isOn: $showThumbnails)
 
+            if showThumbnails {
+                // Image position picker
+                Picker(selection: Binding(
+                    get: { ArticleImagePosition(rawValue: imagePosition) ?? .right },
+                    set: { imagePosition = $0.rawValue }
+                )) {
+                    ForEach(ArticleImagePosition.allCases.filter { $0 != .hidden }) { position in
+                        Label(position.displayName, systemImage: position.icon)
+                            .tag(position)
+                    }
+                } label: {
+                    Label("Image position", systemImage: "arrow.left.arrow.right")
+                }
+
+                // Image size picker
+                Picker(selection: Binding(
+                    get: { ArticleImageSize(rawValue: imageSize) ?? .compact },
+                    set: { imageSize = $0.rawValue }
+                )) {
+                    ForEach(ArticleImageSize.allCases) { size in
+                        VStack(alignment: .leading) {
+                            Text(size.displayName)
+                        }
+                        .tag(size)
+                    }
+                } label: {
+                    Label("Image size", systemImage: "aspectratio")
+                }
+            }
+
             Toggle("Dim read articles", isOn: $dimReadArticles)
         } header: {
             Label("Display", systemImage: "eye")
         } footer: {
             Text("Customize how articles appear in the list")
+        }
+    }
+
+    private var navigationSection: some View {
+        Section {
+            Picker(selection: Binding(
+                get: { FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow },
+                set: { folderTapBehavior = $0.rawValue }
+            )) {
+                ForEach(FolderTapBehavior.allCases) { behavior in
+                    Label(behavior.displayName, systemImage: behavior.icon)
+                        .tag(behavior)
+                }
+            } label: {
+                Label("Expand folder by tapping", systemImage: "folder")
+            }
+        } header: {
+            Label("Navigation", systemImage: "hand.point.up.left")
+        } footer: {
+            let behavior = FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow
+            Text(behavior.description)
         }
     }
 
