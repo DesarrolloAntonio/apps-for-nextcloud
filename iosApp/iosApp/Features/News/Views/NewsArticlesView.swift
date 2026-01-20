@@ -85,7 +85,11 @@ struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
         init(parent: GlassSegmentedFilterBar) { self.parent = parent }
 
         @objc func filterSelected(_ control: UISegmentedControl) {
-            parent.activeFilter = ArticleFilterOption.allCases[control.selectedSegmentIndex]
+            let newFilter = ArticleFilterOption.allCases[control.selectedSegmentIndex]
+            // Defer state update to allow UIKit animation to complete
+            DispatchQueue.main.async { [weak self] in
+                self?.parent.activeFilter = newFilter
+            }
         }
     }
 }
@@ -99,6 +103,7 @@ struct NewsArticlesView: View {
     @State private var selectedFilter: ArticleFilterOption = .all
     @State private var sortOption: ArticleSortOption = .newest
     @State private var showMarkAllReadAlert = false
+    @State private var displayedItems: [NewsItem] = []
 
     init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
         self.feed = feed
@@ -110,29 +115,29 @@ struct NewsArticlesView: View {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
-    /// Filtered items based on current filter (applied locally to current feed/folder)
-    private var filteredItems: [NewsItem] {
+    /// Compute filtered and sorted items (used for async update)
+    private func computeDisplayedItems() -> [NewsItem] {
         let items = viewModel.items
+
+        // Filter
+        let filtered: [NewsItem]
         switch selectedFilter {
         case .all:
-            return items
+            filtered = items
         case .unread:
-            return items.filter { $0.unread }
+            filtered = items.filter { $0.unread }
         case .starred:
-            return items.filter { $0.starred }
+            filtered = items.filter { $0.starred }
         }
-    }
 
-    /// Sorted items based on current sort option
-    private var sortedItems: [NewsItem] {
-        let items = filteredItems
+        // Sort
         switch sortOption {
         case .newest:
-            return items.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
+            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
         case .oldest:
-            return items.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
+            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
         case .unreadFirst:
-            return items.sorted { item1, item2 in
+            return filtered.sorted { item1, item2 in
                 if item1.unread != item2.unread {
                     return item1.unread && !item2.unread
                 }
@@ -141,11 +146,16 @@ struct NewsArticlesView: View {
         }
     }
 
+    /// Check if there are unread items (for mark all button)
+    private var hasUnreadItems: Bool {
+        viewModel.items.contains { $0.unread }
+    }
+
     var body: some View {
         Group {
             if viewModel.isLoading && viewModel.items.isEmpty {
                 loadingView
-            } else if sortedItems.isEmpty {
+            } else if displayedItems.isEmpty {
                 emptyStateView
             } else {
                 articleListContent
@@ -159,10 +169,10 @@ struct NewsArticlesView: View {
                 .padding(.bottom, 8)
         }
         .navigationDestination(item: $selectedArticle) { article in
-            if let index = sortedItems.firstIndex(where: { $0.id == article.id }) {
+            if let index = displayedItems.firstIndex(where: { $0.id == article.id }) {
                 NewsArticleDetailView(
                     article: article,
-                    articles: sortedItems,
+                    articles: displayedItems,
                     currentIndex: index,
                     viewModel: viewModel,
                     onNavigateToArticle: { newArticle in
@@ -185,6 +195,21 @@ struct NewsArticlesView: View {
             }
         } message: {
             Text("This will mark all articles in this feed as read.")
+        }
+        .task {
+            displayedItems = computeDisplayedItems()
+        }
+        .task(id: selectedFilter) {
+            // Small yield to allow animation to complete
+            try? await Task.sleep(for: .milliseconds(50))
+            displayedItems = computeDisplayedItems()
+        }
+        .task(id: sortOption) {
+            try? await Task.sleep(for: .milliseconds(50))
+            displayedItems = computeDisplayedItems()
+        }
+        .onChange(of: viewModel.items) { _, _ in
+            displayedItems = computeDisplayedItems()
         }
         .onAppear {
             if let feed = feed {
@@ -238,20 +263,24 @@ struct NewsArticlesView: View {
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
-            .frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(), in: .circle)
 
             // Mark all as read button with glass effect
-            Button {
-                showMarkAllReadAlert = true
-            } label: {
-                Image(systemName: "checkmark.circle")
-                    .font(.system(size: 18, weight: .medium))
-            }
-            .frame(width: 44, height: 44)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .disabled(!sortedItems.contains { $0.unread })
+            let hasUnread = hasUnreadItems
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 18, weight: .medium))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .glassEffect(.regular.interactive(), in: .circle)
+                .opacity(hasUnread ? 1.0 : 0.4)
+                .onTapGesture {
+                    if hasUnread {
+                        showMarkAllReadAlert = true
+                    }
+                }
         }
     }
 
@@ -283,8 +312,11 @@ struct NewsArticlesView: View {
                 showMarkAllReadAlert = true
             } label: {
                 Image(systemName: "checkmark.circle")
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .disabled(!sortedItems.contains { $0.unread })
+            .buttonStyle(.plain)
+            .disabled(!hasUnreadItems)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -312,7 +344,7 @@ struct NewsArticlesView: View {
 
     private var articleListContent: some View {
         List {
-            ForEach(sortedItems, id: \.id) { article in
+            ForEach(displayedItems, id: \.id) { article in
                 ArticleRowView(article: article, settings: viewModel.settings) {
                     selectedArticle = article
                 }
@@ -411,13 +443,13 @@ struct ArticleRowView: View {
     private var imageFrame: (width: CGFloat, height: CGFloat) {
         switch settings.imageSize {
         case .compact:
-            return (60, 60)
+            return (50, 50)
         case .large:
-            return (120, 90)
+            return (140, 105)
         case .square:
-            return (70, 70)
+            return (90, 90)
         default:
-            return (60, 60)
+            return (50, 50)
         }
     }
 
@@ -528,7 +560,7 @@ struct ArticleRowView: View {
     @ViewBuilder
     private var thumbnailView: some View {
         if let url = thumbnailURL {
-            AsyncImage(url: url) { phase in
+            AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
                 switch phase {
                 case .empty:
                     RoundedRectangle(cornerRadius: 8)
