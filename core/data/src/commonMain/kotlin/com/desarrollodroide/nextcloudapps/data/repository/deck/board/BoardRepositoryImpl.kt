@@ -45,6 +45,19 @@ class BoardRepositoryImpl(
     }
 
     /**
+     * Upsert a board without triggering CASCADE deletes.
+     * Uses IGNORE + UPDATE instead of REPLACE to preserve foreign key relations
+     * (stacks → cards → attachments/comments that cascade from boards).
+     */
+    private suspend fun upsertBoard(board: BoardEntity) {
+        val insertResult = boardDao.insertBoardIfNotExists(board)
+        if (insertResult == -1L) {
+            // Board already exists, update it (preserves stacks/cards/attachments/comments)
+            boardDao.updateBoard(board)
+        }
+    }
+
+    /**
      * Upsert a stack without triggering CASCADE deletes.
      * Uses IGNORE + UPDATE instead of REPLACE to preserve foreign key relations
      * (cards, and subsequently attachments/comments that cascade from cards).
@@ -71,7 +84,7 @@ class BoardRepositoryImpl(
         acl: List<com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity>,
         labels: List<com.desarrollodroide.nextcloudapps.model.deck.Label>
     ) {
-        boardDao.insertBoard(board)
+        upsertBoard(board)
         
         aclRuleDao.deleteAclRulesByBoardId(board.id)
         if (acl.isNotEmpty()) {
@@ -178,16 +191,35 @@ class BoardRepositoryImpl(
                 
                 saveBoardWithDetails(boardEntity, aclToSave, labelsToSave)
                 
-                serverBoard?.stacks?.let { stacks ->
-                    if (stacks.isNotEmpty()) {
-                        logger.d { "💾 Saving ${stacks.size} stacks for board ${boardEntity.id}" }
-                        stacks.forEach { stack ->
-                            try {
-                                upsertStack(stack.toEntity(boardEntity.id))
-                                logger.d { "  ✅ Saved stack: ${stack.title} (id=${stack.id})" }
-                            } catch (e: Exception) {
-                                logger.e(e) { "  ❌ Failed to save stack ${stack.title}" }
-                            }
+                // Sync stacks for this board: upsert from server + delete orphans
+                val serverStacks = serverBoard?.stacks ?: emptyList()
+                val localStacks = stackDao.getStacksByBoardId(boardEntity.id)
+
+                // Delete local stacks not present in server response (excluding pending creates)
+                val serverStackIds = serverStacks.map { it.id }.toSet()
+                val localStacksToDelete = localStacks.filter { localStack ->
+                    localStack.id !in serverStackIds &&
+                    localStack.syncStatus != SyncStatus.PENDING_CREATE &&
+                    localStack.id >= 0 // Don't delete offline-created stacks (negative IDs)
+                }
+
+                if (localStacksToDelete.isNotEmpty()) {
+                    logger.d { "🗑️ Deleting ${localStacksToDelete.size} orphaned stacks for board ${boardEntity.id}" }
+                    localStacksToDelete.forEach { stack ->
+                        logger.d { "  🗑️ Deleting orphaned stack: ${stack.title} (id=${stack.id})" }
+                        stackDao.deleteStackById(stack.id)
+                    }
+                }
+
+                // Upsert stacks from server
+                if (serverStacks.isNotEmpty()) {
+                    logger.d { "💾 Saving ${serverStacks.size} stacks for board ${boardEntity.id}" }
+                    serverStacks.forEach { stack ->
+                        try {
+                            upsertStack(stack.toEntity(boardEntity.id))
+                            logger.d { "  ✅ Saved stack: ${stack.title} (id=${stack.id})" }
+                        } catch (e: Exception) {
+                            logger.e(e) { "  ❌ Failed to save stack ${stack.title}" }
                         }
                     }
                 }
@@ -404,8 +436,8 @@ class BoardRepositoryImpl(
             }
             
             val syncedEntity = fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
-            boardDao.insertBoard(syncedEntity)
-            
+            upsertBoard(syncedEntity)
+
             Result.success(fixedBoard)
         } catch (e: Exception) {
             try {
@@ -413,12 +445,12 @@ class BoardRepositoryImpl(
                 val localBoard = Board.createLocal(title = title, color = color).copy(
                     lastModified = currentTime
                 )
-                
+
                 val localBoardEntity = localBoard.toEntity().copy(
                     syncStatus = SyncStatus.PENDING_CREATE
                 )
-                
-                boardDao.insertBoard(localBoardEntity)
+
+                upsertBoard(localBoardEntity)
                 
                 Result.success(localBoard)
             } catch (dbError: Exception) {
@@ -450,7 +482,7 @@ class BoardRepositoryImpl(
             if (existingBoard?.syncStatus != SyncStatus.PENDING_UPDATE &&
                 existingBoard?.syncStatus != SyncStatus.PENDING_DELETE) {
 
-                boardDao.insertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+                upsertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
 
                 aclRuleDao.deleteAclRulesByBoardId(boardId)
                 if (board.acl.isNotEmpty()) {
@@ -463,8 +495,25 @@ class BoardRepositoryImpl(
                     labelDao.insertLabels(board.labels.map { it.toEntity(boardId) })
                 }
 
-                // Save stacks from response
-                board.stacks.forEach { stack ->
+                // Sync stacks: upsert from server + delete orphans
+                val serverStacks = board.stacks
+                val localStacks = stackDao.getStacksByBoardId(boardId)
+
+                // Delete local stacks not present in server response (excluding pending creates)
+                val serverStackIds = serverStacks.map { it.id }.toSet()
+                val localStacksToDelete = localStacks.filter { localStack ->
+                    localStack.id !in serverStackIds &&
+                    localStack.syncStatus != SyncStatus.PENDING_CREATE &&
+                    localStack.id >= 0 // Don't delete offline-created stacks (negative IDs)
+                }
+
+                localStacksToDelete.forEach { stack ->
+                    logger.d { "🗑️ Deleting orphaned stack from board $boardId: ${stack.title} (id=${stack.id})" }
+                    stackDao.deleteStackById(stack.id)
+                }
+
+                // Upsert stacks from server
+                serverStacks.forEach { stack ->
                     upsertStack(stack.toEntity(boardId))
                 }
             }
@@ -498,7 +547,7 @@ class BoardRepositoryImpl(
                 }
             }
             
-            boardDao.insertBoard(fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+            upsertBoard(fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
             Result.success(fixedBoard)
         } catch (e: Exception) {
             val existingBoard = boardDao.getBoardById(boardId)
@@ -511,7 +560,7 @@ class BoardRepositoryImpl(
                     syncStatus = SyncStatus.PENDING_UPDATE,
                     lastModified = currentTime
                 )
-                boardDao.updateBoard(updatedBoard)
+                upsertBoard(updatedBoard)
                 Result.success(updatedBoard.toDomain())
             } else {
                 Result.failure(e)
@@ -564,8 +613,8 @@ class BoardRepositoryImpl(
                 restoreArchivedCards = restoreArchivedCards
             )
             
-            boardDao.insertBoard(board.toDomain().toEntity())
-            
+            upsertBoard(board.toDomain().toEntity())
+
             Result.success(board.toDomain())
         } catch (e: Exception) {
             Result.failure(e)
@@ -618,7 +667,7 @@ class BoardRepositoryImpl(
 
         // Now safe to delete old board (children already point to new ID)
         boardDao.deleteBoardById(oldId)
-        boardDao.insertBoard(newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+        upsertBoard(newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
     }
     
     override suspend fun markBoardAsSynced(boardId: Int) {

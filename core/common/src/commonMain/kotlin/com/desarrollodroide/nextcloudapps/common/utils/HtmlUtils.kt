@@ -49,4 +49,25 @@ object HtmlUtils {
             .replace("&#39;", "'")
             .replace("&apos;", "'")
     }
+
+    /**
+     * Extracts the first image URL from HTML content.
+     * Used for generating thumbnails from article body.
+     */
+    fun extractFirstImageUrl(html: String): String? {
+        // Pattern to match img src attribute
+        val pattern = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val match = pattern.find(html) ?: return null
+        val imageUrl = match.groupValues.getOrNull(1) ?: return null
+
+        // Skip data URLs and tracking pixels
+        if (imageUrl.startsWith("data:") ||
+            imageUrl.contains("1x1") ||
+            imageUrl.contains("pixel") ||
+            imageUrl.contains("tracking")) {
+            return null
+        }
+
+        return imageUrl
+    }
 }

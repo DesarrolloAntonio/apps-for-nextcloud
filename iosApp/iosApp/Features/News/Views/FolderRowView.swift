@@ -9,25 +9,22 @@ struct FolderRowView: View {
     let unreadCount: Int
     @Binding var isExpanded: Bool
     var isSelected: Bool = false
+    /// Currently selected feed (to highlight feeds inside folder)
+    var selectedFeed: NewsFeed? = nil
+    /// Folder tap behavior from shared ViewModel settings
+    var folderTapBehavior: FolderTapBehavior = .entireRow
     var onFolderTap: () -> Void
     var onFeedSelect: (NewsFeed) -> Void
     var onDeleteFolder: (() -> Void)?
     var onDeleteFeed: ((NewsFeed) -> Void)?
-
-    /// Read user preference for folder tap behavior
-    @AppStorage("news_folder_tap_behavior") private var folderTapBehavior = FolderTapBehavior.entireRow.rawValue
 
     /// Access theme via shared instance for reusable components
     private var accentColor: Color {
         ThemeManager.shared.accentColor
     }
 
-    private var tapBehavior: FolderTapBehavior {
-        FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow
-    }
-
     var body: some View {
-        switch tapBehavior {
+        switch folderTapBehavior {
         case .entireRow:
             entireRowTapView
         case .chevronOnly:
@@ -44,7 +41,7 @@ struct FolderRowView: View {
                 Button {
                     onFeedSelect(feed)
                 } label: {
-                    nestedFeedRow(feed: feed)
+                    nestedFeedRow(feed: feed, isSelected: selectedFeed?.id == feed.id)
                 }
                 .buttonStyle(.plain)
             }
@@ -72,7 +69,7 @@ struct FolderRowView: View {
                 Button {
                     onFeedSelect(feed)
                 } label: {
-                    nestedFeedRow(feed: feed)
+                    nestedFeedRow(feed: feed, isSelected: selectedFeed?.id == feed.id)
                 }
                 .buttonStyle(.plain)
             }
@@ -141,7 +138,7 @@ struct FolderRowView: View {
 
     // MARK: - Nested Feed Row
 
-    private func nestedFeedRow(feed: NewsFeed) -> some View {
+    private func nestedFeedRow(feed: NewsFeed, isSelected: Bool) -> some View {
         HStack(spacing: 10) {
             // Feed icon
             if let faviconLink = feed.faviconLink, !faviconLink.isEmpty,
@@ -201,7 +198,15 @@ struct FolderRowView: View {
             }
         }
         .padding(.vertical, 6)
-        .padding(.leading, 8)
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isSelected ? accentColor.opacity(0.15) : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(isSelected ? accentColor : Color.clear, lineWidth: 2)
+        )
     }
 
     private var feedIconPlaceholder: some View {

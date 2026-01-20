@@ -33,12 +33,24 @@ interface BoardDao {
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     fun observeBoardWithStacks(boardId: Int): Flow<BoardWithStacks?>
     
+    /**
+     * Insert a board if it doesn't exist, using IGNORE strategy to prevent CASCADE deletes.
+     * Returns -1 if the board already exists, otherwise returns the row ID.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBoardIfNotExists(board: BoardEntity): Long
+
+    /**
+     * @deprecated Use upsertBoard() in BoardRepositoryImpl instead to prevent CASCADE deletes.
+     * This method uses REPLACE which triggers DELETE+INSERT, causing CASCADE deletes on child tables.
+     */
+    @Deprecated("Use BoardRepositoryImpl.upsertBoard() instead to preserve foreign key relations")
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBoard(board: BoardEntity)
-    
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBoards(boards: List<BoardEntity>)
-    
+
     @Update
     suspend fun updateBoard(board: BoardEntity)
     

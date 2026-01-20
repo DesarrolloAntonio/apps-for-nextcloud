@@ -13,10 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -34,6 +37,7 @@ fun NewsArticlesPaneContent(
     selectedFolder: NewsFolder?,
     selectedItem: NewsItem?,
     currentFilter: NewsFilter,
+    currentSortOption: NewsSortOption,
     totalUnreadCount: Int,
     totalStarredCount: Int,
     isLoading: Boolean,
@@ -47,11 +51,13 @@ fun NewsArticlesPaneContent(
     onMarkAllRead: () -> Unit,
     onRefresh: () -> Unit,
     onFilterChange: (NewsFilter) -> Unit,
+    onSortChange: (NewsSortOption) -> Unit,
     onBackClick: (() -> Unit)?,
     onCreateFeed: (String, Long?) -> Unit,
     folders: List<NewsFolder>
 ) {
     var showFilterMenu by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
     var showAddFeedDialog by remember { mutableStateOf(false) }
 
     val title = when {
@@ -166,6 +172,41 @@ fun NewsArticlesPaneContent(
                             }
                         }
 
+                        // Sort button
+                        Box {
+                            FilledIconButton(
+                                onClick = { showSortMenu = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SwapVert,
+                                    contentDescription = "Sort"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                NewsSortOption.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.displayName) },
+                                        onClick = {
+                                            onSortChange(option)
+                                            showSortMenu = false
+                                        },
+                                        trailingIcon = {
+                                            if (currentSortOption == option) {
+                                                Icon(Icons.Default.Check, contentDescription = null)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
                         // Mark all read
                         if (items.isNotEmpty()) {
                             FilledIconButton(
@@ -203,21 +244,25 @@ fun NewsArticlesPaneContent(
                 )
             }
         ) { paddingValues ->
-            NewsListContent(
-                items = items,
-                feeds = feeds,
-                currentFilter = currentFilter,
-                selectedItem = selectedItem,
-                isLoading = isLoading,
-                isRefreshing = isRefreshing,
-                settings = settings,
-                onItemClick = onItemClick,
-                onToggleItemRead = onToggleItemRead,
-                onToggleItemStarred = onToggleItemStarred,
-                onShareItem = onShareItem,
-                onRefresh = onRefresh,
-                modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
-            )
+            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+                NewsListContent(
+                    items = items,
+                    feeds = feeds,
+                    currentFilter = currentFilter,
+                    selectedItem = selectedItem,
+                    isLoading = isLoading,
+                    isRefreshing = isRefreshing,
+                    settings = settings,
+                    onItemClick = onItemClick,
+                    onToggleItemRead = onToggleItemRead,
+                    onToggleItemStarred = onToggleItemStarred,
+                    onShareItem = onShareItem,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxSize()
+                )
+                // Fade overlay at top for visual separation from TopAppBar
+                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
     }
 

@@ -7,6 +7,11 @@ data class NewsSettings(
     // Display Settings
     val showThumbnails: Boolean = true,
     val dimReadArticles: Boolean = false,
+    val imagePosition: ImagePosition = ImagePosition.RIGHT,
+    val imageSize: ImageSize = ImageSize.COMPACT,
+
+    // Navigation Settings
+    val folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
 
     // Reading Settings
     val markReadOnOpen: Boolean = true,
@@ -18,6 +23,7 @@ data class NewsSettings(
 
     // Article Settings
     val sortNewestFirst: Boolean = true,
+    val sortOption: NewsSortOption = NewsSortOption.NEWEST_FIRST,
     val swipeLeftAction: NewsSwipeAction = NewsSwipeAction.STAR,
     val swipeRightAction: NewsSwipeAction = NewsSwipeAction.MARK_READ
 )
@@ -53,4 +59,38 @@ enum class RefreshInterval(val minutes: Int, val displayName: String) {
         fun fromMinutes(minutes: Int): RefreshInterval =
             entries.find { it.minutes == minutes } ?: THIRTY
     }
+}
+
+/**
+ * Image position in article row
+ */
+enum class ImagePosition(val displayName: String) {
+    RIGHT("Right"),
+    LEFT("Left");
+}
+
+/**
+ * Image size in article row
+ */
+enum class ImageSize(val displayName: String, val description: String) {
+    COMPACT("Compact", "Small thumbnail"),
+    LARGE("Large", "Full height image"),
+    SQUARE("Square", "Square thumbnail");
+}
+
+/**
+ * Folder tap behavior options
+ */
+enum class FolderTapBehavior(val displayName: String, val description: String) {
+    CHEVRON_ONLY("Chevron only", "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder."),
+    ENTIRE_ROW("Entire row", "Tap anywhere on the folder row to expand/collapse it. Long press (hold) on the folder to view all its articles.");
+}
+
+/**
+ * Sort options for article list
+ */
+enum class NewsSortOption(val displayName: String) {
+    NEWEST_FIRST("Newest First"),
+    OLDEST_FIRST("Oldest First"),
+    UNREAD_FIRST("Unread First");
 }

@@ -87,7 +87,7 @@ struct NewsFeedsView: View {
             }
         }
         .sheet(isPresented: $showSettingsSheet) {
-            NewsSettingsSheet()
+            NewsSettingsSheet(viewModel: viewModel)
                 .environmentObject(themeManager)
         }
         .alert("Error", isPresented: .init(
@@ -233,6 +233,7 @@ struct NewsFeedsView: View {
                         }
                     ),
                     isSelected: false,
+                    folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
                     onFolderTap: {
                         viewModel.selectFolder(folder)
                         selectedFolder = folder

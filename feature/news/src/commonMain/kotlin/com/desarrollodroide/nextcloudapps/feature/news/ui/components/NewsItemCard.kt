@@ -6,19 +6,25 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -35,6 +41,8 @@ fun NewsItemCard(
     isSelected: Boolean = false,
     showThumbnails: Boolean = true,
     dimReadArticles: Boolean = false,
+    imagePosition: ImagePosition = ImagePosition.RIGHT,
+    imageSize: ImageSize = ImageSize.COMPACT,
     onToggleRead: (() -> Unit)? = null
 ) {
     val cardAlpha = if (dimReadArticles && !item.unread) 0.6f else 1f
@@ -53,14 +61,19 @@ fun NewsItemCard(
             }
         )
     ) {
+        val thumbnailUrl = remember(item) {
+            getThumbnailUrl(item)
+        }
+        val showThumbnail = showThumbnails && thumbnailUrl != null
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Unread indicator
-            if (item.unread) {
+            // Unread indicator (only when image is on the right or no image)
+            if (item.unread && imagePosition != ImagePosition.LEFT) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
@@ -71,26 +84,48 @@ fun NewsItemCard(
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // Thumbnail - placeholder for now (Coil AsyncImage is Android-specific in some KMM setups)
-            // Can be enabled when coil3 is properly configured for commonMain
-            // if (showThumbnails) { ... }
+            // Thumbnail on the LEFT with star badge
+            if (showThumbnail && imagePosition == ImagePosition.LEFT) {
+                ThumbnailWithStarBadge(
+                    thumbnailUrl = thumbnailUrl!!,
+                    isStarred = item.starred,
+                    badgeAlignment = Alignment.TopStart,
+                    imageSize = imageSize
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
 
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                // Feed title
-                feedTitle?.let { title ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                // Unread indicator + Feed title row (for left image position)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.unread && imagePosition == ImagePosition.LEFT) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+
+                    feedTitle?.let { title ->
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (feedTitle != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                 }
 
@@ -171,23 +206,120 @@ fun NewsItemCard(
                 }
             }
 
-            // Star button
-            IconButton(
-                onClick = onStarClick,
-                modifier = Modifier.size(40.dp)
-            ) {
+            // Thumbnail on the RIGHT with star badge
+            if (showThumbnail && imagePosition == ImagePosition.RIGHT) {
+                Spacer(modifier = Modifier.width(12.dp))
+                ThumbnailWithStarBadge(
+                    thumbnailUrl = thumbnailUrl!!,
+                    isStarred = item.starred,
+                    badgeAlignment = Alignment.TopEnd,
+                    imageSize = imageSize
+                )
+            }
+
+            // Star indicator when no thumbnail (like iOS)
+            if (!showThumbnail && item.starred) {
+                Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = if (item.starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (item.starred) "Unstar" else "Star",
-                    tint = if (item.starred) Color(0xFFFFB300) else if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Starred",
+                    tint = Color(0xFFFFB300),
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
     }
+}
+
+/**
+ * Thumbnail image with an optional star badge overlay (iOS-style)
+ */
+@Composable
+private fun ThumbnailWithStarBadge(
+    thumbnailUrl: String,
+    isStarred: Boolean,
+    badgeAlignment: Alignment,
+    imageSize: ImageSize = ImageSize.COMPACT
+) {
+    Box {
+        ThumbnailImage(thumbnailUrl = thumbnailUrl, imageSize = imageSize)
+
+        // Star badge overlay
+        if (isStarred) {
+            Box(
+                modifier = Modifier
+                    .align(badgeAlignment)
+                    .offset(
+                        x = if (badgeAlignment == Alignment.TopEnd) 4.dp else (-4).dp,
+                        y = (-4).dp
+                    )
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Starred",
+                    tint = Color(0xFFFFB300),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailImage(
+    thumbnailUrl: String,
+    imageSize: ImageSize = ImageSize.COMPACT
+) {
+    // Calculate dimensions based on image size setting (matching iOS implementation)
+    val dimensions = when (imageSize) {
+        ImageSize.COMPACT -> 60.dp to 60.dp      // Small thumbnail
+        ImageSize.LARGE -> 120.dp to 90.dp       // Full height image (landscape)
+        ImageSize.SQUARE -> 70.dp to 70.dp       // Square thumbnail
+    }
+
+    SubcomposeAsyncImage(
+        model = thumbnailUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(width = dimensions.first, height = dimensions.second)
+            .clip(RoundedCornerShape(8.dp)),
+        loading = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        },
+        error = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.BrokenImage,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        success = {
+            SubcomposeAsyncImageContent()
+        }
+    )
 }
 
 /**
@@ -231,3 +363,26 @@ private fun formatRelativeDate(timestamp: Long): String {
     }
 }
 
+/**
+ * Gets the thumbnail URL for a news item.
+ * Priority: mediaThumbnail > enclosureLink (if image) > first image from body
+ */
+private fun getThumbnailUrl(item: NewsItem): String? {
+    // 1. Try mediaThumbnail first
+    if (!item.mediaThumbnail.isNullOrBlank()) {
+        return item.mediaThumbnail
+    }
+
+    // 2. Try enclosureLink if it's an image
+    if (!item.enclosureLink.isNullOrBlank() &&
+        item.enclosureMime?.startsWith("image/") == true) {
+        return item.enclosureLink
+    }
+
+    // 3. Extract first image from body HTML
+    if (!item.body.isNullOrBlank()) {
+        return HtmlUtils.extractFirstImageUrl(item.body!!)
+    }
+
+    return null
+}

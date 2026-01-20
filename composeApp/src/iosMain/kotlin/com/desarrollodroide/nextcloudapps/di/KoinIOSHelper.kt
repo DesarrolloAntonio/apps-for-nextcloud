@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -268,6 +269,10 @@ class KoinIOSHelper : KoinComponent {
 
     fun newsMarkFeedRead(feedId: Long, newestItemId: Long) {
         getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
+    }
+
+    fun newsUpdateSettings(settings: NewsSettings) {
+        getNewsViewModel().onAction(NewsUiAction.UpdateSettings(settings))
     }
 
     // MARK: - Board Details Flow Wrappers

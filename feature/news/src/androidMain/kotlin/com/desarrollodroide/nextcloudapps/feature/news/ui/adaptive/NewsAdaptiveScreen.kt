@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -125,8 +126,23 @@ fun NewsAdaptiveScreen(
     // State for expanded folders
     var expandedFolders by remember { mutableStateOf(setOf<Long>()) }
 
-    // Settings state (in real app, would come from DataStore/preferences)
-    var settings by remember { mutableStateOf(NewsSettings()) }
+    // Settings from ViewModel (persisted with DataStore/preferences)
+    val settings = uiState.settings
+
+    // Sort state - derive from settings
+    var currentSortOption by remember(settings.sortOption) { mutableStateOf(settings.sortOption) }
+
+    // Sorted items based on current sort option
+    val sortedItems = remember(uiState.items, currentSortOption) {
+        when (currentSortOption) {
+            NewsSortOption.NEWEST_FIRST -> uiState.items.sortedByDescending { it.pubDate ?: 0L }
+            NewsSortOption.OLDEST_FIRST -> uiState.items.sortedBy { it.pubDate ?: 0L }
+            NewsSortOption.UNREAD_FIRST -> uiState.items.sortedWith(
+                compareByDescending<NewsItem> { it.unread }
+                    .thenByDescending { it.pubDate ?: 0L }
+            )
+        }
+    }
 
     // Auto-select first filter in expanded mode
     LaunchedEffect(isExpanded) {
@@ -232,12 +248,13 @@ fun NewsAdaptiveScreen(
                 when (val content = navigator.currentDestination?.contentKey) {
                     is NewsDetailPaneContent.ArticlesList -> {
                         NewsArticlesPaneContent(
-                            items = uiState.items,
+                            items = sortedItems,
                             feeds = uiState.feeds,
                             selectedFeed = uiState.selectedFeed,
                             selectedFolder = uiState.selectedFolder,
                             selectedItem = if (isExpanded) uiState.selectedItem else null,
                             currentFilter = uiState.currentFilter,
+                            currentSortOption = currentSortOption,
                             totalUnreadCount = uiState.totalUnreadCount,
                             totalStarredCount = uiState.totalStarredCount,
                             isLoading = uiState.isLoading,
@@ -263,14 +280,24 @@ fun NewsAdaptiveScreen(
                                 // TODO: Implement share functionality
                             },
                             onMarkAllRead = {
-                                val newestId = uiState.items.maxOfOrNull { it.id }
+                                val newestId = sortedItems.maxOfOrNull { it.id }
                                 if (newestId != null) {
-                                    viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
+                                    // Mark only the current feed as read, not all feeds
+                                    val selectedFeed = uiState.selectedFeed
+                                    if (selectedFeed != null) {
+                                        viewModel.onAction(NewsUiAction.MarkFeedRead(selectedFeed.id, newestId))
+                                    } else {
+                                        // For folders or filters, mark all as read
+                                        viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
+                                    }
                                 }
                             },
                             onRefresh = { viewModel.onAction(NewsUiAction.Refresh) },
                             onFilterChange = { filter ->
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
+                            },
+                            onSortChange = { sortOption ->
+                                currentSortOption = sortOption
                             },
                             onBackClick = if (isExpanded) null else {
                                 { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
@@ -302,8 +329,9 @@ fun NewsAdaptiveScreen(
                                 onToggleStarred = {
                                     viewModel.onAction(NewsUiAction.ToggleItemStarred(item.id, item.starred))
                                 },
-                                onBackClick = if (isExpanded) null else {
-                                    { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
+                                // Always show back button for article detail
+                                onBackClick = {
+                                    scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
                                 },
                                 hasPreviousItem = hasPrevious,
                                 hasNextItem = hasNext,
@@ -340,15 +368,21 @@ fun NewsAdaptiveScreen(
                     is NewsDetailPaneContent.Settings -> {
                         NewsSettingsPaneContent(
                             settings = settings,
-                            onSettingsChange = { newSettings -> settings = newSettings },
+                            onSettingsChange = { newSettings ->
+                                viewModel.onAction(NewsUiAction.UpdateSettings(newSettings))
+                            },
                             onMarkAllAsRead = {
                                 val newestId = uiState.items.maxOfOrNull { it.id }
                                 if (newestId != null) {
                                     viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
                                 }
                             },
-                            onBackClick = if (isExpanded) null else {
-                                { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
+                            // Always show back button for Settings screen
+                            // Use PopLatest to go back to previous content in the backstack
+                            onBackClick = {
+                                scope.launch {
+                                    navigator.navigateBack(BackNavigationBehavior.PopLatest)
+                                }
                             }
                         )
                     }

@@ -47,3 +47,29 @@ fun BottomGradientBackground(
     // Keep for backwards compatibility but no longer needed
     Box(modifier = modifier)
 }
+
+/**
+ * A subtle fade overlay that creates visual separation below TopAppBar.
+ * Uses a gradient that matches the GradientBackground to blend seamlessly.
+ * Does not block touch events.
+ */
+@Composable
+fun TopFadeOverlay(
+    modifier: Modifier = Modifier,
+    height: Dp = 24.dp,
+    startAlpha: Float = 0.20f
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = startAlpha),
+                        Color.Transparent
+                    )
+                )
+            )
+    )
+}

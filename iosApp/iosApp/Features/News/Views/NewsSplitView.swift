@@ -51,7 +51,7 @@ struct NewsSplitView: View {
             }
         }
         .sheet(isPresented: $showSettingsSheet) {
-            NewsSettingsSheet()
+            NewsSettingsSheet(viewModel: viewModel)
                 .environmentObject(themeManager)
         }
         .alert("Error", isPresented: .init(
@@ -239,6 +239,8 @@ struct NewsSplitView: View {
                         }
                     ),
                     isSelected: selectedFolder?.id == folder.id && !showAllArticles,
+                    selectedFeed: showAllArticles ? nil : selectedFeed,
+                    folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
                     onFolderTap: {
                         showAllArticles = false
                         selectedFeed = nil

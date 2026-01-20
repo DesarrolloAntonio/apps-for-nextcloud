@@ -17,7 +17,8 @@ data class NewsUiState(
     val searchQuery: String = "",
     val currentFilter: NewsFilter = NewsFilter.ALL,
     val totalUnreadCount: Int = 0,
-    val totalStarredCount: Int = 0
+    val totalStarredCount: Int = 0,
+    val settings: NewsSettings = NewsSettings()
 )
 
 enum class NewsFilter {
@@ -45,4 +46,5 @@ sealed class NewsUiAction {
     data class DeleteFolder(val folderId: Long) : NewsUiAction()
     data class RenameFolder(val folderId: Long, val newName: String) : NewsUiAction()
     data object ClearSelection : NewsUiAction()
+    data class UpdateSettings(val settings: NewsSettings) : NewsUiAction()
 }

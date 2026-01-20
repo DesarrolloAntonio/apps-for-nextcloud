@@ -12,9 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 
@@ -134,26 +136,30 @@ fun NewsFeedsPaneContent(
                 )
             }
         ) { paddingValues ->
-            NewsFeedsContent(
-                folders = folders,
-                feeds = feeds,
-                selectedFeed = selectedFeed,
-                selectedFolder = selectedFolder,
-                currentFilter = currentFilter,
-                totalUnreadCount = totalUnreadCount,
-                totalStarredCount = totalStarredCount,
-                isLoading = isLoading,
-                isRefreshing = isRefreshing,
-                expandedFolders = expandedFolders,
-                onFeedClick = onFeedClick,
-                onFolderClick = onFolderClick,
-                onAllArticlesClick = onAllArticlesClick,
-                onUnreadClick = onUnreadClick,
-                onStarredClick = onStarredClick,
-                onRefresh = onRefresh,
-                onToggleFolderExpand = onToggleFolderExpand,
-                modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
-            )
+            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+                NewsFeedsContent(
+                    folders = folders,
+                    feeds = feeds,
+                    selectedFeed = selectedFeed,
+                    selectedFolder = selectedFolder,
+                    currentFilter = currentFilter,
+                    totalUnreadCount = totalUnreadCount,
+                    totalStarredCount = totalStarredCount,
+                    isLoading = isLoading,
+                    isRefreshing = isRefreshing,
+                    expandedFolders = expandedFolders,
+                    onFeedClick = onFeedClick,
+                    onFolderClick = onFolderClick,
+                    onAllArticlesClick = onAllArticlesClick,
+                    onUnreadClick = onUnreadClick,
+                    onStarredClick = onStarredClick,
+                    onRefresh = onRefresh,
+                    onToggleFolderExpand = onToggleFolderExpand,
+                    modifier = Modifier.fillMaxSize()
+                )
+                // Fade overlay at top for visual separation from TopAppBar
+                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
     }
 

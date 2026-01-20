@@ -10,4 +10,5 @@ val newsDomainModule = module {
     factory { ManageNewsFeedsUseCase(get()) }
     factory { ManageNewsFoldersUseCase(get()) }
     factory { SyncNewsUseCase(get()) }
+    factory { NewsPreferencesUseCase(get()) }
 }

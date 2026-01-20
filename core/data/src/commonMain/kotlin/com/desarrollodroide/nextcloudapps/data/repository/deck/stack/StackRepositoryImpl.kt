@@ -21,7 +21,9 @@ import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -120,6 +122,27 @@ class StackRepositoryImpl(
             logger.d { "📊 observeStacks returning ${result.size} stacks with total ${result.sumOf { it.cards.size }} cards" }
             result
         }
+        // Filter out transient states during database transactions where stacks temporarily
+        // appear empty. Uses runningFold to keep track of the last valid state and only emit
+        // when the new state has equal or more cards, or when stacks genuinely become empty.
+        .runningFold<List<Stack>, List<Stack>?>(null) { previous, current ->
+            when {
+                // First emission - always accept
+                previous == null -> current
+                // Current has cards - accept (normal case or recovery from transient state)
+                current.sumOf { it.cards.size } > 0 -> current
+                // Current has no cards but previous had cards - this might be transient
+                // Only accept if stacks are also empty (genuine empty board)
+                previous.sumOf { it.cards.size } > 0 && current.isNotEmpty() -> {
+                    logger.d { "🔄 Filtering transient empty state (had ${previous.sumOf { it.cards.size }} cards, now 0 but ${current.size} stacks)" }
+                    previous // Keep previous state, don't emit empty
+                }
+                // Both have no cards - accept (genuinely empty or new board)
+                else -> current
+            }
+        }
+        .map { it ?: emptyList() } // Convert initial null to empty list
+        .distinctUntilChanged()
     }
     
     override suspend fun refreshStacks(
@@ -377,6 +400,26 @@ class StackRepositoryImpl(
         // This prevents multiple Flow emissions and improves performance
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
+                // Get local stacks before upserting to identify orphans
+                val localStacks = stackDao.getStacksByBoardId(boardId)
+                val serverStackIds = stacks.map { it.id }.toSet()
+
+                // Delete local stacks not present in server response (excluding pending creates)
+                val localStacksToDelete = localStacks.filter { localStack ->
+                    localStack.id !in serverStackIds &&
+                    localStack.syncStatus != SyncStatus.PENDING_CREATE &&
+                    localStack.id >= 0 // Don't delete offline-created stacks (negative IDs)
+                }
+
+                if (localStacksToDelete.isNotEmpty()) {
+                    logger.d { "🗑️ Deleting ${localStacksToDelete.size} orphaned stacks for board $boardId" }
+                    localStacksToDelete.forEach { stack ->
+                        logger.d { "  🗑️ Deleting orphaned stack: ${stack.title} (id=${stack.id})" }
+                        stackDao.deleteStackById(stack.id)
+                    }
+                }
+
+                // Upsert stacks from server
                 stacks.forEach { stackDto ->
                     upsertStack(stackDto.toDomain().toEntity(boardId))
                 }

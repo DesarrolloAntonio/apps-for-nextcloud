@@ -313,7 +313,7 @@ struct NewsArticlesView: View {
     private var articleListContent: some View {
         List {
             ForEach(sortedItems, id: \.id) { article in
-                ArticleRowView(article: article) {
+                ArticleRowView(article: article, settings: viewModel.settings) {
                     selectedArticle = article
                 }
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -353,51 +353,82 @@ struct NewsArticlesView: View {
 
 struct ArticleRowView: View {
     let article: NewsItem
+    let settings: NewsSettings
     let onTap: () -> Void
 
-    // Settings from AppStorage
-    @AppStorage("news_show_thumbnails") private var showThumbnails = true
-    @AppStorage("news_image_position") private var imagePosition = ArticleImagePosition.right.rawValue
-    @AppStorage("news_image_size") private var imageSize = ArticleImageSize.compact.rawValue
-    @AppStorage("news_dim_read_articles") private var dimReadArticles = false
-
-    /// Get the thumbnail URL from mediaThumbnail or enclosureLink (if image)
+    /// Get the thumbnail URL from mediaThumbnail, enclosureLink (if image), or first image in body
     private var thumbnailURL: URL? {
-        guard showThumbnails else { return nil }
+        guard settings.showThumbnails else { return nil }
+        // 1. Try mediaThumbnail first
         if let thumbnail = article.mediaThumbnail, !thumbnail.isEmpty {
             return URL(string: thumbnail)
         }
+        // 2. Try enclosureLink if it's an image
         if let enclosure = article.enclosureLink,
            let mime = article.enclosureMime,
            mime.hasPrefix("image/") {
             return URL(string: enclosure)
         }
+        // 3. Extract first image from body HTML
+        if let body = article.body, !body.isEmpty,
+           let imageUrl = extractFirstImageURL(from: body) {
+            return URL(string: imageUrl)
+        }
         return nil
     }
 
+    /// Extract the first image URL from HTML content
+    private func extractFirstImageURL(from html: String) -> String? {
+        let pattern = "<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let nsString = html as NSString
+        let range = NSRange(location: 0, length: nsString.length)
+        guard let match = regex.firstMatch(in: html, options: [], range: range),
+              match.numberOfRanges > 1 else {
+            return nil
+        }
+        let urlRange = match.range(at: 1)
+        let imageUrl = nsString.substring(with: urlRange)
+        // Skip data URLs and tracking pixels
+        if imageUrl.hasPrefix("data:") || imageUrl.contains("1x1") || imageUrl.contains("pixel") {
+            return nil
+        }
+        return imageUrl
+    }
+
+    /// Map Kotlin ImagePosition to Swift ArticleImagePosition for display logic
     private var currentImagePosition: ArticleImagePosition {
-        ArticleImagePosition(rawValue: imagePosition) ?? .right
+        switch settings.imagePosition {
+        case .left: return .left
+        case .right: return .right
+        default: return .right
+        }
     }
 
-    private var currentImageSize: ArticleImageSize {
-        ArticleImageSize(rawValue: imageSize) ?? .compact
-    }
-
-    /// Image dimensions based on size setting
+    /// Image dimensions based on size setting from Kotlin settings
     private var imageFrame: (width: CGFloat, height: CGFloat) {
-        switch currentImageSize {
+        switch settings.imageSize {
         case .compact:
             return (60, 60)
         case .large:
-            return (160, 120)
+            return (120, 90)
         case .square:
             return (70, 70)
+        default:
+            return (60, 60)
         }
+    }
+
+    /// Check if image size is large (for alignment)
+    private var isLargeImage: Bool {
+        settings.imageSize == .large
     }
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: currentImageSize == .large ? .center : .top, spacing: 12) {
+            HStack(alignment: isLargeImage ? .center : .top, spacing: 12) {
                 // Image on left
                 if currentImagePosition == .left {
                     thumbnailView
@@ -444,7 +475,7 @@ struct ArticleRowView: View {
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-            .opacity(dimReadArticles && !article.unread ? 0.6 : 1.0)
+            .opacity(settings.dimReadArticles && !article.unread ? 0.6 : 1.0)
         }
         .buttonStyle(.plain)
     }
@@ -489,7 +520,7 @@ struct ArticleRowView: View {
                 Text(stripHTML(body))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(currentImageSize == .large ? 3 : 2)
+                    .lineLimit(isLargeImage ? 3 : 2)
             }
         }
     }

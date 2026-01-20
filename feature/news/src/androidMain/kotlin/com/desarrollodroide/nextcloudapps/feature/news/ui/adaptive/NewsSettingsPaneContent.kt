@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.RefreshInterval
@@ -99,12 +102,41 @@ fun NewsSettingsPaneContent(
                         }
                     )
 
+                    if (settings.showThumbnails) {
+                        ImagePositionSettingItem(
+                            currentPosition = settings.imagePosition,
+                            onPositionSelected = { position ->
+                                onSettingsChange(settings.copy(imagePosition = position))
+                            }
+                        )
+
+                        ImageSizeSettingItem(
+                            currentSize = settings.imageSize,
+                            onSizeSelected = { size ->
+                                onSettingsChange(settings.copy(imageSize = size))
+                            }
+                        )
+                    }
+
                     SwitchSettingItem(
                         title = "Dim read articles",
                         subtitle = "Reduce opacity of read articles",
                         checked = settings.dimReadArticles,
                         onCheckedChange = {
                             onSettingsChange(settings.copy(dimReadArticles = it))
+                        }
+                    )
+                }
+
+                // Navigation Section
+                SettingsSection(
+                    title = "Navigation",
+                    icon = Icons.Outlined.TouchApp
+                ) {
+                    FolderTapBehaviorSettingItem(
+                        currentBehavior = settings.folderTapBehavior,
+                        onBehaviorSelected = { behavior ->
+                            onSettingsChange(settings.copy(folderTapBehavior = behavior))
                         }
                     )
                 }
@@ -575,5 +607,200 @@ private fun LinkSettingItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImagePositionSettingItem(
+    currentPosition: ImagePosition,
+    onPositionSelected: (ImagePosition) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Image position",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
+            ) {
+                Text(currentPosition.displayName)
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null
+                )
+            }
+
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                ImagePosition.entries.forEach { position ->
+                    DropdownMenuItem(
+                        text = { Text(position.displayName) },
+                        onClick = {
+                            onPositionSelected(position)
+                            expanded = false
+                        },
+                        trailingIcon = if (position == currentPosition) {
+                            { Icon(Icons.Default.Check, contentDescription = null) }
+                        } else null
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImageSizeSettingItem(
+    currentSize: ImageSize,
+    onSizeSelected: (ImageSize) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Image size",
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = currentSize.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it }
+        ) {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
+            ) {
+                Text(currentSize.displayName)
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null
+                )
+            }
+
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                ImageSize.entries.forEach { size ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(size.displayName)
+                                Text(
+                                    text = size.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        onClick = {
+                            onSizeSelected(size)
+                            expanded = false
+                        },
+                        trailingIcon = if (size == currentSize) {
+                            { Icon(Icons.Default.Check, contentDescription = null) }
+                        } else null
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderTapBehaviorSettingItem(
+    currentBehavior: FolderTapBehavior,
+    onBehaviorSelected: (FolderTapBehavior) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Expand folder by tapping",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = { expanded = it }
+            ) {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                ) {
+                    Text(currentBehavior.displayName)
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null
+                    )
+                }
+
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    FolderTapBehavior.entries.forEach { behavior ->
+                        DropdownMenuItem(
+                            text = { Text(behavior.displayName) },
+                            onClick = {
+                                onBehaviorSelected(behavior)
+                                expanded = false
+                            },
+                            trailingIcon = if (behavior == currentBehavior) {
+                                { Icon(Icons.Default.Check, contentDescription = null) }
+                            } else null
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = currentBehavior.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

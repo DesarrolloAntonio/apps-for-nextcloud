@@ -18,6 +18,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.Attach
 import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.news.NewsPreferencesRepository
+import com.desarrollodroide.nextcloudapps.data.repository.news.NewsPreferencesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
@@ -142,6 +144,12 @@ val dataModule = module {
     single<NewsRepository> {
         NewsRepositoryImpl(
             newsApi = get()
+        )
+    }
+
+    single<NewsPreferencesRepository> {
+        NewsPreferencesRepositoryImpl(
+            settings = get()
         )
     }
 }

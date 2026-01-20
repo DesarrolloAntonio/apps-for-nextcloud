@@ -115,6 +115,8 @@ fun NewsListContent(
                             isSelected = selectedItem?.id == item.id,
                             showThumbnails = settings.showThumbnails,
                             dimReadArticles = settings.dimReadArticles,
+                            imagePosition = settings.imagePosition,
+                            imageSize = settings.imageSize,
                             swipeLeftAction = settings.swipeLeftAction,
                             swipeRightAction = settings.swipeRightAction,
                             onClick = { onItemClick(item) },

@@ -5,7 +5,13 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.*
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -25,7 +31,8 @@ class NewsViewModel(
     private val manageNewsFeedsUseCase: ManageNewsFeedsUseCase,
     private val manageNewsFoldersUseCase: ManageNewsFoldersUseCase,
     private val syncNewsUseCase: SyncNewsUseCase,
-    private val sessionUseCase: SessionUseCase
+    private val sessionUseCase: SessionUseCase,
+    private val newsPreferencesUseCase: NewsPreferencesUseCase
 ) : ViewModel() {
 
     private val logger = Logger.withTag("NewsViewModel")
@@ -37,6 +44,7 @@ class NewsViewModel(
 
     init {
         loadCurrentAccount()
+        loadSettingsFromPreferences()
     }
 
     private fun loadCurrentAccount() {
@@ -70,6 +78,7 @@ class NewsViewModel(
             is NewsUiAction.DeleteFolder -> deleteFolder(action.folderId)
             is NewsUiAction.RenameFolder -> renameFolder(action.folderId, action.newName)
             is NewsUiAction.ClearSelection -> clearSelection()
+            is NewsUiAction.UpdateSettings -> updateSettings(action.settings)
         }
     }
 
@@ -144,23 +153,26 @@ class NewsViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
-            val result = when (_uiState.value.currentFilter) {
-                NewsFilter.ALL -> {
-                    val selectedFeed = _uiState.value.selectedFeed
-                    val selectedFolder = _uiState.value.selectedFolder
-                    when {
-                        selectedFeed != null -> getNewsItemsUseCase.getFeedItems(account, selectedFeed.id)
-                        selectedFolder != null -> getNewsItemsUseCase.getFolderItems(account, selectedFolder.id)
-                        else -> getNewsItemsUseCase(account)
-                    }
-                }
-                NewsFilter.UNREAD -> getNewsItemsUseCase.getUnreadItems(account)
-                NewsFilter.STARRED -> getNewsItemsUseCase.getStarredItems(account)
+            val selectedFeed = _uiState.value.selectedFeed
+            val selectedFolder = _uiState.value.selectedFolder
+            val currentFilter = _uiState.value.currentFilter
+
+            // First, get items based on selected feed/folder (or all items if none selected)
+            val baseResult = when {
+                selectedFeed != null -> getNewsItemsUseCase.getFeedItems(account, selectedFeed.id)
+                selectedFolder != null -> getNewsItemsUseCase.getFolderItems(account, selectedFolder.id)
+                else -> getNewsItemsUseCase(account)
             }
 
-            result.fold(
+            baseResult.fold(
                 onSuccess = { items ->
-                    val filteredItems = filterItems(items)
+                    // Apply filter locally to the feed/folder items
+                    val filteredByType = when (currentFilter) {
+                        NewsFilter.ALL -> items
+                        NewsFilter.UNREAD -> items.filter { it.unread }
+                        NewsFilter.STARRED -> items.filter { it.starred }
+                    }
+                    val filteredItems = filterItems(filteredByType)
                     val starredCount = items.count { it.starred }
                     _uiState.update {
                         it.copy(
@@ -335,13 +347,8 @@ class NewsViewModel(
     }
 
     private fun updateFilter(filter: NewsFilter) {
-        _uiState.update {
-            it.copy(
-                currentFilter = filter,
-                selectedFeed = null,
-                selectedFolder = null
-            )
-        }
+        // Keep the selected feed/folder - filter applies within current selection
+        _uiState.update { it.copy(currentFilter = filter) }
         loadItems()
     }
 
@@ -483,5 +490,89 @@ class NewsViewModel(
 
     private fun clearError() {
         _uiState.update { it.copy(error = null) }
+    }
+
+    private fun loadSettingsFromPreferences() {
+        viewModelScope.launch {
+            // Collect all settings from preferences and build NewsSettings
+            val settings = NewsSettings(
+                showThumbnails = newsPreferencesUseCase.getShowThumbnails().value,
+                dimReadArticles = newsPreferencesUseCase.getDimReadArticles().value,
+                imagePosition = ImagePosition.entries.find {
+                    it.name == newsPreferencesUseCase.getImagePosition().value
+                } ?: ImagePosition.RIGHT,
+                imageSize = ImageSize.entries.find {
+                    it.name == newsPreferencesUseCase.getImageSize().value
+                } ?: ImageSize.COMPACT,
+                folderTapBehavior = FolderTapBehavior.entries.find {
+                    it.name == newsPreferencesUseCase.getFolderTapBehavior().value
+                } ?: FolderTapBehavior.ENTIRE_ROW,
+                markReadOnOpen = newsPreferencesUseCase.getMarkReadOnOpen().value,
+                openInExternalBrowser = newsPreferencesUseCase.getOpenInExternalBrowser().value,
+                refreshOnOpen = newsPreferencesUseCase.getRefreshOnOpen().value,
+                refreshIntervalMinutes = newsPreferencesUseCase.getRefreshIntervalMinutes().value,
+                sortNewestFirst = newsPreferencesUseCase.getSortNewestFirst().value,
+                sortOption = NewsSortOption.entries.find {
+                    it.name == newsPreferencesUseCase.getSortOption().value
+                } ?: NewsSortOption.NEWEST_FIRST,
+                swipeLeftAction = NewsSwipeAction.entries.find {
+                    it.name == newsPreferencesUseCase.getSwipeLeftAction().value
+                } ?: NewsSwipeAction.STAR,
+                swipeRightAction = NewsSwipeAction.entries.find {
+                    it.name == newsPreferencesUseCase.getSwipeRightAction().value
+                } ?: NewsSwipeAction.MARK_READ
+            )
+            _uiState.update { it.copy(settings = settings) }
+        }
+    }
+
+    private fun updateSettings(newSettings: NewsSettings) {
+        viewModelScope.launch {
+            val currentSettings = _uiState.value.settings
+
+            // Only persist changed settings
+            if (newSettings.showThumbnails != currentSettings.showThumbnails) {
+                newsPreferencesUseCase.setShowThumbnails(newSettings.showThumbnails)
+            }
+            if (newSettings.dimReadArticles != currentSettings.dimReadArticles) {
+                newsPreferencesUseCase.setDimReadArticles(newSettings.dimReadArticles)
+            }
+            if (newSettings.imagePosition != currentSettings.imagePosition) {
+                newsPreferencesUseCase.setImagePosition(newSettings.imagePosition.name)
+            }
+            if (newSettings.imageSize != currentSettings.imageSize) {
+                newsPreferencesUseCase.setImageSize(newSettings.imageSize.name)
+            }
+            if (newSettings.folderTapBehavior != currentSettings.folderTapBehavior) {
+                newsPreferencesUseCase.setFolderTapBehavior(newSettings.folderTapBehavior.name)
+            }
+            if (newSettings.markReadOnOpen != currentSettings.markReadOnOpen) {
+                newsPreferencesUseCase.setMarkReadOnOpen(newSettings.markReadOnOpen)
+            }
+            if (newSettings.openInExternalBrowser != currentSettings.openInExternalBrowser) {
+                newsPreferencesUseCase.setOpenInExternalBrowser(newSettings.openInExternalBrowser)
+            }
+            if (newSettings.refreshOnOpen != currentSettings.refreshOnOpen) {
+                newsPreferencesUseCase.setRefreshOnOpen(newSettings.refreshOnOpen)
+            }
+            if (newSettings.refreshIntervalMinutes != currentSettings.refreshIntervalMinutes) {
+                newsPreferencesUseCase.setRefreshIntervalMinutes(newSettings.refreshIntervalMinutes)
+            }
+            if (newSettings.sortNewestFirst != currentSettings.sortNewestFirst) {
+                newsPreferencesUseCase.setSortNewestFirst(newSettings.sortNewestFirst)
+            }
+            if (newSettings.sortOption != currentSettings.sortOption) {
+                newsPreferencesUseCase.setSortOption(newSettings.sortOption.name)
+            }
+            if (newSettings.swipeLeftAction != currentSettings.swipeLeftAction) {
+                newsPreferencesUseCase.setSwipeLeftAction(newSettings.swipeLeftAction.name)
+            }
+            if (newSettings.swipeRightAction != currentSettings.swipeRightAction) {
+                newsPreferencesUseCase.setSwipeRightAction(newSettings.swipeRightAction.name)
+            }
+
+            // Update UI state
+            _uiState.update { it.copy(settings = newSettings) }
+        }
     }
 }

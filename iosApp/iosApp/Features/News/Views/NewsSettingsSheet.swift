@@ -1,12 +1,12 @@
 import SwiftUI
 import ComposeApp
 
-/// Swipe action options for articles
-enum NewsSwipeAction: String, CaseIterable, Identifiable {
-    case markRead = "markRead"
-    case star = "star"
-    case share = "share"
-    case none = "none"
+/// Swipe action options for articles (Swift side - for UI display)
+enum SwiftNewsSwipeAction: String, CaseIterable, Identifiable {
+    case markRead = "MARK_READ"
+    case star = "STAR"
+    case share = "SHARE"
+    case none = "NONE"
 
     var id: String { rawValue }
 
@@ -27,13 +27,34 @@ enum NewsSwipeAction: String, CaseIterable, Identifiable {
         case .none: return "minus.circle"
         }
     }
+
+    /// Convert to Kotlin enum
+    var kotlinValue: KotlinSwipeAction {
+        switch self {
+        case .markRead: return .markRead
+        case .star: return .star
+        case .share: return .share
+        case .none: return .none
+        }
+    }
+
+    /// Create from Kotlin enum
+    static func from(_ kotlin: KotlinSwipeAction) -> SwiftNewsSwipeAction {
+        switch kotlin {
+        case .markRead: return .markRead
+        case .star: return .star
+        case .share: return .share
+        case .none: return .none
+        default: return .markRead
+        }
+    }
 }
 
 /// Image position in article row
 enum ArticleImagePosition: String, CaseIterable, Identifiable {
-    case right = "right"
-    case left = "left"
-    case hidden = "hidden"
+    case right = "RIGHT"
+    case left = "LEFT"
+    case hidden = "HIDDEN"
 
     var id: String { rawValue }
 
@@ -52,13 +73,31 @@ enum ArticleImagePosition: String, CaseIterable, Identifiable {
         case .hidden: return "rectangle.slash"
         }
     }
+
+    /// Convert to Kotlin enum
+    var kotlinValue: KotlinImagePosition {
+        switch self {
+        case .right: return .right
+        case .left: return .left
+        case .hidden: return .right // No hidden in Kotlin, default to right
+        }
+    }
+
+    /// Create from Kotlin enum
+    static func from(_ kotlin: KotlinImagePosition) -> ArticleImagePosition {
+        switch kotlin {
+        case .right: return .right
+        case .left: return .left
+        default: return .right
+        }
+    }
 }
 
 /// Image size in article row
 enum ArticleImageSize: String, CaseIterable, Identifiable {
-    case compact = "compact"
-    case large = "large"
-    case square = "square"
+    case compact = "COMPACT"
+    case large = "LARGE"
+    case square = "SQUARE"
 
     var id: String { rawValue }
 
@@ -77,12 +116,31 @@ enum ArticleImageSize: String, CaseIterable, Identifiable {
         case .square: return "Square thumbnail"
         }
     }
+
+    /// Convert to Kotlin enum
+    var kotlinValue: KotlinImageSize {
+        switch self {
+        case .compact: return .compact
+        case .large: return .large
+        case .square: return .square
+        }
+    }
+
+    /// Create from Kotlin enum
+    static func from(_ kotlin: KotlinImageSize) -> ArticleImageSize {
+        switch kotlin {
+        case .compact: return .compact
+        case .large: return .large
+        case .square: return .square
+        default: return .compact
+        }
+    }
 }
 
 /// Folder tap behavior options
 enum FolderTapBehavior: String, CaseIterable, Identifiable {
-    case chevronOnly = "chevronOnly"
-    case entireRow = "entireRow"
+    case chevronOnly = "CHEVRON_ONLY"
+    case entireRow = "ENTIRE_ROW"
 
     var id: String { rawValue }
 
@@ -106,35 +164,34 @@ enum FolderTapBehavior: String, CaseIterable, Identifiable {
         case .entireRow: return "hand.tap"
         }
     }
+
+    /// Convert to Kotlin enum
+    var kotlinValue: KotlinFolderTapBehavior {
+        switch self {
+        case .chevronOnly: return .chevronOnly
+        case .entireRow: return .entireRow
+        }
+    }
+
+    /// Create from Kotlin enum
+    static func from(_ kotlin: KotlinFolderTapBehavior) -> FolderTapBehavior {
+        switch kotlin {
+        case .chevronOnly: return .chevronOnly
+        case .entireRow: return .entireRow
+        default: return .entireRow
+        }
+    }
 }
 
 /// Settings sheet for News app configuration
-/// Based on NEWS_SETTINGS_ANALYSIS.md - MVP features
+/// Now uses shared ViewModel settings instead of @AppStorage
 struct NewsSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var themeManager: ThemeManager
+    @ObservedObject var viewModel: NewsViewModelWrapper
 
-    // MARK: - Display Settings (MVP)
-    @AppStorage("news_show_thumbnails") private var showThumbnails = true
-    @AppStorage("news_dim_read_articles") private var dimReadArticles = false
-    @AppStorage("news_image_position") private var imagePosition = ArticleImagePosition.right.rawValue
-    @AppStorage("news_image_size") private var imageSize = ArticleImageSize.compact.rawValue
-
-    // MARK: - Reading Settings (MVP)
-    @AppStorage("news_mark_read_on_open") private var markReadOnOpen = true
-    @AppStorage("news_open_in_safari") private var openInSafari = false
-
-    // MARK: - Sync Settings (MVP)
-    @AppStorage("news_refresh_on_open") private var refreshOnOpen = true
-    @AppStorage("news_refresh_interval") private var refreshInterval = 30 // minutes
-
-    // MARK: - Article Settings (MVP)
-    @AppStorage("news_sort_newest_first") private var sortNewestFirst = true
-    @AppStorage("news_swipe_left") private var swipeLeftAction = NewsSwipeAction.star.rawValue
-    @AppStorage("news_swipe_right") private var swipeRightAction = NewsSwipeAction.markRead.rawValue
-
-    // MARK: - Navigation Settings
-    @AppStorage("news_folder_tap_behavior") private var folderTapBehavior = FolderTapBehavior.entireRow.rawValue
+    // Convenience computed properties from shared settings
+    private var settings: NewsSettings { viewModel.settings }
 
     var body: some View {
         NavigationStack {
@@ -177,13 +234,16 @@ struct NewsSettingsSheet: View {
 
     private var displaySection: some View {
         Section {
-            Toggle("Show thumbnails", isOn: $showThumbnails)
+            Toggle("Show thumbnails", isOn: Binding(
+                get: { settings.showThumbnails },
+                set: { viewModel.updateShowThumbnails($0) }
+            ))
 
-            if showThumbnails {
+            if settings.showThumbnails {
                 // Image position picker
                 Picker(selection: Binding(
-                    get: { ArticleImagePosition(rawValue: imagePosition) ?? .right },
-                    set: { imagePosition = $0.rawValue }
+                    get: { ArticleImagePosition.from(settings.imagePosition) },
+                    set: { viewModel.updateImagePosition($0.kotlinValue) }
                 )) {
                     ForEach(ArticleImagePosition.allCases.filter { $0 != .hidden }) { position in
                         Label(position.displayName, systemImage: position.icon)
@@ -195,8 +255,8 @@ struct NewsSettingsSheet: View {
 
                 // Image size picker
                 Picker(selection: Binding(
-                    get: { ArticleImageSize(rawValue: imageSize) ?? .compact },
-                    set: { imageSize = $0.rawValue }
+                    get: { ArticleImageSize.from(settings.imageSize) },
+                    set: { viewModel.updateImageSize($0.kotlinValue) }
                 )) {
                     ForEach(ArticleImageSize.allCases) { size in
                         VStack(alignment: .leading) {
@@ -209,7 +269,10 @@ struct NewsSettingsSheet: View {
                 }
             }
 
-            Toggle("Dim read articles", isOn: $dimReadArticles)
+            Toggle("Dim read articles", isOn: Binding(
+                get: { settings.dimReadArticles },
+                set: { viewModel.updateDimReadArticles($0) }
+            ))
         } header: {
             Label("Display", systemImage: "eye")
         } footer: {
@@ -220,8 +283,8 @@ struct NewsSettingsSheet: View {
     private var navigationSection: some View {
         Section {
             Picker(selection: Binding(
-                get: { FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow },
-                set: { folderTapBehavior = $0.rawValue }
+                get: { FolderTapBehavior.from(settings.folderTapBehavior) },
+                set: { viewModel.updateFolderTapBehavior($0.kotlinValue) }
             )) {
                 ForEach(FolderTapBehavior.allCases) { behavior in
                     Label(behavior.displayName, systemImage: behavior.icon)
@@ -233,20 +296,25 @@ struct NewsSettingsSheet: View {
         } header: {
             Label("Navigation", systemImage: "hand.point.up.left")
         } footer: {
-            let behavior = FolderTapBehavior(rawValue: folderTapBehavior) ?? .entireRow
-            Text(behavior.description)
+            Text(FolderTapBehavior.from(settings.folderTapBehavior).description)
         }
     }
 
     private var readingSection: some View {
         Section {
-            Toggle("Mark as read when opened", isOn: $markReadOnOpen)
+            Toggle("Mark as read when opened", isOn: Binding(
+                get: { settings.markReadOnOpen },
+                set: { viewModel.updateMarkReadOnOpen($0) }
+            ))
 
-            Toggle("Open links in Safari", isOn: $openInSafari)
+            Toggle("Open links in Safari", isOn: Binding(
+                get: { settings.openInExternalBrowser },
+                set: { viewModel.updateOpenInExternalBrowser($0) }
+            ))
         } header: {
             Label("Reading", systemImage: "book")
         } footer: {
-            Text(openInSafari
+            Text(settings.openInExternalBrowser
                  ? "Links will open in Safari"
                  : "Links will open in the in-app browser")
         }
@@ -254,9 +322,15 @@ struct NewsSettingsSheet: View {
 
     private var syncSection: some View {
         Section {
-            Toggle("Refresh on app open", isOn: $refreshOnOpen)
+            Toggle("Refresh on app open", isOn: Binding(
+                get: { settings.refreshOnOpen },
+                set: { viewModel.updateRefreshOnOpen($0) }
+            ))
 
-            Picker("Auto refresh interval", selection: $refreshInterval) {
+            Picker("Auto refresh interval", selection: Binding(
+                get: { Int(settings.refreshIntervalMinutes) },
+                set: { viewModel.updateRefreshIntervalMinutes(Int32($0)) }
+            )) {
                 Text("15 minutes").tag(15)
                 Text("30 minutes").tag(30)
                 Text("1 hour").tag(60)
@@ -271,17 +345,20 @@ struct NewsSettingsSheet: View {
 
     private var articlesSection: some View {
         Section {
-            Picker("Sort order", selection: $sortNewestFirst) {
+            Picker("Sort order", selection: Binding(
+                get: { settings.sortNewestFirst },
+                set: { viewModel.updateSortNewestFirst($0) }
+            )) {
                 Text("Newest first").tag(true)
                 Text("Oldest first").tag(false)
             }
 
             // Swipe left action
             Picker(selection: Binding(
-                get: { NewsSwipeAction(rawValue: swipeLeftAction) ?? .star },
-                set: { swipeLeftAction = $0.rawValue }
+                get: { SwiftNewsSwipeAction.from(settings.swipeLeftAction) },
+                set: { viewModel.updateSwipeLeftAction($0.kotlinValue) }
             )) {
-                ForEach(NewsSwipeAction.allCases) { action in
+                ForEach(SwiftNewsSwipeAction.allCases) { action in
                     Label(action.displayName, systemImage: action.icon)
                         .tag(action)
                 }
@@ -295,10 +372,10 @@ struct NewsSettingsSheet: View {
 
             // Swipe right action
             Picker(selection: Binding(
-                get: { NewsSwipeAction(rawValue: swipeRightAction) ?? .markRead },
-                set: { swipeRightAction = $0.rawValue }
+                get: { SwiftNewsSwipeAction.from(settings.swipeRightAction) },
+                set: { viewModel.updateSwipeRightAction($0.kotlinValue) }
             )) {
-                ForEach(NewsSwipeAction.allCases) { action in
+                ForEach(SwiftNewsSwipeAction.allCases) { action in
                     Label(action.displayName, systemImage: action.icon)
                         .tag(action)
                 }
@@ -317,7 +394,7 @@ struct NewsSettingsSheet: View {
     private var actionsSection: some View {
         Section {
             Button(role: .destructive) {
-                // TODO: Implement mark all as read via ViewModel
+                viewModel.markAllRead()
             } label: {
                 Label("Mark all as read", systemImage: "checkmark.circle")
             }
@@ -353,6 +430,6 @@ struct NewsSettingsSheet: View {
 // MARK: - Previews
 
 #Preview {
-    NewsSettingsSheet()
+    NewsSettingsSheet(viewModel: NewsViewModelWrapper())
         .environmentObject(ThemeManager())
 }

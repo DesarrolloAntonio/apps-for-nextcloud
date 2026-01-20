@@ -21,6 +21,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlin.math.absoluteValue
@@ -42,6 +44,8 @@ fun SwipeableNewsItemCard(
     isSelected: Boolean = false,
     showThumbnails: Boolean = true,
     dimReadArticles: Boolean = false,
+    imagePosition: ImagePosition = ImagePosition.RIGHT,
+    imageSize: ImageSize = ImageSize.COMPACT,
     swipeLeftAction: NewsSwipeAction = NewsSwipeAction.STAR,
     swipeRightAction: NewsSwipeAction = NewsSwipeAction.MARK_READ
 ) {
@@ -131,6 +135,8 @@ fun SwipeableNewsItemCard(
                 isSelected = isSelected,
                 showThumbnails = showThumbnails,
                 dimReadArticles = dimReadArticles,
+                imagePosition = imagePosition,
+                imageSize = imageSize,
                 onToggleRead = onToggleRead
             )
         }
