@@ -3,6 +3,7 @@ import ComposeApp
 
 /// View showing upcoming cards organized by due date categories
 struct UpcomingCardsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel = UpcomingCardsViewModelWrapper()
     @State private var selectedCard: (card: Card, boardId: Int32)?
 
@@ -29,16 +30,7 @@ struct UpcomingCardsView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+        AppBackgroundGradient()
     }
 
     // MARK: - Cards List
@@ -162,20 +154,11 @@ struct UpcomingCardsView: View {
     // MARK: - Loading & Empty States
 
     private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading upcoming cards...")
-                .foregroundStyle(.secondary)
-        }
+        AppLoadingView(message: AppStrings.loadingCards)
     }
 
     private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Upcoming Cards", systemImage: "calendar")
-        } description: {
-            Text("You don't have any cards with due dates.\nAdd due dates to your cards to see them here.")
-        }
+        AppEmptyStateView.noUpcomingCards()
     }
 
     // MARK: - Navigation

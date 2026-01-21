@@ -9,12 +9,14 @@ struct BoardWorkspaceView: View {
     let board: Board
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
     @State private var showAddStackSheet = false
     @State private var showFilterPanel = false
     @State private var selectedCard: Card?
     @State private var addCardStackId: Int32?
     @State private var cardToEditTitle: Card?
+    @State private var stackToRename: Stack?
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -74,6 +76,11 @@ struct BoardWorkspaceView: View {
                 viewModel.updateCardTitle(card: card, newTitle: newTitle)
             }
         }
+        .sheet(item: $stackToRename) { stack in
+            RenameStackSheet(stack: stack) { newTitle in
+                viewModel.renameStack(stackId: stack.id, newTitle: newTitle)
+            }
+        }
         .navigationDestination(item: $selectedCard) { card in
             CardDetailsView(
                 card: card,
@@ -94,16 +101,7 @@ struct BoardWorkspaceView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(hex: board.color).opacity(0.1),
-                Color(hex: "F3F6FF"),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+        BoardTintedBackgroundGradient(boardColor: board.color)
     }
 
     // MARK: - Stacks Content
@@ -176,27 +174,12 @@ struct BoardWorkspaceView: View {
     // MARK: - Loading & Empty States
 
     private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading board...")
-                .foregroundStyle(.secondary)
-        }
+        AppLoadingView(message: AppStrings.loadingBoard)
     }
 
     private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Stacks", systemImage: "rectangle.split.3x3")
-        } description: {
-            Text("Create your first stack to start organizing cards.")
-        } actions: {
-            Button {
-                showAddStackSheet = true
-            } label: {
-                Text("Add Stack")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color(hex: board.color))
+        AppEmptyStateView.noStacks(accentColor: Color(hex: board.color)) {
+            showAddStackSheet = true
         }
     }
 
@@ -295,8 +278,7 @@ struct BoardWorkspaceView: View {
     private func handleStackAction(_ action: StackMenuAction, stack: Stack) {
         switch action {
         case .rename:
-            // TODO: Show rename dialog
-            break
+            stackToRename = stack
         case .archiveAll:
             viewModel.archiveAllCardsInStack(stackId: stack.id)
         case .delete:
@@ -688,8 +670,7 @@ struct CardItemView: View {
     }
 
     private func isDueDateOverdue(_ dueDate: String) -> Bool {
-        // Simple check - would need proper date parsing
-        return false // TODO: Implement proper date comparison
+        DateUtils.isOverdue(dueDate)
     }
 
     private func formatDueDate(_ dueDate: String) -> String {
@@ -924,6 +905,47 @@ struct EditCardTitleSheet: View {
     }
 }
 
+// MARK: - Rename Stack Sheet
+
+struct RenameStackSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let stack: Stack
+    let onSave: (String) -> Void
+
+    @State private var title: String
+
+    init(stack: Stack, onSave: @escaping (String) -> Void) {
+        self.stack = stack
+        self.onSave = onSave
+        _title = State(initialValue: stack.title)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Stack Name") {
+                    TextField("Enter stack name", text: $title)
+                }
+            }
+            .navigationTitle("Rename Stack")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(title)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
 // MARK: - Filter Panel View
 
 struct FilterPanelView: View {
@@ -1038,18 +1060,6 @@ enum CardFilterStatusOption: String, CaseIterable {
     }
 }
 
-// MARK: - Int32 Identifiable Extension
-
-extension Int32: @retroactive Identifiable {
-    public var id: Int32 { self }
-}
-
-// MARK: - Card Identifiable Extension
-
-extension Card: @retroactive Identifiable {
-    // Kotlin's 'id' property satisfies Identifiable requirement
-}
-
 // MARK: - ViewModel Wrapper
 
 @MainActor
@@ -1080,7 +1090,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     var showCardCoverImages: Bool { uiState.showCardCoverImages }
     var isCompactMode: Bool { uiState.isCompactMode }
     var hasActiveFilters: Bool { uiState.hasActiveFilters }
-    var filterByTags: Set<ComposeApp.Label> { uiState.filterByTags as! Set<ComposeApp.Label> }
+    var filterByTags: Set<ComposeApp.Label> { (uiState.filterByTags as? Set<ComposeApp.Label>) ?? Set() }
     var filterByStatus: CardFilterStatusOption {
         switch uiState.filterByStatus {
         case .all: return .all
@@ -1154,6 +1164,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     func archiveAllCardsInStack(stackId: Int32) {
         viewModel.archiveAllCardsInStack(stackId: stackId)
+    }
+
+    func renameStack(stackId: Int32, newTitle: String) {
+        viewModel.renameStack(stackId: stackId, newTitle: newTitle)
     }
 
     // MARK: - Card Actions

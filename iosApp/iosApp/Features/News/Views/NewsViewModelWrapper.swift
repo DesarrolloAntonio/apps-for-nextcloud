@@ -99,8 +99,10 @@ class NewsViewModelWrapper: ObservableObject {
 
     // MARK: - Actions (delegate to Kotlin helper methods)
 
-    func refresh() {
+    func refresh() async {
         helper.newsRefresh()
+        // Wait for refresh to complete or minimum time for good UX
+        try? await Task.sleep(nanoseconds: 500_000_000)
     }
 
     func updateSearchQuery(_ query: String) {
@@ -181,233 +183,86 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsUpdateSettings(settings: newSettings)
     }
 
-    /// Helper to update a single setting property
-    func updateShowThumbnails(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: value,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
+    /// Helper to create a copy of settings with specific properties changed.
+    /// This centralizes the copy logic and avoids duplicating all properties in every update method.
+    private func copySettings(
+        showThumbnails: Bool? = nil,
+        dimReadArticles: Bool? = nil,
+        imagePosition: KotlinImagePosition? = nil,
+        imageSize: KotlinImageSize? = nil,
+        folderTapBehavior: KotlinFolderTapBehavior? = nil,
+        markReadOnOpen: Bool? = nil,
+        openInExternalBrowser: Bool? = nil,
+        refreshOnOpen: Bool? = nil,
+        refreshIntervalMinutes: Int32? = nil,
+        sortNewestFirst: Bool? = nil,
+        sortOption: KotlinSortOption? = nil,
+        swipeLeftAction: KotlinSwipeAction? = nil,
+        swipeRightAction: KotlinSwipeAction? = nil
+    ) -> NewsSettings {
+        settings.doCopy(
+            showThumbnails: showThumbnails ?? settings.showThumbnails,
+            dimReadArticles: dimReadArticles ?? settings.dimReadArticles,
+            imagePosition: imagePosition ?? settings.imagePosition,
+            imageSize: imageSize ?? settings.imageSize,
+            folderTapBehavior: folderTapBehavior ?? settings.folderTapBehavior,
+            markReadOnOpen: markReadOnOpen ?? settings.markReadOnOpen,
+            openInExternalBrowser: openInExternalBrowser ?? settings.openInExternalBrowser,
+            refreshOnOpen: refreshOnOpen ?? settings.refreshOnOpen,
+            refreshIntervalMinutes: refreshIntervalMinutes ?? settings.refreshIntervalMinutes,
+            sortNewestFirst: sortNewestFirst ?? settings.sortNewestFirst,
+            sortOption: sortOption ?? settings.sortOption,
+            swipeLeftAction: swipeLeftAction ?? settings.swipeLeftAction,
+            swipeRightAction: swipeRightAction ?? settings.swipeRightAction
         )
-        updateSettings(newSettings)
+    }
+
+    func updateShowThumbnails(_ value: Bool) {
+        updateSettings(copySettings(showThumbnails: value))
     }
 
     func updateDimReadArticles(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: value,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(dimReadArticles: value))
     }
 
     func updateImagePosition(_ value: KotlinImagePosition) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: value,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(imagePosition: value))
     }
 
     func updateImageSize(_ value: KotlinImageSize) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: value,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(imageSize: value))
     }
 
     func updateFolderTapBehavior(_ value: KotlinFolderTapBehavior) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: value,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(folderTapBehavior: value))
     }
 
     func updateMarkReadOnOpen(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: value,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(markReadOnOpen: value))
     }
 
     func updateOpenInExternalBrowser(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: value,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(openInExternalBrowser: value))
     }
 
     func updateRefreshOnOpen(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: value,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(refreshOnOpen: value))
     }
 
     func updateRefreshIntervalMinutes(_ value: Int32) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: value,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(refreshIntervalMinutes: value))
     }
 
     func updateSortNewestFirst(_ value: Bool) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: value,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(sortNewestFirst: value))
     }
 
     func updateSwipeLeftAction(_ value: KotlinSwipeAction) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: value,
-            swipeRightAction: settings.swipeRightAction
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(swipeLeftAction: value))
     }
 
     func updateSwipeRightAction(_ value: KotlinSwipeAction) {
-        let newSettings = settings.doCopy(
-            showThumbnails: settings.showThumbnails,
-            dimReadArticles: settings.dimReadArticles,
-            imagePosition: settings.imagePosition,
-            imageSize: settings.imageSize,
-            folderTapBehavior: settings.folderTapBehavior,
-            markReadOnOpen: settings.markReadOnOpen,
-            openInExternalBrowser: settings.openInExternalBrowser,
-            refreshOnOpen: settings.refreshOnOpen,
-            refreshIntervalMinutes: settings.refreshIntervalMinutes,
-            sortNewestFirst: settings.sortNewestFirst,
-            sortOption: settings.sortOption,
-            swipeLeftAction: settings.swipeLeftAction,
-            swipeRightAction: value
-        )
-        updateSettings(newSettings)
+        updateSettings(copySettings(swipeRightAction: value))
     }
 
     // MARK: - Computed helpers for folder/feed grouping

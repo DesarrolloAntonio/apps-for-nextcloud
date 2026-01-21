@@ -4,34 +4,28 @@ import ComposeApp
 /// Full settings view with Appearance, Account, and About sections
 struct SettingsFullView: View {
     @EnvironmentObject private var authManager: AuthManager
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showLogoutAlert = false
     @State private var isLoggingOut = false
-    @State private var selectedTheme: ThemeMode = .system
+    @AppStorage("selectedThemeMode") private var selectedTheme: ThemeMode = .system
     @AppStorage("selectedAccentColor") private var selectedAccentColor: String = "0082c9"
 
     var body: some View {
-        ZStack {
-            // Background gradient
-            backgroundGradient
+        ScrollView {
+            VStack(spacing: 20) {
+                // Appearance section
+                appearanceSection
 
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Welcome message
-                    welcomeSection
+                // Account section
+                accountSection
 
-                    // Appearance section
-                    appearanceSection
-
-                    // Account section
-                    accountSection
-
-                    // About section
-                    aboutSection
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                // About section
+                aboutSection
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .background(backgroundGradient)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
         .alert("Sign Out", isPresented: $showLogoutAlert) {
@@ -42,55 +36,36 @@ struct SettingsFullView: View {
         } message: {
             Text("Are you sure you want to sign out? You will need to log in again to access your data.")
         }
+        .onAppear {
+            // Apply persisted theme on appear
+            applyTheme(selectedTheme)
+        }
     }
 
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
-    }
-
-    // MARK: - Welcome Section
-
-    private var welcomeSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Settings")
-                .font(.title2)
-                .fontWeight(.bold)
-
-            Text("Customize your Nextcloud Apps experience")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 8)
+        SettingsBackgroundGradient()
     }
 
     // MARK: - Appearance Section
 
     private var appearanceSection: some View {
-        SettingsSection(title: "Appearance", icon: "paintbrush.fill", iconColor: .purple) {
-            VStack(spacing: 16) {
+        SettingsSection(title: "Appearance", icon: "paintbrush.fill", iconColor: .purple, colorScheme: colorScheme) {
+            VStack(spacing: 20) {
                 // Theme selector
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Theme")
                         .font(.subheadline)
-                        .fontWeight(.medium)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.secondary)
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         ForEach(ThemeMode.allCases, id: \.self) { mode in
                             ThemeOptionButton(
                                 mode: mode,
-                                isSelected: selectedTheme == mode
+                                isSelected: selectedTheme == mode,
+                                colorScheme: colorScheme
                             ) {
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     selectedTheme = mode
@@ -102,26 +77,38 @@ struct SettingsFullView: View {
                 }
 
                 Divider()
+                    .background(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1))
 
                 // Accent color selector
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Accent Color")
                         .font(.subheadline)
-                        .fontWeight(.medium)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.secondary)
 
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6), spacing: 12) {
                         ForEach(accentColors, id: \.self) { color in
                             Circle()
                                 .fill(Color(hex: color))
-                                .frame(width: 36, height: 36)
+                                .frame(width: 40, height: 40)
                                 .overlay {
                                     if selectedAccentColor == color {
                                         Image(systemName: "checkmark")
-                                            .font(.caption.bold())
+                                            .font(.system(size: 14, weight: .bold))
                                             .foregroundStyle(.white)
                                     }
                                 }
-                                .shadow(color: Color(hex: color).opacity(0.3), radius: 3, x: 0, y: 2)
+                                .overlay {
+                                    Circle()
+                                        .strokeBorder(
+                                            selectedAccentColor == color
+                                                ? Color.white.opacity(0.3)
+                                                : Color.clear,
+                                            lineWidth: 2
+                                        )
+                                }
+                                .scaleEffect(selectedAccentColor == color ? 1.1 : 1.0)
+                                .animation(.spring(response: 0.3), value: selectedAccentColor)
                                 .onTapGesture {
                                     withAnimation {
                                         selectedAccentColor = color
@@ -137,36 +124,39 @@ struct SettingsFullView: View {
     // MARK: - Account Section
 
     private var accountSection: some View {
-        SettingsSection(title: "Account", icon: "person.fill", iconColor: .blue) {
-            VStack(spacing: 0) {
-                // User info (placeholder - would show actual user)
-                HStack(spacing: 12) {
+        SettingsSection(title: "Account", icon: "person.fill", iconColor: .blue, colorScheme: colorScheme) {
+            VStack(spacing: 16) {
+                // User info
+                HStack(spacing: 14) {
                     ZStack {
                         Circle()
-                            .fill(Color.nextcloudBlue.opacity(0.2))
-                            .frame(width: 48, height: 48)
+                            .fill(Color.nextcloudBlue.opacity(colorScheme == .dark ? 0.3 : 0.15))
+                            .frame(width: 50, height: 50)
 
                         Image(systemName: "person.fill")
-                            .font(.title3)
+                            .font(.title2)
                             .foregroundStyle(Color.nextcloudBlue)
                     }
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("Logged In")
-                            .font(.subheadline)
+                            .font(.body)
                             .fontWeight(.medium)
 
                         Text("Connected to Nextcloud")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
 
                     Spacer()
+
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.green)
                 }
-                .padding(.bottom, 16)
 
                 Divider()
-                    .padding(.vertical, 8)
+                    .background(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1))
 
                 // Logout button
                 Button(role: .destructive) {
@@ -174,13 +164,20 @@ struct SettingsFullView: View {
                 } label: {
                     HStack {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
+                            .font(.body)
                         Text("Sign Out")
+                            .fontWeight(.medium)
                         Spacer()
                         if isLoggingOut {
                             ProgressView()
+                        } else {
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
                         }
                     }
                     .foregroundStyle(.red)
+                    .padding(.vertical, 4)
                 }
                 .disabled(isLoggingOut)
             }
@@ -190,25 +187,25 @@ struct SettingsFullView: View {
     // MARK: - About Section
 
     private var aboutSection: some View {
-        SettingsSection(title: "About", icon: "info.circle.fill", iconColor: .gray) {
-            HStack(spacing: 12) {
+        SettingsSection(title: "About", icon: "info.circle.fill", iconColor: .gray, colorScheme: colorScheme) {
+            HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(Color.nextcloudBlue.opacity(0.1))
-                        .frame(width: 48, height: 48)
+                        .fill(Color.gray.opacity(colorScheme == .dark ? 0.3 : 0.15))
+                        .frame(width: 50, height: 50)
 
-                    Image(systemName: "info.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(Color.nextcloudBlue)
+                    Image(systemName: "app.badge")
+                        .font(.title2)
+                        .foregroundStyle(.gray)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Version")
-                        .font(.subheadline)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Nextcloud Apps")
+                        .font(.body)
                         .fontWeight(.medium)
 
-                    Text(appVersion)
-                        .font(.caption)
+                    Text("Version \(appVersion)")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
@@ -222,8 +219,6 @@ struct SettingsFullView: View {
     private func logout() {
         isLoggingOut = true
         authManager.logout()
-        // AuthManager will detect state change via watcher and update UI
-        // The view will be dismissed when RootView switches to LoginView
     }
 
     private func applyTheme(_ mode: ThemeMode) {
@@ -244,11 +239,7 @@ struct SettingsFullView: View {
 
     // MARK: - Constants
 
-    private let accentColors = [
-        "0082c9", "317CBA", "4169E1", "9C27B0",
-        "E91E63", "F44336", "FF9800", "FFEB3B",
-        "4CAF50", "009688", "795548", "607D8B"
-    ]
+    private let accentColors = AppColors.accentColorOptions
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -266,7 +257,7 @@ enum ThemeMode: String, CaseIterable {
         switch self {
         case .light: return "sun.max.fill"
         case .dark: return "moon.fill"
-        case .system: return "gear"
+        case .system: return "gearshape"
         }
     }
 
@@ -285,26 +276,42 @@ struct SettingsSection<Content: View>: View {
     let title: String
     let icon: String
     let iconColor: Color
+    let colorScheme: ColorScheme
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             // Header
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(iconColor)
 
                 Text(title)
-                    .font(.headline)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(iconColor)
             }
+            .padding(.leading, 4)
 
-            // Content
+            // Content card
             content()
                 .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 16)
-                        .fill(Color(.systemBackground))
+                        .fill(colorScheme == .dark
+                            ? Color(hex: "2C2C2E")
+                            : Color.white
+                        )
+                        .shadow(
+                            color: colorScheme == .dark
+                                ? Color.clear
+                                : Color.black.opacity(0.06),
+                            radius: 8,
+                            x: 0,
+                            y: 2
+                        )
                 )
         }
     }
@@ -315,6 +322,7 @@ struct SettingsSection<Content: View>: View {
 struct ThemeOptionButton: View {
     let mode: ThemeMode
     let isSelected: Bool
+    let colorScheme: ColorScheme
     let action: () -> Void
 
     var body: some View {
@@ -328,16 +336,32 @@ struct ThemeOptionButton: View {
 
                 Text(mode.title)
                     .font(.caption)
-                    .foregroundStyle(isSelected ? .white : .primary)
+                    .fontWeight(.medium)
+                    .foregroundStyle(isSelected ? .white : .secondary)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .padding(.vertical, 14)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.nextcloudBlue : Color(.systemGray6))
+                    .fill(isSelected
+                        ? Color.nextcloudBlue
+                        : (colorScheme == .dark
+                            ? Color(hex: "3A3A3C")
+                            : Color(hex: "F2F2F7")
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(
+                        isSelected ? Color.clear : (colorScheme == .dark
+                            ? Color.white.opacity(0.1)
+                            : Color.black.opacity(0.05)
+                        ),
+                        lineWidth: 1
+                    )
             )
         }
         .buttonStyle(.plain)
     }
 }
-

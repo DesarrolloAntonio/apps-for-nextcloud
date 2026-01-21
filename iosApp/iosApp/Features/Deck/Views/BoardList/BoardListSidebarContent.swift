@@ -4,6 +4,7 @@ import ComposeApp
 /// Reusable board list content for both iPhone (NavigationStack) and iPad (NavigationSplitView sidebar)
 struct BoardListSidebarContent: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: BoardListViewModelWrapper
     @Binding var searchText: String
     @Binding var showArchived: Bool
@@ -127,16 +128,7 @@ struct BoardListSidebarContent: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+        AppBackgroundGradient()
     }
 
     // MARK: - Upcoming Cards Row
@@ -214,27 +206,12 @@ struct BoardListSidebarContent: View {
     // MARK: - Loading & Empty States
 
     private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading boards...")
-                .foregroundStyle(.secondary)
-        }
+        AppLoadingView(message: AppStrings.loadingBoards)
     }
 
     private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Boards", systemImage: "rectangle.stack")
-        } description: {
-            Text("Create your first board to get started organizing your tasks.")
-        } actions: {
-            Button {
-                showCreateSheet = true
-            } label: {
-                Text("Create Board")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.nextcloudBlue)
+        AppEmptyStateView.noBoards {
+            showCreateSheet = true
         }
     }
 

@@ -141,28 +141,7 @@ struct FolderRowView: View {
     private func nestedFeedRow(feed: NewsFeed, isSelected: Bool) -> some View {
         HStack(spacing: 10) {
             // Feed icon
-            if let faviconLink = feed.faviconLink, !faviconLink.isEmpty,
-               let url = URL(string: faviconLink) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        feedIconPlaceholder
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 20, height: 20)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    case .failure:
-                        feedIconPlaceholder
-                    @unknown default:
-                        feedIconPlaceholder
-                    }
-                }
-                .frame(width: 24)
-            } else {
-                feedIconPlaceholder
-            }
+            NestedFeedIcon(url: feed.faviconLink)
 
             // Feed title
             Text(feed.title)
@@ -209,12 +188,6 @@ struct FolderRowView: View {
         )
     }
 
-    private var feedIconPlaceholder: some View {
-        Image(systemName: "doc.text")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(width: 24)
-    }
 }
 
 // MARK: - Previews

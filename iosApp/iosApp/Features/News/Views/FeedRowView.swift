@@ -16,28 +16,13 @@ struct FeedRowView: View {
     var body: some View {
         HStack(spacing: 12) {
             // Feed icon
-            if let faviconLink = feed.faviconLink, !faviconLink.isEmpty,
-               let url = URL(string: faviconLink) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        feedIconPlaceholder
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 24, height: 24)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    case .failure:
-                        feedIconPlaceholder
-                    @unknown default:
-                        feedIconPlaceholder
-                    }
-                }
-                .frame(width: 32)
-            } else {
-                feedIconPlaceholder
-            }
+            FaviconAsyncImage(
+                url: feed.faviconLink,
+                size: 24,
+                cornerRadius: 4,
+                placeholderIcon: "globe",
+                accentColor: accentColor
+            )
 
             // Feed info
             VStack(alignment: .leading, spacing: 2) {
@@ -97,12 +82,6 @@ struct FeedRowView: View {
         )
     }
 
-    private var feedIconPlaceholder: some View {
-        Image(systemName: "globe")
-            .font(.title2)
-            .foregroundStyle(accentColor)
-            .frame(width: 32)
-    }
 }
 
 // MARK: - Previews

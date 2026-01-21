@@ -3,6 +3,7 @@ import ComposeApp
 
 /// Bookmarks list view with grid/list toggle, search, and filters
 struct BookmarksListView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel = BookmarksViewModelWrapper()
     @State private var showCreateSheet = false
     @State private var showSortMenu = false
@@ -81,16 +82,7 @@ struct BookmarksListView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+        AppBackgroundGradient()
     }
 
     // MARK: - Search and Filter Bar
@@ -255,27 +247,12 @@ struct BookmarksListView: View {
     // MARK: - Loading & Empty States
 
     private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading bookmarks...")
-                .foregroundStyle(.secondary)
-        }
+        AppLoadingView(message: AppStrings.loadingBookmarks)
     }
 
     private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Bookmarks", systemImage: "bookmark")
-        } description: {
-            Text("Add your first bookmark to get started.")
-        } actions: {
-            Button {
-                showCreateSheet = true
-            } label: {
-                Text("Add Bookmark")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.nextcloudBlue)
+        AppEmptyStateView.noBookmarks {
+            showCreateSheet = true
         }
     }
 
@@ -362,7 +339,7 @@ struct BookmarkGridCard: View {
     var body: some View {
         Button {
             onTap()
-            openURL(bookmark.url)
+            URLUtils.open(bookmark.url)
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 // Favicon or placeholder
@@ -388,7 +365,7 @@ struct BookmarkGridCard: View {
                     .foregroundStyle(.primary)
 
                 // URL
-                Text(formatURL(bookmark.url))
+                Text(URLUtils.formatForDisplay(bookmark.url))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -451,13 +428,13 @@ struct BookmarkGridCard: View {
             }
 
             Button {
-                copyToClipboard(bookmark.url)
+                URLUtils.copyToClipboard(bookmark.url)
             } label: {
                 Label("Copy URL", systemImage: "doc.on.doc")
             }
 
             Button {
-                shareBookmark(bookmark)
+                URLUtils.shareURL(bookmark.url, title: bookmark.title)
             } label: {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
@@ -476,25 +453,6 @@ struct BookmarkGridCard: View {
         }
     }
 
-    private func formatURL(_ url: String) -> String {
-        url.replacingOccurrences(of: "https://", with: "")
-           .replacingOccurrences(of: "http://", with: "")
-           .replacingOccurrences(of: "www.", with: "")
-    }
-
-    private func openURL(_ urlString: String) {
-        if let url = URL(string: urlString) {
-            UIApplication.shared.open(url)
-        }
-    }
-
-    private func copyToClipboard(_ text: String) {
-        UIPasteboard.general.string = text
-    }
-
-    private func shareBookmark(_ bookmark: Bookmark) {
-        // Share functionality would go here
-    }
 }
 
 // MARK: - Bookmark List Row
@@ -508,7 +466,7 @@ struct BookmarkListRow: View {
     var body: some View {
         Button {
             onTap()
-            openURL(bookmark.url)
+            URLUtils.open(bookmark.url)
         } label: {
             HStack(spacing: 12) {
                 // Favicon
@@ -527,7 +485,7 @@ struct BookmarkListRow: View {
                         .lineLimit(1)
                         .foregroundStyle(.primary)
 
-                    Text(formatURL(bookmark.url))
+                    Text(URLUtils.formatForDisplay(bookmark.url))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -552,7 +510,7 @@ struct BookmarkListRow: View {
                     }
 
                     Button {
-                        copyToClipboard(bookmark.url)
+                        URLUtils.copyToClipboard(bookmark.url)
                     } label: {
                         Label("Copy URL", systemImage: "doc.on.doc")
                     }
@@ -576,22 +534,6 @@ struct BookmarkListRow: View {
             )
         }
         .buttonStyle(.plain)
-    }
-
-    private func formatURL(_ url: String) -> String {
-        url.replacingOccurrences(of: "https://", with: "")
-           .replacingOccurrences(of: "http://", with: "")
-           .replacingOccurrences(of: "www.", with: "")
-    }
-
-    private func openURL(_ urlString: String) {
-        if let url = URL(string: urlString) {
-            UIApplication.shared.open(url)
-        }
-    }
-
-    private func copyToClipboard(_ text: String) {
-        UIPasteboard.general.string = text
     }
 }
 
@@ -730,12 +672,6 @@ enum BookmarkSortOption: String, CaseIterable {
     }
 }
 
-// MARK: - Bookmark Identifiable
-
-extension Bookmark: @retroactive Identifiable {
-    // Kotlin's 'id' property satisfies Identifiable requirement
-}
-
 // MARK: - ViewModel Wrapper
 
 @MainActor
@@ -750,7 +686,7 @@ class BookmarksViewModelWrapper: ObservableObject {
     var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
     var folders: [Folder] { Array(uiState.folders) }
     var tags: [String] { Array(uiState.tags) }
-    var selectedTags: Set<String> { uiState.selectedTags as! Set<String> }
+    var selectedTags: Set<String> { (uiState.selectedTags as? Set<String>) ?? Set() }
     var isLoading: Bool { uiState.isLoading }
     var showArchived: Bool { uiState.showArchived }
     var showUnavailable: Bool { uiState.showUnavailable }

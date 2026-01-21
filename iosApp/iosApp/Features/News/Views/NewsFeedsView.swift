@@ -14,17 +14,31 @@ struct NewsFeedsView: View {
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
 
+    /// Search filter helper
+    private var searchFilter: NewsSearchFilter {
+        NewsSearchFilter(
+            searchText: searchText,
+            searchScope: .feeds,
+            folders: viewModel.folders,
+            feeds: viewModel.feeds,
+            feedsWithoutFolder: viewModel.feedsWithoutFolder,
+            feedsInFolder: { viewModel.feeds(inFolder: $0) }
+        )
+    }
+
     var body: some View {
         List {
             if viewModel.isLoading && viewModel.feeds.isEmpty {
-                loadingView
+                NewsLoadingView()
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else if viewModel.feeds.isEmpty {
-                emptyStateView
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                    showAddFeedSheet = true
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             } else {
                 quickFiltersSection
                 feedsSection
@@ -32,26 +46,14 @@ struct NewsFeedsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(backgroundGradient)
+        .background(NewsBackgroundGradient(colors: themeManager.gradientColors))
         .navigationTitle("News")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                // Add menu (feed or folder)
-                Menu {
-                    Button {
-                        showAddFeedSheet = true
-                    } label: {
-                        SwiftUI.Label("Add Feed", systemImage: "plus.circle")
-                    }
-
-                    Button {
-                        showAddFolderSheet = true
-                    } label: {
-                        SwiftUI.Label("New Folder", systemImage: "folder.badge.plus")
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                }
+                NewsAddMenu(
+                    onAddFeed: { showAddFeedSheet = true },
+                    onAddFolder: { showAddFolderSheet = true }
+                )
 
                 Button {
                     showSettingsSheet = true
@@ -61,11 +63,8 @@ struct NewsFeedsView: View {
             }
         }
         .searchable(text: $searchText, prompt: "Search feeds")
-        .onChange(of: searchText) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
         .refreshable {
-            viewModel.refresh()
+            await viewModel.refresh()
         }
         .navigationDestination(isPresented: $showAllArticles) {
             NewsArticlesView(feed: nil, viewModel: viewModel)
@@ -103,112 +102,26 @@ struct NewsFeedsView: View {
     // MARK: - Quick Filters Section
 
     private var quickFiltersSection: some View {
-        Section {
-            // All Articles row (like Upcoming Cards in Deck)
-            Button {
+        NewsQuickFiltersSection(
+            showChevron: true,
+            accentColor: themeManager.accentColor,
+            totalUnreadCount: viewModel.totalUnreadCount,
+            totalStarredCount: viewModel.totalStarredCount,
+            currentFilter: viewModel.uiState.currentFilter,
+            showAllArticles: false, // iPhone doesn't track selection visually
+            onAllArticles: {
                 viewModel.updateFilter(.all)
                 viewModel.clearSelection()
                 showAllArticles = true
-            } label: {
-                allArticlesRow
-            }
-            .buttonStyle(.plain)
-
-            // Unread filter
-            Button {
+            },
+            onUnread: {
                 viewModel.updateFilter(.unread)
                 showAllArticles = true
-            } label: {
-                filterRow(
-                    title: "Unread",
-                    icon: "circle.fill",
-                    iconColor: .accentColor,
-                    count: viewModel.totalUnreadCount
-                )
-            }
-            .buttonStyle(.plain)
-
-            // Starred filter
-            Button {
+            },
+            onStarred: {
                 viewModel.updateFilter(.starred)
                 showAllArticles = true
-            } label: {
-                filterRow(
-                    title: "Starred",
-                    icon: "star.fill",
-                    iconColor: .yellow,
-                    count: viewModel.totalStarredCount
-                )
             }
-            .buttonStyle(.plain)
-        }
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-
-    private var allArticlesRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "newspaper.fill")
-                .font(.title3)
-                .foregroundStyle(.white)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("All Articles")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                Text("View all your feeds")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.6))
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(themeManager.accentColor)
-        )
-    }
-
-    private func filterRow(
-        title: String,
-        icon: String,
-        iconColor: Color,
-        count: Int
-    ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(iconColor)
-                .frame(width: 32)
-
-            Text(title)
-                .font(.body)
-                .foregroundStyle(.primary)
-
-            Spacer()
-
-            if count > 0 {
-                Text("\(count)")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-            }
-
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.systemBackground))
         )
     }
 
@@ -217,10 +130,10 @@ struct NewsFeedsView: View {
     private var feedsSection: some View {
         Section {
             // Folders with their nested feeds
-            ForEach(viewModel.folders, id: \.id) { folder in
+            ForEach(searchFilter.filteredFolders, id: \.id) { folder in
                 FolderRowView(
                     folder: folder,
-                    feeds: viewModel.feeds(inFolder: folder.id),
+                    feeds: searchFilter.filteredFeeds(inFolder: folder.id),
                     unreadCount: viewModel.unreadCount(forFolder: folder.id),
                     isExpanded: Binding(
                         get: { expandedFolders.contains(folder.id) },
@@ -252,7 +165,7 @@ struct NewsFeedsView: View {
             }
 
             // Feeds without folder
-            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
+            ForEach(searchFilter.filteredFeedsWithoutFolder, id: \.id) { feed in
                 Button {
                     viewModel.selectFeed(feed)
                     selectedFeed = feed
@@ -281,44 +194,6 @@ struct NewsFeedsView: View {
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-    }
-
-    // MARK: - Background
-
-    private var backgroundGradient: some View {
-        LinearGradient(
-            colors: themeManager.gradientColors,
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
-    }
-
-    // MARK: - Loading & Empty States
-
-    private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading feeds...")
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Feeds", systemImage: "newspaper")
-        } description: {
-            Text("Add your first RSS feed to get started")
-        } actions: {
-            Button {
-                showAddFeedSheet = true
-            } label: {
-                Text("Add Feed")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(themeManager.accentColor)
-        }
     }
 }
 

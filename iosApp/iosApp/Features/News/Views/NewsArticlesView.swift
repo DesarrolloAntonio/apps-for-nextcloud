@@ -263,24 +263,22 @@ struct NewsArticlesView: View {
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 18, weight: .medium))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(), in: .circle)
 
             // Mark all as read button with glass effect
-            let hasUnread = hasUnreadItems
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 18, weight: .medium))
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .glassEffect(.regular.interactive(), in: .circle)
-                .opacity(hasUnread ? 1.0 : 0.4)
-                .onTapGesture {
-                    if hasUnread {
-                        showMarkAllReadAlert = true
-                    }
-                }
+            Button {
+                showMarkAllReadAlert = true
+            } label: {
+                Image(systemName: "checkmark.rectangle.stack")
+                    .font(.system(size: 18, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .disabled(!hasUnreadItems)
         }
     }
 
@@ -312,10 +310,7 @@ struct NewsArticlesView: View {
                 showMarkAllReadAlert = true
             } label: {
                 Image(systemName: "checkmark.circle")
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(!hasUnreadItems)
         }
         .padding(.horizontal, 16)
@@ -375,7 +370,7 @@ struct NewsArticlesView: View {
         }
         .listStyle(.plain)
         .refreshable {
-            viewModel.refresh()
+            await viewModel.refresh()
         }
     }
 
@@ -484,26 +479,6 @@ struct ArticleRowView: View {
                     thumbnailView
                 }
 
-                // Star indicator (if no thumbnail)
-                if article.starred && thumbnailURL == nil {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
-                        .font(.caption)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                // Star indicator overlaid on thumbnail (right position)
-                if article.starred && thumbnailURL != nil && currentImagePosition == .right {
-                    starBadge
-                        .offset(x: 4, y: -4)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                // Star indicator overlaid on thumbnail (left position)
-                if article.starred && thumbnailURL != nil && currentImagePosition == .left {
-                    starBadge
-                        .offset(x: -4, y: -4)
-                }
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -532,8 +507,14 @@ struct ArticleRowView: View {
                     .fontWeight(article.unread ? .semibold : .regular)
             }
 
-            // Author and date
-            HStack(spacing: 8) {
+            // Author, date and star indicator
+            HStack(spacing: 6) {
+                if article.starred {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(.yellow)
+                        .font(.caption)
+                }
+
                 if let author = article.author, !author.isEmpty {
                     Text(author)
                         .font(.caption)
@@ -587,14 +568,6 @@ struct ArticleRowView: View {
             .frame(width: imageFrame.width, height: imageFrame.height)
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
-    }
-
-    private var starBadge: some View {
-        Image(systemName: "star.fill")
-            .foregroundStyle(.yellow)
-            .font(.caption)
-            .padding(4)
-            .background(.ultraThinMaterial, in: Circle())
     }
 
     // MARK: - Helpers

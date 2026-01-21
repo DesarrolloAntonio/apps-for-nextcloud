@@ -5,6 +5,7 @@ import ComposeApp
 
 struct BoardDetailsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
     let board: Board
     @State private var selectedTab = 0
@@ -98,7 +99,14 @@ struct BoardDetailsSheet: View {
 
     private var detailsBackground: some View {
         LinearGradient(
-            colors: [Color(hex: "F3F6FF"), Color(hex: "E8EDFF").opacity(0.5), Color.white],
+            colors: colorScheme == .dark ? [
+                Color(hex: "000000"),
+                Color(hex: "1C1C1E")
+            ] : [
+                Color(hex: "F3F6FF"),
+                Color(hex: "E8EDFF").opacity(0.5),
+                Color.white
+            ],
             startPoint: .top,
             endPoint: .bottom
         )
