@@ -263,9 +263,9 @@ struct NewsArticlesView: View {
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
-            .frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(), in: .circle)
 
             // Mark all as read button with glass effect
@@ -274,9 +274,9 @@ struct NewsArticlesView: View {
             } label: {
                 Image(systemName: "checkmark.rectangle.stack")
                     .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
-            .frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(), in: .circle)
             .disabled(!hasUnreadItems)
         }
@@ -435,50 +435,38 @@ struct ArticleRowView: View {
     }
 
     /// Image dimensions based on size setting from Kotlin settings
+    /// iPhone uses larger square for "Large Square"; iPad matches Android dimensions
     private var imageFrame: (width: CGFloat, height: CGFloat) {
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+
         switch settings.imageSize {
         case .compact:
-            return (50, 50)
+            return (56, 56)   // Small thumbnail for compact layout (same on both)
         case .large:
-            return (140, 105)
+            // Large falls back to Large Square on iPhone (Large Rectangular is hidden from picker)
+            // iPad: 200x140 for rectangular (wider aspect ratio)
+            return isPhone ? (90, 90) : (200, 140)
         case .square:
-            return (90, 90)
+            // Large Square: bigger on iPhone (90x90), iPad uses 140x140
+            return isPhone ? (90, 90) : (140, 140)
         default:
-            return (50, 50)
+            return (56, 56)
         }
     }
 
-    /// Check if image size is large (for alignment)
-    private var isLargeImage: Bool {
-        settings.imageSize == .large
+    /// Check if image size is compact (for two-row layout)
+    private var isCompactImage: Bool {
+        settings.imageSize == .compact
     }
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: isLargeImage ? .center : .top, spacing: 12) {
-                // Image on left
-                if currentImagePosition == .left {
-                    thumbnailView
+            Group {
+                if isCompactImage {
+                    compactLayout
+                } else {
+                    standardLayout
                 }
-
-                // Unread indicator
-                if article.unread && currentImagePosition != .left {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 8, height: 8)
-                        .padding(.top, 6)
-                }
-
-                // Text content
-                textContent
-
-                Spacer()
-
-                // Image on right (default)
-                if currentImagePosition == .right {
-                    thumbnailView
-                }
-
             }
             .padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -487,8 +475,112 @@ struct ArticleRowView: View {
         .buttonStyle(.plain)
     }
 
+    /// Standard layout for Large and Square image sizes (single row with image and content side by side)
+    private var standardLayout: some View {
+        HStack(alignment: .center, spacing: 12) {
+            // Image on left
+            if currentImagePosition == .left {
+                thumbnailView
+            }
+
+            // Unread indicator
+            if article.unread && currentImagePosition != .left {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 8, height: 8)
+            }
+
+            // Text content
+            textContent
+
+            Spacer()
+
+            // Image on right (default)
+            if currentImagePosition == .right {
+                thumbnailView
+            }
+        }
+    }
+
+    /// Compact layout: two rows - first row has image+title/meta, second row has preview
+    private var compactLayout: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // First row: thumbnail + title + meta info
+            HStack(alignment: .center, spacing: 12) {
+                // Image on left
+                if currentImagePosition == .left {
+                    thumbnailView
+                }
+
+                // Unread indicator for right position
+                if article.unread && currentImagePosition != .left {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 8, height: 8)
+                }
+
+                // Title and meta info
+                VStack(alignment: .leading, spacing: 4) {
+                    // Title with unread indicator for left position
+                    HStack(spacing: 8) {
+                        if article.unread && currentImagePosition == .left {
+                            Circle()
+                                .fill(Color.accentColor)
+                                .frame(width: 8, height: 8)
+                        }
+
+                        Text(article.title ?? "Untitled")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .fontWeight(article.unread ? .semibold : .regular)
+                    }
+
+                    // Author, date and star indicator
+                    HStack(spacing: 6) {
+                        if article.starred {
+                            Image(systemName: "star.fill")
+                                .foregroundStyle(.yellow)
+                                .font(.caption)
+                        }
+
+                        if let author = article.author, !author.isEmpty {
+                            Text(author)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if let pubDate = article.pubDate?.int64Value {
+                            Text(formatDate(pubDate))
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                // Image on right (default)
+                if currentImagePosition == .right {
+                    thumbnailView
+                }
+            }
+
+            // Second row: body preview (limited to 150 chars like Android)
+            if let body = article.body {
+                let strippedBody = stripHTML(body)
+                let previewText = String(strippedBody.prefix(150))
+                Text(previewText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+    }
+
     // MARK: - Subviews
 
+    /// Text content for standard (Large/Square) layout - includes body preview
     private var textContent: some View {
         VStack(alignment: .leading, spacing: 4) {
             // Unread indicator for left image position
@@ -528,12 +620,12 @@ struct ArticleRowView: View {
                 }
             }
 
-            // Preview of body
+            // Preview of body (3 lines for Large/Square since they have more height)
             if let body = article.body {
                 Text(stripHTML(body))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(isLargeImage ? 3 : 2)
+                    .lineLimit(3)
             }
         }
     }

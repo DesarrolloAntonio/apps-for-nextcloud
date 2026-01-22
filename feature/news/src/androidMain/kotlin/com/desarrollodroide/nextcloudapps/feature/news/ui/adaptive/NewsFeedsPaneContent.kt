@@ -48,7 +48,8 @@ fun NewsFeedsPaneContent(
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onCreateFeed: (String, Long?) -> Unit,
-    onCreateFolder: (String) -> Unit
+    onCreateFolder: (String) -> Unit,
+    hideEmptyFolders: Boolean = false
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
@@ -155,7 +156,8 @@ fun NewsFeedsPaneContent(
                     onStarredClick = onStarredClick,
                     onRefresh = onRefresh,
                     onToggleFolderExpand = onToggleFolderExpand,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    hideEmptyFolders = hideEmptyFolders
                 )
                 // Fade overlay at top for visual separation from TopAppBar
                 TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))

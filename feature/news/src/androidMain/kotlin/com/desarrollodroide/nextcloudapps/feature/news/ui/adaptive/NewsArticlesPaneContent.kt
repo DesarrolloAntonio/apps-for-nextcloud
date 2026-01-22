@@ -52,13 +52,10 @@ fun NewsArticlesPaneContent(
     onRefresh: () -> Unit,
     onFilterChange: (NewsFilter) -> Unit,
     onSortChange: (NewsSortOption) -> Unit,
-    onBackClick: (() -> Unit)?,
-    onCreateFeed: (String, Long?) -> Unit,
-    folders: List<NewsFolder>
+    onBackClick: (() -> Unit)?
 ) {
     var showFilterMenu by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
-    var showAddFeedDialog by remember { mutableStateOf(false) }
 
     val title = when {
         selectedFeed != null -> selectedFeed.title
@@ -222,24 +219,10 @@ fun NewsArticlesPaneContent(
                                 )
                             }
                         }
-
-                        // Add feed
-                        FilledIconButton(
-                            onClick = { showAddFeedDialog = true },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = "Add feed"
-                            )
-                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f)
                     )
                 )
             }
@@ -265,98 +248,4 @@ fun NewsArticlesPaneContent(
             }
         }
     }
-
-    // Add feed dialog
-    if (showAddFeedDialog) {
-        AddFeedDialogInArticles(
-            folders = folders,
-            onDismiss = { showAddFeedDialog = false },
-            onConfirm = { url, folderId ->
-                onCreateFeed(url, folderId)
-                showAddFeedDialog = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun AddFeedDialogInArticles(
-    folders: List<NewsFolder>,
-    onDismiss: () -> Unit,
-    onConfirm: (String, Long?) -> Unit
-) {
-    var feedUrl by remember { mutableStateOf("") }
-    var selectedFolderId by remember { mutableStateOf<Long?>(null) }
-    var showFolderDropdown by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add Feed") },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = feedUrl,
-                    onValueChange = { feedUrl = it },
-                    label = { Text("Feed URL") },
-                    placeholder = { Text("https://example.com/feed.xml") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (folders.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Box {
-                        OutlinedTextField(
-                            value = folders.find { it.id == selectedFolderId }?.name ?: "No folder",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Folder (optional)") },
-                            trailingIcon = {
-                                IconButton(onClick = { showFolderDropdown = true }) {
-                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        DropdownMenu(
-                            expanded = showFolderDropdown,
-                            onDismissRequest = { showFolderDropdown = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("No folder") },
-                                onClick = {
-                                    selectedFolderId = null
-                                    showFolderDropdown = false
-                                }
-                            )
-                            folders.forEach { folder ->
-                                DropdownMenuItem(
-                                    text = { Text(folder.name) },
-                                    onClick = {
-                                        selectedFolderId = folder.id
-                                        showFolderDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(feedUrl, selectedFolderId) },
-                enabled = feedUrl.isNotBlank()
-            ) {
-                Text("Add")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }

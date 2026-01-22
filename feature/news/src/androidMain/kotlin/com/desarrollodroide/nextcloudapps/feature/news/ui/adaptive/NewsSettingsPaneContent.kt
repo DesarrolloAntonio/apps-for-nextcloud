@@ -126,6 +126,15 @@ fun NewsSettingsPaneContent(
                             onSettingsChange(settings.copy(dimReadArticles = it))
                         }
                     )
+
+                    SwitchSettingItem(
+                        title = "Hide empty folders",
+                        subtitle = "Don't show folders without feeds",
+                        checked = settings.hideEmptyFolders,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(hideEmptyFolders = it))
+                        }
+                    )
                 }
 
                 // Navigation Section
@@ -692,13 +701,9 @@ private fun ImageSizeSettingItem(
             )
         }
 
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
-        ) {
+        Box {
             OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                onClick = { expanded = true }
             ) {
                 Text(currentSize.displayName)
                 Icon(
@@ -707,22 +712,13 @@ private fun ImageSizeSettingItem(
                 )
             }
 
-            ExposedDropdownMenu(
+            DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
                 ImageSize.entries.forEach { size ->
                     DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(size.displayName)
-                                Text(
-                                    text = size.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
+                        text = { Text("${size.displayName} (${size.description})") },
                         onClick = {
                             onSizeSelected(size)
                             expanded = false

@@ -9,6 +9,7 @@ data class NewsSettings(
     val dimReadArticles: Boolean = false,
     val imagePosition: ImagePosition = ImagePosition.RIGHT,
     val imageSize: ImageSize = ImageSize.COMPACT,
+    val hideEmptyFolders: Boolean = false,
 
     // Navigation Settings
     val folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
@@ -73,9 +74,9 @@ enum class ImagePosition(val displayName: String) {
  * Image size in article row
  */
 enum class ImageSize(val displayName: String, val description: String) {
-    COMPACT("Compact", "Small thumbnail"),
-    LARGE("Large", "Full height image"),
-    SQUARE("Square", "Square thumbnail");
+    COMPACT("Compact", "Small"),
+    LARGE("Large", "Rectangular"),
+    SQUARE("Square", "Square");
 }
 
 /**

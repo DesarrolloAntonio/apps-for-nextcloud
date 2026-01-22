@@ -66,35 +66,226 @@ fun NewsItemCard(
         }
         val showThumbnail = showThumbnails && thumbnailUrl != null
 
+        // For COMPACT size, use a different layout with preview in separate row
+        if (imageSize == ImageSize.COMPACT && showThumbnail) {
+            CompactLayoutCard(
+                item = item,
+                feedTitle = feedTitle,
+                thumbnailUrl = thumbnailUrl!!,
+                isSelected = isSelected,
+                imagePosition = imagePosition
+            )
+        } else {
+            // Standard layout for LARGE and SQUARE sizes
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically // Centered vertically
+            ) {
+                // Unread indicator (only when image is on the right or no image)
+                if (item.unread && imagePosition != ImagePosition.LEFT) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
+                // Thumbnail on the LEFT with star badge
+                if (showThumbnail && imagePosition == ImagePosition.LEFT) {
+                    ThumbnailWithStarBadge(
+                        thumbnailUrl = thumbnailUrl!!,
+                        isStarred = item.starred,
+                        badgeAlignment = Alignment.TopStart,
+                        imageSize = imageSize
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Unread indicator + Feed title row (for left image position)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.unread && imagePosition == ImagePosition.LEFT) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+
+                        feedTitle?.let { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (feedTitle != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+
+                    // Article title
+                    Text(
+                        text = item.title ?: "No title",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    // Body preview
+                    item.body?.let { body ->
+                        val preview = HtmlUtils.stripHtmlTagsForPreview(body).take(100)
+                        if (preview.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = preview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Author and date
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item.author?.let { author ->
+                            Text(
+                                text = author,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = " · ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        item.pubDate?.let { timestamp ->
+                            Text(
+                                text = formatRelativeDate(timestamp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Thumbnail on the RIGHT with star badge
+                if (showThumbnail && imagePosition == ImagePosition.RIGHT) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    ThumbnailWithStarBadge(
+                        thumbnailUrl = thumbnailUrl!!,
+                        isStarred = item.starred,
+                        badgeAlignment = Alignment.TopEnd,
+                        imageSize = imageSize
+                    )
+                }
+
+                // Star indicator when no thumbnail (like iOS)
+                if (!showThumbnail && item.starred) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Starred",
+                        tint = Color(0xFFFFB300),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact layout: First row has image + title/feed/date, second row has preview
+ */
+@Composable
+private fun CompactLayoutCard(
+    item: NewsItem,
+    feedTitle: String?,
+    thumbnailUrl: String,
+    isSelected: Boolean,
+    imagePosition: ImagePosition
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp)
+    ) {
+        // First row: unread indicator + image + title + feed + date
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Unread indicator (only when image is on the right or no image)
+            // Unread indicator (only when image is on the right)
             if (item.unread && imagePosition != ImagePosition.LEFT) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
-                        .align(Alignment.CenterVertically)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // Thumbnail on the LEFT with star badge
-            if (showThumbnail && imagePosition == ImagePosition.LEFT) {
+            // Thumbnail on the LEFT
+            if (imagePosition == ImagePosition.LEFT) {
                 ThumbnailWithStarBadge(
-                    thumbnailUrl = thumbnailUrl!!,
+                    thumbnailUrl = thumbnailUrl,
                     isStarred = item.starred,
                     badgeAlignment = Alignment.TopStart,
-                    imageSize = imageSize
+                    imageSize = ImageSize.COMPACT
                 )
                 Spacer(modifier = Modifier.width(12.dp))
             }
 
+            // Title and metadata column
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -143,25 +334,6 @@ fun NewsItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                // Body preview
-                item.body?.let { body ->
-                    val preview = HtmlUtils.stripHtmlTagsForPreview(body).take(100)
-                    if (preview.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = preview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(4.dp))
 
                 // Author and date
@@ -206,25 +378,33 @@ fun NewsItemCard(
                 }
             }
 
-            // Thumbnail on the RIGHT with star badge
-            if (showThumbnail && imagePosition == ImagePosition.RIGHT) {
+            // Thumbnail on the RIGHT
+            if (imagePosition == ImagePosition.RIGHT) {
                 Spacer(modifier = Modifier.width(12.dp))
                 ThumbnailWithStarBadge(
-                    thumbnailUrl = thumbnailUrl!!,
+                    thumbnailUrl = thumbnailUrl,
                     isStarred = item.starred,
                     badgeAlignment = Alignment.TopEnd,
-                    imageSize = imageSize
+                    imageSize = ImageSize.COMPACT
                 )
             }
+        }
 
-            // Star indicator when no thumbnail (like iOS)
-            if (!showThumbnail && item.starred) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = "Starred",
-                    tint = Color(0xFFFFB300),
-                    modifier = Modifier.size(16.dp)
+        // Second row: Body preview (full width)
+        item.body?.let { body ->
+            val preview = HtmlUtils.stripHtmlTagsForPreview(body).take(150)
+            if (preview.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -274,11 +454,11 @@ private fun ThumbnailImage(
     thumbnailUrl: String,
     imageSize: ImageSize = ImageSize.COMPACT
 ) {
-    // Calculate dimensions based on image size setting (matching iOS implementation)
+    // Calculate dimensions based on image size setting
     val dimensions = when (imageSize) {
-        ImageSize.COMPACT -> 60.dp to 60.dp      // Small thumbnail
-        ImageSize.LARGE -> 120.dp to 90.dp       // Full height image (landscape)
-        ImageSize.SQUARE -> 70.dp to 70.dp       // Square thumbnail
+        ImageSize.COMPACT -> 56.dp to 56.dp      // Small thumbnail
+        ImageSize.LARGE -> 140.dp to 90.dp       // Rectangular landscape image
+        ImageSize.SQUARE -> 90.dp to 90.dp       // Square thumbnail (same height as Large)
     }
 
     SubcomposeAsyncImage(

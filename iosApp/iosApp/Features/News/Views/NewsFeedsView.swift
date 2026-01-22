@@ -127,10 +127,20 @@ struct NewsFeedsView: View {
 
     // MARK: - Feeds & Folders Section
 
+    /// Filter folders based on hideEmptyFolders setting
+    private var visibleFolders: [NewsFolder] {
+        let folders = searchFilter.filteredFolders
+        guard viewModel.settings.hideEmptyFolders else { return folders }
+        return folders.filter { folder in
+            let feedsInFolder = viewModel.feeds(inFolder: folder.id)
+            return !feedsInFolder.isEmpty
+        }
+    }
+
     private var feedsSection: some View {
         Section {
             // Folders with their nested feeds
-            ForEach(searchFilter.filteredFolders, id: \.id) { folder in
+            ForEach(visibleFolders, id: \.id) { folder in
                 FolderRowView(
                     folder: folder,
                     feeds: searchFilter.filteredFeeds(inFolder: folder.id),

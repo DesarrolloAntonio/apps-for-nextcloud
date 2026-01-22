@@ -55,6 +55,7 @@ class NewsViewModelWrapper: ObservableObject {
             dimReadArticles: false,
             imagePosition: .right,
             imageSize: .compact,
+            hideEmptyFolders: false,
             folderTapBehavior: .entireRow,
             markReadOnOpen: true,
             openInExternalBrowser: false,
@@ -190,6 +191,7 @@ class NewsViewModelWrapper: ObservableObject {
         dimReadArticles: Bool? = nil,
         imagePosition: KotlinImagePosition? = nil,
         imageSize: KotlinImageSize? = nil,
+        hideEmptyFolders: Bool? = nil,
         folderTapBehavior: KotlinFolderTapBehavior? = nil,
         markReadOnOpen: Bool? = nil,
         openInExternalBrowser: Bool? = nil,
@@ -205,6 +207,7 @@ class NewsViewModelWrapper: ObservableObject {
             dimReadArticles: dimReadArticles ?? settings.dimReadArticles,
             imagePosition: imagePosition ?? settings.imagePosition,
             imageSize: imageSize ?? settings.imageSize,
+            hideEmptyFolders: hideEmptyFolders ?? settings.hideEmptyFolders,
             folderTapBehavior: folderTapBehavior ?? settings.folderTapBehavior,
             markReadOnOpen: markReadOnOpen ?? settings.markReadOnOpen,
             openInExternalBrowser: openInExternalBrowser ?? settings.openInExternalBrowser,
@@ -231,6 +234,10 @@ class NewsViewModelWrapper: ObservableObject {
 
     func updateImageSize(_ value: KotlinImageSize) {
         updateSettings(copySettings(imageSize: value))
+    }
+
+    func updateHideEmptyFolders(_ value: Bool) {
+        updateSettings(copySettings(hideEmptyFolders: value))
     }
 
     func updateFolderTapBehavior(_ value: KotlinFolderTapBehavior) {

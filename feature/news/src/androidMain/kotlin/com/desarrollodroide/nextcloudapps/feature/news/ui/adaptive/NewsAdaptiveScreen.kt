@@ -239,7 +239,8 @@ fun NewsAdaptiveScreen(
                     },
                     onCreateFolder = { name ->
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
-                    }
+                    },
+                    hideEmptyFolders = settings.hideEmptyFolders
                 )
             }
         },
@@ -301,11 +302,7 @@ fun NewsAdaptiveScreen(
                             },
                             onBackClick = if (isExpanded) null else {
                                 { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
-                            },
-                            onCreateFeed = { url, folderId ->
-                                viewModel.onAction(NewsUiAction.CreateFeed(url, folderId))
-                            },
-                            folders = uiState.folders
+                            }
                         )
                     }
 

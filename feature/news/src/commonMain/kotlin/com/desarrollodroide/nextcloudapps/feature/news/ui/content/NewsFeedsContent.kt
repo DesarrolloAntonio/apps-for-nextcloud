@@ -42,11 +42,24 @@ fun NewsFeedsContent(
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    bottomPadding: PaddingValues = PaddingValues(0.dp)
+    bottomPadding: PaddingValues = PaddingValues(0.dp),
+    hideEmptyFolders: Boolean = false
 ) {
     // Group feeds by folder
     val feedsByFolder = remember(feeds) {
         feeds.groupBy { it.folderId }
+    }
+
+    // Filter folders based on hideEmptyFolders setting
+    val visibleFolders = remember(folders, feedsByFolder, hideEmptyFolders) {
+        if (hideEmptyFolders) {
+            folders.filter { folder ->
+                val feedsInFolder = feedsByFolder[folder.id] ?: emptyList()
+                feedsInFolder.isNotEmpty()
+            }
+        } else {
+            folders
+        }
     }
 
     PullToRefreshBox(
@@ -127,7 +140,7 @@ fun NewsFeedsContent(
             }
 
             // Folders section
-            if (folders.isNotEmpty()) {
+            if (visibleFolders.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
@@ -138,7 +151,7 @@ fun NewsFeedsContent(
                     )
                 }
 
-                items(folders, key = { "folder_${it.id}" }) { folder ->
+                items(visibleFolders, key = { "folder_${it.id}" }) { folder ->
                     val feedsInFolder = feedsByFolder[folder.id] ?: emptyList()
                     val isExpanded = expandedFolders.contains(folder.id)
 

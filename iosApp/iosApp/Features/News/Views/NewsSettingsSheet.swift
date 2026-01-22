@@ -104,8 +104,8 @@ enum ArticleImageSize: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .compact: return "Compact"
-        case .large: return "Large"
-        case .square: return "Square"
+        case .large: return "Large Rectangular"
+        case .square: return "Large Square"
         }
     }
 
@@ -193,6 +193,14 @@ struct NewsSettingsSheet: View {
     // Convenience computed properties from shared settings
     private var settings: NewsSettings { viewModel.settings }
 
+    /// Available image sizes - Large is hidden on iPhone (doesn't fit well)
+    private var availableImageSizes: [ArticleImageSize] {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            return [.compact, .square]
+        }
+        return ArticleImageSize.allCases
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -253,12 +261,12 @@ struct NewsSettingsSheet: View {
                     Label("Image position", systemImage: "arrow.left.arrow.right")
                 }
 
-                // Image size picker
+                // Image size picker (Large hidden on iPhone - doesn't fit well)
                 Picker(selection: Binding(
                     get: { ArticleImageSize.from(settings.imageSize) },
                     set: { viewModel.updateImageSize($0.kotlinValue) }
                 )) {
-                    ForEach(ArticleImageSize.allCases) { size in
+                    ForEach(availableImageSizes) { size in
                         VStack(alignment: .leading) {
                             Text(size.displayName)
                         }
@@ -272,6 +280,11 @@ struct NewsSettingsSheet: View {
             Toggle("Dim read articles", isOn: Binding(
                 get: { settings.dimReadArticles },
                 set: { viewModel.updateDimReadArticles($0) }
+            ))
+
+            Toggle("Hide empty folders", isOn: Binding(
+                get: { settings.hideEmptyFolders },
+                set: { viewModel.updateHideEmptyFolders($0) }
             ))
         } header: {
             Label("Display", systemImage: "eye")
