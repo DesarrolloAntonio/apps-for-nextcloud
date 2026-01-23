@@ -105,6 +105,16 @@ struct NewsArticlesView: View {
     @State private var showMarkAllReadAlert = false
     @State private var displayedItems: [NewsItem] = []
 
+    // Sticky filter: IDs captured when filter was applied (items stay visible until refresh)
+    @State private var stickyUnreadIds: Set<Int64> = []
+    @State private var stickyStarredIds: Set<Int64> = []
+
+    // Scroll mark as read tracking (based on FeedFlow pattern)
+    @State private var markAsReadTimer: Timer? = nil
+    @State private var isInitialLoad: Bool = true  // Ignore initial events
+    @State private var lastAppearedIndex: Int = 0  // Index of last item that appeared
+    @State private var lastReadIndex: Int = 0  // Highest index already marked as read
+
     init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
         self.feed = feed
         self.folder = folder
@@ -116,18 +126,21 @@ struct NewsArticlesView: View {
     }
 
     /// Compute filtered and sorted items (used for async update)
+    /// Uses sticky IDs so items remain visible after being marked as read during scroll
     private func computeDisplayedItems() -> [NewsItem] {
         let items = viewModel.items
 
-        // Filter
+        // Filter using sticky IDs (items stay visible until refresh)
         let filtered: [NewsItem]
         switch selectedFilter {
         case .all:
             filtered = items
         case .unread:
-            filtered = items.filter { $0.unread }
+            // Show items that are unread OR were unread when filter was applied
+            filtered = items.filter { $0.unread || stickyUnreadIds.contains($0.id) }
         case .starred:
-            filtered = items.filter { $0.starred }
+            // Show items that are starred OR were starred when filter was applied
+            filtered = items.filter { $0.starred || stickyStarredIds.contains($0.id) }
         }
 
         // Sort
@@ -200,15 +213,52 @@ struct NewsArticlesView: View {
             displayedItems = computeDisplayedItems()
         }
         .task(id: selectedFilter) {
+            // Temporarily disable scroll tracking during filter change
+            isInitialLoad = true
+            markAsReadTimer?.invalidate()
+            lastAppearedIndex = 0
+            lastReadIndex = 0
+
+            // Capture sticky IDs when applying a filter
+            switch selectedFilter {
+            case .all:
+                // Clear sticky IDs when showing all
+                stickyUnreadIds.removeAll()
+                stickyStarredIds.removeAll()
+            case .unread:
+                // Capture current unread IDs so they stay visible during scroll
+                stickyUnreadIds = Set(viewModel.items.filter { $0.unread }.map { $0.id })
+                stickyStarredIds.removeAll()
+            case .starred:
+                // Capture current starred IDs
+                stickyStarredIds = Set(viewModel.items.filter { $0.starred }.map { $0.id })
+                stickyUnreadIds.removeAll()
+            }
+
+            // Reset scroll tracking
+            markAsReadTimer?.invalidate()
+
             // Small yield to allow animation to complete
             try? await Task.sleep(for: .milliseconds(50))
             displayedItems = computeDisplayedItems()
+
+            // Re-enable scroll tracking after layout settles
+            try? await Task.sleep(for: .milliseconds(500))
+            isInitialLoad = false
+            print("🔵 [iOS] Filter change complete, scroll tracking re-enabled")
         }
         .task(id: sortOption) {
+            // Reset scroll tracking
+            markAsReadTimer?.invalidate()
+
             try? await Task.sleep(for: .milliseconds(50))
             displayedItems = computeDisplayedItems()
         }
         .onChange(of: viewModel.items) { _, _ in
+            // Don't clear sticky IDs here - they should persist until filter changes or refresh
+            // The sticky IDs are cleared in .task(id: selectedFilter) and .refreshable
+
+            // Don't reset scroll tracking on item changes - just update displayed items
             displayedItems = computeDisplayedItems()
         }
         .onAppear {
@@ -343,6 +393,7 @@ struct NewsArticlesView: View {
                 ArticleRowView(article: article, settings: viewModel.settings) {
                     selectedArticle = article
                 }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                     Button {
                         viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
@@ -365,12 +416,90 @@ struct NewsArticlesView: View {
                     }
                     .tint(.yellow)
                 }
+                // Track when items appear/disappear for scroll direction detection
+                .onAppear {
+                    handleItemAppeared(article: article)
+                }
+                .onDisappear {
+                    handleItemDisappeared(article: article)
+                }
             }
-
         }
         .listStyle(.plain)
+        .onAppear {
+            print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
+            // Delay to skip initial layout events
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                isInitialLoad = false
+                print("🔵 [iOS] Initial load complete, scroll tracking enabled")
+            }
+        }
         .refreshable {
+            // Clear sticky IDs on refresh so marked items disappear
+            stickyUnreadIds.removeAll()
+            stickyStarredIds.removeAll()
+            markAsReadTimer?.invalidate()
+            lastAppearedIndex = 0
+            lastReadIndex = 0
             await viewModel.refresh()
+        }
+    }
+
+    /// Track when items appear - EXACTLY like FeedFlow: always update lastAppearedIndex
+    private func handleItemAppeared(article: NewsItem) {
+        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
+
+        // FeedFlow: simply sets lastAppearedIndex = index (always)
+        lastAppearedIndex = itemIndex
+    }
+
+    /// Track when items disappear - mark as read only if scrolled OFF THE TOP
+    /// EXACTLY like FeedFlow: index < lastAppearedIndex && index > lastReadIndex
+    private func handleItemDisappeared(article: NewsItem) {
+        // Skip during initial load and filter changes
+        guard !isInitialLoad else { return }
+        guard viewModel.settings.markReadOnScroll else { return }
+        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
+
+        // FeedFlow condition: shouldUpdateReadIndex
+        // index < lastAppearedIndex: item went off ABOVE the last appeared item
+        // index > lastReadIndex: item hasn't been marked yet
+        guard itemIndex < lastAppearedIndex && itemIndex > lastReadIndex else {
+            return
+        }
+
+        print("🔵 [iOS] Item at index \(itemIndex) went off TOP (lastAppeared: \(lastAppearedIndex), lastRead: \(lastReadIndex))")
+
+        // Update lastReadIndex immediately (like FeedFlow)
+        lastReadIndex = itemIndex
+
+        // Schedule mark as read with 2 second debounce (like FeedFlow)
+        scheduleMarkAsRead()
+    }
+
+    /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
+    private func scheduleMarkAsRead() {
+        markAsReadTimer?.invalidate()
+        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { [self] _ in
+            let indexToMark = lastReadIndex
+
+            // Mark all items from 0 to indexToMark as read
+            guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
+
+            let itemsToMark = displayedItems[0...indexToMark]
+                .filter { $0.unread }
+                .map { $0.id }
+
+            guard !itemsToMark.isEmpty else { return }
+
+            // Add to sticky IDs so they remain visible until refresh
+            if selectedFilter == .unread {
+                stickyUnreadIds.formUnion(itemsToMark)
+                print("🔵 [iOS] Added \(itemsToMark.count) items to stickyUnreadIds. Total sticky: \(stickyUnreadIds.count)")
+            }
+
+            print("🔵 [iOS] Committing \(itemsToMark.count) items as read (indices 0...\(indexToMark))")
+            viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
         }
     }
 

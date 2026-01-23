@@ -58,6 +58,7 @@ class NewsViewModelWrapper: ObservableObject {
             hideEmptyFolders: false,
             folderTapBehavior: .entireRow,
             markReadOnOpen: true,
+            markReadOnScroll: false,
             openInExternalBrowser: false,
             refreshOnOpen: true,
             refreshIntervalMinutes: 30,
@@ -80,7 +81,9 @@ class NewsViewModelWrapper: ObservableObject {
             currentFilter: .all,
             totalUnreadCount: 0,
             totalStarredCount: 0,
-            settings: defaultSettings
+            settings: defaultSettings,
+            stickyUnreadIds: Set(),
+            stickyStarredIds: Set()
         )
         observeState()
     }
@@ -178,6 +181,11 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
     }
 
+    func markItemsAsReadOnScroll(itemIds: [Int64]) {
+        guard !itemIds.isEmpty else { return }
+        helper.newsMarkItemsAsReadOnScroll(itemIds: itemIds.map { KotlinLong(value: $0) })
+    }
+
     // MARK: - Settings Actions
 
     func updateSettings(_ newSettings: NewsSettings) {
@@ -194,6 +202,7 @@ class NewsViewModelWrapper: ObservableObject {
         hideEmptyFolders: Bool? = nil,
         folderTapBehavior: KotlinFolderTapBehavior? = nil,
         markReadOnOpen: Bool? = nil,
+        markReadOnScroll: Bool? = nil,
         openInExternalBrowser: Bool? = nil,
         refreshOnOpen: Bool? = nil,
         refreshIntervalMinutes: Int32? = nil,
@@ -210,6 +219,7 @@ class NewsViewModelWrapper: ObservableObject {
             hideEmptyFolders: hideEmptyFolders ?? settings.hideEmptyFolders,
             folderTapBehavior: folderTapBehavior ?? settings.folderTapBehavior,
             markReadOnOpen: markReadOnOpen ?? settings.markReadOnOpen,
+            markReadOnScroll: markReadOnScroll ?? settings.markReadOnScroll,
             openInExternalBrowser: openInExternalBrowser ?? settings.openInExternalBrowser,
             refreshOnOpen: refreshOnOpen ?? settings.refreshOnOpen,
             refreshIntervalMinutes: refreshIntervalMinutes ?? settings.refreshIntervalMinutes,
@@ -246,6 +256,10 @@ class NewsViewModelWrapper: ObservableObject {
 
     func updateMarkReadOnOpen(_ value: Bool) {
         updateSettings(copySettings(markReadOnOpen: value))
+    }
+
+    func updateMarkReadOnScroll(_ value: Bool) {
+        updateSettings(copySettings(markReadOnScroll: value))
     }
 
     func updateOpenInExternalBrowser(_ value: Bool) {

@@ -14,7 +14,10 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
+import com.desarrollodroide.nextcloudapps.feature.news.data.CommitResult
+import com.desarrollodroide.nextcloudapps.feature.news.data.NewsReadStateDiffHolder
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import kotlinx.coroutines.Dispatchers
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -41,6 +44,17 @@ class NewsViewModel(
     val uiState: StateFlow<NewsUiState> = _uiState.asStateFlow()
 
     private var currentAccount: NextcloudAccount? = null
+
+    /**
+     * DiffHolder for managing read state changes with debounced API persistence.
+     * Provides immediate UI updates and batched API calls.
+     */
+    private val readStateDiffHolder = NewsReadStateDiffHolder(
+        applicationScope = viewModelScope,
+        ioDispatcher = Dispatchers.Default,
+        onCommitToApi = { readIds, unreadIds -> commitReadStateChanges(readIds, unreadIds) },
+        onRevertUi = { failedReadIds, failedUnreadIds -> revertUiForFailedChanges(failedReadIds, failedUnreadIds) }
+    )
 
     init {
         loadCurrentAccount()
@@ -79,6 +93,7 @@ class NewsViewModel(
             is NewsUiAction.RenameFolder -> renameFolder(action.folderId, action.newName)
             is NewsUiAction.ClearSelection -> clearSelection()
             is NewsUiAction.UpdateSettings -> updateSettings(action.settings)
+            is NewsUiAction.MarkItemsAsReadOnScroll -> markItemsAsReadOnScroll(action.itemIds)
         }
     }
 
@@ -92,7 +107,15 @@ class NewsViewModel(
         val account = currentAccount ?: return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true, error = null) }
+            // Clear sticky IDs on refresh so marked items disappear
+            _uiState.update {
+                it.copy(
+                    isRefreshing = true,
+                    error = null,
+                    stickyUnreadIds = emptySet(),
+                    stickyStarredIds = emptySet()
+                )
+            }
 
             syncNewsUseCase.performInitialSync(account).fold(
                 onSuccess = {
@@ -166,11 +189,16 @@ class NewsViewModel(
 
             baseResult.fold(
                 onSuccess = { items ->
-                    // Apply filter locally to the feed/folder items
+                    val state = _uiState.value
+                    // Apply filter using sticky IDs (items stay visible until refresh)
                     val filteredByType = when (currentFilter) {
                         NewsFilter.ALL -> items
-                        NewsFilter.UNREAD -> items.filter { it.unread }
-                        NewsFilter.STARRED -> items.filter { it.starred }
+                        NewsFilter.UNREAD -> items.filter {
+                            it.unread || state.stickyUnreadIds.contains(it.id)
+                        }
+                        NewsFilter.STARRED -> items.filter {
+                            it.starred || state.stickyStarredIds.contains(it.id)
+                        }
                     }
                     val filteredItems = filterItems(filteredByType)
                     val starredCount = items.count { it.starred }
@@ -212,7 +240,9 @@ class NewsViewModel(
             it.copy(
                 selectedFeed = feed,
                 selectedFolder = null,
-                currentFilter = NewsFilter.ALL
+                currentFilter = NewsFilter.ALL,
+                stickyUnreadIds = emptySet(),
+                stickyStarredIds = emptySet()
             )
         }
         loadItems()
@@ -223,7 +253,9 @@ class NewsViewModel(
             it.copy(
                 selectedFolder = folder,
                 selectedFeed = null,
-                currentFilter = NewsFilter.ALL
+                currentFilter = NewsFilter.ALL,
+                stickyUnreadIds = emptySet(),
+                stickyStarredIds = emptySet()
             )
         }
         loadItems()
@@ -347,8 +379,24 @@ class NewsViewModel(
     }
 
     private fun updateFilter(filter: NewsFilter) {
-        // Keep the selected feed/folder - filter applies within current selection
-        _uiState.update { it.copy(currentFilter = filter) }
+        // Capture sticky IDs when applying a filter (items stay visible until refresh)
+        val currentItems = _uiState.value.items
+        val newStickyUnreadIds = when (filter) {
+            NewsFilter.UNREAD -> currentItems.filter { it.unread }.map { it.id }.toSet()
+            else -> emptySet()
+        }
+        val newStickyStarredIds = when (filter) {
+            NewsFilter.STARRED -> currentItems.filter { it.starred }.map { it.id }.toSet()
+            else -> emptySet()
+        }
+
+        _uiState.update {
+            it.copy(
+                currentFilter = filter,
+                stickyUnreadIds = newStickyUnreadIds,
+                stickyStarredIds = newStickyStarredIds
+            )
+        }
         loadItems()
     }
 
@@ -508,6 +556,7 @@ class NewsViewModel(
                     it.name == newsPreferencesUseCase.getFolderTapBehavior().value
                 } ?: FolderTapBehavior.ENTIRE_ROW,
                 markReadOnOpen = newsPreferencesUseCase.getMarkReadOnOpen().value,
+                markReadOnScroll = newsPreferencesUseCase.getMarkReadOnScroll().value,
                 openInExternalBrowser = newsPreferencesUseCase.getOpenInExternalBrowser().value,
                 refreshOnOpen = newsPreferencesUseCase.getRefreshOnOpen().value,
                 refreshIntervalMinutes = newsPreferencesUseCase.getRefreshIntervalMinutes().value,
@@ -549,6 +598,9 @@ class NewsViewModel(
             if (newSettings.markReadOnOpen != currentSettings.markReadOnOpen) {
                 newsPreferencesUseCase.setMarkReadOnOpen(newSettings.markReadOnOpen)
             }
+            if (newSettings.markReadOnScroll != currentSettings.markReadOnScroll) {
+                newsPreferencesUseCase.setMarkReadOnScroll(newSettings.markReadOnScroll)
+            }
             if (newSettings.openInExternalBrowser != currentSettings.openInExternalBrowser) {
                 newsPreferencesUseCase.setOpenInExternalBrowser(newSettings.openInExternalBrowser)
             }
@@ -574,5 +626,130 @@ class NewsViewModel(
             // Update UI state
             _uiState.update { it.copy(settings = newSettings) }
         }
+    }
+
+    // ==================== Scroll Mark as Read ====================
+
+    /**
+     * Handle scroll-based marking of items as read.
+     * Updates UI immediately via DiffHolder, API calls are debounced.
+     */
+    private fun markItemsAsReadOnScroll(itemIds: List<Long>) {
+        if (itemIds.isEmpty()) return
+
+        logger.d { "Marking ${itemIds.size} items as read on scroll" }
+
+        // Update diffMap immediately - UI will react instantly
+        readStateDiffHolder.markAsRead(*itemIds.toLongArray())
+
+        // Update local UI state for immediate visual feedback
+        _uiState.update { state ->
+            val markedCount = itemIds.count { id ->
+                state.items.find { it.id == id }?.unread == true
+            }
+            state.copy(
+                items = state.items.map { item ->
+                    if (item.id in itemIds && item.unread) {
+                        item.copy(unread = false)
+                    } else item
+                },
+                totalUnreadCount = (state.totalUnreadCount - markedCount).coerceAtLeast(0)
+            )
+        }
+    }
+
+    /**
+     * Callback invoked by DiffHolder after debounce to commit changes to API.
+     * Returns CommitResult indicating which items succeeded/failed.
+     */
+    private suspend fun commitReadStateChanges(readIds: Set<Long>, unreadIds: Set<Long>): CommitResult {
+        val account = currentAccount ?: return CommitResult(
+            failedReadIds = readIds,
+            failedUnreadIds = unreadIds
+        )
+
+        logger.d { "Committing read state changes - Read: ${readIds.size}, Unread: ${unreadIds.size}" }
+
+        val successfulReadIds = mutableSetOf<Long>()
+        val failedReadIds = mutableSetOf<Long>()
+        val successfulUnreadIds = mutableSetOf<Long>()
+        val failedUnreadIds = mutableSetOf<Long>()
+
+        // Mark items as read
+        if (readIds.isNotEmpty()) {
+            manageNewsItemsUseCase.markMultipleItemsRead(account, readIds.toList()).fold(
+                onSuccess = {
+                    logger.d { "Successfully marked ${readIds.size} items as read" }
+                    successfulReadIds.addAll(readIds)
+                },
+                onFailure = { error ->
+                    logger.e(error) { "Failed to mark items as read" }
+                    failedReadIds.addAll(readIds)
+                }
+            )
+        }
+
+        // Mark items as unread
+        if (unreadIds.isNotEmpty()) {
+            manageNewsItemsUseCase.markMultipleItemsUnread(account, unreadIds.toList()).fold(
+                onSuccess = {
+                    logger.d { "Successfully marked ${unreadIds.size} items as unread" }
+                    successfulUnreadIds.addAll(unreadIds)
+                },
+                onFailure = { error ->
+                    logger.e(error) { "Failed to mark items as unread" }
+                    failedUnreadIds.addAll(unreadIds)
+                }
+            )
+        }
+
+        // Refresh feeds to update unread counts after API commit
+        if (successfulReadIds.isNotEmpty() || successfulUnreadIds.isNotEmpty()) {
+            loadFeeds()
+        }
+
+        return CommitResult(
+            successfulReadIds = successfulReadIds,
+            successfulUnreadIds = successfulUnreadIds,
+            failedReadIds = failedReadIds,
+            failedUnreadIds = failedUnreadIds
+        )
+    }
+
+    /**
+     * Revert UI state for items that failed to commit to API.
+     * This is called by DiffHolder when API calls fail.
+     */
+    private fun revertUiForFailedChanges(failedReadIds: Set<Long>, failedUnreadIds: Set<Long>) {
+        if (failedReadIds.isEmpty() && failedUnreadIds.isEmpty()) return
+
+        logger.w { "Reverting UI for failed changes - Read: ${failedReadIds.size}, Unread: ${failedUnreadIds.size}" }
+
+        _uiState.update { state ->
+            val revertedCount = failedReadIds.count { id ->
+                state.items.find { it.id == id }?.unread == false
+            }
+            state.copy(
+                items = state.items.map { item ->
+                    when {
+                        // Failed to mark as read -> revert to unread
+                        item.id in failedReadIds -> item.copy(unread = true)
+                        // Failed to mark as unread -> revert to read
+                        item.id in failedUnreadIds -> item.copy(unread = false)
+                        else -> item
+                    }
+                },
+                // Restore unread count for items that failed to mark as read
+                totalUnreadCount = state.totalUnreadCount + revertedCount,
+                // Show error message to user
+                error = "Failed to sync some read states. Will retry automatically."
+            )
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        // Force commit any pending read state changes when ViewModel is cleared
+        readStateDiffHolder.dispose()
     }
 }

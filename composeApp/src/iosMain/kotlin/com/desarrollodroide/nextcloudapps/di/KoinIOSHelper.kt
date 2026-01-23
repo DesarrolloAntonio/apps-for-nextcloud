@@ -227,6 +227,10 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.ToggleItemStarred(itemId, isCurrentlyStarred))
     }
 
+    fun newsMarkItemsAsReadOnScroll(itemIds: List<Long>) {
+        getNewsViewModel().onAction(NewsUiAction.MarkItemsAsReadOnScroll(itemIds))
+    }
+
     fun newsUpdateSearchQuery(query: String) {
         getNewsViewModel().onAction(NewsUiAction.UpdateSearchQuery(query))
     }

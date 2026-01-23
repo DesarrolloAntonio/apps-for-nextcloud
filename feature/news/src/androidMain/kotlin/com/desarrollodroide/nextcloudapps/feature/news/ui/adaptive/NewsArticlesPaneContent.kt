@@ -52,6 +52,7 @@ fun NewsArticlesPaneContent(
     onRefresh: () -> Unit,
     onFilterChange: (NewsFilter) -> Unit,
     onSortChange: (NewsSortOption) -> Unit,
+    onScrollMarkAsRead: (List<Long>) -> Unit,
     onBackClick: (() -> Unit)?
 ) {
     var showFilterMenu by remember { mutableStateOf(false) }
@@ -241,6 +242,8 @@ fun NewsArticlesPaneContent(
                     onToggleItemStarred = onToggleItemStarred,
                     onShareItem = onShareItem,
                     onRefresh = onRefresh,
+                    onScrollMarkAsRead = onScrollMarkAsRead,
+                    markReadOnScroll = settings.markReadOnScroll,
                     modifier = Modifier.fillMaxSize()
                 )
                 // Fade overlay at top for visual separation from TopAppBar

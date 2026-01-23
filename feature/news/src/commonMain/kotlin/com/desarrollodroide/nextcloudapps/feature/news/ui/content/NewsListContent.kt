@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material3.*
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.ScrollMarkAsReadHandler
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.SwipeableNewsItemCard
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
@@ -36,9 +38,20 @@ fun NewsListContent(
     onToggleItemStarred: (Long, Boolean) -> Unit,
     onShareItem: (NewsItem) -> Unit,
     onRefresh: () -> Unit,
+    onScrollMarkAsRead: (List<Long>) -> Unit = {},
+    markReadOnScroll: Boolean = false,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp)
 ) {
+    val listState = rememberLazyListState()
+
+    // Scroll-based mark as read handler
+    ScrollMarkAsReadHandler(
+        listState = listState,
+        items = items,
+        enabled = markReadOnScroll,
+        onMarkAsRead = onScrollMarkAsRead
+    )
     val feedsMap = remember(feeds) {
         feeds.associateBy { it.id }
     }
@@ -96,6 +109,7 @@ fun NewsListContent(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,

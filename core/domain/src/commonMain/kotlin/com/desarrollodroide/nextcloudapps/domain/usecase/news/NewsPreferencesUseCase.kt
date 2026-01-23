@@ -27,6 +27,9 @@ class NewsPreferencesUseCase(
     fun getMarkReadOnOpen(): StateFlow<Boolean> = preferencesRepository.getMarkReadOnOpen()
     suspend fun setMarkReadOnOpen(enabled: Boolean) = preferencesRepository.setMarkReadOnOpen(enabled)
 
+    fun getMarkReadOnScroll(): StateFlow<Boolean> = preferencesRepository.getMarkReadOnScroll()
+    suspend fun setMarkReadOnScroll(enabled: Boolean) = preferencesRepository.setMarkReadOnScroll(enabled)
+
     fun getOpenInExternalBrowser(): StateFlow<Boolean> = preferencesRepository.getOpenInExternalBrowser()
     suspend fun setOpenInExternalBrowser(enabled: Boolean) = preferencesRepository.setOpenInExternalBrowser(enabled)
 

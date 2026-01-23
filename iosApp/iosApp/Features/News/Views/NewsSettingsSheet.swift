@@ -320,6 +320,11 @@ struct NewsSettingsSheet: View {
                 set: { viewModel.updateMarkReadOnOpen($0) }
             ))
 
+            Toggle("Mark as read on scroll", isOn: Binding(
+                get: { settings.markReadOnScroll },
+                set: { viewModel.updateMarkReadOnScroll($0) }
+            ))
+
             Toggle("Open links in Safari", isOn: Binding(
                 get: { settings.openInExternalBrowser },
                 set: { viewModel.updateOpenInExternalBrowser($0) }
@@ -327,7 +332,9 @@ struct NewsSettingsSheet: View {
         } header: {
             Label("Reading", systemImage: "book")
         } footer: {
-            Text(settings.openInExternalBrowser
+            Text(settings.markReadOnScroll
+                 ? "Articles will be marked as read when scrolling past them"
+                 : settings.openInExternalBrowser
                  ? "Links will open in Safari"
                  : "Links will open in the in-app browser")
         }

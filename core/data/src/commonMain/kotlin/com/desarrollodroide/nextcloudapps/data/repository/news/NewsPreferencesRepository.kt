@@ -28,6 +28,9 @@ interface NewsPreferencesRepository {
     fun getMarkReadOnOpen(): StateFlow<Boolean>
     suspend fun setMarkReadOnOpen(enabled: Boolean)
 
+    fun getMarkReadOnScroll(): StateFlow<Boolean>
+    suspend fun setMarkReadOnScroll(enabled: Boolean)
+
     fun getOpenInExternalBrowser(): StateFlow<Boolean>
     suspend fun setOpenInExternalBrowser(enabled: Boolean)
 

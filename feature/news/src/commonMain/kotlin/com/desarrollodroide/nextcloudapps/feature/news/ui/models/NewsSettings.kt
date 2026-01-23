@@ -16,6 +16,7 @@ data class NewsSettings(
 
     // Reading Settings
     val markReadOnOpen: Boolean = true,
+    val markReadOnScroll: Boolean = false,
     val openInExternalBrowser: Boolean = false,
 
     // Sync Settings

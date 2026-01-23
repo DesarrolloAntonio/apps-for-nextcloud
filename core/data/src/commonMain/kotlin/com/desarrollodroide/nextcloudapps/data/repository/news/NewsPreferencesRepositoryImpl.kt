@@ -23,6 +23,7 @@ class NewsPreferencesRepositoryImpl(
 
         // Reading Settings
         private const val KEY_MARK_READ_ON_OPEN = "news_mark_read_on_open"
+        private const val KEY_MARK_READ_ON_SCROLL = "news_mark_read_on_scroll"
         private const val KEY_OPEN_IN_EXTERNAL_BROWSER = "news_open_in_external_browser"
 
         // Sync Settings
@@ -66,6 +67,9 @@ class NewsPreferencesRepositoryImpl(
     // Reading Settings
     private val _markReadOnOpen = MutableStateFlow(
         settings.get(KEY_MARK_READ_ON_OPEN, true)
+    )
+    private val _markReadOnScroll = MutableStateFlow(
+        settings.get(KEY_MARK_READ_ON_SCROLL, false)
     )
     private val _openInExternalBrowser = MutableStateFlow(
         settings.get(KEY_OPEN_IN_EXTERNAL_BROWSER, false)
@@ -136,6 +140,13 @@ class NewsPreferencesRepositoryImpl(
     override suspend fun setMarkReadOnOpen(enabled: Boolean) {
         settings[KEY_MARK_READ_ON_OPEN] = enabled
         _markReadOnOpen.value = enabled
+    }
+
+    override fun getMarkReadOnScroll(): StateFlow<Boolean> = _markReadOnScroll.asStateFlow()
+
+    override suspend fun setMarkReadOnScroll(enabled: Boolean) {
+        settings[KEY_MARK_READ_ON_SCROLL] = enabled
+        _markReadOnScroll.value = enabled
     }
 
     override fun getOpenInExternalBrowser(): StateFlow<Boolean> = _openInExternalBrowser.asStateFlow()

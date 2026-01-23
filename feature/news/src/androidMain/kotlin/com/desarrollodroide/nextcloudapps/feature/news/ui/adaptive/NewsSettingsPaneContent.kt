@@ -165,6 +165,15 @@ fun NewsSettingsPaneContent(
                     )
 
                     SwitchSettingItem(
+                        title = "Mark as read on scroll",
+                        subtitle = "Mark articles as read when scrolling past them",
+                        checked = settings.markReadOnScroll,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(markReadOnScroll = it))
+                        }
+                    )
+
+                    SwitchSettingItem(
                         title = "Open links in browser",
                         subtitle = if (settings.openInExternalBrowser) "Links open in external browser" else "Links open in in-app browser",
                         checked = settings.openInExternalBrowser,

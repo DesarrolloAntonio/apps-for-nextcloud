@@ -18,7 +18,14 @@ data class NewsUiState(
     val currentFilter: NewsFilter = NewsFilter.ALL,
     val totalUnreadCount: Int = 0,
     val totalStarredCount: Int = 0,
-    val settings: NewsSettings = NewsSettings()
+    val settings: NewsSettings = NewsSettings(),
+    /**
+     * Sticky IDs: Items that were unread/starred when filter was applied.
+     * These items remain visible even after state changes, until next refresh.
+     * This prevents items from disappearing during scroll-mark-as-read.
+     */
+    val stickyUnreadIds: Set<Long> = emptySet(),
+    val stickyStarredIds: Set<Long> = emptySet()
 )
 
 enum class NewsFilter {
@@ -47,4 +54,5 @@ sealed class NewsUiAction {
     data class RenameFolder(val folderId: Long, val newName: String) : NewsUiAction()
     data object ClearSelection : NewsUiAction()
     data class UpdateSettings(val settings: NewsSettings) : NewsUiAction()
+    data class MarkItemsAsReadOnScroll(val itemIds: List<Long>) : NewsUiAction()
 }

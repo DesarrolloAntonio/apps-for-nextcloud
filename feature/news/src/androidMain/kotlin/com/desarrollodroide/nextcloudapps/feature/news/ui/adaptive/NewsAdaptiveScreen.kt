@@ -300,6 +300,9 @@ fun NewsAdaptiveScreen(
                             onSortChange = { sortOption ->
                                 currentSortOption = sortOption
                             },
+                            onScrollMarkAsRead = { itemIds ->
+                                viewModel.onAction(NewsUiAction.MarkItemsAsReadOnScroll(itemIds))
+                            },
                             onBackClick = if (isExpanded) null else {
                                 { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
                             }
