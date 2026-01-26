@@ -3,14 +3,19 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsItemCard
@@ -31,6 +36,7 @@ fun NewsListScreen(
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showFilterMenu by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     val feedsMap = remember(uiState.feeds) {
         uiState.feeds.associateBy { it.id }
@@ -39,7 +45,8 @@ fun NewsListScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
+            Column {
+                TopAppBar(
                 title = {
                     Text(
                         text = when {
@@ -152,6 +159,55 @@ fun NewsListScreen(
                     }
                 }
             )
+
+                // Search bar
+                TextField(
+                    value = uiState.searchQuery,
+                    onValueChange = { query ->
+                        onAction(NewsUiAction.UpdateSearchQuery(query))
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp),
+                    placeholder = {
+                        Text(
+                            text = "Search articles...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                onAction(NewsUiAction.UpdateSearchQuery(""))
+                                focusManager.clearFocus()
+                            }) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    ),
+                    shape = RoundedCornerShape(28.dp),
+                    singleLine = true
+                )
+            }
         }
     ) { paddingValues ->
         PullToRefreshBox(
@@ -180,22 +236,27 @@ fun NewsListScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                imageVector = Icons.Default.RssFeed,
+                                imageVector = if (uiState.searchQuery.isNotEmpty()) {
+                                    Icons.Outlined.Search
+                                } else {
+                                    Icons.Default.RssFeed
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(64.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = when (uiState.currentFilter) {
-                                    NewsFilter.UNREAD -> "No unread articles"
-                                    NewsFilter.STARRED -> "No starred articles"
-                                    NewsFilter.ALL -> "No articles yet"
+                                text = when {
+                                    uiState.searchQuery.isNotEmpty() -> "No results for \"${uiState.searchQuery}\""
+                                    uiState.currentFilter == NewsFilter.UNREAD -> "No unread articles"
+                                    uiState.currentFilter == NewsFilter.STARRED -> "No starred articles"
+                                    else -> "No articles yet"
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (uiState.feeds.isEmpty()) {
+                            if (uiState.feeds.isEmpty() && uiState.searchQuery.isEmpty()) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "Add a feed to get started",

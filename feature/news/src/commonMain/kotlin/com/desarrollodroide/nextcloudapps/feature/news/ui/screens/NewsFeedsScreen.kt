@@ -292,7 +292,7 @@ private fun QuickFilterItem(
                     color = MaterialTheme.colorScheme.primary
                 ) {
                     Text(
-                        text = if (count > 99) "99+" else count.toString(),
+                        text = if (count > 999) "999+" else count.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

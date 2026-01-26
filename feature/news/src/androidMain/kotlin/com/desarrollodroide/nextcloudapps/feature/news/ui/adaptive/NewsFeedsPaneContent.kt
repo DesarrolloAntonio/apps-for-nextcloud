@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -22,7 +21,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 
 /**
  * Content for the feeds list pane in the adaptive layout.
- * Contains the TopAppBar, NewsFeedsContent, and dialogs.
+ * Contains the TopAppBar, NewsFeedsContent (with search bar), and dialogs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +37,12 @@ fun NewsFeedsPaneContent(
     isRefreshing: Boolean,
     expandedFolders: Set<Long>,
     isExpanded: Boolean = false,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    searchResultCountByFeed: Map<Long, Int> = emptyMap(),
+    searchResultTotalCount: Int = 0,
+    searchResultUnreadCount: Int = 0,
+    searchResultStarredCount: Int = 0,
     onFeedClick: (NewsFeed) -> Unit,
     onFolderClick: (NewsFolder) -> Unit,
     onAllArticlesClick: () -> Unit,
@@ -149,6 +154,12 @@ fun NewsFeedsPaneContent(
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     expandedFolders = expandedFolders,
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = onSearchQueryChange,
+                    searchResultCountByFeed = searchResultCountByFeed,
+                    searchResultTotalCount = searchResultTotalCount,
+                    searchResultUnreadCount = searchResultUnreadCount,
+                    searchResultStarredCount = searchResultStarredCount,
                     onFeedClick = onFeedClick,
                     onFolderClick = onFolderClick,
                     onAllArticlesClick = onAllArticlesClick,

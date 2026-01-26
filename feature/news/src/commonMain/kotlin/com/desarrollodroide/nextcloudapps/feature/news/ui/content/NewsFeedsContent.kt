@@ -3,13 +3,18 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
@@ -34,6 +39,12 @@ fun NewsFeedsContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     expandedFolders: Set<Long>,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    searchResultCountByFeed: Map<Long, Int> = emptyMap(),
+    searchResultTotalCount: Int = 0,
+    searchResultUnreadCount: Int = 0,
+    searchResultStarredCount: Int = 0,
     onFeedClick: (NewsFeed) -> Unit,
     onFolderClick: (NewsFolder) -> Unit,
     onAllArticlesClick: () -> Unit,
@@ -45,6 +56,8 @@ fun NewsFeedsContent(
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     hideEmptyFolders: Boolean = false
 ) {
+    val isSearching = searchQuery.isNotBlank()
+    val focusManager = LocalFocusManager.current
     // Group feeds by folder
     val feedsByFolder = remember(feeds) {
         feeds.groupBy { it.folderId }
@@ -98,6 +111,53 @@ fun NewsFeedsContent(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Search bar
+            item {
+                TextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    placeholder = {
+                        Text(
+                            text = "Search all articles...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                onSearchQueryChange("")
+                                focusManager.clearFocus()
+                            }) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    ),
+                    shape = RoundedCornerShape(28.dp),
+                    singleLine = true
+                )
+            }
+
             // Quick filters
             item {
                 Text(
@@ -112,9 +172,11 @@ fun NewsFeedsContent(
                 QuickFilterItem(
                     icon = Icons.Default.Article,
                     title = "All Articles",
+                    count = if (isSearching) searchResultTotalCount else 0,
                     isSelected = currentFilter == NewsFilter.ALL &&
                                 selectedFeed == null &&
                                 selectedFolder == null,
+                    isSearching = isSearching,
                     onClick = onAllArticlesClick
                 )
             }
@@ -123,8 +185,9 @@ fun NewsFeedsContent(
                 QuickFilterItem(
                     icon = Icons.Default.MarkEmailUnread,
                     title = "Unread",
-                    count = totalUnreadCount,
+                    count = if (isSearching) searchResultUnreadCount else totalUnreadCount,
                     isSelected = currentFilter == NewsFilter.UNREAD,
+                    isSearching = isSearching,
                     onClick = onUnreadClick
                 )
             }
@@ -133,8 +196,9 @@ fun NewsFeedsContent(
                 QuickFilterItem(
                     icon = Icons.Default.Star,
                     title = "Starred",
-                    count = totalStarredCount,
+                    count = if (isSearching) searchResultStarredCount else totalStarredCount,
                     isSelected = currentFilter == NewsFilter.STARRED,
+                    isSearching = isSearching,
                     onClick = onStarredClick
                 )
             }
@@ -165,7 +229,8 @@ fun NewsFeedsContent(
                             onToggleFolderExpand(folder.id)
                         },
                         onFeedClick = onFeedClick,
-                        selectedFeed = selectedFeed
+                        selectedFeed = selectedFeed,
+                        searchResultCountByFeed = searchResultCountByFeed
                     )
                 }
             }
@@ -187,7 +252,8 @@ fun NewsFeedsContent(
                     NewsFeedItem(
                         feed = feed,
                         isSelected = selectedFeed?.id == feed.id,
-                        onClick = { onFeedClick(feed) }
+                        onClick = { onFeedClick(feed) },
+                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null
                     )
                 }
             }
@@ -230,6 +296,7 @@ internal fun QuickFilterItem(
     title: String,
     count: Int = 0,
     isSelected: Boolean,
+    isSearching: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -273,12 +340,20 @@ internal fun QuickFilterItem(
             if (count > 0) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isSearching) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 ) {
                     Text(
-                        text = if (count > 99) "99+" else count.toString(),
+                        text = if (count > 999) "999+" else count.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = if (isSearching) {
+                            MaterialTheme.colorScheme.onTertiary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimary
+                        },
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }

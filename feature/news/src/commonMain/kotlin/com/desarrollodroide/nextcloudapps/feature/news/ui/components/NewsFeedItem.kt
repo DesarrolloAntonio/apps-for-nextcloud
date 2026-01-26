@@ -28,13 +28,25 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 
+/**
+ * @param feed The feed to display
+ * @param isSelected Whether the feed is currently selected
+ * @param onClick Callback when the feed is clicked
+ * @param searchResultCount When searching, shows this count instead of unreadCount. Null means no search active.
+ * @param modifier Modifier for the composable
+ */
 @Composable
 fun NewsFeedItem(
     feed: NewsFeed,
     isSelected: Boolean,
     onClick: () -> Unit,
+    searchResultCount: Int? = null,
     modifier: Modifier = Modifier
 ) {
+    // When searching, use search result count; otherwise use unread count
+    val displayCount = searchResultCount ?: feed.unreadCount
+    val isSearching = searchResultCount != null
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -68,7 +80,7 @@ fun NewsFeedItem(
             Text(
                 text = feed.title,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (feed.unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (displayCount > 0) FontWeight.Bold else FontWeight.Normal,
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
@@ -79,16 +91,24 @@ fun NewsFeedItem(
                 modifier = Modifier.weight(1f)
             )
 
-            if (feed.unreadCount > 0) {
+            if (displayCount > 0) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isSearching) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 ) {
                     Text(
-                        text = if (feed.unreadCount > 99) "99+" else feed.unreadCount.toString(),
+                        text = if (displayCount > 999) "999+" else displayCount.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = if (isSearching) {
+                            MaterialTheme.colorScheme.onTertiary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimary
+                        },
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -97,6 +117,17 @@ fun NewsFeedItem(
     }
 }
 
+/**
+ * @param folder The folder to display
+ * @param feedsInFolder List of feeds belonging to this folder
+ * @param isSelected Whether the folder is currently selected
+ * @param isExpanded Whether the folder is expanded to show feeds
+ * @param onFolderClick Callback when the folder is clicked
+ * @param onFeedClick Callback when a feed inside the folder is clicked
+ * @param selectedFeed Currently selected feed (for highlighting)
+ * @param searchResultCountByFeed When searching, map of feedId to result count. Empty map means no search active.
+ * @param modifier Modifier for the composable
+ */
 @Composable
 fun NewsFolderItem(
     folder: NewsFolder,
@@ -106,9 +137,17 @@ fun NewsFolderItem(
     onFolderClick: () -> Unit,
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
+    searchResultCountByFeed: Map<Long, Int> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
-    val totalUnread = feedsInFolder.sumOf { it.unreadCount }
+    val isSearching = searchResultCountByFeed.isNotEmpty()
+    // When searching, show total search results for feeds in this folder
+    // Otherwise show total unread count
+    val totalUnread = if (isSearching) {
+        feedsInFolder.sumOf { searchResultCountByFeed[it.id] ?: 0 }
+    } else {
+        feedsInFolder.sumOf { it.unreadCount }
+    }
     val feedCount = feedsInFolder.size
 
     // Animated rotation for chevron
@@ -199,17 +238,25 @@ fun NewsFolderItem(
                     }
                 }
 
-                // Unread badge
+                // Unread/Search results badge
                 if (totalUnread > 0) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (isSearching) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
                     ) {
                         Text(
-                            text = if (totalUnread > 99) "99+" else totalUnread.toString(),
+                            text = if (totalUnread > 999) "999+" else totalUnread.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = if (isSearching) {
+                                MaterialTheme.colorScheme.onTertiary
+                            } else {
+                                MaterialTheme.colorScheme.onPrimary
+                            },
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
@@ -242,7 +289,8 @@ fun NewsFolderItem(
                     NewsFeedItem(
                         feed = feed,
                         isSelected = selectedFeed?.id == feed.id,
-                        onClick = { onFeedClick(feed) }
+                        onClick = { onFeedClick(feed) },
+                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null
                     )
                 }
             }

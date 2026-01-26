@@ -70,6 +70,10 @@ struct NewsAllArticlesRow: View {
     let isSelected: Bool
     let showChevron: Bool
     let accentColor: Color
+    /// Count to show (only when searching)
+    var count: Int? = nil
+    /// Whether a search is currently active
+    var isSearching: Bool = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -88,6 +92,18 @@ struct NewsAllArticlesRow: View {
             }
 
             Spacer()
+
+            // Show count badge when searching
+            if let count = count, count > 0, isSearching {
+                Text(count > 999 ? "999+" : "\(count)")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.white)
+                    .clipShape(Capsule())
+            }
 
             if showChevron {
                 Image(systemName: "chevron.right")
@@ -117,6 +133,8 @@ struct NewsFilterRow: View {
     let count: Int
     let isSelected: Bool
     let showChevron: Bool
+    /// When true, uses tertiary color for badge (search mode)
+    var isSearching: Bool = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -132,9 +150,14 @@ struct NewsFilterRow: View {
             Spacer()
 
             if count > 0 {
-                Text("\(count)")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                Text(count > 999 ? "999+" : "\(count)")
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(isSearching ? Color.teal : iconColor)
+                    .clipShape(Capsule())
             }
 
             if showChevron {
@@ -222,6 +245,10 @@ struct NewsQuickFiltersSection<Content: View>: View {
     let accentColor: Color
     let totalUnreadCount: Int
     let totalStarredCount: Int
+    /// Total articles count to show in All Articles (only when searching)
+    var totalArticlesCount: Int? = nil
+    /// Whether a search is currently active
+    var isSearching: Bool = false
     let currentFilter: NewsFilter
     let showAllArticles: Bool
     let onAllArticles: () -> Void
@@ -234,6 +261,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
         accentColor: Color,
         totalUnreadCount: Int,
         totalStarredCount: Int,
+        totalArticlesCount: Int? = nil,
+        isSearching: Bool = false,
         currentFilter: NewsFilter,
         showAllArticles: Bool,
         onAllArticles: @escaping () -> Void,
@@ -245,6 +274,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
         self.accentColor = accentColor
         self.totalUnreadCount = totalUnreadCount
         self.totalStarredCount = totalStarredCount
+        self.totalArticlesCount = totalArticlesCount
+        self.isSearching = isSearching
         self.currentFilter = currentFilter
         self.showAllArticles = showAllArticles
         self.onAllArticles = onAllArticles
@@ -260,7 +291,9 @@ struct NewsQuickFiltersSection<Content: View>: View {
                 NewsAllArticlesRow(
                     isSelected: showAllArticles && currentFilter == .all,
                     showChevron: showChevron,
-                    accentColor: accentColor
+                    accentColor: accentColor,
+                    count: totalArticlesCount,
+                    isSearching: isSearching
                 )
             }
             .buttonStyle(.plain)
@@ -273,7 +306,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
                     iconColor: .accentColor,
                     count: totalUnreadCount,
                     isSelected: showAllArticles && currentFilter == .unread,
-                    showChevron: showChevron
+                    showChevron: showChevron,
+                    isSearching: isSearching
                 )
             }
             .buttonStyle(.plain)
@@ -286,7 +320,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
                     iconColor: .yellow,
                     count: totalStarredCount,
                     isSelected: showAllArticles && currentFilter == .starred,
-                    showChevron: showChevron
+                    showChevron: showChevron,
+                    isSearching: isSearching
                 )
             }
             .buttonStyle(.plain)

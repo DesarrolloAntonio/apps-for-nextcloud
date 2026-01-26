@@ -5,12 +5,21 @@ import ComposeApp
 
 struct FeedRowView: View {
     let feed: NewsFeed
+    /// Count to display (search result count or unread count)
+    var displayCount: Int? = nil
+    /// Whether a search is currently active (changes badge color)
+    var isSearching: Bool = false
     var isSelected: Bool = false
     var onDelete: (() -> Void)?
 
     /// Access theme via shared instance for reusable components
     private var accentColor: Color {
         ThemeManager.shared.accentColor
+    }
+
+    /// The count to show in the badge
+    private var badgeCount: Int {
+        displayCount ?? Int(feed.unreadCount)
     }
 
     var body: some View {
@@ -41,15 +50,15 @@ struct FeedRowView: View {
 
             Spacer()
 
-            // Unread count badge
-            if feed.unreadCount > 0 {
-                Text("\(feed.unreadCount)")
+            // Unread/search count badge
+            if badgeCount > 0 {
+                Text(badgeCount > 999 ? "999+" : "\(badgeCount)")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(accentColor)
+                    .background(isSearching ? Color.teal : accentColor)
                     .clipShape(Capsule())
             }
 

@@ -179,9 +179,12 @@ class NewsViewModel(
             val selectedFeed = _uiState.value.selectedFeed
             val selectedFolder = _uiState.value.selectedFolder
             val currentFilter = _uiState.value.currentFilter
+            val searchQuery = _uiState.value.searchQuery
 
-            // First, get items based on selected feed/folder (or all items if none selected)
+            // When searching, always get all items for global search
+            // Otherwise, get items based on selected feed/folder
             val baseResult = when {
+                searchQuery.isNotBlank() -> getNewsItemsUseCase(account)
                 selectedFeed != null -> getNewsItemsUseCase.getFeedItems(account, selectedFeed.id)
                 selectedFolder != null -> getNewsItemsUseCase.getFolderItems(account, selectedFolder.id)
                 else -> getNewsItemsUseCase(account)
@@ -202,11 +205,27 @@ class NewsViewModel(
                     }
                     val filteredItems = filterItems(filteredByType)
                     val starredCount = items.count { it.starred }
+
+                    // Calculate search result counts when searching
+                    val isSearching = searchQuery.isNotBlank()
+                    val searchResultCountByFeed = if (isSearching) {
+                        filteredItems.groupBy { it.feedId }.mapValues { it.value.size }
+                    } else {
+                        emptyMap()
+                    }
+                    val searchResultTotalCount = if (isSearching) filteredItems.size else 0
+                    val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
+                    val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
+
                     _uiState.update {
                         it.copy(
                             items = filteredItems,
                             isLoading = false,
-                            totalStarredCount = starredCount
+                            totalStarredCount = starredCount,
+                            searchResultCountByFeed = searchResultCountByFeed,
+                            searchResultTotalCount = searchResultTotalCount,
+                            searchResultUnreadCount = searchResultUnreadCount,
+                            searchResultStarredCount = searchResultStarredCount
                         )
                     }
                 },
@@ -373,9 +392,9 @@ class NewsViewModel(
 
     private fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        if (query.isEmpty() || query.length >= 2) {
-            loadItems()
-        }
+        // Always reload items when search changes
+        // This ensures badges and results are updated correctly
+        loadItems()
     }
 
     private fun updateFilter(filter: NewsFilter) {

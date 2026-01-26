@@ -7,6 +7,10 @@ struct FolderRowView: View {
     let folder: NewsFolder
     let feeds: [NewsFeed]
     let unreadCount: Int
+    /// Whether a search is currently active (changes badge color)
+    var isSearching: Bool = false
+    /// Function to get display count for a feed (avoids Kotlin Map conversion issues)
+    var getDisplayCountForFeed: ((NewsFeed) -> Int)?
     @Binding var isExpanded: Bool
     var isSelected: Bool = false
     /// Currently selected feed (to highlight feeds inside folder)
@@ -103,15 +107,15 @@ struct FolderRowView: View {
 
             Spacer()
 
-            // Unread count badge
+            // Unread/search count badge
             if unreadCount > 0 {
-                Text("\(unreadCount)")
+                Text(unreadCount > 999 ? "999+" : "\(unreadCount)")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(accentColor)
+                    .background(isSearching ? Color.teal : accentColor)
                     .clipShape(Capsule())
             }
 
@@ -139,7 +143,10 @@ struct FolderRowView: View {
     // MARK: - Nested Feed Row
 
     private func nestedFeedRow(feed: NewsFeed, isSelected: Bool) -> some View {
-        HStack(spacing: 10) {
+        // Use the provided function to get display count, or fall back to unread count
+        let displayCount = getDisplayCountForFeed?(feed) ?? Int(feed.unreadCount)
+
+        return HStack(spacing: 10) {
             // Feed icon
             NestedFeedIcon(url: feed.faviconLink)
 
@@ -151,12 +158,16 @@ struct FolderRowView: View {
 
             Spacer()
 
-            // Unread count
-            if feed.unreadCount > 0 {
-                Text("\(feed.unreadCount)")
+            // Unread/search count badge
+            if displayCount > 0 {
+                Text(displayCount > 999 ? "999+" : "\(displayCount)")
                     .font(.caption2)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(isSearching ? Color.teal : accentColor)
+                    .clipShape(Capsule())
             }
 
             // Delete button for feed

@@ -171,6 +171,14 @@ fun NewsAdaptiveScreen(
                     isRefreshing = uiState.isRefreshing,
                     expandedFolders = expandedFolders,
                     isExpanded = isExpanded,
+                    searchQuery = uiState.searchQuery,
+                    onSearchQueryChange = { query ->
+                        viewModel.onAction(NewsUiAction.UpdateSearchQuery(query))
+                    },
+                    searchResultCountByFeed = uiState.searchResultCountByFeed,
+                    searchResultTotalCount = uiState.searchResultTotalCount,
+                    searchResultUnreadCount = uiState.searchResultUnreadCount,
+                    searchResultStarredCount = uiState.searchResultStarredCount,
                     onFeedClick = { feed ->
                         viewModel.onAction(NewsUiAction.SelectFeed(feed))
                         scope.launch {
@@ -262,6 +270,7 @@ fun NewsAdaptiveScreen(
                             isRefreshing = uiState.isRefreshing,
                             settings = settings,
                             isExpanded = isExpanded,
+                            searchQuery = uiState.searchQuery,
                             onItemClick = { item ->
                                 viewModel.onAction(NewsUiAction.SelectItem(item))
                                 scope.launch {

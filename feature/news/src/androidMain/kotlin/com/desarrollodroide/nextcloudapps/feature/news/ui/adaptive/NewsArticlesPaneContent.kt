@@ -44,6 +44,7 @@ fun NewsArticlesPaneContent(
     isRefreshing: Boolean,
     settings: NewsSettings,
     isExpanded: Boolean,
+    searchQuery: String = "",
     onItemClick: (NewsItem) -> Unit,
     onToggleItemRead: (Long, Boolean) -> Unit,
     onToggleItemStarred: (Long, Boolean) -> Unit,

@@ -5,7 +5,7 @@ import ComposeApp
 struct NewsFeedsView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NewsViewModelWrapper()
-    @State private var searchText = ""
+    @State private var localSearchText = ""
     @State private var selectedFeed: NewsFeed?
     @State private var selectedFolder: NewsFolder?
     @State private var showAddFeedSheet = false
@@ -14,16 +14,9 @@ struct NewsFeedsView: View {
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
 
-    /// Search filter helper
-    private var searchFilter: NewsSearchFilter {
-        NewsSearchFilter(
-            searchText: searchText,
-            searchScope: .feeds,
-            folders: viewModel.folders,
-            feeds: viewModel.feeds,
-            feedsWithoutFolder: viewModel.feedsWithoutFolder,
-            feedsInFolder: { viewModel.feeds(inFolder: $0) }
-        )
+    /// Sync local search text with ViewModel for global article search
+    private func syncSearchQuery() {
+        viewModel.updateSearchQuery(localSearchText)
     }
 
     var body: some View {
@@ -62,7 +55,10 @@ struct NewsFeedsView: View {
                 }
             }
         }
-        .searchable(text: $searchText, prompt: "Search feeds")
+        .searchable(text: $localSearchText, prompt: "Search all articles...")
+        .onChange(of: localSearchText) { _, newValue in
+            syncSearchQuery()
+        }
         .refreshable {
             await viewModel.refresh()
         }
@@ -105,8 +101,10 @@ struct NewsFeedsView: View {
         NewsQuickFiltersSection(
             showChevron: true,
             accentColor: themeManager.accentColor,
-            totalUnreadCount: viewModel.totalUnreadCount,
-            totalStarredCount: viewModel.totalStarredCount,
+            totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
+            totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
+            totalArticlesCount: viewModel.isSearching ? viewModel.searchResultTotalCount : nil,
+            isSearching: viewModel.isSearching,
             currentFilter: viewModel.uiState.currentFilter,
             showAllArticles: false, // iPhone doesn't track selection visually
             onAllArticles: {
@@ -129,7 +127,7 @@ struct NewsFeedsView: View {
 
     /// Filter folders based on hideEmptyFolders setting
     private var visibleFolders: [NewsFolder] {
-        let folders = searchFilter.filteredFolders
+        let folders = viewModel.folders
         guard viewModel.settings.hideEmptyFolders else { return folders }
         return folders.filter { folder in
             let feedsInFolder = viewModel.feeds(inFolder: folder.id)
@@ -143,8 +141,10 @@ struct NewsFeedsView: View {
             ForEach(visibleFolders, id: \.id) { folder in
                 FolderRowView(
                     folder: folder,
-                    feeds: searchFilter.filteredFeeds(inFolder: folder.id),
-                    unreadCount: viewModel.unreadCount(forFolder: folder.id),
+                    feeds: viewModel.feeds(inFolder: folder.id),
+                    unreadCount: viewModel.displayCount(forFolder: folder.id),
+                    isSearching: viewModel.isSearching,
+                    getDisplayCountForFeed: { feed in viewModel.displayCount(for: feed) },
                     isExpanded: Binding(
                         get: { expandedFolders.contains(folder.id) },
                         set: { isExpanded in
@@ -175,7 +175,7 @@ struct NewsFeedsView: View {
             }
 
             // Feeds without folder
-            ForEach(searchFilter.filteredFeedsWithoutFolder, id: \.id) { feed in
+            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
                 Button {
                     viewModel.selectFeed(feed)
                     selectedFeed = feed
@@ -183,6 +183,8 @@ struct NewsFeedsView: View {
                     HStack {
                         FeedRowView(
                             feed: feed,
+                            displayCount: viewModel.displayCount(for: feed),
+                            isSearching: viewModel.isSearching,
                             isSelected: false,
                             onDelete: {
                                 viewModel.deleteFeed(feedId: feed.id)

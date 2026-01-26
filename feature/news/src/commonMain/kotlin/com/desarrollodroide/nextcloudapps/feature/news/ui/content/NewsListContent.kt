@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -33,6 +34,8 @@ fun NewsListContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     settings: NewsSettings,
+    searchQuery: String = "",
+    onSearchQueryChange: ((String) -> Unit)? = null,
     onItemClick: (NewsItem) -> Unit,
     onToggleItemRead: (Long, Boolean) -> Unit,
     onToggleItemStarred: (Long, Boolean) -> Unit,
@@ -80,22 +83,27 @@ fun NewsListContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
-                            imageVector = Icons.Default.RssFeed,
+                            imageVector = if (searchQuery.isNotEmpty()) {
+                                Icons.Outlined.Search
+                            } else {
+                                Icons.Default.RssFeed
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(64.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = when (currentFilter) {
-                                NewsFilter.UNREAD -> "No unread articles"
-                                NewsFilter.STARRED -> "No starred articles"
-                                NewsFilter.ALL -> "No articles yet"
+                            text = when {
+                                searchQuery.isNotEmpty() -> "No results for \"$searchQuery\""
+                                currentFilter == NewsFilter.UNREAD -> "No unread articles"
+                                currentFilter == NewsFilter.STARRED -> "No starred articles"
+                                else -> "No articles yet"
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (feeds.isEmpty()) {
+                        if (feeds.isEmpty() && searchQuery.isEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Add a feed to get started",

@@ -25,7 +25,28 @@ data class NewsUiState(
      * This prevents items from disappearing during scroll-mark-as-read.
      */
     val stickyUnreadIds: Set<Long> = emptySet(),
-    val stickyStarredIds: Set<Long> = emptySet()
+    val stickyStarredIds: Set<Long> = emptySet(),
+    /**
+     * Search result counts by feed ID.
+     * Only populated when searchQuery is not blank.
+     * Used to update feed badges during search.
+     */
+    val searchResultCountByFeed: Map<Long, Int> = emptyMap(),
+    /**
+     * Total search results count (all matching articles).
+     * Only populated when searchQuery is not blank.
+     */
+    val searchResultTotalCount: Int = 0,
+    /**
+     * Search results count for unread articles only.
+     * Only populated when searchQuery is not blank.
+     */
+    val searchResultUnreadCount: Int = 0,
+    /**
+     * Search results count for starred articles only.
+     * Only populated when searchQuery is not blank.
+     */
+    val searchResultStarredCount: Int = 0
 )
 
 enum class NewsFilter {

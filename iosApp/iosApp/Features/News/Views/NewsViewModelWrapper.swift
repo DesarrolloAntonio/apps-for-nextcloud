@@ -48,6 +48,48 @@ class NewsViewModelWrapper: ObservableObject {
         return feeds.filter { $0.title.lowercased().contains(query) }
     }
 
+    // MARK: - Search Result Counts (for global article search)
+
+    /// Whether a search is currently active
+    var isSearching: Bool { !uiState.searchQuery.isEmpty }
+
+    /// Total search results count
+    var searchResultTotalCount: Int { Int(uiState.searchResultTotalCount) }
+
+    /// Search results count for unread articles
+    var searchResultUnreadCount: Int { Int(uiState.searchResultUnreadCount) }
+
+    /// Search results count for starred articles
+    var searchResultStarredCount: Int { Int(uiState.searchResultStarredCount) }
+
+    /// Get the display count for a feed (search results if searching, otherwise unread)
+    func displayCount(for feed: NewsFeed) -> Int {
+        if isSearching {
+            // Access Kotlin map directly to avoid conversion issues
+            let kotlinMap = uiState.searchResultCountByFeed
+            let key = KotlinLong(value: feed.id)
+            if let count = kotlinMap[key] as? KotlinInt {
+                return count.intValue
+            }
+            return 0
+        } else {
+            return Int(feed.unreadCount)
+        }
+    }
+
+    /// Get the display count for a folder (sum of feed counts)
+    func displayCount(forFolder folderId: Int64) -> Int {
+        if isSearching {
+            var total = 0
+            for feed in feeds(inFolder: folderId) {
+                total += displayCount(for: feed)
+            }
+            return total
+        } else {
+            return unreadCount(forFolder: folderId)
+        }
+    }
+
     init() {
         // Initialize with empty state including default settings
         let defaultSettings = NewsSettings(
@@ -83,7 +125,11 @@ class NewsViewModelWrapper: ObservableObject {
             totalStarredCount: 0,
             settings: defaultSettings,
             stickyUnreadIds: Set(),
-            stickyStarredIds: Set()
+            stickyStarredIds: Set(),
+            searchResultCountByFeed: [:],
+            searchResultTotalCount: 0,
+            searchResultUnreadCount: 0,
+            searchResultStarredCount: 0
         )
         observeState()
     }
