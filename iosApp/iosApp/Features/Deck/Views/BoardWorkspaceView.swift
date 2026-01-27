@@ -411,7 +411,10 @@ struct StackColumnView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
+                    .font(.body)
                     .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
             }
         }
         .padding(.bottom, 4)
