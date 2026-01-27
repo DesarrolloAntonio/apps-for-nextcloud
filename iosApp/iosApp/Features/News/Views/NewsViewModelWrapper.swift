@@ -349,6 +349,11 @@ class NewsViewModelWrapper: ObservableObject {
         feeds(inFolder: folderId).reduce(0) { $0 + Int($1.unreadCount) }
     }
 
+    /// Get feed title by feed ID
+    func feedTitle(forFeedId feedId: Int64) -> String? {
+        feeds.first { $0.id == feedId }?.title
+    }
+
     deinit {
         uiStateCancellable?.cancel()
     }

@@ -13,10 +13,12 @@ struct BoardWorkspaceView: View {
     @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
     @State private var showAddStackSheet = false
     @State private var showFilterPanel = false
+    @State private var showReorderStacksSheet = false
     @State private var selectedCard: Card?
     @State private var addCardStackId: Int32?
     @State private var cardToEditTitle: Card?
     @State private var stackToRename: Stack?
+    @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
@@ -72,6 +74,11 @@ struct BoardWorkspaceView: View {
         .sheet(isPresented: $showFilterPanel) {
             FilterPanelView(viewModel: viewModel)
         }
+        .sheet(isPresented: $showReorderStacksSheet) {
+            ReorderStacksSheet(stacks: viewModel.stacks) { reorderedStacks in
+                viewModel.reorderStacks(reorderedStacks)
+            }
+        }
         .sheet(item: $cardToEditTitle) { card in
             EditCardTitleSheet(card: card) { newTitle in
                 viewModel.updateCardTitle(card: card, newTitle: newTitle)
@@ -80,6 +87,11 @@ struct BoardWorkspaceView: View {
         .sheet(item: $stackToRename) { stack in
             RenameStackSheet(stack: stack) { newTitle in
                 viewModel.renameStack(stackId: stack.id, newTitle: newTitle)
+            }
+        }
+        .sheet(item: $stackToReorder) { stack in
+            ReorderCardsSheet(stack: stack) { card, newIndex in
+                viewModel.reorderCard(card: card, stackId: stack.id, newIndex: newIndex)
             }
         }
         .sheet(isPresented: Binding(
@@ -261,6 +273,14 @@ struct BoardWorkspaceView: View {
                     )) {
                         Label("Compact Mode", systemImage: "rectangle.compress.vertical")
                     }
+
+                    Divider()
+
+                    Button {
+                        showReorderStacksSheet = true
+                    } label: {
+                        Label("Reorder Stacks", systemImage: "arrow.up.arrow.down")
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -297,6 +317,8 @@ struct BoardWorkspaceView: View {
         switch action {
         case .rename:
             stackToRename = stack
+        case .reorderCards:
+            stackToReorder = stack
         case .archiveAll:
             viewModel.archiveAllCardsInStack(stackId: stack.id)
         case .delete:
@@ -394,6 +416,12 @@ struct StackColumnView: View {
                     onStackAction(.rename)
                 } label: {
                     Label("Rename", systemImage: "pencil")
+                }
+
+                Button {
+                    onStackAction(.reorderCards)
+                } label: {
+                    Label("Reorder Cards", systemImage: "arrow.up.arrow.down")
                 }
 
                 Button {
@@ -973,6 +1001,143 @@ struct RenameStackSheet: View {
     }
 }
 
+// MARK: - Reorder Cards Sheet
+
+struct ReorderCardsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let stack: Stack
+    let onReorder: (Card, Int32) -> Void
+
+    @State private var cards: [Card]
+    @State private var hasChanges = false
+
+    init(stack: Stack, onReorder: @escaping (Card, Int32) -> Void) {
+        self.stack = stack
+        self.onReorder = onReorder
+        _cards = State(initialValue: Array(stack.cards))
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(cards, id: \.id) { card in
+                    HStack {
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(.secondary)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(card.title)
+                                .font(.body)
+                                .lineLimit(2)
+
+                            if card.done?.isEmpty == false {
+                                Text("Done")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            }
+                        }
+
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .onMove { from, to in
+                    cards.move(fromOffsets: from, toOffset: to)
+                    hasChanges = true
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Reorder Cards")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        saveReorderedCards()
+                        dismiss()
+                    }
+                    .disabled(!hasChanges)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func saveReorderedCards() {
+        // Find cards that changed position and update them
+        for (newIndex, card) in cards.enumerated() {
+            let originalIndex = Array(stack.cards).firstIndex { $0.id == card.id } ?? newIndex
+            if originalIndex != newIndex {
+                onReorder(card, Int32(newIndex))
+            }
+        }
+    }
+}
+
+// MARK: - Reorder Stacks Sheet
+
+struct ReorderStacksSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let initialStacks: [Stack]
+    let onSave: ([Stack]) -> Void
+
+    @State private var stacks: [Stack]
+    @State private var hasChanges = false
+
+    init(stacks: [Stack], onSave: @escaping ([Stack]) -> Void) {
+        self.initialStacks = stacks
+        self.onSave = onSave
+        _stacks = State(initialValue: stacks)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(stacks, id: \.id) { stack in
+                    HStack {
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(.secondary)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(stack.title)
+                                .font(.body)
+
+                            Text("\(stack.cards.count) cards")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .onMove { from, to in
+                    stacks.move(fromOffsets: from, toOffset: to)
+                    hasChanges = true
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Reorder Stacks")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(stacks)
+                        dismiss()
+                    }
+                    .disabled(!hasChanges)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 // MARK: - Filter Panel View
 
 struct FilterPanelView: View {
@@ -1241,6 +1406,7 @@ enum CardMenuAction {
 
 enum StackMenuAction {
     case rename
+    case reorderCards
     case archiveAll
     case delete
 }
@@ -1371,6 +1537,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.renameStack(stackId: stackId, newTitle: newTitle)
     }
 
+    func reorderStacks(_ reorderedStacks: [Stack]) {
+        viewModel.reorderStacks(reorderedStacks: reorderedStacks)
+    }
+
     // MARK: - Card Actions
 
     func createCard(stackId: Int32, title: String, description: String) {
@@ -1412,6 +1582,16 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             sourceStackId: sourceStackId,
             targetBoardId: targetBoardId,
             targetStackId: targetStackId
+        )
+    }
+
+    /// Reorder a card within its stack (same stack move)
+    func reorderCard(card: Card, stackId: Int32, newIndex: Int32) {
+        viewModel.moveCard(
+            card: card,
+            fromStackId: stackId,
+            toStackId: stackId,
+            newIndex: newIndex
         )
     }
 

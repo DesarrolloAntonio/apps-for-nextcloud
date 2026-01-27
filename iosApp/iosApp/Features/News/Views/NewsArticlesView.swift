@@ -390,7 +390,11 @@ struct NewsArticlesView: View {
     private var articleListContent: some View {
         List {
             ForEach(displayedItems, id: \.id) { article in
-                ArticleRowView(article: article, settings: viewModel.settings) {
+                ArticleRowView(
+                    article: article,
+                    settings: viewModel.settings,
+                    feedTitle: viewModel.feedTitle(forFeedId: article.feedId)
+                ) {
                     selectedArticle = article
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -510,6 +514,7 @@ struct NewsArticlesView: View {
 struct ArticleRowView: View {
     let article: NewsItem
     let settings: NewsSettings
+    let feedTitle: String?
     let onTap: () -> Void
 
     /// Get the thumbnail URL from mediaThumbnail, enclosureLink (if image), or first image in body
@@ -650,6 +655,14 @@ struct ArticleRowView: View {
 
                 // Title and meta info
                 VStack(alignment: .leading, spacing: 4) {
+                    // Feed title
+                    if let feedTitle = feedTitle {
+                        Text(feedTitle)
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
+
                     // Title with unread indicator for left position
                     HStack(spacing: 8) {
                         if article.unread && currentImagePosition == .left {
@@ -712,6 +725,14 @@ struct ArticleRowView: View {
     /// Text content for standard (Large/Square) layout - includes body preview
     private var textContent: some View {
         VStack(alignment: .leading, spacing: 4) {
+            // Feed title
+            if let feedTitle = feedTitle {
+                Text(feedTitle)
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+            }
+
             // Unread indicator for left image position
             HStack(spacing: 8) {
                 if article.unread && currentImagePosition == .left {

@@ -39,9 +39,10 @@ struct NewsSplitView: View {
             syncSearchQuery()
         }
         .onChange(of: viewModel.isLoading) { _, isLoading in
-            // Auto-select first feed when feeds finish loading
+            // Auto-select Unread filter when feeds finish loading (most useful default)
             if !isLoading && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
-                selectedFeed = viewModel.feeds.first
+                showAllArticles = true
+                viewModel.updateFilter(.unread)
             }
         }
         .sheet(isPresented: $showAddFeedSheet) {
