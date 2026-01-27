@@ -25,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameStackDia
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteStackConfirmationDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.ReorderStacksSheet
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
@@ -65,6 +66,7 @@ fun BoardWorkspacePaneContent(
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
     var deletingStack by remember { mutableStateOf<Stack?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
+    var showReorderStacksSheet by remember { mutableStateOf(false) }
 
     // Card menu actions implementation
     val cardMenuActions = remember(boardId) {
@@ -265,7 +267,8 @@ fun BoardWorkspacePaneContent(
                             showCardCoverImages = uiState.showCardCoverImages,
                             onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
                             onToggleCompactMode = { viewModel.toggleCompactMode() },
-                            onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() }
+                            onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
+                            onReorderStacks = { showReorderStacksSheet = true }
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -364,6 +367,16 @@ fun BoardWorkspacePaneContent(
             }
         }
     }
+
+    // Sheets
+    ReorderStacksSheet(
+        isVisible = showReorderStacksSheet,
+        stacks = uiState.stacks,
+        onDismiss = { showReorderStacksSheet = false },
+        onReorderStacks = { reorderedStacks ->
+            viewModel.reorderStacks(reorderedStacks)
+        }
+    )
 
     // Dialogs
     if (showAddStackDialog && board != null) {

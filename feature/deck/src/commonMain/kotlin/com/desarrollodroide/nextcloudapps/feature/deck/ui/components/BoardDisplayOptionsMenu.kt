@@ -24,6 +24,7 @@ fun BoardDisplayOptionsMenu(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
+    onReorderStacks: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -63,7 +64,11 @@ fun BoardDisplayOptionsMenu(
                     showCardCoverImages = showCardCoverImages,
                     onToggleArchivedCards = onToggleArchivedCards,
                     onToggleCompactMode = onToggleCompactMode,
-                    onToggleCardCoverImages = onToggleCardCoverImages
+                    onToggleCardCoverImages = onToggleCardCoverImages,
+                    onReorderStacks = {
+                        expanded = false
+                        onReorderStacks()
+                    }
                 )
             }
         }
@@ -77,7 +82,8 @@ private fun ColumnScope.ViewMenuContent(
     showCardCoverImages: Boolean,
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
-    onToggleCardCoverImages: () -> Unit
+    onToggleCardCoverImages: () -> Unit,
+    onReorderStacks: () -> Unit = {}
 ) {
     // Show archived cards
     ViewMenuItem(
@@ -135,7 +141,20 @@ private fun ColumnScope.ViewMenuContent(
             )
         }
     )
-    
+
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+
+    // Reorder lists
+    ViewMenuItem(
+        text = "Reorder lists",
+        icon = Icons.Outlined.SwapVert,
+        iconBackgroundColor = Color(0xFF9C27B0),
+        onClick = onReorderStacks
+    )
+
     Spacer(modifier = Modifier.height(4.dp))
 }
 

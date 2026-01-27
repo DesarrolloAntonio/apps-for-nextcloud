@@ -32,20 +32,26 @@ fun MoveCopyCardDialog(
     onCopyCard: (targetBoardId: Int, targetStackId: Int) -> Unit,
     onLoadBoardStacks: suspend (boardId: Int) -> List<Stack>
 ) {
-    var selectedBoard by remember { mutableStateOf<Board?>(null) }
+    val currentBoard = remember(currentBoardId, availableBoards) {
+        availableBoards.find { it.id == currentBoardId }
+    }
+    var selectedBoard by remember { mutableStateOf(currentBoard) }
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var availableStacks by remember { mutableStateOf<List<Stack>>(emptyList()) }
     var expandedBoardDropdown by remember { mutableStateOf(false) }
     var expandedStackDropdown by remember { mutableStateOf(false) }
     var isLoadingStacks by remember { mutableStateOf(false) }
 
-    // Load stacks when board is selected
+    // Load stacks when board is selected (including initial load for current board)
     LaunchedEffect(selectedBoard) {
         selectedBoard?.let { board ->
             isLoadingStacks = true
             availableStacks = onLoadBoardStacks(board.id)
             isLoadingStacks = false
-            selectedStack = null // Reset stack selection when board changes
+            // Only reset stack selection when changing to a different board
+            if (board.id != currentBoardId || selectedStack == null) {
+                selectedStack = null
+            }
         }
     }
 
@@ -120,7 +126,7 @@ fun MoveCopyCardDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedBoard?.title ?: "Personal",
+                                text = selectedBoard?.title ?: "Select a board",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -317,7 +323,7 @@ fun MoveCopyCardDialog(
                     }
 
                     // Copy button
-                    Button(
+                    OutlinedButton(
                         onClick = {
                             selectedBoard?.let { board ->
                                 selectedStack?.let { stack ->
@@ -329,8 +335,8 @@ fun MoveCopyCardDialog(
                         modifier = Modifier.weight(1f),
                         enabled = selectedBoard != null && selectedStack != null,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {
                         Text(

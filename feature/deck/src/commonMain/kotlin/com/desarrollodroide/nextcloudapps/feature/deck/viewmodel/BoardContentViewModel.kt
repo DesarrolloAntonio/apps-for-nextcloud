@@ -935,6 +935,39 @@ class BoardContentViewModel(
         }
     }
 
+    fun reorderStacks(reorderedStacks: List<Stack>) {
+        val boardId = _boardId.value ?: return
+        val currentStacks = _stacks.value
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    // Find the stack that was moved by the user
+                    // The API automatically adjusts other stacks' orders
+                    val movedStack = reorderedStacks.withIndex().firstOrNull { (newIndex, stack) ->
+                        val currentOrder = currentStacks.find { it.id == stack.id }?.order ?: -1
+                        currentOrder != newIndex
+                    }
+
+                    movedStack?.let { (newOrder, stack) ->
+                        manageStacksUseCase.updateStack(
+                            account = account,
+                            boardId = boardId,
+                            stackId = stack.id,
+                            title = stack.title, // Required by Nextcloud API
+                            order = newOrder
+                        )
+                    }
+
+                    loadBoardUseCase(boardId)
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
     fun deleteStack(stackId: Int) {
         val boardId = _boardId.value ?: return
 

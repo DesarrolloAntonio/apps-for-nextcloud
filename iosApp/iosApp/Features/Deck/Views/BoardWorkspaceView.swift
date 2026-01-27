@@ -17,6 +17,7 @@ struct BoardWorkspaceView: View {
     @State private var addCardStackId: Int32?
     @State private var cardToEditTitle: Card?
     @State private var stackToRename: Stack?
+    @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -79,6 +80,21 @@ struct BoardWorkspaceView: View {
         .sheet(item: $stackToRename) { stack in
             RenameStackSheet(stack: stack) { newTitle in
                 viewModel.renameStack(stackId: stack.id, newTitle: newTitle)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { cardToMoveCopy != nil },
+            set: { if !$0 { cardToMoveCopy = nil } }
+        )) {
+            if let moveCopyData = cardToMoveCopy {
+                MoveCopyCardSheet(
+                    card: moveCopyData.card,
+                    currentBoardId: board.id,
+                    currentStackId: moveCopyData.stackId,
+                    viewModel: viewModel
+                ) {
+                    cardToMoveCopy = nil
+                }
             }
         }
         .navigationDestination(item: $selectedCard) { card in
@@ -272,6 +288,8 @@ struct BoardWorkspaceView: View {
             viewModel.assignCurrentUserToCard(cardId: card.id, stackId: stackId)
         case .unassignSelf:
             viewModel.unassignCurrentUserFromCard(cardId: card.id, stackId: stackId)
+        case .moveCopy:
+            cardToMoveCopy = (card: card, stackId: stackId)
         }
     }
 
@@ -619,6 +637,12 @@ struct CardItemView: View {
             }
 
             Divider()
+
+            Button {
+                onAction(.moveCopy)
+            } label: {
+                Label("Move/copy card", systemImage: "rectangle.portrait.and.arrow.right")
+            }
 
             if card.archived {
                 Button {
@@ -1025,6 +1049,179 @@ struct FilterPanelView: View {
     }
 }
 
+// MARK: - Move/Copy Card Sheet
+
+struct MoveCopyCardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var boardsListViewModel = BoardListViewModelWrapper()
+
+    let card: Card
+    let currentBoardId: Int32
+    let currentStackId: Int32
+    let viewModel: BoardWorkspaceViewModelWrapper
+    let onDismiss: () -> Void
+
+    @State private var selectedBoard: Board?
+    @State private var availableStacks: [Stack] = []
+    @State private var selectedStack: Stack?
+    @State private var isLoadingStacks = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                // Board selection
+                Section("Select a board") {
+                    if boardsListViewModel.isLoading {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
+                    } else {
+                        ForEach(boardsListViewModel.boards, id: \.id) { board in
+                            Button {
+                                selectBoard(board)
+                            } label: {
+                                HStack {
+                                    Circle()
+                                        .fill(Color(hex: board.color))
+                                        .frame(width: 12, height: 12)
+                                    Text(board.title)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    if selectedBoard?.id == board.id {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(Color.nextcloudBlue)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Stack selection
+                Section("Select a list") {
+                    if selectedBoard == nil {
+                        Text("Select a board first")
+                            .foregroundStyle(.secondary)
+                    } else if isLoadingStacks {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
+                    } else if availableStacks.isEmpty {
+                        Text("No lists available")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(availableStacks, id: \.id) { stack in
+                            Button {
+                                selectedStack = stack
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(stack.title)
+                                            .foregroundStyle(.primary)
+                                        if !stack.cards.isEmpty {
+                                            Text("\(stack.cards.count) cards")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    if selectedStack?.id == stack.id {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(Color.nextcloudBlue)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Action buttons
+                Section {
+                    HStack(spacing: 12) {
+                        Button {
+                            moveCard()
+                        } label: {
+                            Text("Move")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(selectedBoard == nil || selectedStack == nil)
+
+                        Button {
+                            copyCard()
+                        } label: {
+                            Text("Copy")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(selectedBoard == nil || selectedStack == nil)
+                    }
+                    .listRowBackground(Color.clear)
+                }
+            }
+            .navigationTitle("Move/copy card")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        onDismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .onAppear {
+            // Pre-select current board once boards are loaded
+            if let currentBoard = boardsListViewModel.boards.first(where: { $0.id == currentBoardId }) {
+                selectBoard(currentBoard)
+            }
+        }
+        .onChange(of: boardsListViewModel.boards) { _, newBoards in
+            // Pre-select current board when boards finish loading
+            if selectedBoard == nil, let currentBoard = newBoards.first(where: { $0.id == currentBoardId }) {
+                selectBoard(currentBoard)
+            }
+        }
+    }
+
+    private func selectBoard(_ board: Board) {
+        selectedBoard = board
+        selectedStack = nil
+        isLoadingStacks = true
+
+        Task {
+            availableStacks = await viewModel.getStacksForBoard(boardId: board.id)
+            isLoadingStacks = false
+        }
+    }
+
+    private func moveCard() {
+        guard let targetBoard = selectedBoard, let targetStack = selectedStack else { return }
+        viewModel.moveCardToBoard(
+            card: card,
+            sourceBoardId: currentBoardId,
+            sourceStackId: currentStackId,
+            targetBoardId: targetBoard.id,
+            targetStackId: targetStack.id
+        )
+        onDismiss()
+    }
+
+    private func copyCard() {
+        guard let targetBoard = selectedBoard, let targetStack = selectedStack else { return }
+        viewModel.copyCardToBoard(
+            card: card,
+            targetBoardId: targetBoard.id,
+            targetStackId: targetStack.id
+        )
+        onDismiss()
+    }
+}
+
 // MARK: - Enums
 
 enum CardMenuAction {
@@ -1036,6 +1233,7 @@ enum CardMenuAction {
     case delete
     case assignSelf
     case unassignSelf
+    case moveCopy
 }
 
 enum StackMenuAction {
@@ -1202,6 +1400,38 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     func unassignCurrentUserFromCard(cardId: Int32, stackId: Int32) {
         viewModel.unassignCurrentUserFromCard(cardId: cardId, stackId: stackId)
+    }
+
+    func moveCardToBoard(card: Card, sourceBoardId: Int32, sourceStackId: Int32, targetBoardId: Int32, targetStackId: Int32) {
+        viewModel.moveCardToBoard(
+            card: card,
+            sourceBoardId: sourceBoardId,
+            sourceStackId: sourceStackId,
+            targetBoardId: targetBoardId,
+            targetStackId: targetStackId
+        )
+    }
+
+    func copyCardToBoard(card: Card, targetBoardId: Int32, targetStackId: Int32) {
+        // Note: Kotlin/Native exports this as "doCopyCardToBoard" because "copy" is a reserved prefix
+        viewModel.doCopyCardToBoard(
+            card: card,
+            targetBoardId: targetBoardId,
+            targetStackId: targetStackId
+        )
+    }
+
+    func getStacksForBoard(boardId: Int32) async -> [Stack] {
+        return await withCheckedContinuation { continuation in
+            Task {
+                do {
+                    let stacks = try await viewModel.getStacksForBoard(boardId: boardId)
+                    continuation.resume(returning: Array(stacks))
+                } catch {
+                    continuation.resume(returning: [])
+                }
+            }
+        }
     }
 
     // MARK: - Display Options
