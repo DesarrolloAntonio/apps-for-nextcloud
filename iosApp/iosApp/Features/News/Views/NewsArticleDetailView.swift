@@ -192,6 +192,12 @@ struct NewsArticleDetailView: View {
                 viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
             }
         }
+        .onChange(of: article.id) { _, _ in
+            // Mark as read when navigating to another article
+            if article.unread {
+                viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
+            }
+        }
     }
 
     private func formatDate(_ timestamp: Int64) -> String {

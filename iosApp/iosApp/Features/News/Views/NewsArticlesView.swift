@@ -112,8 +112,12 @@ struct NewsArticlesView: View {
     // Scroll mark as read tracking (based on FeedFlow pattern)
     @State private var markAsReadTimer: Timer? = nil
     @State private var isInitialLoad: Bool = true  // Ignore initial events
+    @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
     @State private var lastAppearedIndex: Int = 0  // Index of last item that appeared
     @State private var lastReadIndex: Int = 0  // Highest index already marked as read
+
+    // Scroll position management - ID for scrolling to top
+    @Namespace private var topID
 
     init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
         self.feed = feed
@@ -211,6 +215,19 @@ struct NewsArticlesView: View {
         }
         .task {
             displayedItems = computeDisplayedItems()
+        }
+        .onChange(of: selectedArticle) { oldValue, newValue in
+            if newValue != nil {
+                // Entering article detail - pause scroll tracking
+                isViewingDetail = true
+                markAsReadTimer?.invalidate()
+            } else if oldValue != nil {
+                // Returning from article detail - keep paused briefly, then resume
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    isViewingDetail = false
+                }
+            }
         }
         .task(id: selectedFilter) {
             // Temporarily disable scroll tracking during filter change
@@ -388,64 +405,111 @@ struct NewsArticlesView: View {
     }
 
     private var articleListContent: some View {
-        List {
-            ForEach(displayedItems, id: \.id) { article in
-                ArticleRowView(
-                    article: article,
-                    settings: viewModel.settings,
-                    feedTitle: viewModel.feedTitle(forFeedId: article.feedId)
-                ) {
-                    selectedArticle = article
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                    Button {
-                        viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
-                    } label: {
-                        Label(
-                            article.unread ? "Read" : "Unread",
-                            systemImage: article.unread ? "envelope.open" : "envelope.badge"
-                        )
+        ScrollViewReader { proxy in
+            List {
+                // Invisible anchor for scrolling to top
+                Color.clear
+                    .frame(height: 0)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .id(topID)
+
+                ForEach(displayedItems, id: \.id) { article in
+                    ArticleRowView(
+                        article: article,
+                        settings: viewModel.settings,
+                        feedTitle: viewModel.feedTitle(forFeedId: article.feedId)
+                    ) {
+                        selectedArticle = article
                     }
-                    .tint(.blue)
-                }
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button {
-                        viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
-                    } label: {
-                        Label(
-                            article.starred ? "Unstar" : "Star",
-                            systemImage: article.starred ? "star.slash" : "star"
-                        )
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
+                        } label: {
+                            Label(
+                                article.unread ? "Read" : "Unread",
+                                systemImage: article.unread ? "envelope.open" : "envelope.badge"
+                            )
+                        }
+                        .tint(.blue)
                     }
-                    .tint(.yellow)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button {
+                            viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
+                        } label: {
+                            Label(
+                                article.starred ? "Unstar" : "Star",
+                                systemImage: article.starred ? "star.slash" : "star"
+                            )
+                        }
+                        .tint(.yellow)
+                    }
+                    // Track when items appear/disappear for scroll direction detection
+                    .onAppear {
+                        handleItemAppeared(article: article)
+                    }
+                    .onDisappear {
+                        handleItemDisappeared(article: article)
+                    }
                 }
-                // Track when items appear/disappear for scroll direction detection
-                .onAppear {
-                    handleItemAppeared(article: article)
+            }
+            .listStyle(.plain)
+            .onAppear {
+                print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
+                // Delay to skip initial layout events
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(500))
+                    isInitialLoad = false
+                    print("🔵 [iOS] Initial load complete, scroll tracking enabled")
                 }
-                .onDisappear {
-                    handleItemDisappeared(article: article)
+            }
+            .refreshable {
+                // Clear sticky IDs on refresh so marked items disappear
+                stickyUnreadIds.removeAll()
+                stickyStarredIds.removeAll()
+                markAsReadTimer?.invalidate()
+                lastAppearedIndex = 0
+                lastReadIndex = 0
+                await viewModel.refresh()
+            }
+            // Scroll to top and reset state when feed or folder changes
+            .onChange(of: feed?.id) { _, newFeedId in
+                resetScrollState()
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+                // Update ViewModel selection when feed changes (for iPad split view)
+                if let feed = feed, newFeedId != nil {
+                    viewModel.selectFeed(feed)
+                }
+            }
+            .onChange(of: folder?.id) { _, newFolderId in
+                resetScrollState()
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+                // Update ViewModel selection when folder changes (for iPad split view)
+                if let folder = folder, newFolderId != nil {
+                    viewModel.selectFolder(folder)
                 }
             }
         }
-        .listStyle(.plain)
-        .onAppear {
-            print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
-            // Delay to skip initial layout events
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                isInitialLoad = false
-                print("🔵 [iOS] Initial load complete, scroll tracking enabled")
-            }
-        }
-        .refreshable {
-            // Clear sticky IDs on refresh so marked items disappear
-            stickyUnreadIds.removeAll()
-            stickyStarredIds.removeAll()
-            markAsReadTimer?.invalidate()
-            lastAppearedIndex = 0
-            lastReadIndex = 0
-            await viewModel.refresh()
+    }
+
+    /// Reset scroll tracking state when feed/folder changes
+    private func resetScrollState() {
+        isInitialLoad = true
+        markAsReadTimer?.invalidate()
+        lastAppearedIndex = 0
+        lastReadIndex = 0
+        stickyUnreadIds.removeAll()
+        stickyStarredIds.removeAll()
+
+        // Re-enable scroll tracking after layout settles
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            isInitialLoad = false
         }
     }
 
@@ -460,8 +524,8 @@ struct NewsArticlesView: View {
     /// Track when items disappear - mark as read only if scrolled OFF THE TOP
     /// EXACTLY like FeedFlow: index < lastAppearedIndex && index > lastReadIndex
     private func handleItemDisappeared(article: NewsItem) {
-        // Skip during initial load and filter changes
-        guard !isInitialLoad else { return }
+        // Skip during initial load, filter changes, or while viewing article detail
+        guard !isInitialLoad && !isViewingDetail else { return }
         guard viewModel.settings.markReadOnScroll else { return }
         guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
 
