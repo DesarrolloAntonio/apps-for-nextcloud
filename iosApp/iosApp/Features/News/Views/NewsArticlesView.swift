@@ -887,10 +887,7 @@ struct ArticleRowView: View {
 
     private func stripHTML(_ html: String) -> String {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
+            .decodingHTMLEntities()
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

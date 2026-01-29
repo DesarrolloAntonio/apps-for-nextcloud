@@ -26,6 +26,7 @@ class CardMappersTest {
             createdAt = 1234567800L,
             deletedAt = 0,
             commentsUnread = 0,
+            commentsCount = 0,
             attachmentCount = 2,
             overdue = 0,
             etag = "etag123",

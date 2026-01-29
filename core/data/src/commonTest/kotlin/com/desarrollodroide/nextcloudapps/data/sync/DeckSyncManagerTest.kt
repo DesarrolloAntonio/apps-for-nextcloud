@@ -520,6 +520,7 @@ class FakeMainStackRepository : StackRepository {
     override suspend fun markStackAsSynced(stackId: Int) {}
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
+    override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int) = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
 }
@@ -542,6 +543,7 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
+    override suspend fun hasPendingOperations(): Boolean = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
     override suspend fun getPendingDeleteCards() = emptyList<Card>()

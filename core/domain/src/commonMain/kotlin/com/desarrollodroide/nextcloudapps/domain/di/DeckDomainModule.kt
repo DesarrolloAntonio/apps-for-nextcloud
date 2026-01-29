@@ -21,6 +21,7 @@ val deckDomainModule = module {
     factory {
         ManageBoardUseCase(
             boardRepository = get(),
+            cardRepository = get(),
             syncManager = get(),
             preferencesRepository = get()
         )

@@ -1,8 +1,42 @@
 import SwiftUI
 import Combine
 
-/// Manages the app theme including accent color
-/// Use as @EnvironmentObject to access the selected accent color throughout the app
+// MARK: - Theme Mode
+
+enum ThemeMode: String, CaseIterable {
+    case light
+    case dark
+    case system
+
+    var icon: String {
+        switch self {
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        case .system: return "gearshape"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .light: return "Light"
+        case .dark: return "Dark"
+        case .system: return "System"
+        }
+    }
+
+    var userInterfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return .unspecified
+        }
+    }
+}
+
+// MARK: - Theme Manager
+
+/// Manages the app theme including accent color and appearance mode
+/// Use as @EnvironmentObject to access theme settings throughout the app
 class ThemeManager: ObservableObject {
     /// Shared instance for use where @EnvironmentObject is not available
     static let shared = ThemeManager()
@@ -11,6 +45,14 @@ class ThemeManager: ObservableObject {
     @AppStorage("selectedAccentColor") var accentColorHex: String = "0082c9" {
         didSet {
             objectWillChange.send()
+        }
+    }
+
+    /// The selected theme mode stored in UserDefaults
+    @AppStorage("selectedThemeMode") var themeMode: ThemeMode = .system {
+        didSet {
+            objectWillChange.send()
+            applyTheme()
         }
     }
 
@@ -33,5 +75,19 @@ class ThemeManager: ObservableObject {
     /// Lighter shade of accent color for backgrounds
     var accentColorLight: Color {
         Color(hex: accentColorHex).opacity(0.15)
+    }
+
+    /// Apply the current theme mode to the app window
+    func applyTheme(animated: Bool = true) {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = scene.windows.first else { return }
+
+        if animated {
+            UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
+                window.overrideUserInterfaceStyle = self.themeMode.userInterfaceStyle
+            }
+        } else {
+            window.overrideUserInterfaceStyle = themeMode.userInterfaceStyle
+        }
     }
 }

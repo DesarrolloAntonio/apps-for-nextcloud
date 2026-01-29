@@ -5,6 +5,7 @@ import ComposeApp
 /// Uses AuthManager via @EnvironmentObject (injected from @main App).
 struct RootView: View {
     @EnvironmentObject private var authManager: AuthManager
+    @EnvironmentObject private var themeManager: ThemeManager
 
     var body: some View {
         Group {
@@ -18,6 +19,9 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut, value: authManager.state)
+        .onAppear {
+            themeManager.applyTheme(animated: false)
+        }
     }
 }
 

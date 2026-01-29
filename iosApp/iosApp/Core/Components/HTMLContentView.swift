@@ -74,6 +74,7 @@ struct HTMLContentView: View {
 struct NativeHTMLText: View {
     let html: String
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var attributedString: AttributedString?
     @State private var isLoading = true
 
@@ -87,14 +88,21 @@ struct NativeHTMLText: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .task {
-            attributedString = await parseHTML(html)
+        .task(id: colorScheme) {
+            attributedString = await parseHTML(html, isDarkMode: colorScheme == .dark)
             isLoading = false
         }
     }
 
     /// Parse HTML using iOS native NSAttributedString on background thread
-    private func parseHTML(_ html: String) async -> AttributedString? {
+    private func parseHTML(_ html: String, isDarkMode: Bool) async -> AttributedString? {
+        // Colors based on color scheme
+        let textColor = isDarkMode ? "#FFFFFF" : "#000000"
+        let secondaryTextColor = isDarkMode ? "#A0A0A0" : "#666666"
+        let codeBackground = isDarkMode ? "#2C2C2E" : "#F5F5F5"
+        let linkColor = "#007AFF"
+        let borderColor = isDarkMode ? "#555555" : "#888888"
+
         // Wrap in basic HTML structure with styling
         let styledHTML = """
         <html>
@@ -104,6 +112,7 @@ struct NativeHTMLText: View {
             font-family: -apple-system, system-ui;
             font-size: 17px;
             line-height: 1.6;
+            color: \(textColor);
         }
         h1 { font-size: 28px; font-weight: bold; margin: 20px 0 12px 0; }
         h2 { font-size: 22px; font-weight: bold; margin: 28px 0 12px 0; }
@@ -111,17 +120,17 @@ struct NativeHTMLText: View {
         h4, h5, h6 { font-size: 17px; font-weight: 600; margin: 14px 0 6px 0; }
         p { margin: 0 0 16px 0; }
         br { display: block; margin: 8px 0; content: ""; }
-        a { color: #007AFF; }
+        a { color: \(linkColor); }
         blockquote {
-            border-left: 3px solid #888;
+            border-left: 3px solid \(borderColor);
             padding-left: 12px;
             margin: 8px 0;
-            color: #666;
+            color: \(secondaryTextColor);
         }
         pre, code {
             font-family: Menlo, monospace;
             font-size: 15px;
-            background-color: #f5f5f5;
+            background-color: \(codeBackground);
         }
         ul, ol { margin: 8px 0 24px 0; padding-left: 20px; }
         li { margin: 4px 0; }

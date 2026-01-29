@@ -20,6 +20,7 @@ struct BoardWorkspaceView: View {
     @State private var stackToRename: Stack?
     @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
+    @State private var showPendingSyncSheet = false
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -124,6 +125,17 @@ struct BoardWorkspaceView: View {
             }
         }
         .errorAlert(error: $viewModel.error)
+        .sheet(isPresented: $showPendingSyncSheet) {
+            PendingSyncSheet(
+                pendingItems: viewModel.pendingSyncItems,
+                onSyncAll: {
+                    viewModel.syncAll()
+                },
+                onDiscardItem: { operation in
+                    viewModel.discardPendingOperation(operation)
+                }
+            )
+        }
     }
 
     // MARK: - Background
@@ -236,7 +248,7 @@ struct BoardWorkspaceView: View {
                 // Sync button
                 if viewModel.pendingSyncCount > 0 {
                     Button {
-                        viewModel.syncAll()
+                        showPendingSyncSheet = true
                     } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "arrow.triangle.2.circlepath.icloud")
@@ -1433,12 +1445,14 @@ enum CardFilterStatusOption: String, CaseIterable {
 class BoardWorkspaceViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: BoardUiState
     @Published private(set) var pendingSyncCount: Int = 0
+    @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
     @Published var error: String?
 
     private let viewModel: BoardContentViewModel
     private let boardId: Int32
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
+    private var syncItemsCancellable: Cancellable?
 
     // Session info for authenticated image loading
     // These are computed properties to always get fresh values after login
@@ -1515,6 +1529,13 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
             Task { @MainActor in
                 self?.pendingSyncCount = Int(count)
+            }
+        }
+
+        let syncItemsWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncItems()
+        syncItemsCancellable = syncItemsWrapper.watch { [weak self] items in
+            Task { @MainActor in
+                self?.pendingSyncItems = (items as? [PendingSyncOperation]) ?? []
             }
         }
     }
@@ -1667,6 +1688,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.syncAll()
     }
 
+    func discardPendingOperation(_ operation: PendingSyncOperation) {
+        KoinIOSHelperKt.koinHelper.discardPendingOperation(operation: operation)
+    }
+
     // MARK: - Refresh
 
     func refreshBoard() {
@@ -1676,5 +1701,6 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     deinit {
         uiStateCancellable?.cancel()
         syncCountCancellable?.cancel()
+        syncItemsCancellable?.cancel()
     }
 }

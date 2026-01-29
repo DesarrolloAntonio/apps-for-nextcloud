@@ -420,6 +420,13 @@ class CardRepositoryImpl(
     }
     
     // Sync-specific methods
+    override suspend fun hasPendingOperations(): Boolean {
+        val pendingCreate = cardDao.getPendingCreateCardsCount() > 0
+        val pendingUpdate = cardDao.getPendingUpdateCardsCount() > 0
+        val pendingDelete = cardDao.getPendingDeleteCardsCount() > 0
+        return pendingCreate || pendingUpdate || pendingDelete
+    }
+
     override suspend fun getPendingCreateCards(): List<Card> {
         return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
             .map { it.toDomain() }

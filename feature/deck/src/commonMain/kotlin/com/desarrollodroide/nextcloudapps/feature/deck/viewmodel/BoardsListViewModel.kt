@@ -462,6 +462,30 @@ class BoardsListViewModel(
         }
     }
 
+    /**
+     * Discard a pending operation without syncing it
+     */
+    fun discardPendingOperation(operation: PendingSyncOperation) {
+        viewModelScope.launch {
+            try {
+                syncPendingOperationsUseCase.discardPendingOperation(operation)
+                    .onSuccess {
+                        logger.d { "Discarded pending operation: ${operation.type} for ${operation.entityId}" }
+                        // Refresh boards to update UI
+                        val account = authRepository.getCurrentSession()
+                        if (account != null) {
+                            manageBoardUseCase.syncBoards(account)
+                        }
+                    }
+                    .onFailure { error ->
+                        _error.value = "Failed to discard: ${error.message}"
+                    }
+            } catch (e: Exception) {
+                _error.value = "Error discarding operation: ${e.message}"
+            }
+        }
+    }
+
     // ==== MOVE/COPY CARD FUNCTIONALITY ====
     // These methods support the MoveCopyCardDialog functionality
 

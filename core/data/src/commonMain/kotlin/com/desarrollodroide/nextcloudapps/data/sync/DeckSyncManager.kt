@@ -16,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -276,6 +277,15 @@ class DeckSyncManager(
                 val created = createdDTO.toDomain()
                 cardRepository.replacePendingCard(card.id, created)
                 synced++
+            } catch (e: HttpException) {
+                // For CREATE operations, only delete if 404 (stack definitely doesn't exist)
+                // Keep the card for 403 (might be temporary permission issue) so user can retry
+                if (e.statusCode == 404) {
+                    logger.d { "Cannot create card ${card.id} - stack doesn't exist (404), removing pending card" }
+                    cardRepository.deletePendingCard(card.id)
+                } else {
+                    logger.e("Failed to sync card ${card.id} (${e.statusCode})", e)
+                }
             } catch (e: Exception) {
                 logger.e("Failed to sync card ${card.id}", e)
             }
@@ -299,6 +309,16 @@ class DeckSyncManager(
                 )
                 cardRepository.markCardAsSynced(card.id)
                 synced++
+            } catch (e: HttpException) {
+                // For UPDATE operations: 404 means card was deleted on server
+                // 403 could mean permission issue OR card doesn't exist (Deck API returns 403 for missing cards)
+                // We delete locally because the card definitely doesn't exist anymore
+                if (e.statusCode == 403 || e.statusCode == 404) {
+                    logger.d { "Card ${card.id} no longer exists on server (${e.statusCode}), removing locally" }
+                    cardRepository.deletePendingCard(card.id)
+                } else {
+                    logger.e("Failed to update card ${card.id}", e)
+                }
             } catch (e: Exception) {
                 logger.e("Failed to update card ${card.id}", e)
             }
@@ -314,6 +334,16 @@ class DeckSyncManager(
                 )
                 cardRepository.deletePendingCard(card.id)
                 synced++
+            } catch (e: HttpException) {
+                // 403 Forbidden or 404 Not Found means the card doesn't exist on server
+                // (likely already deleted or user lost access), so we can safely delete locally
+                if (e.statusCode == 403 || e.statusCode == 404) {
+                    logger.d { "Card ${card.id} already deleted on server (${e.statusCode}), removing locally" }
+                    cardRepository.deletePendingCard(card.id)
+                    synced++
+                } else {
+                    logger.e("Failed to delete card ${card.id}", e)
+                }
             } catch (e: Exception) {
                 logger.e("Failed to delete card ${card.id}", e)
             }

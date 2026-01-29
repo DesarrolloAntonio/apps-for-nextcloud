@@ -13,12 +13,16 @@ class BoardListViewModelWrapper: ObservableObject {
     /// Pending sync count (separate flow)
     @Published private(set) var pendingSyncCount: Int = 0
 
+    /// Pending sync items for the sheet
+    @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
+
     /// Error exposed for alert binding
     @Published var error: String?
 
     private let viewModel: BoardsListViewModel
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
+    private var syncItemsCancellable: Cancellable?
 
     // MARK: - Computed Properties (derived from uiState)
 
@@ -74,13 +78,25 @@ class BoardListViewModelWrapper: ObservableObject {
                 self?.pendingSyncCount = Int(count)
             }
         }
+
+        // Observe pending sync items
+        let syncItemsWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncItems()
+        syncItemsCancellable = syncItemsWrapper.watch { [weak self] items in
+            Task { @MainActor in
+                self?.pendingSyncItems = (items as? [PendingSyncOperation]) ?? []
+            }
+        }
     }
 
     // MARK: - Actions (delegate to Kotlin ViewModel)
 
-    func refresh() async {
+    func refresh(selectedBoardId: Int32? = nil) async {
         viewModel.refreshBoards()
         try? await Task.sleep(nanoseconds: 500_000_000)
+        // Also refresh the selected board's stacks if one is selected
+        if let boardId = selectedBoardId {
+            viewModel.selectBoard(boardId: boardId)
+        }
     }
 
     func updateSearchQuery(_ query: String) {
@@ -111,6 +127,10 @@ class BoardListViewModelWrapper: ObservableObject {
         viewModel.syncAll()
     }
 
+    func discardPendingOperation(_ operation: PendingSyncOperation) {
+        KoinIOSHelperKt.koinHelper.discardPendingOperation(operation: operation)
+    }
+
     func updateBoardTitle(boardId: Int32, newTitle: String) {
         viewModel.updateBoardTitle(boardId: boardId, newTitle: newTitle)
     }
@@ -122,5 +142,6 @@ class BoardListViewModelWrapper: ObservableObject {
     deinit {
         uiStateCancellable?.cancel()
         syncCountCancellable?.cancel()
+        syncItemsCancellable?.cancel()
     }
 }

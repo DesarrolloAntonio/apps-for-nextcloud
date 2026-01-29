@@ -14,8 +14,12 @@ struct BoardListSidebarContent: View {
     @Binding var boardToEdit: Board?
     @Binding var boardToClone: Board?
     @Binding var boardForDetails: Board?
+    /// State for pending sync sheet
+    @State private var showPendingSyncSheet = false
     /// Optional callback to dismiss and return to Home (for iPad)
     var onDismiss: (() -> Void)?
+    /// Optional callback to refresh the selected board's workspace
+    var onRefreshSelectedBoard: (() async -> Void)?
 
     var body: some View {
         listContent
@@ -23,7 +27,11 @@ struct BoardListSidebarContent: View {
             .scrollContentBackground(.hidden)
             .background(backgroundGradient)
             .refreshable {
-                await viewModel.refresh()
+                await viewModel.refresh(selectedBoardId: selectedBoard?.id)
+                // Also notify the workspace to refresh if there's a selected board
+                if selectedBoard != nil {
+                    await onRefreshSelectedBoard?()
+                }
             }
             .navigationTitle("Boards")
             // iPhone: large title with search below, iPad: inline with pill toolbar
@@ -34,6 +42,17 @@ struct BoardListSidebarContent: View {
                 viewModel.updateSearchQuery(newValue)
             }
             .errorAlert(error: $viewModel.error)
+            .sheet(isPresented: $showPendingSyncSheet) {
+                PendingSyncSheet(
+                    pendingItems: viewModel.pendingSyncItems,
+                    onSyncAll: {
+                        viewModel.syncAll()
+                    },
+                    onDiscardItem: { operation in
+                        viewModel.discardPendingOperation(operation)
+                    }
+                )
+            }
     }
 
     // MARK: - List Content
@@ -262,7 +281,7 @@ struct BoardListSidebarContent: View {
                             .frame(height: 16)
 
                         Button {
-                            viewModel.syncAll()
+                            showPendingSyncSheet = true
                         } label: {
                             ZStack(alignment: .topTrailing) {
                                 Image(systemName: "arrow.triangle.2.circlepath.icloud")
@@ -291,7 +310,7 @@ struct BoardListSidebarContent: View {
                 // Sync button (if pending)
                 if viewModel.pendingSyncCount > 0 {
                     Button {
-                        viewModel.syncAll()
+                        showPendingSyncSheet = true
                     } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "arrow.triangle.2.circlepath.icloud")

@@ -71,7 +71,13 @@ interface StackRepository {
     suspend fun markStackAsSynced(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)
-    
+
+    /**
+     * Clear the ETag cache for stacks of a specific board.
+     * This forces a full refresh on the next sync.
+     */
+    suspend fun clearStacksCache(boardId: Int)
+
     suspend fun hasLocalCards(boardId: Int): Boolean
 
     // Helper method to get stack ID for a card

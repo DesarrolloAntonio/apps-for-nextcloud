@@ -322,6 +322,7 @@ open class BaseFakeStackRepository : StackRepository {
     override fun observeAllPendingUpdateStacks() = flowOf(emptyList<Stack>())
     override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
 
+    override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
 }
@@ -335,6 +336,8 @@ open class BaseFakeCardRepository : CardRepository {
     val syncedCardIds = mutableListOf<Int>()
     val deletedCardIds = mutableListOf<Int>()
     
+    override suspend fun hasPendingOperations(): Boolean =
+        pendingCreateCards.isNotEmpty() || pendingUpdateCards.isNotEmpty() || pendingDeleteCards.isNotEmpty()
     override suspend fun getPendingCreateCards() = pendingCreateCards
     override suspend fun getPendingUpdateCards() = pendingUpdateCards
     override suspend fun getPendingDeleteCards() = pendingDeleteCards

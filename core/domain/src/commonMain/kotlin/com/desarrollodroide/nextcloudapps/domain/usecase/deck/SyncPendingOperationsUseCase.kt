@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackReposi
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -77,6 +78,63 @@ class SyncPendingOperationsUseCase(
      */
     fun observePendingSyncItems(): Flow<List<PendingSyncOperation>> {
         return syncManager.observePendingSyncItems()
+    }
+
+    /**
+     * Discard a pending operation without syncing it.
+     * This removes the pending status and restores the entity to synced state,
+     * or deletes it if it was a pending create/delete.
+     *
+     * For card operations, also clears the stacks ETag cache to force a refresh
+     * that will properly clean up local data that no longer exists on the server.
+     */
+    suspend fun discardPendingOperation(operation: PendingSyncOperation): Result<Unit> {
+        return runCatching {
+            when (operation.type) {
+                PendingSyncOperationType.CARD_CREATE -> {
+                    // Card was created offline, delete it locally
+                    cardRepository.deletePendingCard(operation.entityId)
+                }
+                PendingSyncOperationType.CARD_UPDATE -> {
+                    // Card was modified offline, mark as synced (keep local changes)
+                    cardRepository.markCardAsSynced(operation.entityId)
+                    // Clear ETag to force refresh that may update/remove this card
+                    clearStacksEtagForCard(operation.entityId)
+                }
+                PendingSyncOperationType.CARD_DELETE -> {
+                    // Card was marked for deletion but couldn't sync (likely deleted on server)
+                    // Delete it locally since it doesn't exist on server
+                    cardRepository.deletePendingCard(operation.entityId)
+                }
+                PendingSyncOperationType.STACK_CREATE -> {
+                    stackRepository.deletePendingStack(operation.entityId)
+                }
+                PendingSyncOperationType.STACK_UPDATE -> {
+                    stackRepository.markStackAsSynced(operation.entityId)
+                }
+                PendingSyncOperationType.STACK_DELETE -> {
+                    stackRepository.markStackAsSynced(operation.entityId)
+                }
+                else -> {
+                    // For other types (boards, labels, etc.), just log for now
+                    // These can be implemented as needed
+                }
+            }
+        }
+    }
+
+    /**
+     * Clear the stacks ETag cache for the board containing the given card.
+     * This forces a full refresh on the next sync.
+     */
+    private suspend fun clearStacksEtagForCard(cardId: Int) {
+        try {
+            val stackId = stackRepository.getStackIdForCard(cardId)
+            val boardId = cardRepository.getBoardIdForStack(stackId)
+            stackRepository.clearStacksCache(boardId)
+        } catch (_: Exception) {
+            // Card or stack may not exist anymore, which is fine
+        }
     }
 
     /**

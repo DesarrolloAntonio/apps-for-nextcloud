@@ -17,7 +17,9 @@ struct DeckSplitView: View {
     @State private var boardToEdit: Board?
     @State private var boardToClone: Board?
     @State private var boardForDetails: Board?
+    @State private var showPendingSyncSheet = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var workspaceRefreshId = UUID()
 
     /// First active (non-archived) board for auto-selection
     private var firstActiveBoard: Board? {
@@ -55,6 +57,17 @@ struct DeckSplitView: View {
         .sheet(item: $boardForDetails) { board in
             BoardDetailsSheet(board: board)
         }
+        .sheet(isPresented: $showPendingSyncSheet) {
+            PendingSyncSheet(
+                pendingItems: viewModel.pendingSyncItems,
+                onSyncAll: {
+                    viewModel.syncAll()
+                },
+                onDiscardItem: { operation in
+                    viewModel.discardPendingOperation(operation)
+                }
+            )
+        }
     }
 
     // MARK: - Sidebar Content
@@ -80,7 +93,11 @@ struct DeckSplitView: View {
         .scrollContentBackground(.hidden)
         .background(backgroundGradient)
         .refreshable {
-            await viewModel.refresh()
+            await viewModel.refresh(selectedBoardId: selectedBoard?.id)
+            // Force recreation of BoardWorkspaceView to reload stacks
+            if selectedBoard != nil {
+                workspaceRefreshId = UUID()
+            }
         }
         .navigationTitle("Boards")
         .navigationBarTitleDisplayMode(.large)
@@ -104,7 +121,7 @@ struct DeckSplitView: View {
             NavigationStack {
                 BoardWorkspaceView(board: board)
             }
-            .id(board.id) // Force view recreation when board changes
+            .id("\(board.id)-\(workspaceRefreshId)") // Force view recreation when board changes or refresh requested
         } else {
             ContentUnavailableView(
                 "Select a Board",
@@ -317,7 +334,7 @@ struct DeckSplitView: View {
             // Sync button (if pending)
             if viewModel.pendingSyncCount > 0 {
                 Button {
-                    viewModel.syncAll()
+                    showPendingSyncSheet = true
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "arrow.triangle.2.circlepath.icloud")

@@ -172,21 +172,43 @@ class StackRepositoryImpl(
             transactor.immediateTransaction {
                 val remoteStackEntities = remoteStacks.map { it.toEntity(boardId) }
                 val localStacks = stackDao.getStacksByBoardId(boardId)
-                
+
                 val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
-                
+
                 mergedStacks.forEach { stackEntity ->
                     upsertStack(stackEntity)
                 }
-                
+
+                // Collect all remote card IDs per stack for cleanup
+                val remoteCardIdsByStack = remoteStacks.associate { stack ->
+                    stack.id to stack.cards.map { it.id }.toSet()
+                }
+
                 remoteStacks.forEach { remoteStack ->
                     saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
+
+                    // Clean up cards that exist locally but not on server (deleted elsewhere)
+                    val localCardsInStack = cardDao.getCardsByStackId(remoteStack.id)
+                    val remoteCardIds = remoteCardIdsByStack[remoteStack.id] ?: emptySet()
+
+                    localCardsInStack.forEach { localCard ->
+                        // Only delete if:
+                        // 1. Card is not in remote response (deleted on server)
+                        // 2. Card is SYNCED (not a local pending operation)
+                        // 3. Card has positive ID (not a local-only card)
+                        if (localCard.id !in remoteCardIds &&
+                            localCard.syncStatus == SyncStatus.SYNCED &&
+                            localCard.id > 0) {
+                            logger.d { "Removing card ${localCard.id} (${localCard.title}) - deleted on server" }
+                            cardDao.deleteCardById(localCard.id)
+                        }
+                    }
                 }
-                
+
                 val mergedIds = mergedStacks.map { it.id }.toSet()
                 val localIds = localStacks.map { it.id }.toSet()
                 val toDelete = localIds - mergedIds
-                
+
                 toDelete.forEach { stackId ->
                     stackDao.deleteStackById(stackId)
                 }
@@ -424,9 +446,35 @@ class StackRepositoryImpl(
                     upsertStack(stackDto.toDomain().toEntity(boardId))
                 }
 
+                // Collect all remote card IDs per stack for cleanup
+                val remoteCardIdsByStack = stacks.associate { stackDto ->
+                    stackDto.id to (stackDto.cards?.map { it.id }?.toSet() ?: emptySet())
+                }
+
+                // FIRST: Save all cards from all stacks (this updates stackId for moved cards)
                 stacks.forEach { stackDto ->
                     stackDto.cards?.let { cards ->
                         saveCardsWithRelationsInTransaction(cards.map { it.toDomain() }, boardId)
+                    }
+                }
+
+                // THEN: Clean up cards that no longer belong to each stack
+                // This must happen AFTER all cards are saved, so moved cards already have their new stackId
+                stacks.forEach { stackDto ->
+                    val localCardsInStack = cardDao.getCardsByStackId(stackDto.id)
+                    val remoteCardIds = remoteCardIdsByStack[stackDto.id] ?: emptySet()
+
+                    localCardsInStack.forEach { localCard ->
+                        // Only delete if:
+                        // 1. Card is not in remote response for this stack
+                        // 2. Card is SYNCED (not a local pending operation)
+                        // 3. Card has positive ID (not a local-only card)
+                        if (localCard.id !in remoteCardIds &&
+                            localCard.syncStatus == SyncStatus.SYNCED &&
+                            localCard.id > 0) {
+                            logger.d { "🗑️ Removing card ${localCard.id} (${localCard.title}) from stack ${stackDto.id} - deleted on server" }
+                            cardDao.deleteCardById(localCard.id)
+                        }
                     }
                 }
             }
@@ -556,7 +604,12 @@ class StackRepositoryImpl(
     override suspend fun deletePendingStack(stackId: Int) {
         stackDao.deleteStackById(stackId)
     }
-    
+
+    override suspend fun clearStacksCache(boardId: Int) {
+        logger.d { "🧹 Clearing stacks ETag cache for board $boardId" }
+        saveStacksEtag(boardId, null)
+    }
+
     override suspend fun hasLocalCards(boardId: Int): Boolean {
         val stacks = stackDao.getStacksByBoardId(boardId)
         return stacks.any { stack ->

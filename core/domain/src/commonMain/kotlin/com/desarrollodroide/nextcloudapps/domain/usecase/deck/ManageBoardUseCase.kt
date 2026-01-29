@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -14,6 +15,7 @@ import kotlin.time.ExperimentalTime
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
+    private val cardRepository: CardRepository,
     private val syncManager: SyncManager,
     private val preferencesRepository: DeckPreferencesRepository
 ) {
@@ -55,10 +57,12 @@ class ManageBoardUseCase(
     @OptIn(ExperimentalTime::class)
     suspend fun syncBoards(account: NextcloudAccount): Result<Unit> {
         return runCatching {
-            val hasPendingOperations = boardRepository.hasPendingOperations()
+            val hasPendingBoardOperations = boardRepository.hasPendingOperations()
+            val hasPendingCardOperations = cardRepository.hasPendingOperations()
+            val hasPendingOperations = hasPendingBoardOperations || hasPendingCardOperations
 
             if (hasPendingOperations) {
-                logger.d { "🔄 Pending operations detected - clearing ETag cache to force full sync" }
+                logger.d { "🔄 Pending operations detected (boards=$hasPendingBoardOperations, cards=$hasPendingCardOperations) - clearing ETag cache to force full sync" }
                 boardRepository.clearBoardsCache()
                 preferencesRepository.clearBoardsSyncNotModified()
             } else {

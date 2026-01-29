@@ -4,10 +4,10 @@ import ComposeApp
 /// Full settings view with Appearance, Account, and About sections
 struct SettingsFullView: View {
     @EnvironmentObject private var authManager: AuthManager
+    @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.colorScheme) private var colorScheme
     @State private var showLogoutAlert = false
     @State private var isLoggingOut = false
-    @AppStorage("selectedThemeMode") private var selectedTheme: ThemeMode = .system
     @AppStorage("selectedAccentColor") private var selectedAccentColor: String = "0082c9"
 
     var body: some View {
@@ -36,10 +36,6 @@ struct SettingsFullView: View {
         } message: {
             Text("Are you sure you want to sign out? You will need to log in again to access your data.")
         }
-        .onAppear {
-            // Apply persisted theme on appear
-            applyTheme(selectedTheme)
-        }
     }
 
     // MARK: - Background
@@ -64,12 +60,11 @@ struct SettingsFullView: View {
                         ForEach(ThemeMode.allCases, id: \.self) { mode in
                             ThemeOptionButton(
                                 mode: mode,
-                                isSelected: selectedTheme == mode,
+                                isSelected: themeManager.themeMode == mode,
                                 colorScheme: colorScheme
                             ) {
                                 withAnimation(.easeInOut(duration: 0.2)) {
-                                    selectedTheme = mode
-                                    applyTheme(mode)
+                                    themeManager.themeMode = mode
                                 }
                             }
                         }
@@ -221,52 +216,12 @@ struct SettingsFullView: View {
         authManager.logout()
     }
 
-    private func applyTheme(_ mode: ThemeMode) {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first else { return }
-
-        UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
-            switch mode {
-            case .light:
-                window.overrideUserInterfaceStyle = .light
-            case .dark:
-                window.overrideUserInterfaceStyle = .dark
-            case .system:
-                window.overrideUserInterfaceStyle = .unspecified
-            }
-        }
-    }
-
     // MARK: - Constants
 
     private let accentColors = AppColors.accentColorOptions
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-    }
-}
-
-// MARK: - Theme Mode
-
-enum ThemeMode: String, CaseIterable {
-    case light
-    case dark
-    case system
-
-    var icon: String {
-        switch self {
-        case .light: return "sun.max.fill"
-        case .dark: return "moon.fill"
-        case .system: return "gearshape"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .light: return "Light"
-        case .dark: return "Dark"
-        case .system: return "System"
-        }
     }
 }
 

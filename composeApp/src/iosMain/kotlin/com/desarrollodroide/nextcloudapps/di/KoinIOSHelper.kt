@@ -29,6 +29,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksU
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
 import org.koin.core.component.KoinComponent
@@ -113,6 +114,13 @@ class KoinIOSHelper : KoinComponent {
      */
     fun observePendingSyncCount(): FlowWrapper<Int> {
         return getBoardsListViewModel().pendingSyncCount.asWrapper()
+    }
+
+    /**
+     * Get a wrapper for observing pending sync items (for PendingSyncSheet)
+     */
+    fun observePendingSyncItems(): FlowWrapper<List<PendingSyncOperation>> {
+        return getBoardsListViewModel().pendingSyncItems.asWrapper()
     }
 
     // MARK: - Login Flow Wrappers
@@ -347,6 +355,15 @@ class KoinIOSHelper : KoinComponent {
     @Throws(Exception::class)
     suspend fun createCardComment(cardId: Int, message: String, parentId: Int?): Comment {
         return getBoardContentViewModel().createComment(cardId, message, parentId).getOrThrow()
+    }
+
+    // MARK: - Sync Operations
+
+    /**
+     * Discard a pending sync operation without syncing it to the server.
+     */
+    fun discardPendingOperation(operation: PendingSyncOperation) {
+        getBoardsListViewModel().discardPendingOperation(operation)
     }
 }
 
