@@ -18,7 +18,7 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
-            implementation(libs.reorderable)
+            implementation(libs.compose.dnd)
             implementation(libs.kotlinx.datetime)
             implementation(libs.multiplatform.markdown.renderer.m3)
         }

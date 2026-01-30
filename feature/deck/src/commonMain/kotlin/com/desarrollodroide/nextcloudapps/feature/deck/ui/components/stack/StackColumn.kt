@@ -18,15 +18,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.EmptyCardsContent
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import sh.calvin.reorderable.rememberReorderableLazyStaggeredGridState
+import com.mohamedrejeb.compose.dnd.drag.DropStrategy
+import com.mohamedrejeb.compose.dnd.reorder.ReorderContainer
+import com.mohamedrejeb.compose.dnd.reorder.ReorderableItem
+import com.mohamedrejeb.compose.dnd.reorder.rememberReorderState
 
 @Composable
 fun StackColumn(
@@ -71,24 +73,9 @@ fun StackColumn(
                 onAddCard = onAddCard
             )
         } else if (useGridLayout && isDragDropEnabled && onCardMoved != null) {
-            // Staggered grid layout with drag & drop support
-            val lazyStaggeredGridState = rememberLazyStaggeredGridState()
-            var isDraggingAny by remember { mutableStateOf(false) }
-
-            val reorderableState = rememberReorderableLazyStaggeredGridState(
-                lazyStaggeredGridState = lazyStaggeredGridState,
-                onMove = { from, to ->
-                    val mutableList = localCards.toMutableList()
-                    val movedCard = mutableList.removeAt(from.index)
-                    mutableList.add(to.index, movedCard)
-                    localCards = mutableList
-
-                    pendingMove = movedCard to to.index
-                }
-            )
-
+            // Staggered grid layout - no drag & drop in grid for now (compose-dnd doesn't support staggered grid)
+            // Fallback to static grid
             LazyVerticalStaggeredGrid(
-                state = lazyStaggeredGridState,
                 columns = StaggeredGridCells.Fixed(gridColumns),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -104,188 +91,172 @@ fun StackColumn(
                     items = localCards,
                     key = { it.id }
                 ) { card ->
-                    ReorderableItem(
-                        state = reorderableState,
-                        key = card.id
-                    ) { isDragging ->
-                        LaunchedEffect(isDragging) {
-                            if (isDragging && !isDraggingAny) {
-                                isDraggingAny = true
-                            } else if (!isDragging && isDraggingAny) {
-                                isDraggingAny = false
-                                pendingMove?.let { (movedCard, finalIndex) ->
-                                    onCardMoved(movedCard, stack.id, stack.id, finalIndex)
-                                }
-                                pendingMove = null
-                            }
-                        }
-
-                        val elevation by animateDpAsState(
-                            targetValue = if (isDragging) 6.dp else 0.dp,
-                            animationSpec = tween(200),
-                            label = "elevation"
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        CardItem(
+                            card = card,
+                            authHeader = authHeader,
+                            serverUrl = serverUrl,
+                            currentUserId = currentUserId,
+                            boardId = boardId,
+                            isCompact = isCompactMode,
+                            showImages = showCardCoverImages,
+                            cardMenuActions = cardMenuActions,
+                            onClick = { onCardClick(card) }
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DragIndicator,
-                                contentDescription = "Drag to reorder",
-                                modifier = Modifier
-                                    .draggableHandle()
-                                    .size(24.dp),
-                                tint = if (isDragging) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                }
-                            )
-
-                            Box(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .shadow(
-                                            elevation = elevation,
-                                            shape = RoundedCornerShape(16.dp),
-                                            spotColor = if (isDragging) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                                            }
-                                        ),
-                                    shape = RoundedCornerShape(16.dp)
-                                ) {
-                                    CardItem(
-                                        card = card,
-                                        authHeader = authHeader,
-                                        serverUrl = serverUrl,
-                                        currentUserId = currentUserId,
-                                        boardId = boardId,
-                                        isCompact = isCompactMode,
-                                        showImages = showCardCoverImages,
-                                        cardMenuActions = cardMenuActions,
-                                        onClick = {
-                                            if (!isDragging) {
-                                                onCardClick(card)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
         } else if (isDragDropEnabled && onCardMoved != null) {
-            // List layout with drag & drop support
-            val lazyListState = rememberLazyListState()
-            var isDraggingAny by remember { mutableStateOf(false) }
+            // List layout with drag & drop support using compose-dnd
+            val reorderState = rememberReorderState<Card>()
 
-            val reorderableState = rememberReorderableLazyListState(
-                lazyListState = lazyListState,
-                onMove = { from, to ->
-                    val mutableList = localCards.toMutableList()
-                    val movedCard = mutableList.removeAt(from.index)
-                    mutableList.add(to.index, movedCard)
-                    localCards = mutableList
-
-                    pendingMove = movedCard to to.index
-                }
-            )
-
-            LazyColumn(
-                state = lazyListState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 16.dp,
-                    bottom = 88.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ReorderContainer(
+                state = reorderState,
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(
-                    items = localCards,
-                    key = { it.id }
-                ) { card ->
-                    ReorderableItem(
-                        state = reorderableState,
-                        key = card.id
-                    ) { isDragging ->
-                        LaunchedEffect(isDragging) {
-                            if (isDragging && !isDraggingAny) {
-                                isDraggingAny = true
-                            } else if (!isDragging && isDraggingAny) {
-                                isDraggingAny = false
-                                pendingMove?.let { (movedCard, finalIndex) ->
-                                    onCardMoved(movedCard, stack.id, stack.id, finalIndex)
-                                }
-                                pendingMove = null
-                            }
-                        }
+                val lazyListState = rememberLazyListState()
+                var isDraggingAny by remember { mutableStateOf(false) }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DragIndicator,
-                                contentDescription = "Drag to reorder",
-                                modifier = Modifier
-                                    .draggableHandle()
-                                    .size(24.dp),
-                                tint = if (isDragging) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 88.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = localCards,
+                        key = { it.id }
+                    ) { card ->
+                        ReorderableItem(
+                            state = reorderState,
+                            key = card.id,
+                            data = card,
+                            zIndex = 1f,
+                            dropStrategy = DropStrategy.CenterDistance,
+                            onDragEnter = { state ->
+                                val draggedCard = state.data
+                                val targetIndex = localCards.indexOf(card)
+                                val sourceIndex = localCards.indexOf(draggedCard)
+
+                                if (sourceIndex != -1 && targetIndex != -1 && sourceIndex != targetIndex) {
+                                    val mutableList = localCards.toMutableList()
+                                    val movedCard = mutableList.removeAt(sourceIndex)
+                                    mutableList.add(targetIndex, movedCard)
+                                    localCards = mutableList
+                                    pendingMove = movedCard to targetIndex
                                 }
+                            },
+                            draggableContent = {
+                                // Drag shadow content
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    shadowElevation = 8.dp,
+                                    tonalElevation = 4.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DragIndicator,
+                                            contentDescription = "Drag to reorder",
+                                            modifier = Modifier
+                                                .padding(start = 8.dp)
+                                                .size(24.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            CardItem(
+                                                card = card,
+                                                authHeader = authHeader,
+                                                serverUrl = serverUrl,
+                                                currentUserId = currentUserId,
+                                                boardId = boardId,
+                                                isCompact = isCompactMode,
+                                                showImages = showCardCoverImages,
+                                                cardMenuActions = null,
+                                                onClick = { }
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // Track dragging state for callback
+                            LaunchedEffect(isDragging) {
+                                if (isDragging && !isDraggingAny) {
+                                    isDraggingAny = true
+                                } else if (!isDragging && isDraggingAny) {
+                                    isDraggingAny = false
+                                    pendingMove?.let { (movedCard, finalIndex) ->
+                                        onCardMoved(movedCard, stack.id, stack.id, finalIndex)
+                                    }
+                                    pendingMove = null
+                                }
+                            }
+
+                            val elevation by animateDpAsState(
+                                targetValue = if (isDragging) 6.dp else 0.dp,
+                                animationSpec = tween(200),
+                                label = "elevation"
                             )
 
-                            Box(
-                                modifier = Modifier.weight(1f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = if (isDragging) 0f else 1f
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                val elevation by animateDpAsState(
-                                    targetValue = if (isDragging) 6.dp else 0.dp,
-                                    animationSpec = tween(200),
-                                    label = "elevation"
+                                Icon(
+                                    imageVector = Icons.Outlined.DragIndicator,
+                                    contentDescription = "Drag to reorder",
+                                    modifier = Modifier.size(24.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 )
 
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .shadow(
-                                            elevation = elevation,
-                                            shape = RoundedCornerShape(16.dp),
-                                            spotColor = if (isDragging) {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                                            }
-                                        ),
-                                    shape = RoundedCornerShape(16.dp)
+                                Box(
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    CardItem(
-                                        card = card,
-                                        authHeader = authHeader,
-                                        serverUrl = serverUrl,
-                                        currentUserId = currentUserId,
-                                        boardId = boardId,
-                                        isCompact = isCompactMode,
-                                        showImages = showCardCoverImages,
-                                        cardMenuActions = cardMenuActions,
-                                        onClick = {
-                                            if (!isDragging) {
-                                                onCardClick(card)
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .shadow(
+                                                elevation = elevation,
+                                                shape = RoundedCornerShape(16.dp),
+                                                spotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                                            ),
+                                        shape = RoundedCornerShape(16.dp)
+                                    ) {
+                                        CardItem(
+                                            card = card,
+                                            authHeader = authHeader,
+                                            serverUrl = serverUrl,
+                                            currentUserId = currentUserId,
+                                            boardId = boardId,
+                                            isCompact = isCompactMode,
+                                            showImages = showCardCoverImages,
+                                            cardMenuActions = cardMenuActions,
+                                            onClick = {
+                                                if (!isDragging) {
+                                                    onCardClick(card)
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -365,4 +336,3 @@ fun StackColumn(
         }
     }
 }
-

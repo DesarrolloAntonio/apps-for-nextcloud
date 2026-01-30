@@ -9,7 +9,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -20,13 +19,15 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.mohamedrejeb.compose.dnd.reorder.ReorderContainer
+import com.mohamedrejeb.compose.dnd.reorder.rememberReorderState
 
 /**
  * Displays board content with horizontal scrolling stack columns (like iOS).
  * - Phone: ViewPager-style, one stack per screen with swipe navigation
  * - Tablet: Horizontal scroll with multiple visible columns
  *
- * This is a pure UI component - stacks should already be filtered by the ViewModel.
+ * Uses compose-dnd for drag & drop reordering within and between stacks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,11 +74,37 @@ fun BoardTabsContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Maintain local state for all cards grouped by stack
+    // Key is stackId, value is list of cards
+    var cardsByStack by remember(stacks) {
+        mutableStateOf(
+            stacks.associate { stack ->
+                stack.id to stack.cards.sortedBy { it.order }
+            }
+        )
+    }
+
+    // Update local state when stacks change from outside
+    LaunchedEffect(stacks) {
+        cardsByStack = stacks.associate { stack ->
+            stack.id to stack.cards.sortedBy { it.order }
+        }
+    }
+
+    // Reorder state for compose-dnd - shared across all stacks
+    val reorderState = rememberReorderState<Card>()
+
+    // Wrap everything in ReorderContainer for drag & drop
+    ReorderContainer(
+        state = reorderState,
+        modifier = Modifier.fillMaxSize()
+    ) {
         if (useHorizontalScroll) {
             // Tablet: Horizontal scroll with multiple visible columns (like iOS)
             HorizontalScrollContent(
                 stacks = stacks,
+                cardsByStack = cardsByStack,
+                reorderState = reorderState,
                 board = board,
                 authHeader = authHeader,
                 serverUrl = serverUrl,
@@ -89,6 +116,9 @@ fun BoardTabsContent(
                 columnWidth = columnWidth,
                 onCardClick = onCardClick,
                 onAddCard = onAddCard,
+                onCardsChanged = { newCardsByStack ->
+                    cardsByStack = newCardsByStack
+                },
                 onCardMoved = onCardMoved,
                 onRenameStack = onRenameStack,
                 onArchiveAllCards = onArchiveAllCards,
@@ -104,6 +134,8 @@ fun BoardTabsContent(
             // Phone: ViewPager-style, one stack per screen
             PagerContent(
                 stacks = stacks,
+                cardsByStack = cardsByStack,
+                reorderState = reorderState,
                 board = board,
                 authHeader = authHeader,
                 serverUrl = serverUrl,
@@ -114,6 +146,9 @@ fun BoardTabsContent(
                 stacksReady = stacksReady,
                 onCardClick = onCardClick,
                 onAddCard = onAddCard,
+                onCardsChanged = { newCardsByStack ->
+                    cardsByStack = newCardsByStack
+                },
                 onCardMoved = onCardMoved,
                 onRenameStack = onRenameStack,
                 onArchiveAllCards = onArchiveAllCards,
@@ -125,7 +160,6 @@ fun BoardTabsContent(
                 }
             )
         }
-
     }
 }
 
@@ -135,6 +169,8 @@ fun BoardTabsContent(
 @Composable
 private fun HorizontalScrollContent(
     stacks: List<Stack>,
+    cardsByStack: Map<Int, List<Card>>,
+    reorderState: com.mohamedrejeb.compose.dnd.reorder.ReorderState<Card>,
     board: Board,
     authHeader: String,
     serverUrl: String,
@@ -146,6 +182,7 @@ private fun HorizontalScrollContent(
     columnWidth: Int,
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
+    onCardsChanged: (Map<Int, List<Card>>) -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)?,
     onRenameStack: (Stack) -> Unit,
     onArchiveAllCards: (Stack) -> Unit,
@@ -171,6 +208,9 @@ private fun HorizontalScrollContent(
 
             StackColumnCard(
                 stack = stack,
+                cards = cardsByStack[stack.id] ?: emptyList(),
+                allCardsByStack = cardsByStack,
+                reorderState = reorderState,
                 boardId = board.id,
                 authHeader = authHeader,
                 serverUrl = serverUrl,
@@ -182,6 +222,7 @@ private fun HorizontalScrollContent(
                 columnWidth = columnWidth.dp,
                 onCardClick = onCardClick,
                 onAddCard = { onAddCard(stack) },
+                onCardsChanged = onCardsChanged,
                 onCardMoved = onCardMoved,
                 onRenameStack = { onRenameStack(stack) },
                 onArchiveAllCards = { onArchiveAllCards(stack) },
@@ -198,6 +239,8 @@ private fun HorizontalScrollContent(
 @Composable
 private fun PagerContent(
     stacks: List<Stack>,
+    cardsByStack: Map<Int, List<Card>>,
+    reorderState: com.mohamedrejeb.compose.dnd.reorder.ReorderState<Card>,
     board: Board,
     authHeader: String,
     serverUrl: String,
@@ -208,6 +251,7 @@ private fun PagerContent(
     stacksReady: Boolean,
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
+    onCardsChanged: (Map<Int, List<Card>>) -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)?,
     onRenameStack: (Stack) -> Unit,
     onArchiveAllCards: (Stack) -> Unit,
@@ -234,6 +278,9 @@ private fun PagerContent(
 
         StackColumnCard(
             stack = stack,
+            cards = cardsByStack[stack.id] ?: emptyList(),
+            allCardsByStack = cardsByStack,
+            reorderState = reorderState,
             boardId = board.id,
             authHeader = authHeader,
             serverUrl = serverUrl,
@@ -245,6 +292,7 @@ private fun PagerContent(
             columnWidth = null, // Full width in pager mode
             onCardClick = onCardClick,
             onAddCard = { onAddCard(stack) },
+            onCardsChanged = onCardsChanged,
             onCardMoved = onCardMoved,
             onRenameStack = { onRenameStack(stack) },
             onArchiveAllCards = { onArchiveAllCards(stack) },
