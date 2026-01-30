@@ -189,6 +189,14 @@ struct BoardWorkspaceView: View {
             },
             onLoadImages: {
                 viewModel.loadImagesForStack(stackId: stack.id)
+            },
+            onMoveCard: { transferableCard, targetStackId, targetIndex in
+                viewModel.moveCardToStack(
+                    cardId: transferableCard.cardId,
+                    fromStackId: transferableCard.stackId,
+                    toStackId: targetStackId,
+                    atIndex: targetIndex
+                )
             }
         )
     }
@@ -355,6 +363,12 @@ struct StackColumnView: View {
     let onCardAction: (CardMenuAction, Card) -> Void
     let onStackAction: (StackMenuAction) -> Void
     let onLoadImages: () -> Void
+    /// Callback when a card is dropped (from same or different stack)
+    var onMoveCard: ((TransferableCard, Int32, Int32) -> Void)?
+
+    @State private var isDropTargeted = false
+    @State private var cardFrames: [Int32: CGRect] = [:]
+    @State private var dropIndicatorIndex: Int? = nil
 
     /// Column width: wider on iPad for better use of space
     private var columnWidth: CGFloat {
@@ -362,20 +376,48 @@ struct StackColumnView: View {
     }
 
     var body: some View {
+        let cards = Array(stack.cards)
+
         VStack(alignment: .leading, spacing: 8) {
             // Stack header
             stackHeader
 
             // Cards list with internal scroll
             ScrollView {
-                LazyVStack(spacing: 14) {
-                    ForEach(Array(stack.cards), id: \.id) { card in
-                        cardItemView(for: card)
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                        VStack(spacing: 0) {
+                            // Drop indicator before this card
+                            if dropIndicatorIndex == index {
+                                dropIndicator
+                            }
+
+                            cardItemView(for: card)
+                                .draggable(TransferableCard(from: card))
+                                .padding(.vertical, 7)
+                                .background(
+                                    GeometryReader { geo in
+                                        Color.clear
+                                            .onAppear {
+                                                cardFrames[card.id] = geo.frame(in: .named("stackScroll"))
+                                            }
+                                            .onChange(of: geo.frame(in: .named("stackScroll"))) { _, newFrame in
+                                                cardFrames[card.id] = newFrame
+                                            }
+                                    }
+                                )
+                        }
+                    }
+
+                    // Drop indicator at the end
+                    if dropIndicatorIndex == cards.count {
+                        dropIndicator
                     }
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 4)
             }
+            .coordinateSpace(name: "stackScroll")
             .padding(.horizontal, -4)
 
             // Add card button
@@ -385,14 +427,35 @@ struct StackColumnView: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.systemBackground).opacity(0.9))
+                .fill(Color(.systemBackground).opacity(isDropTargeted ? 0.95 : 0.9))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color(hex: boardColor).opacity(isDropTargeted ? 0.6 : 0), lineWidth: 2)
+        )
+        .onDrop(of: [.deckCard], delegate: CardDropDelegate(
+            stack: stack,
+            boardColor: boardColor,
+            cardFrames: cardFrames,
+            isDropTargeted: $isDropTargeted,
+            dropIndicatorIndex: $dropIndicatorIndex,
+            onMoveCard: onMoveCard
+        ))
         .onAppear {
             // Trigger image loading when stack becomes visible
             if showImages {
                 onLoadImages()
             }
         }
+    }
+
+    /// Visual indicator showing where card will be dropped
+    private var dropIndicator: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(Color(hex: boardColor).opacity(0.4))
+            .frame(height: 4)
+            .padding(.vertical, 8)
+            .transition(.opacity.combined(with: .scale(scale: 0.8)))
     }
 
     private func cardItemView(for card: Card) -> some View {
@@ -477,6 +540,111 @@ struct StackColumnView: View {
                     .stroke(Color(hex: boardColor).opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5]))
             )
         }
+    }
+}
+
+// MARK: - Card Drop Delegate
+
+/// Custom drop delegate for card drag & drop with position tracking
+struct CardDropDelegate: DropDelegate {
+    let stack: Stack
+    let boardColor: String
+    let cardFrames: [Int32: CGRect]
+    @Binding var isDropTargeted: Bool
+    @Binding var dropIndicatorIndex: Int?
+    var onMoveCard: ((TransferableCard, Int32, Int32) -> Void)?
+
+    /// Header + padding offset for Y coordinate calculation
+    private let headerAndPaddingOffset: CGFloat = 52
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.deckCard])
+    }
+
+    func dropEntered(info: DropInfo) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isDropTargeted = true
+        }
+        updateDropIndicator(at: info.location)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        updateDropIndicator(at: info.location)
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isDropTargeted = false
+            dropIndicatorIndex = nil
+        }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isDropTargeted = false
+        dropIndicatorIndex = nil
+
+        guard let itemProvider = info.itemProviders(for: [.deckCard]).first else {
+            return false
+        }
+
+        let cards = Array(stack.cards)
+        let dropIndex = calculateDropIndex(at: info.location, cards: cards)
+
+        itemProvider.loadObject(ofClass: NSString.self) { _, _ in }
+
+        // Load the transferable card data
+        _ = itemProvider.loadTransferable(type: TransferableCard.self) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let droppedCard):
+                    // Skip if dropping at same position in same stack
+                    if droppedCard.stackId == stack.id {
+                        if let currentIndex = cards.firstIndex(where: { $0.id == droppedCard.cardId }) {
+                            if currentIndex == dropIndex || currentIndex == dropIndex - 1 {
+                                return
+                            }
+                        }
+                    }
+                    onMoveCard?(droppedCard, stack.id, Int32(dropIndex))
+
+                case .failure:
+                    break
+                }
+            }
+        }
+
+        return true
+    }
+
+    private func updateDropIndicator(at location: CGPoint) {
+        let cards = Array(stack.cards)
+        let newIndex = calculateDropIndex(at: location, cards: cards)
+
+        if dropIndicatorIndex != newIndex {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                dropIndicatorIndex = newIndex
+            }
+        }
+    }
+
+    private func calculateDropIndex(at location: CGPoint, cards: [Card]) -> Int {
+        let adjustedY = location.y - headerAndPaddingOffset
+
+        if adjustedY < 0 {
+            return 0
+        }
+
+        for (index, card) in cards.enumerated() {
+            if let frame = cardFrames[card.id] {
+                let cardMidY = frame.midY
+                if adjustedY < cardMidY {
+                    return index
+                }
+            }
+        }
+
+        return cards.count
     }
 }
 
@@ -1613,6 +1781,22 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             fromStackId: stackId,
             toStackId: stackId,
             newIndex: newIndex
+        )
+    }
+
+    /// Move a card from one stack to another or reorder within same stack (drag & drop)
+    func moveCardToStack(cardId: Int32, fromStackId: Int32, toStackId: Int32, atIndex: Int32) {
+        // Find the card in the source stack
+        guard let sourceStack = stacks.first(where: { $0.id == fromStackId }),
+              let card = sourceStack.cards.first(where: { $0.id == cardId }) else {
+            return
+        }
+
+        viewModel.moveCard(
+            card: card,
+            fromStackId: fromStackId,
+            toStackId: toStackId,
+            newIndex: atIndex
         )
     }
 
