@@ -5,6 +5,7 @@
 xcuserdata
 !src/**/build/
 local.properties
+e2e.properties
 .idea
 .DS_Store
 captures

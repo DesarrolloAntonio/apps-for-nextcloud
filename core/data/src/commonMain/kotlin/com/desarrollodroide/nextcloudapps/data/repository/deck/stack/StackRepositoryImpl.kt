@@ -369,10 +369,16 @@ class StackRepositoryImpl(
             val existingStack = stackDao.getStackById(stackId)
             if (existingStack != null) {
                 val currentTime = Clock.System.now().epochSeconds
+                // Preserve PENDING_CREATE status if the stack was created offline
+                val newSyncStatus = if (existingStack.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
                 val updatedStack = existingStack.copy(
                     title = request.title ?: existingStack.title,
                     order = request.order ?: existingStack.order,
-                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
                 upsertStack(updatedStack)

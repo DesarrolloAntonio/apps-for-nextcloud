@@ -184,6 +184,12 @@ class CardRepositoryImpl(
             val existingCard = cardDao.getCardById(cardId)
             if (existingCard != null) {
                 val currentTime = Clock.System.now().epochSeconds
+                // Preserve PENDING_CREATE status if the card was created offline
+                val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
                 val updatedCard = existingCard.copy(
                     title = request.title ?: existingCard.title,
                     description = request.description ?: existingCard.description,
@@ -192,7 +198,7 @@ class CardRepositoryImpl(
                     duedate = request.duedate ?: existingCard.duedate,
                     archived = request.archived ?: existingCard.archived,
                     done = request.done ?: existingCard.done,
-                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
                 cardDao.updateCard(updatedCard)
@@ -202,7 +208,7 @@ class CardRepositoryImpl(
             }
         }
     }
-    
+
     @OptIn(ExperimentalTime::class)
     override suspend fun deleteCard(
         account: NextcloudAccount,
@@ -268,14 +274,20 @@ class CardRepositoryImpl(
             Result.success(domainCards)
         } catch (e: Exception) {
             logger.w(e) { "Failed to reorder card on server, updating locally" }
-            
+
             val existingCard = cardDao.getCardById(cardId)
             if (existingCard != null) {
                 val currentTime = Clock.System.now().epochSeconds
+                // Preserve PENDING_CREATE status if the card was created offline
+                val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
                 val updatedCard = existingCard.copy(
                     stackId = newStackId,
                     order = order,
-                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
                 cardDao.updateCard(updatedCard)
@@ -285,7 +297,7 @@ class CardRepositoryImpl(
             }
         }
     }
-    
+
     @OptIn(ExperimentalTime::class)
     override suspend fun assignUserToCard(
         account: NextcloudAccount,

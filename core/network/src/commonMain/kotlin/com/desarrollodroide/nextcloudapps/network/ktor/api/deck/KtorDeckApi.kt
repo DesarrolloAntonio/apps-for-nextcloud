@@ -913,7 +913,8 @@ internal class KtorDeckApi(
         restoreArchivedCards: Boolean
     ): BoardDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/clone"
+        // Clone endpoint is NOT under /api/v1.x - it's directly under /apps/deck/boards
+        val url = "${session.baseUrl}/index.php/apps/deck/boards/$boardId/clone"
         logger.d { "🌐 API Request - POST $url" }
         logger.d { "Cloning board $boardId with options:" }
         logger.d { "  - withCards: $withCards" }
@@ -933,9 +934,10 @@ internal class KtorDeckApi(
         )
         
         logger.d { "📤 Request body: $requestBody" }
-        
+
         val response = httpClient.post(url) {
-            nextcloudHeaders(session)
+            // Clone endpoint requires OCS header to bypass CSRF check
+            nextcloudHeaders(session, includeOcsHeader = true)
             setBody(requestBody)
         }
         

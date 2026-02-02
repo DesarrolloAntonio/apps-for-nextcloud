@@ -21,6 +21,13 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
+// Load E2E test credentials from e2e.properties
+val e2eProperties = Properties()
+val e2ePropertiesFile = rootProject.file("e2e.properties")
+if (e2ePropertiesFile.exists()) {
+    e2ePropertiesFile.inputStream().use { e2eProperties.load(it) }
+}
+
 kotlin {
     androidTarget {
         compilerOptions {
@@ -110,6 +117,18 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0.0"
+
+        // E2E Test Runner
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Pass E2E credentials to instrumented tests
+        testInstrumentationRunnerArguments["e2e_server_url"] = e2eProperties.getProperty("E2E_SERVER_URL", "")
+        testInstrumentationRunnerArguments["e2e_username"] = e2eProperties.getProperty("E2E_USERNAME", "")
+        testInstrumentationRunnerArguments["e2e_app_password"] = e2eProperties.getProperty("E2E_APP_PASSWORD", "")
+    }
+
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
     
     packaging {
@@ -142,6 +161,18 @@ android {
     
     dependencies {
         debugImplementation(compose.uiTooling)
+
+        // E2E / Instrumented Test dependencies
+        androidTestImplementation(libs.androidx.test.junit)
+        androidTestImplementation(libs.androidx.test.runner)
+        androidTestImplementation(libs.androidx.test.core)
+        androidTestImplementation(libs.androidx.espresso.core)
+        androidTestImplementation(libs.androidx.uiautomator)
+        androidTestImplementation(libs.kotlinx.coroutines.test)
+        androidTestImplementation(libs.androidx.security.crypto)
+
+        // Test Orchestrator - runs each test in isolated process
+        androidTestUtil(libs.androidx.test.orchestrator)
     }
 }
 

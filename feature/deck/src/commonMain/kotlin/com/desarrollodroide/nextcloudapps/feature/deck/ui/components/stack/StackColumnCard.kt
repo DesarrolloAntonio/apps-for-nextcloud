@@ -57,7 +57,7 @@ fun StackColumnCard(
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     stacksReady: Boolean = true,
-    columnWidth: Dp? = 300.dp,
+    columnWidth: Dp = 300.dp,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
     onCardsChanged: (Map<Int, List<Card>>) -> Unit,
@@ -105,13 +105,7 @@ fun StackColumnCard(
 
     Surface(
         modifier = Modifier
-            .then(
-                if (columnWidth != null) {
-                    Modifier.width(columnWidth)
-                } else {
-                    Modifier.fillMaxWidth()
-                }
-            )
+            .width(columnWidth)
             .fillMaxHeight()
             .padding(vertical = 8.dp)
             // Drop target for receiving cards from other stacks (drop at end)

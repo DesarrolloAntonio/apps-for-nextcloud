@@ -139,14 +139,41 @@ class DeckSyncManager(
                 }
 
                 if (existingServerBoard != null) {
-                    boardRepository.deletePendingBoard(board.id)
+                    // Board already exists on server with same title/color
+                    // If local board was archived, we need to update the server board too
+                    var finalServerBoard = existingServerBoard
+                    if (board.archived && !existingServerBoard.archived) {
+                        logger.d { "Board ${board.id}: exists on server, but local was archived - archiving server copy" }
+                        val updatedDTO = deckApi.updateBoard(
+                            boardId = existingServerBoard.id,
+                            title = existingServerBoard.title,
+                            color = existingServerBoard.color,
+                            archived = true
+                        )
+                        finalServerBoard = updatedDTO.toDomain()
+                    }
+                    boardRepository.replacePendingBoard(board.id, finalServerBoard)
                     synced++
                 } else {
                     val createdDTO = deckApi.createBoard(
                         title = board.title,
                         color = board.color
                     )
-                    val created = createdDTO.toDomain()
+                    var created = createdDTO.toDomain()
+
+                    // If the board was archived offline before sync, we need to archive it on server too
+                    // The createBoard API doesn't support archived parameter, so we need a follow-up update
+                    if (board.archived) {
+                        logger.d { "Board ${board.id} was archived offline, updating server to archive it" }
+                        val updatedDTO = deckApi.updateBoard(
+                            boardId = created.id,
+                            title = created.title,
+                            color = created.color,
+                            archived = true
+                        )
+                        created = updatedDTO.toDomain()
+                    }
+
                     boardRepository.replacePendingBoard(board.id, created)
                     serverBoards.add(created)
                     synced++
@@ -196,10 +223,18 @@ class DeckSyncManager(
 
         boardRepository.getPendingDeleteBoards().forEach { board ->
             try {
-                deckApi.deleteBoard(boardId = board.id)
-                boardRepository.deletePendingBoard(board.id)
-                serverBoards.removeAll { it.id == board.id }
-                synced++
+                // If board has negative ID, it was created offline and never synced to server
+                // Just delete it locally without calling the API
+                if (board.id < 0) {
+                    logger.d { "Board ${board.id} has negative ID (offline-created), deleting locally only" }
+                    boardRepository.deletePendingBoard(board.id)
+                    synced++
+                } else {
+                    deckApi.deleteBoard(boardId = board.id)
+                    boardRepository.deletePendingBoard(board.id)
+                    serverBoards.removeAll { it.id == board.id }
+                    synced++
+                }
             } catch (e: Exception) {
                 logger.e("Failed to delete board ${board.id}", e)
             }

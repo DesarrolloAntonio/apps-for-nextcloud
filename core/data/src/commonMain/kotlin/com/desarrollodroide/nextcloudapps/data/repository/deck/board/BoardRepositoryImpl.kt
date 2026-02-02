@@ -264,6 +264,7 @@ class BoardRepositoryImpl(
         return merged
     }
 
+    @OptIn(ExperimentalTime::class)
     private fun handleLocalOnlyBoard(local: BoardEntity): BoardEntity? {
         if (local.id < 0) {
             return when (local.syncStatus) {
@@ -288,8 +289,20 @@ class BoardRepositoryImpl(
                 null
             }
             SyncStatus.SYNCED, SyncStatus.PENDING_UPDATE -> {
-                logger.d { "Board ${local.id} was deleted on server, removing locally" }
-                null
+                // Grace period: Keep recently synced boards that don't appear in server response
+                // This handles the Nextcloud Deck bug where cloned boards don't immediately
+                // appear in the /boards list endpoint
+                val currentTime = Clock.System.now().epochSeconds
+                val boardAge = currentTime - local.lastModified
+                val gracePeriodSeconds = 120 // 2 minutes grace period
+
+                if (boardAge < gracePeriodSeconds) {
+                    logger.d { "Board ${local.id} not in server response but within grace period (${boardAge}s < ${gracePeriodSeconds}s), keeping" }
+                    local
+                } else {
+                    logger.d { "Board ${local.id} was deleted on server, removing locally" }
+                    null
+                }
             }
         }
     }
@@ -553,11 +566,19 @@ class BoardRepositoryImpl(
             val existingBoard = boardDao.getBoardById(boardId)
             if (existingBoard != null) {
                 val currentTime = Clock.System.now().epochSeconds
+                // IMPORTANT: Preserve PENDING_CREATE status if the board was created offline.
+                // This ensures the board will be created on the server with the updated data
+                // when sync runs, rather than being discarded as a non-existent update.
+                val newSyncStatus = if (existingBoard.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
                 val updatedBoard = existingBoard.copy(
                     title = request.title ?: existingBoard.title,
                     color = request.color ?: existingBoard.color,
                     archived = request.archived ?: existingBoard.archived,
-                    syncStatus = SyncStatus.PENDING_UPDATE,
+                    syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
                 upsertBoard(updatedBoard)
@@ -570,13 +591,22 @@ class BoardRepositoryImpl(
 
     @OptIn(ExperimentalTime::class)
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
+        val existingBoard = boardDao.getBoardById(boardId)
+
+        // If board was created offline (PENDING_CREATE), just delete it locally
+        // No need to sync deletion to server since it never existed there
+        if (existingBoard?.syncStatus == SyncStatus.PENDING_CREATE) {
+            logger.d { "Board $boardId was created offline, deleting locally without server sync" }
+            boardDao.deleteBoardById(boardId)
+            return Result.success(Unit)
+        }
+
         return try {
             deckApi.deleteBoard(boardId = boardId)
-            
+
             boardDao.deleteBoardById(boardId)
             Result.success(Unit)
         } catch (e: Exception) {
-            val existingBoard = boardDao.getBoardById(boardId)
             if (existingBoard != null) {
                 val currentTime = Clock.System.now().epochSeconds
                 val deletedBoard = existingBoard.copy(
@@ -592,6 +622,7 @@ class BoardRepositoryImpl(
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun cloneBoard(
         account: NextcloudAccount,
         boardId: Int,
@@ -612,10 +643,25 @@ class BoardRepositoryImpl(
                 moveCardsToLeftStack = moveCardsToLeftStack,
                 restoreArchivedCards = restoreArchivedCards
             )
-            
-            upsertBoard(board.toDomain().toEntity())
 
-            Result.success(board.toDomain())
+            // Server returns lastModified=0 for cloned boards, fix it with current time
+            val currentTime = Clock.System.now().epochSeconds
+            val clonedBoard = board.toDomain().let { domainBoard ->
+                if (domainBoard.lastModified <= 0) {
+                    domainBoard.copy(lastModified = currentTime)
+                } else {
+                    domainBoard
+                }
+            }
+
+            // Save the cloned board as SYNCED with proper timestamp
+            upsertBoard(clonedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+
+            // Invalidate ETag to force full refresh on next sync
+            // Without this, the server returns 304 and the cloned board disappears
+            clearBoardsCache()
+
+            Result.success(clonedBoard)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -913,17 +959,23 @@ class BoardRepositoryImpl(
             label
         }.recoverCatching { e ->
             logger.w(e) { "Failed to update label online, updating locally" }
-            
+
             val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
             if (existingLabel != null) {
                 val currentTime = Clock.System.now().epochSeconds
+                // Preserve PENDING_CREATE status if the label was created offline
+                val newSyncStatus = if (existingLabel.syncStatus == SyncStatus.PENDING_CREATE) {
+                    SyncStatus.PENDING_CREATE
+                } else {
+                    SyncStatus.PENDING_UPDATE
+                }
                 val updatedLabel = existingLabel.copy(
                     title = title,
                     color = color,
                     lastModified = currentTime,
-                    syncStatus = SyncStatus.PENDING_UPDATE
+                    syncStatus = newSyncStatus
                 )
-                
+
                 labelDao.insertLabel(updatedLabel)
                 updatedLabel.toDomain()
             } else {
