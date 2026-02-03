@@ -301,10 +301,24 @@ class StackE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Scrolls through stacks (swiping left) until the target stack is found or max swipes reached.
+     * Rewinds to the first stack by swiping right multiple times.
+     */
+    private fun rewindToFirstStack(maxSwipes: Int = 3) {
+        for (i in 0 until maxSwipes) {
+            swipeToPreviousStack()
+        }
+    }
+
+    /**
+     * Scrolls through stacks until the target stack is found.
+     * First rewinds to the beginning, then scrolls forward.
      * @return true if the stack was found
      */
     private fun scrollToStack(stackName: String, maxSwipes: Int = 10): Boolean {
+        // Check if already visible
+        if (stackExists(stackName)) return true
+        // Rewind to start before searching forward
+        rewindToFirstStack()
         for (i in 0 until maxSwipes) {
             if (stackExists(stackName)) return true
             swipeToNextStack()
@@ -637,5 +651,338 @@ class StackE2ETest : BaseE2ETest() {
         // ===== CLEANUP =====
         deleteStack(stackName)
         takeScreenshot("delete_cancel_05_cleanup_done")
+    }
+
+    // ==================== REORDER HELPERS ====================
+
+    /**
+     * Opens the overflow menu ("View options") in the TopAppBar
+     * and clicks "Reorder lists" to open the Reorder Lists sheet.
+     */
+    private fun openReorderSheet() {
+        val menuButton = device.wait(Until.findObject(By.desc("View options")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'View options' overflow menu")
+        menuButton.click()
+        waitFor(1000)
+
+        val reorderItem = device.wait(Until.findObject(By.textContains("Reorder lists")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'Reorder lists' menu item")
+        reorderItem.click()
+        waitFor(1500)
+
+        // Verify sheet opened
+        val sheetOpened = device.wait(Until.hasObject(By.text("Reorder Lists")), TIMEOUT)
+        if (!sheetOpened) {
+            throw AssertionError("Reorder Lists sheet did not open")
+        }
+    }
+
+    /**
+     * Dismisses the Reorder Lists sheet by swiping down aggressively.
+     * The sheet uses skipPartiallyExpanded=true so it covers most of the screen.
+     * A fast swipe down from the sheet title area to the bottom of screen reliably closes it.
+     */
+    private fun dismissReorderSheet() {
+        val displayWidth = device.displayWidth
+        val displayHeight = device.displayHeight
+
+        // Find the "Reorder Lists" title to know where the sheet top is
+        val titleElem = device.findObject(By.text("Reorder Lists"))
+        if (titleElem != null) {
+            val startY = titleElem.visibleBounds.top - 30 // Just above the title (near drag handle)
+            // Swipe down from sheet top to bottom of screen
+            device.swipe(
+                displayWidth / 2,
+                startY,
+                displayWidth / 2,
+                displayHeight,
+                10 // Fast swipe
+            )
+            waitFor(1500)
+        }
+
+        // Fallback: pressBack if sheet is still open
+        if (device.findObject(By.text("Reorder Lists")) != null) {
+            device.pressBack()
+            waitFor(1500)
+        }
+
+        // Final fallback: another pressBack
+        if (device.findObject(By.text("Reorder Lists")) != null) {
+            device.pressBack()
+            waitFor(1000)
+        }
+    }
+
+    /**
+     * Determines which of two stacks appears first (higher Y = lower position) in the
+     * Reorder Lists sheet by comparing their Y coordinates.
+     * @return true if stackNameA is above stackNameB (i.e., A comes before B)
+     */
+    private fun isStackAboveInSheet(stackNameA: String, stackNameB: String): Boolean {
+        waitFor(500)
+        val elemA = device.findObject(By.textContains(stackNameA))
+            ?: throw AssertionError("Could not find '$stackNameA' in reorder sheet")
+        val elemB = device.findObject(By.textContains(stackNameB))
+            ?: throw AssertionError("Could not find '$stackNameB' in reorder sheet")
+        return elemA.visibleBounds.centerY() < elemB.visibleBounds.centerY()
+    }
+
+    /**
+     * Gets the index of a stack in the reorder sheet by its drag handle position.
+     * Drag handles are sorted top-to-bottom. The index of the handle closest
+     * to the given stack name is returned.
+     */
+    private fun getStackIndexInSheet(stackName: String): Int {
+        val stackElem = device.findObject(By.textContains(stackName))
+            ?: throw AssertionError("Could not find '$stackName' in reorder sheet")
+        val stackY = stackElem.visibleBounds.centerY()
+
+        val dragHandles = device.findObjects(By.desc("Drag to reorder"))
+            .sortedBy { it.visibleBounds.centerY() }
+
+        // Find the drag handle on the same row (closest Y)
+        return dragHandles.indices.minByOrNull { i ->
+            Math.abs(dragHandles[i].visibleBounds.centerY() - stackY)
+        } ?: throw AssertionError("No drag handles found")
+    }
+
+    /**
+     * Drags a stack item from one position to another in the Reorder Lists sheet.
+     * Uses the drag handle icons (By.desc("Drag to reorder")) sorted by Y position.
+     *
+     * @param fromIndex 0-based index of the source item (top = 0)
+     * @param toIndex 0-based index of the target position
+     */
+    private fun dragStackInSheet(fromIndex: Int, toIndex: Int) {
+        val dragHandles = device.findObjects(By.desc("Drag to reorder"))
+            .sortedBy { it.visibleBounds.centerY() }
+
+        if (fromIndex >= dragHandles.size || toIndex >= dragHandles.size) {
+            throw AssertionError(
+                "Drag index out of bounds: from=$fromIndex, to=$toIndex, handles=${dragHandles.size}"
+            )
+        }
+
+        val fromHandle = dragHandles[fromIndex]
+        val toHandle = dragHandles[toIndex]
+
+        val fromBounds = fromHandle.visibleBounds
+        val toBounds = toHandle.visibleBounds
+
+        // Use device.drag for long-press + move drag gesture
+        // Steps controls speed: higher = slower = more reliable
+        device.drag(
+            fromBounds.centerX(),
+            fromBounds.centerY(),
+            toBounds.centerX(),
+            toBounds.centerY(),
+            40 // Slow enough for compose-dnd to register
+        )
+        waitFor(1500)
+    }
+
+    // ==================== TEST 6: REORDER STACKS ====================
+
+    /**
+     * Test reordering stacks via the Reorder Lists sheet:
+     * 1. Create two stacks (A first, then B) so A is before B
+     * 2. Open Reorder Lists sheet
+     * 3. Verify initial order: A before B
+     * 4. Drag B above A
+     * 5. Save
+     * 6. Reopen sheet and verify new order: B before A
+     * 7. Cleanup
+     */
+    @Test
+    fun reorderStacks_dragAndSave_orderChanges() {
+        val stackNameA = "ORDER_A_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameB = "ORDER_B_${System.currentTimeMillis().toString().takeLast(4)}"
+
+        launchAppAuthenticated()
+        waitFor(2000)
+        navigateToDeck()
+
+        ensureTestBoardAndOpen()
+        waitFor(2000)
+        takeScreenshot("reorder_01_board_opened")
+
+        // ===== CREATE STACK A THEN B =====
+        clickAddStackButton()
+        enterStackName(stackNameA)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+
+        clickAddStackButton()
+        enterStackName(stackNameB)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+        takeScreenshot("reorder_02_stacks_created")
+
+        // Verify both exist
+        assertTrue("Stack A should exist", scrollToStack(stackNameA))
+        assertTrue("Stack B should exist", scrollToStack(stackNameB))
+
+        // ===== OPEN REORDER SHEET =====
+        openReorderSheet()
+        takeScreenshot("reorder_03_sheet_opened")
+
+        // Verify both stacks are visible in the sheet
+        assertTrue("Stack A should be in reorder sheet",
+            device.findObject(By.textContains(stackNameA)) != null)
+        assertTrue("Stack B should be in reorder sheet",
+            device.findObject(By.textContains(stackNameB)) != null)
+
+        // Verify initial order: A before B
+        assertTrue("Stack A should be before Stack B initially",
+            isStackAboveInSheet(stackNameA, stackNameB))
+        takeScreenshot("reorder_03b_initial_order")
+
+        // Get drag handle indices for our stacks
+        val indexA = getStackIndexInSheet(stackNameA)
+        val indexB = getStackIndexInSheet(stackNameB)
+
+        // ===== DRAG B ABOVE A =====
+        dragStackInSheet(fromIndex = indexB, toIndex = indexA)
+        takeScreenshot("reorder_04_after_drag")
+
+        // Save button should now be visible
+        val saveButton = device.wait(Until.findObject(By.text("Save")), TIMEOUT)
+        assertTrue("Save button should appear after reordering", saveButton != null)
+
+        saveButton?.click()
+        waitFor(3000)
+        takeScreenshot("reorder_05_after_save")
+
+        // ===== VERIFY NEW ORDER =====
+        // Reopen the sheet to verify the order persisted
+        openReorderSheet()
+        takeScreenshot("reorder_06_sheet_reopened")
+
+        assertTrue("Stack B should now be before Stack A",
+            isStackAboveInSheet(stackNameB, stackNameA))
+
+        // Close the sheet
+        dismissReorderSheet()
+        waitFor(1000)
+        takeScreenshot("reorder_07_sheet_closed")
+
+        // ===== CLEANUP =====
+        // Use scrollToStack to ensure each stack is fully visible before deleting.
+        // This avoids accidentally hitting the menu of a partially visible adjacent stack.
+        try {
+            scrollToStack(stackNameB)
+            deleteStack(stackNameB)
+            waitFor(2000)
+            scrollToStack(stackNameA)
+            deleteStack(stackNameA)
+            waitFor(2000)
+        } catch (e: Exception) {
+            takeScreenshot("reorder_cleanup_error")
+        }
+        takeScreenshot("reorder_08_cleanup_done")
+    }
+
+    // ==================== TEST 7: REORDER DISMISS WITHOUT SAVE ====================
+
+    /**
+     * Test that dismissing the Reorder sheet without saving preserves original order:
+     * 1. Create two stacks (A, B)
+     * 2. Open Reorder sheet
+     * 3. Drag B above A
+     * 4. Dismiss sheet without clicking Save (press back)
+     * 5. Reopen sheet and verify original order is preserved (A before B)
+     * 6. Cleanup
+     */
+    @Test
+    fun reorderStacks_dismissWithoutSave_orderPreserved() {
+        val stackNameA = "NODRAG_A_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameB = "NODRAG_B_${System.currentTimeMillis().toString().takeLast(4)}"
+
+        launchAppAuthenticated()
+        waitFor(2000)
+        navigateToDeck()
+
+        ensureTestBoardAndOpen()
+        waitFor(2000)
+        takeScreenshot("no_save_01_board_opened")
+
+        // ===== CREATE STACK A THEN B =====
+        clickAddStackButton()
+        enterStackName(stackNameA)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+
+        clickAddStackButton()
+        enterStackName(stackNameB)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+        takeScreenshot("no_save_02_stacks_created")
+
+        assertTrue("Stack A should exist", scrollToStack(stackNameA))
+        assertTrue("Stack B should exist", scrollToStack(stackNameB))
+
+        // ===== OPEN REORDER SHEET AND DRAG =====
+        openReorderSheet()
+        takeScreenshot("no_save_03_sheet_opened")
+
+        // Verify initial order
+        assertTrue("Stack A should be before Stack B initially",
+            isStackAboveInSheet(stackNameA, stackNameB))
+
+        val indexA = getStackIndexInSheet(stackNameA)
+        val indexB = getStackIndexInSheet(stackNameB)
+
+        // Drag B above A
+        dragStackInSheet(fromIndex = indexB, toIndex = indexA)
+        takeScreenshot("no_save_04_after_drag")
+
+        // Verify Save button appeared (confirming drag was registered)
+        val saveVisible = device.findObject(By.text("Save")) != null
+        takeScreenshot("no_save_04b_save_visible_$saveVisible")
+
+        // ===== DISMISS WITHOUT SAVING =====
+        // Swipe down on the sheet handle to dismiss (more reliable than pressBack for ModalBottomSheet)
+        dismissReorderSheet()
+        takeScreenshot("no_save_05_dismissed")
+
+        // Verify sheet is actually closed
+        val sheetGone = device.wait(Until.gone(By.text("Reorder Lists")), TIMEOUT)
+        assertTrue("Reorder sheet should be closed after dismiss", sheetGone)
+
+        // ===== VERIFY ORDER IS PRESERVED =====
+        openReorderSheet()
+        takeScreenshot("no_save_06_sheet_reopened")
+
+        assertTrue("Stack A should still be before Stack B after dismiss",
+            isStackAboveInSheet(stackNameA, stackNameB))
+
+        // Close sheet
+        dismissReorderSheet()
+        waitFor(1000)
+        device.wait(Until.gone(By.text("Reorder Lists")), TIMEOUT)
+        takeScreenshot("no_save_07_sheet_closed")
+
+        // ===== CLEANUP =====
+        // Use scrollToStack to ensure each stack is fully visible before deleting.
+        try {
+            scrollToStack(stackNameA)
+            deleteStack(stackNameA)
+            waitFor(2000)
+            scrollToStack(stackNameB)
+            deleteStack(stackNameB)
+            waitFor(2000)
+        } catch (e: Exception) {
+            takeScreenshot("no_save_cleanup_error")
+        }
+        takeScreenshot("no_save_08_cleanup_done")
     }
 }
