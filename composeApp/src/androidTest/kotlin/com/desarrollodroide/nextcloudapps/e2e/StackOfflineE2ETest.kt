@@ -1032,4 +1032,229 @@ class StackOfflineE2ETest : BaseE2ETest() {
         }
         takeScreenshot("off_chain_08_cleanup_done")
     }
+
+    // ==================== REORDER HELPERS ====================
+
+    /**
+     * Opens the overflow menu ("View options") and clicks "Reorder lists".
+     */
+    private fun openReorderSheet() {
+        val menuButton = device.wait(Until.findObject(By.desc("View options")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'View options' overflow menu")
+        menuButton.click()
+        waitFor(1000)
+
+        val reorderItem = device.wait(Until.findObject(By.textContains("Reorder lists")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'Reorder lists' menu item")
+        reorderItem.click()
+        waitFor(1500)
+
+        val sheetOpened = device.wait(Until.hasObject(By.text("Reorder Lists")), TIMEOUT)
+        if (!sheetOpened) {
+            throw AssertionError("Reorder Lists sheet did not open")
+        }
+    }
+
+    /**
+     * Dismisses the Reorder Lists sheet by swiping down.
+     */
+    private fun dismissReorderSheet() {
+        val displayWidth = device.displayWidth
+        val displayHeight = device.displayHeight
+
+        val titleElem = device.findObject(By.text("Reorder Lists"))
+        if (titleElem != null) {
+            val startY = titleElem.visibleBounds.top - 30
+            device.swipe(
+                displayWidth / 2,
+                startY,
+                displayWidth / 2,
+                displayHeight,
+                10
+            )
+            waitFor(1500)
+        }
+
+        if (device.findObject(By.text("Reorder Lists")) != null) {
+            device.pressBack()
+            waitFor(1500)
+        }
+
+        if (device.findObject(By.text("Reorder Lists")) != null) {
+            device.pressBack()
+            waitFor(1000)
+        }
+    }
+
+    /**
+     * Returns true if stackNameA is above stackNameB in the Reorder sheet.
+     */
+    private fun isStackAboveInSheet(stackNameA: String, stackNameB: String): Boolean {
+        waitFor(500)
+        val elemA = device.findObject(By.textContains(stackNameA))
+            ?: throw AssertionError("Could not find '$stackNameA' in reorder sheet")
+        val elemB = device.findObject(By.textContains(stackNameB))
+            ?: throw AssertionError("Could not find '$stackNameB' in reorder sheet")
+        return elemA.visibleBounds.centerY() < elemB.visibleBounds.centerY()
+    }
+
+    /**
+     * Gets the index of a stack in the reorder sheet by its drag handle position.
+     */
+    private fun getStackIndexInSheet(stackName: String): Int {
+        val stackElem = device.findObject(By.textContains(stackName))
+            ?: throw AssertionError("Could not find '$stackName' in reorder sheet")
+        val stackY = stackElem.visibleBounds.centerY()
+
+        val dragHandles = device.findObjects(By.desc("Drag to reorder"))
+            .sortedBy { it.visibleBounds.centerY() }
+
+        return dragHandles.indices.minByOrNull { i ->
+            Math.abs(dragHandles[i].visibleBounds.centerY() - stackY)
+        } ?: throw AssertionError("No drag handles found")
+    }
+
+    /**
+     * Drags a stack item from one position to another in the Reorder Lists sheet.
+     */
+    private fun dragStackInSheet(fromIndex: Int, toIndex: Int) {
+        val dragHandles = device.findObjects(By.desc("Drag to reorder"))
+            .sortedBy { it.visibleBounds.centerY() }
+
+        if (fromIndex >= dragHandles.size || toIndex >= dragHandles.size) {
+            throw AssertionError(
+                "Drag index out of bounds: from=$fromIndex, to=$toIndex, handles=${dragHandles.size}"
+            )
+        }
+
+        val fromBounds = dragHandles[fromIndex].visibleBounds
+        val toBounds = dragHandles[toIndex].visibleBounds
+
+        device.drag(
+            fromBounds.centerX(),
+            fromBounds.centerY(),
+            toBounds.centerX(),
+            toBounds.centerY(),
+            40
+        )
+        waitFor(1500)
+    }
+
+    // ==================== TEST 8: REORDER STACKS OFFLINE ====================
+
+    /**
+     * Test reordering stacks while offline:
+     * 1. Create two stacks online (A then B)
+     * 2. Go offline
+     * 3. Open Reorder sheet, drag B above A, save
+     * 4. Verify pending sync indicator appears
+     * 5. Go online
+     * 6. Sync and verify new order persists (B before A)
+     * 7. Cleanup
+     */
+    @Test
+    fun stackOffline_reorder_thenSync() {
+        val stackNameA = "REORD_A_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameB = "REORD_B_${System.currentTimeMillis().toString().takeLast(4)}"
+
+        launchAppAuthenticated()
+        waitFor(2000)
+        navigateToDeck()
+        ensureTestBoardAndOpen()
+        takeScreenshot("off_reorder_01_board_opened")
+
+        // ===== CREATE STACKS ONLINE =====
+        clickAddStackButton()
+        enterStackName(stackNameA)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+
+        clickAddStackButton()
+        enterStackName(stackNameB)
+        device.pressBack()
+        waitFor(500)
+        clickAdd()
+        waitFor(3000)
+        takeScreenshot("off_reorder_02_stacks_created")
+
+        assertTrue("Stack A should exist", scrollToStack(stackNameA))
+        assertTrue("Stack B should exist", scrollToStack(stackNameB))
+
+        // Wait for sync to complete
+        waitFor(3000)
+        assertFalse("Stacks should be fully synced", isPendingSyncButtonVisible())
+
+        // ===== GO OFFLINE =====
+        NetworkHelper.goOffline()
+        waitFor(2000)
+        takeScreenshot("off_reorder_03_offline")
+
+        // ===== REORDER OFFLINE =====
+        openReorderSheet()
+        takeScreenshot("off_reorder_04_sheet_opened")
+
+        // Verify initial order: A before B
+        assertTrue("Stack A should be before Stack B initially",
+            isStackAboveInSheet(stackNameA, stackNameB))
+
+        val indexA = getStackIndexInSheet(stackNameA)
+        val indexB = getStackIndexInSheet(stackNameB)
+
+        // Drag B above A
+        dragStackInSheet(fromIndex = indexB, toIndex = indexA)
+        takeScreenshot("off_reorder_05_after_drag")
+
+        // Save
+        val saveButton = device.wait(Until.findObject(By.text("Save")), TIMEOUT)
+        assertTrue("Save button should appear after reordering", saveButton != null)
+        saveButton?.click()
+        waitFor(3000)
+        takeScreenshot("off_reorder_06_after_save")
+
+        // Verify pending sync indicator appears (reorder is a stack update)
+        val hasPendingSync = waitForPendingSyncButton(TIMEOUT)
+        takeScreenshot("off_reorder_07_pending_sync")
+        assertTrue("Pending sync button should appear after offline reorder", hasPendingSync)
+
+        // ===== GO ONLINE =====
+        NetworkHelper.goOnline()
+        waitFor(5000)
+        takeScreenshot("off_reorder_08_back_online")
+
+        // Trigger sync
+        triggerSync()
+
+        // Wait for sync to complete
+        val syncCompleted = waitForPendingSyncButtonGone(SYNC_TIMEOUT)
+        takeScreenshot("off_reorder_09_after_sync")
+        assertTrue("Pending sync button should disappear after sync", syncCompleted)
+
+        // ===== VERIFY NEW ORDER PERSISTED =====
+        openReorderSheet()
+        takeScreenshot("off_reorder_10_sheet_verify")
+
+        assertTrue("Stack B should be before Stack A after sync",
+            isStackAboveInSheet(stackNameB, stackNameA))
+
+        dismissReorderSheet()
+        device.wait(Until.gone(By.text("Reorder Lists")), TIMEOUT)
+
+        assertTrue("Should not show errors", verifyNoErrors())
+
+        // ===== CLEANUP =====
+        // After reorder+sync, order is B, A. B is leftmost.
+        // Rewind to B, delete it, then A is left visible.
+        try {
+            rewindToFirstStack()
+            deleteStack(stackNameB)
+            waitFor(2000)
+            deleteStack(stackNameA)
+            waitFor(2000)
+        } catch (e: Exception) {
+            takeScreenshot("off_reorder_cleanup_error")
+        }
+        takeScreenshot("off_reorder_11_cleanup_done")
+    }
 }

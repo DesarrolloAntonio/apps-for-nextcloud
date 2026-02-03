@@ -523,32 +523,25 @@ class StackE2ETest : BaseE2ETest() {
         takeScreenshot("multi_stack_03_stack_b_created")
 
         // Verify both stacks exist (may need to scroll)
-        val foundA = scrollToStack(stackNameA)
+        val foundA = scrollToStack(stackNameA, maxSwipes = 3)
         takeScreenshot("multi_stack_04_stack_a_found")
         assertTrue("Stack A should exist: $stackNameA", foundA)
 
-        val foundB = scrollToStack(stackNameB)
+        val foundB = scrollToStack(stackNameB, maxSwipes = 3)
         takeScreenshot("multi_stack_05_stack_b_found")
         assertTrue("Stack B should exist: $stackNameB", foundB)
 
         assertTrue("Should not show errors", verifyNoErrors())
 
         // ===== CLEANUP =====
+        // Order is A (left), B (right). Rewind to A, delete it, then B is left visible.
         try {
-            // Scroll to and delete stack B first (it's likely visible)
-            if (scrollToStack(stackNameB)) {
-                deleteStack(stackNameB)
-                waitFor(2000)
-                takeScreenshot("multi_stack_06_b_deleted")
-            }
-            // Then delete stack A
-            if (scrollToStack(stackNameA)) {
-                deleteStack(stackNameA)
-                waitFor(2000)
-                takeScreenshot("multi_stack_07_a_deleted")
-            }
+            rewindToFirstStack()
+            deleteStack(stackNameA)
+            waitFor(2000)
+            deleteStack(stackNameB)
+            waitFor(2000)
         } catch (e: Exception) {
-            // Ignore cleanup errors
             takeScreenshot("multi_stack_cleanup_error")
         }
     }
@@ -972,12 +965,12 @@ class StackE2ETest : BaseE2ETest() {
         takeScreenshot("no_save_07_sheet_closed")
 
         // ===== CLEANUP =====
-        // Use scrollToStack to ensure each stack is fully visible before deleting.
+        // Order is A, B (no reorder was saved). A is leftmost.
+        // Rewind to A, delete it, then B is left visible.
         try {
-            scrollToStack(stackNameA)
+            rewindToFirstStack()
             deleteStack(stackNameA)
             waitFor(2000)
-            scrollToStack(stackNameB)
             deleteStack(stackNameB)
             waitFor(2000)
         } catch (e: Exception) {
