@@ -881,6 +881,8 @@ class BoardContentViewModel(
 
     fun renameStack(stackId: Int, newTitle: String) {
         val boardId = _boardId.value ?: return
+        // The Deck API requires both title and order on PUT requests
+        val currentOrder = _stacks.value.find { it.id == stackId }?.order
 
         viewModelScope.launch {
             try {
@@ -890,7 +892,8 @@ class BoardContentViewModel(
                         account = account,
                         boardId = boardId,
                         stackId = stackId,
-                        title = newTitle
+                        title = newTitle,
+                        order = currentOrder
                     )
                         .onSuccess {
                             loadBoardUseCase(boardId)
