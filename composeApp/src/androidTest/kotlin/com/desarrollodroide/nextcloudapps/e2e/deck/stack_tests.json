@@ -1,0 +1,58 @@
+{
+  "boards": [
+    {
+      "id": 109,
+      "title": "stack_tests",
+      "owner": "cityvillecuenta1",
+      "color": "754039",
+      "archived": false,
+      "labels": [
+        {
+          "id": 485,
+          "title": "Finished",
+          "color": "31CC7C",
+          "boardId": 109,
+          "cardId": null,
+          "lastModified": 0,
+          "ETag": "cfcd208495d565ef66e7dff9f98764da"
+        },
+        {
+          "id": 486,
+          "title": "To review",
+          "color": "317CCC",
+          "boardId": 109,
+          "cardId": null,
+          "lastModified": 0,
+          "ETag": "cfcd208495d565ef66e7dff9f98764da"
+        },
+        {
+          "id": 487,
+          "title": "Action needed",
+          "color": "FF7A66",
+          "boardId": 109,
+          "cardId": null,
+          "lastModified": 0,
+          "ETag": "cfcd208495d565ef66e7dff9f98764da"
+        },
+        {
+          "id": 488,
+          "title": "Later",
+          "color": "F1DB50",
+          "boardId": 109,
+          "cardId": null,
+          "lastModified": 0,
+          "ETag": "cfcd208495d565ef66e7dff9f98764da"
+        }
+      ],
+      "acl": [],
+      "permissions": [],
+      "users": [],
+      "stacks": {},
+      "activeSessions": [],
+      "deletedAt": 0,
+      "lastModified": 1770133164,
+      "settings": [],
+      "ETag": "add1f48589b23d7e6f8c23dd7a02c41a"
+    }
+  ]
+}

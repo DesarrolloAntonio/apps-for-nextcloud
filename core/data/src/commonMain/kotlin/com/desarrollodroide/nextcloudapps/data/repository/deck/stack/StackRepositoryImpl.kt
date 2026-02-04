@@ -96,7 +96,7 @@ class StackRepositoryImpl(
         ) { stackEntities, allCards, allAttachments, _, _ ->
             logger.d { "📊 observeStacks combine triggered - ${stackEntities.size} stacks, ${allCards.size} cards, ${allAttachments.size} attachments in DB" }
             val result = stackEntities.map { stackEntity ->
-                val cardEntities = cardDao.getCardsByStackId(stackEntity.id)
+                val cardEntities = cardDao.getVisibleCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
                     val labels = labelDao.getLabelsForCard(cardEntity.id).map { it.toDomain() }
                     // Use getVisibleAssignedUsersForCard to exclude PENDING_DELETE users

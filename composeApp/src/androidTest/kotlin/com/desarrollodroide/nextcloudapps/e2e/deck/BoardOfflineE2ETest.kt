@@ -1,8 +1,9 @@
-package com.desarrollodroide.nextcloudapps.e2e
+package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -21,7 +22,7 @@ import org.junit.runner.RunWith
  * - Board Update (PENDING_UPDATE)
  * - Board Delete (PENDING_DELETE)
  *
- * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.BoardOfflineE2ETest
+ * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.BoardOfflineE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -252,7 +253,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
             // No pending sync button visible - nothing to sync, or already synced
             // Try pull-to-refresh as fallback to reload
             val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.swipe(androidx.test.uiautomator.Direction.DOWN, 0.5f)
+            scrollable?.swipe(Direction.DOWN, 0.5f)
             waitFor(3000)
         }
     }
@@ -268,7 +269,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // If not found, try scrolling down to find it
         if (archivedSection == null) {
             val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.5f)
+            scrollable?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             archivedSection = device.findObject(By.textContains("Archived"))
         }
@@ -276,7 +277,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Try one more scroll if still not found
         if (archivedSection == null) {
             val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.5f)
+            scrollable?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             archivedSection = device.findObject(By.textContains("Archived"))
         }
@@ -850,7 +851,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Additional wait and pull to refresh to ensure UI updates
         waitFor(3000)
         val scrollable = device.findObject(By.scrollable(true))
-        scrollable?.swipe(androidx.test.uiautomator.Direction.DOWN, 0.5f)
+        scrollable?.swipe(Direction.DOWN, 0.5f)
         waitFor(5000)
         takeScreenshot("chain_06b_after_refresh")
 
@@ -1000,7 +1001,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         if (!boardFoundInArchived) {
             // Try scrolling to find it
             val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.3f)
+            scrollable?.scroll(Direction.DOWN, 0.3f)
             waitFor(1000)
             takeScreenshot("archive_07d_after_scroll")
             boardFoundInArchived = boardExists(boardName)
@@ -1110,7 +1111,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Board should now be back in active section (not in archived)
         // First scroll up to see active boards
         val scrollable = device.findObject(By.scrollable(true))
-        scrollable?.swipe(androidx.test.uiautomator.Direction.DOWN, 0.3f)
+        scrollable?.swipe(Direction.DOWN, 0.3f)
         waitFor(1000)
 
         val boardInActive = device.wait(Until.hasObject(By.textContains(boardName)), 10_000)

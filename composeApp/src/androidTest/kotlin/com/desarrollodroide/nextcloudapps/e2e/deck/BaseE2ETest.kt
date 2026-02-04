@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.e2e
+package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import android.content.Intent
 import androidx.test.core.app.ActivityScenario
@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.MainActivity
 import org.junit.After
 import org.junit.Before
 import org.junit.runner.RunWith
+import java.io.File
 
 /**
  * Base class for E2E tests.
@@ -86,7 +87,7 @@ abstract class BaseE2ETest {
      * Screenshots are saved to /sdcard/Pictures/e2e_tests/
      */
     protected fun takeScreenshot(name: String) {
-        val file = java.io.File("/sdcard/Pictures/e2e_tests/${name}_${System.currentTimeMillis()}.png")
+        val file = File("/sdcard/Pictures/e2e_tests/${name}_${System.currentTimeMillis()}.png")
         file.parentFile?.mkdirs()
         device.takeScreenshot(file)
     }
