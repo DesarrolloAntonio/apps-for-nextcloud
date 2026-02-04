@@ -82,10 +82,7 @@ fun CardItem(
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = when {
-                isArchived -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                else -> MaterialTheme.colorScheme.background
-            }
+            containerColor = MaterialTheme.colorScheme.background
         ),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -228,7 +225,7 @@ private fun CardContentSection(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when {
-                    isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 maxLines = if (isCompact) 1 else 2,
@@ -237,7 +234,7 @@ private fun CardContentSection(
                 modifier = Modifier.weight(1f)
             )
 
-            // Due date icon (only in compact mode) 
+            // Due date icon (only in compact mode)
             if (isCompact && card.duedate != null) {
                 val iconColor = if (isDone) {
                     Color(0xFF4CAF50)
@@ -293,14 +290,41 @@ private fun CardContentSection(
             }
         }
 
-        // Indicators section
-        Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
+        // Archived badge
+        if (isArchived) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = Color(0xFFFF9800).copy(alpha = 0.15f)
+            ) {
+                Text(
+                    text = "Archived",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFFF9800),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
 
-        CardIndicators(
-            card = card,
-            isDone = isDone,
-            isCompact = isCompact
-        )
+        // Indicators section — only show spacer + indicators if the card has something to display
+        val hasIndicators = isDone ||
+            !card.labels.isNullOrEmpty() ||
+            (!isDone && card.duedate != null) ||
+            (card.attachmentCount ?: 0) > 0 ||
+            card.commentsCount > 0 ||
+            !card.description.isNullOrBlank() ||
+            !card.assignedUsers.isNullOrEmpty()
+
+        if (hasIndicators) {
+            Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
+
+            CardIndicators(
+                card = card,
+                isDone = isDone,
+                isCompact = isCompact
+            )
+        }
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -183,10 +184,11 @@ fun StackColumnCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Add card button
-            AddCardButton(onAddCard = onAddCard)
+            // Add card button (only when not showing empty state, which has its own button)
+            if (!showEmptyState) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AddCardButton(onAddCard = onAddCard)
+            }
         }
     }
 }
@@ -314,12 +316,25 @@ private fun EmptyStackContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            Icon(
+                imageVector = Icons.Outlined.Inbox,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "No cards",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "No cards yet",
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Add your first card to get started",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = onAddCard,
                 shape = RoundedCornerShape(12.dp),

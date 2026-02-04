@@ -122,26 +122,6 @@ class StackRepositoryImpl(
             logger.d { "📊 observeStacks returning ${result.size} stacks with total ${result.sumOf { it.cards.size }} cards" }
             result
         }
-        // Filter out transient states during database transactions where stacks temporarily
-        // appear empty. Uses runningFold to keep track of the last valid state and only emit
-        // when the new state has equal or more cards, or when stacks genuinely become empty.
-        .runningFold<List<Stack>, List<Stack>?>(null) { previous, current ->
-            when {
-                // First emission - always accept
-                previous == null -> current
-                // Current has cards - accept (normal case or recovery from transient state)
-                current.sumOf { it.cards.size } > 0 -> current
-                // Current has no cards but previous had cards - this might be transient
-                // Only accept if stacks are also empty (genuine empty board)
-                previous.sumOf { it.cards.size } > 0 && current.isNotEmpty() -> {
-                    logger.d { "🔄 Filtering transient empty state (had ${previous.sumOf { it.cards.size }} cards, now 0 but ${current.size} stacks)" }
-                    previous // Keep previous state, don't emit empty
-                }
-                // Both have no cards - accept (genuinely empty or new board)
-                else -> current
-            }
-        }
-        .map { it ?: emptyList() } // Convert initial null to empty list
         .distinctUntilChanged()
     }
     
@@ -475,9 +455,12 @@ class StackRepositoryImpl(
                         // 1. Card is not in remote response for this stack
                         // 2. Card is SYNCED (not a local pending operation)
                         // 3. Card has positive ID (not a local-only card)
+                        // 4. Card is NOT archived (archived cards are not returned by the
+                        //    regular /stacks endpoint, so their absence doesn't mean deletion)
                         if (localCard.id !in remoteCardIds &&
                             localCard.syncStatus == SyncStatus.SYNCED &&
-                            localCard.id > 0) {
+                            localCard.id > 0 &&
+                            !localCard.archived) {
                             logger.d { "🗑️ Removing card ${localCard.id} (${localCard.title}) from stack ${stackDto.id} - deleted on server" }
                             cardDao.deleteCardById(localCard.id)
                         }
