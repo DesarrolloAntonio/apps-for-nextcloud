@@ -185,6 +185,23 @@ class CardE2ETest : BaseE2ETest() {
     }
 
     /**
+     * Selects a stack in the Move/Copy Card dialog.
+     * Assumes the board is already pre-selected.
+     */
+    private fun selectStackInMoveCopyDialog(stackName: String) {
+        // Use contentDescription to find and click the stack dropdown
+        val stackDropdown = device.wait(Until.findObject(By.desc("Stack dropdown")), TIMEOUT)
+            ?: throw AssertionError("Could not find stack dropdown")
+        stackDropdown.click()
+        waitFor(1000)
+
+        val stackOption = device.wait(Until.findObject(By.textContains(stackName)), TIMEOUT)
+            ?: throw AssertionError("Could not find stack option: $stackName")
+        stackOption.click()
+        waitFor(1000)
+    }
+
+    /**
      * Toggles "Show archived cards" via the View options menu.
      */
     private fun toggleShowArchivedCards() {
@@ -341,7 +358,7 @@ class CardE2ETest : BaseE2ETest() {
             deleteCard(cardNameB)
             waitFor(1000)
             deleteCard(cardNameA)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             takeScreenshot("multi_card_cleanup_error")
         }
     }
@@ -472,29 +489,10 @@ class CardE2ETest : BaseE2ETest() {
         waitFor(2000)
         takeScreenshot("move_card_03_dialog_opened")
 
-        // Select board
-        val boardDropdown = device.wait(Until.findObject(By.text("Select a board")), TIMEOUT)
-            ?: throw AssertionError("Could not find board dropdown")
-        boardDropdown.click()
-        waitFor(1000)
-
-        val boardOption = device.wait(Until.findObject(By.textContains(TEST_BOARD_NAME)), TIMEOUT)
-            ?: throw AssertionError("Could not find board option: $TEST_BOARD_NAME")
-        boardOption.click()
-        waitFor(1000)
-        takeScreenshot("move_card_04_board_selected")
-
+        // Board should be pre-selected (current board)
         // Select stack2
-        val stackDropdown = device.wait(Until.findObject(By.text("Select a list")), TIMEOUT)
-            ?: throw AssertionError("Could not find stack dropdown")
-        stackDropdown.click()
-        waitFor(1000)
-
-        val stackOption = device.wait(Until.findObject(By.textContains("stack2")), TIMEOUT)
-            ?: throw AssertionError("Could not find stack2 option")
-        stackOption.click()
-        waitFor(1000)
-        takeScreenshot("move_card_05_stack_selected")
+        selectStackInMoveCopyDialog("stack2")
+        takeScreenshot("move_card_04_stack_selected")
 
         // Click "Move card"
         val moveButton = device.wait(Until.findObject(By.text("Move card")), TIMEOUT)
@@ -543,28 +541,10 @@ class CardE2ETest : BaseE2ETest() {
         waitFor(2000)
         takeScreenshot("copy_card_03_dialog_opened")
 
-        // Select board
-        val boardDropdown = device.wait(Until.findObject(By.text("Select a board")), TIMEOUT)
-            ?: throw AssertionError("Could not find board dropdown")
-        boardDropdown.click()
-        waitFor(1000)
-
-        val boardOption = device.wait(Until.findObject(By.textContains(TEST_BOARD_NAME)), TIMEOUT)
-            ?: throw AssertionError("Could not find board option: $TEST_BOARD_NAME")
-        boardOption.click()
-        waitFor(1000)
-
+        // Board should be pre-selected (current board)
         // Select stack2
-        val stackDropdown = device.wait(Until.findObject(By.text("Select a list")), TIMEOUT)
-            ?: throw AssertionError("Could not find stack dropdown")
-        stackDropdown.click()
-        waitFor(1000)
-
-        val stackOption = device.wait(Until.findObject(By.textContains("stack2")), TIMEOUT)
-            ?: throw AssertionError("Could not find stack2 option")
-        stackOption.click()
-        waitFor(1000)
-        takeScreenshot("copy_card_04_selections_done")
+        selectStackInMoveCopyDialog("stack2")
+        takeScreenshot("copy_card_04_stack_selected")
 
         // Click "Copy card"
         val copyButton = device.wait(Until.findObject(By.text("Copy card")), TIMEOUT)
@@ -580,22 +560,30 @@ class CardE2ETest : BaseE2ETest() {
         val screenWidth = device.displayWidth
         val screenHeight = device.displayHeight
         device.swipe(screenWidth * 3 / 4, screenHeight / 2, screenWidth / 4, screenHeight / 2, 20)
-        waitFor(2000)
+        waitFor(3000)
         takeScreenshot("copy_card_06_stack2_visible")
 
-        // Both copies should be findable (at least 2 elements with that name)
+        // The copy should be findable in stack2
         val allCards = device.findObjects(By.textContains(cardName))
         assertTrue("Should find at least the copy in stack2", allCards.isNotEmpty())
         assertTrue("Should not show errors", verifyNoErrors())
 
         // ===== CLEANUP: delete copy in stack2, then swipe back and delete original =====
-        deleteCard(cardName) // deletes the one visible (stack2)
-        waitFor(1000)
+        try {
+            deleteCard(cardName) // deletes the one visible (stack2)
+            waitFor(1000)
+        } catch (e: Throwable) {
+            takeScreenshot("copy_card_cleanup_stack2_error")
+        }
 
         // Swipe right to go back to stack1
         device.swipe(screenWidth / 4, screenHeight / 2, screenWidth * 3 / 4, screenHeight / 2, 20)
-        waitFor(2000)
-        deleteCard(cardName) // deletes original in stack1
+        waitFor(3000)
+        try {
+            deleteCard(cardName) // deletes original in stack1
+        } catch (e: Throwable) {
+            takeScreenshot("copy_card_cleanup_stack1_error")
+        }
     }
 
     // ==================== TEST 8: CREATE CARD WITH EMPTY NAME ====================

@@ -1,11 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
@@ -14,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -32,10 +31,14 @@ fun MoveCopyCardDialog(
     onCopyCard: (targetBoardId: Int, targetStackId: Int) -> Unit,
     onLoadBoardStacks: suspend (boardId: Int) -> List<Stack>
 ) {
-    val currentBoard = remember(currentBoardId, availableBoards) {
-        availableBoards.find { it.id == currentBoardId }
+    var selectedBoard by remember { mutableStateOf<Board?>(null) }
+
+    // Pre-select current board when availableBoards loads
+    LaunchedEffect(availableBoards) {
+        if (selectedBoard == null && availableBoards.isNotEmpty()) {
+            selectedBoard = availableBoards.find { it.id == currentBoardId }
+        }
     }
-    var selectedBoard by remember { mutableStateOf(currentBoard) }
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var availableStacks by remember { mutableStateOf<List<Stack>>(emptyList()) }
     var expandedBoardDropdown by remember { mutableStateOf(false) }
@@ -110,9 +113,10 @@ fun MoveCopyCardDialog(
 
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedCard(
+                        onClick = { expandedBoardDropdown = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { expandedBoardDropdown = true },
+                            .semantics { contentDescription = "Board dropdown" },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -214,13 +218,14 @@ fun MoveCopyCardDialog(
 
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedCard(
+                        onClick = {
+                            if (selectedBoard != null) {
+                                expandedStackDropdown = true
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { 
-                                if (selectedBoard != null) {
-                                    expandedStackDropdown = true
-                                }
-                            },
+                            .semantics { contentDescription = "Stack dropdown" },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = if (selectedBoard != null) {
