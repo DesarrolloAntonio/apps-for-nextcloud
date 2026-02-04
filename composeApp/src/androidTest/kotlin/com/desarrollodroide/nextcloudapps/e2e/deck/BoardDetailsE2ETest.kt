@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.e2e
+package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest

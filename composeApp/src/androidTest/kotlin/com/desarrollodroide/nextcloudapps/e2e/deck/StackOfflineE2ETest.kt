@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.e2e
+package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
  * Uses a dedicated "stack_tests" board. If it doesn't exist, it will be
  * created automatically before the test.
  *
- * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.StackOfflineE2ETest
+ * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.StackOfflineE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

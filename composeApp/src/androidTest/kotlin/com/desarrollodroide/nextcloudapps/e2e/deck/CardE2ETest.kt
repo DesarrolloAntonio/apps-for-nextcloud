@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.e2e
+package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
  * Uses a dedicated "card_tests" board with pre-existing stacks
  * "stack1" and "stack2". Both stacks should be empty before running.
  *
- * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.CardE2ETest
+ * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
