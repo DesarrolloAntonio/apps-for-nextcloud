@@ -291,6 +291,15 @@ class BoardContentViewModel(
                             _apiLoadComplete.value = true // Mark as complete even on failure
                         }
 
+                    // If "Show archived" is enabled, also fetch archived cards
+                    // since /stacks endpoint doesn't return them
+                    if (showArchivedCards.value) {
+                        loadBoardUseCase.fetchArchivedCards(boardId)
+                            .onFailure { error ->
+                                logger.e(error) { "Failed to fetch archived cards on board load" }
+                            }
+                    }
+
                     // THIRD: Update board with fresh data from API
                     val updatedBoard = observeBoardsUseCase.getBoard(boardId)
                     if (updatedBoard != null) {
@@ -511,7 +520,18 @@ class BoardContentViewModel(
 
     fun toggleShowArchivedCards() {
         viewModelScope.launch {
-            preferencesUseCase.setShowArchivedCards(!showArchivedCards.value)
+            val newValue = !showArchivedCards.value
+            preferencesUseCase.setShowArchivedCards(newValue)
+
+            // When enabling "Show archived", fetch archived cards from the server
+            // since the regular /stacks endpoint does not return them
+            if (newValue) {
+                val boardId = _boardId.value ?: return@launch
+                loadBoardUseCase.fetchArchivedCards(boardId)
+                    .onFailure { error ->
+                        logger.e(error) { "Failed to fetch archived cards" }
+                    }
+            }
         }
     }
 
