@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
+import com.desarrollodroide.nextcloudapps.network.serializer.OwnerDTOSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -16,6 +17,7 @@ data class CardDTO(
     val assignedUsers: List<AssignedUserDTO>? = null,
     val attachments: List<AttachmentDTO>? = null,
     val attachmentCount: Int? = null,
+    @Serializable(with = OwnerDTOSerializer::class)
     val owner: OwnerDTO,
     val order: Int = 999,
     val archived: Boolean = false,

@@ -11,7 +11,7 @@ The following boards must exist on the Nextcloud server before running E2E tests
 - **Export:** `stack_tests.json`
 
 ### 2. `card_tests`
-- **Used by:** `CardE2ETest`, `CardOfflineE2ETest`
+- **Used by:** `CardE2ETest`, `CardOfflineE2ETest`, `CardDetailE2ETest` (tests 8-9, 13)
 - **Stacks:**
   - `stack1` (must be empty before each run)
   - `stack2` (must be empty before each run)
@@ -23,11 +23,11 @@ The following boards must exist on the Nextcloud server before running E2E tests
 - **Note:** This is the default board created by Nextcloud Deck on first use. Should already exist.
 
 ### 4. `filter_tests`
-- **Used by:** `FilterE2ETest`
+- **Used by:** `FilterE2ETest`, `ViewOptionsE2ETest`, `CardDetailE2ETest`
 - **Export:** `filter_tests.json`
 - **Custom labels:** `Bug` (red CC3131), `Feature` (green 31CC7C)
-- **Stack:** `main`
-- **Cards (do NOT modify — tests are read-only):**
+
+#### Stack: `main` (11 cards)
 
 | # | Card Name | Labels | Assigned | Done | Due Date | Archived |
 |---|-----------|--------|----------|------|----------|----------|
@@ -43,4 +43,13 @@ The following boards must exist on the Nextcloud server before running E2E tests
 | 10 | Done Bug | Bug | — | yes | — | — |
 | 11 | Done Assigned | — | owner | yes | — | — |
 
-**Note:** Cards are read-only. Filter tests only verify visibility — they do not create, modify, or delete cards.
+#### Stack: `view options` (3 cards)
+
+| # | Card Name | Image Attachment | Archived |
+|---|-----------|-----------------|----------|
+| 1 | Card With Image | yes | — |
+| 2 | Archived Simple | — | yes |
+| 3 | Archived With Image | yes | yes |
+
+**Note:** Cards in `filter_tests` are read-only. Tests only verify visibility — they do not create, modify, or delete cards.
+`CardDetailE2ETest` tests 8-9, 13 use `card_tests` board to create temporary cards for modification tests (mark done, edit description, add/delete comments).

@@ -7,7 +7,7 @@ data class LabelDTO(
     val id: Int,
     val title: String,
     val color: String, // Hexadecimal color (e.g., "31CC7C")
-    val boardId: Int,
+    val boardId: Int? = null,
     val cardId: Int? = null
 )
 

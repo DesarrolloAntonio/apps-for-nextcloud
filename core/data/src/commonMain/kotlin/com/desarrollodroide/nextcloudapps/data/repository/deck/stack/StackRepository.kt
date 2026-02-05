@@ -80,6 +80,13 @@ interface StackRepository {
 
     suspend fun hasLocalCards(boardId: Int): Boolean
 
+    /**
+     * Fetches archived cards from the server and saves them to the local database.
+     * The regular /stacks endpoint does not return archived cards, so this method
+     * calls the /stacks/archived endpoint separately.
+     */
+    suspend fun fetchArchivedCards(boardId: Int): Result<Unit>
+
     // Helper method to get stack ID for a card
     suspend fun getStackIdForCard(cardId: Int): Int
 }

@@ -67,4 +67,12 @@ class LoadBoardUseCase(
 
         return Result.success(Unit)
     }
+
+    /**
+     * Fetches archived cards from the server and saves them to the local database.
+     * Should be called when the user enables "Show archived cards".
+     */
+    suspend fun fetchArchivedCards(boardId: Int): Result<Unit> {
+        return stackRepository.fetchArchivedCards(boardId)
+    }
 }

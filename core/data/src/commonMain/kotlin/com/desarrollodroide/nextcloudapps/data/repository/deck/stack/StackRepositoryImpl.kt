@@ -176,9 +176,12 @@ class StackRepositoryImpl(
                         // 1. Card is not in remote response (deleted on server)
                         // 2. Card is SYNCED (not a local pending operation)
                         // 3. Card has positive ID (not a local-only card)
+                        // 4. Card is NOT archived (archived cards are not returned by the
+                        //    regular /stacks endpoint, so their absence doesn't mean deletion)
                         if (localCard.id !in remoteCardIds &&
                             localCard.syncStatus == SyncStatus.SYNCED &&
-                            localCard.id > 0) {
+                            localCard.id > 0 &&
+                            !localCard.archived) {
                             logger.d { "Removing card ${localCard.id} (${localCard.title}) - deleted on server" }
                             cardDao.deleteCardById(localCard.id)
                         }
@@ -597,6 +600,40 @@ class StackRepositoryImpl(
     override suspend fun clearStacksCache(boardId: Int) {
         logger.d { "🧹 Clearing stacks ETag cache for board $boardId" }
         saveStacksEtag(boardId, null)
+    }
+
+    override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> {
+        return try {
+            val archivedStacks = deckApi.getArchivedStacks(boardId)
+            logger.d { "📦 Fetched ${archivedStacks.size} archived stacks for board $boardId" }
+
+            database.useWriterConnection { transactor ->
+                transactor.immediateTransaction {
+                    archivedStacks.forEach { stackDto ->
+                        // Ensure the stack exists in DB (it should, since archived cards
+                        // belong to existing stacks)
+                        val stackEntity = stackDto.toDomain().toEntity(boardId)
+                        val existingStack = stackDao.getStackById(stackEntity.id)
+                        if (existingStack == null) {
+                            upsertStack(stackEntity)
+                        }
+
+                        // Save archived cards with their relations
+                        saveCardsWithRelationsInTransaction(
+                            stackDto.cards.map { it.toDomain() },
+                            boardId
+                        )
+                    }
+                }
+            }
+
+            val totalArchivedCards = archivedStacks.sumOf { it.cards.size }
+            logger.d { "✅ Saved $totalArchivedCards archived cards for board $boardId" }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to fetch archived cards for board $boardId" }
+            Result.failure(e)
+        }
     }
 
     override suspend fun hasLocalCards(boardId: Int): Boolean {
