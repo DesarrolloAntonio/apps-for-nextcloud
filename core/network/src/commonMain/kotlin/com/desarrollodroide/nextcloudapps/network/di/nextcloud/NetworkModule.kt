@@ -16,6 +16,13 @@ import org.koin.dsl.module
 
 const val NEXTCLOUD_CLIENT = "NextcloudClient"
 
+/**
+ * Platform-specific HttpClient factory.
+ * On iOS, this allows injecting a custom URLSession for offline testing.
+ * On Android/JVM, returns a standard HttpClient.
+ */
+expect fun createPlatformHttpClient(json: Json): HttpClient
+
 val networkModule = module {
     single {
         Json {
@@ -27,36 +34,9 @@ val networkModule = module {
             encodeDefaults = true
         }
     }
-    
-    single(named(NEXTCLOUD_CLIENT)) {
-        HttpClient {
-            install(ContentNegotiation) {
-                json(get())
-            }
-            install(Logging) {
-                val kermitLogger = KermitLogger.withTag("HttpClient")
-                logger = object : Logger {
-                    override fun log(message: String) {
-                        // Redact sensitive headers to avoid exposing credentials
-                        val sanitized = message
-                            .replace(Regex("Authorization: [^\\n]+"), "Authorization: [REDACTED]")
-                            .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
-                            .replace(Regex("password=[^&\\s]+"), "password=[REDACTED]")
-                            .replace(Regex("\"password\"\\s*:\\s*\"[^\"]+\""), "\"password\": \"[REDACTED]\"")
 
-                        // Use Kermit logger instead of println
-                        if (sanitized.length > 3000) {
-                            sanitized.chunked(3000).forEach { chunk ->
-                                kermitLogger.v { chunk }
-                            }
-                        } else {
-                            kermitLogger.v { sanitized }
-                        }
-                    }
-                }
-                level = LogLevel.HEADERS // Reduced from ALL to HEADERS for production
-            }
-        }
+    single(named(NEXTCLOUD_CLIENT)) {
+        createPlatformHttpClient(get())
     }
     
     single {

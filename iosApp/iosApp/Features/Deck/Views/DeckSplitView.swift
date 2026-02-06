@@ -347,6 +347,7 @@ struct DeckSplitView: View {
                             .offset(x: 8, y: -8)
                     }
                 }
+                .accessibilityIdentifier("pending_sync_button")
             }
 
             // Create board button

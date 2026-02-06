@@ -297,6 +297,7 @@ struct BoardListSidebarContent: View {
                             }
                             .frame(width: 36, height: 32)
                         }
+                        .accessibilityIdentifier("pending_sync_button")
                     }
                 }
                 .background(
@@ -323,6 +324,7 @@ struct BoardListSidebarContent: View {
                                 .offset(x: 8, y: -8)
                         }
                     }
+                    .accessibilityIdentifier("pending_sync_button")
                 }
 
                 // Create board button

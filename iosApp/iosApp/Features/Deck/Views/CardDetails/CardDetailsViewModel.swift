@@ -122,7 +122,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 let result = try await koinHelper.getCardAttachments(cardId: card.id, stackId: card.stackId)
                 self.attachments = Array(result)
             } catch {
-                self.error = error.localizedDescription
+                // Don't show network/offline errors as alerts
+                if !NetworkErrorUtils.isNetworkError(error) {
+                    self.error = error.localizedDescription
+                }
             }
             self.isLoadingAttachments = false
         }
@@ -137,7 +140,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 let result = try await koinHelper.getCardComments(cardId: card.id)
                 self.comments = Array(result)
             } catch {
-                self.error = error.localizedDescription
+                // Don't show network/offline errors as alerts
+                if !NetworkErrorUtils.isNetworkError(error) {
+                    self.error = error.localizedDescription
+                }
             }
             self.isLoadingComments = false
         }
@@ -152,7 +158,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 let result = try await koinHelper.getCardActivity(cardId: card.id)
                 self.activities = Array(result)
             } catch {
-                self.error = error.localizedDescription
+                // Don't show network/offline errors as alerts
+                if !NetworkErrorUtils.isNetworkError(error) {
+                    self.error = error.localizedDescription
+                }
             }
             self.isLoadingActivity = false
         }
@@ -168,7 +177,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 newCommentText = ""
                 loadComments()
             } catch {
-                self.error = error.localizedDescription
+                // Don't show network/offline errors as alerts
+                if !NetworkErrorUtils.isNetworkError(error) {
+                    self.error = error.localizedDescription
+                }
             }
         }
     }
