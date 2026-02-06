@@ -9,6 +9,9 @@ struct NextcloudAppsApp: App {
     @StateObject private var themeManager = ThemeManager()
 
     init() {
+        // Configure offline simulation for E2E tests (no-op in production)
+        OfflineSimulation.configureIfNeeded()
+
         // Initialize Koin when app starts
         MainViewControllerKt.doInitKoin()
     }

@@ -66,7 +66,11 @@ class BoardListViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.uiState = state
                 if let errorMessage = state.error {
-                    self?.error = errorMessage
+                    // Don't show network/offline errors as alerts - these are expected when offline
+                    // and pending sync will handle them silently
+                    if !NetworkErrorUtils.isNetworkError(errorMessage) {
+                        self?.error = errorMessage
+                    }
                 }
             }
         }

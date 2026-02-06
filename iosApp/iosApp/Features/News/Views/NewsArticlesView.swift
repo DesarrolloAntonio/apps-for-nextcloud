@@ -1,0 +1,901 @@
+import SwiftUI
+import ComposeApp
+
+/// Sort options for articles
+enum ArticleSortOption: String, CaseIterable {
+    case newest = "Newest First"
+    case oldest = "Oldest First"
+    case unreadFirst = "Unread First"
+}
+
+/// Filter options for articles with display properties
+enum ArticleFilterOption: String, CaseIterable {
+    case all = "All"
+    case unread = "Unread"
+    case starred = "Starred"
+
+    var symbol: String {
+        switch self {
+        case .all: return "tray.full"
+        case .unread: return "envelope.badge"
+        case .starred: return "star"
+        }
+    }
+
+    var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    /// Convert to NewsFilter for ViewModel
+    var newsFilter: NewsFilter {
+        switch self {
+        case .all: return .all
+        case .unread: return .unread
+        case .starred: return .starred
+        }
+    }
+}
+
+// MARK: - Glass Segmented Filter Bar
+
+struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
+    var size: CGSize
+    var activeTint: Color = .primary
+    var inactiveTint: Color = .primary.opacity(0.45)
+    var barTint: Color = .gray.opacity(0.2)
+    @Binding var activeFilter: ArticleFilterOption
+    @ViewBuilder var tabItemView: (ArticleFilterOption) -> TabItemView
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let items = ArticleFilterOption.allCases.map(\.rawValue)
+        let control = UISegmentedControl(items: items)
+        control.selectedSegmentIndex = activeFilter.index
+
+        for (index, filter) in ArticleFilterOption.allCases.enumerated() {
+            let renderer = ImageRenderer(content: tabItemView(filter))
+            renderer.scale = 2
+            control.setImage(renderer.uiImage, forSegmentAt: index)
+        }
+
+        DispatchQueue.main.async {
+            control.subviews.forEach { view in
+                if view is UIImageView, view != control.subviews.last {
+                    view.alpha = 0
+                }
+            }
+        }
+
+        control.selectedSegmentTintColor = UIColor(barTint)
+        control.setTitleTextAttributes([.foregroundColor: UIColor(activeTint)], for: .selected)
+        control.setTitleTextAttributes([.foregroundColor: UIColor(inactiveTint)], for: .normal)
+        control.addTarget(context.coordinator, action: #selector(Coordinator.filterSelected(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ uiView: UISegmentedControl, context: Context) {
+        uiView.selectedSegmentIndex = activeFilter.index
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        size
+    }
+
+    final class Coordinator: NSObject {
+        var parent: GlassSegmentedFilterBar
+        init(parent: GlassSegmentedFilterBar) { self.parent = parent }
+
+        @objc func filterSelected(_ control: UISegmentedControl) {
+            let newFilter = ArticleFilterOption.allCases[control.selectedSegmentIndex]
+            // Defer state update to allow UIKit animation to complete
+            DispatchQueue.main.async { [weak self] in
+                self?.parent.activeFilter = newFilter
+            }
+        }
+    }
+}
+
+/// Articles list view - displays news items from a feed, folder, or filter
+struct NewsArticlesView: View {
+    let feed: NewsFeed?
+    let folder: NewsFolder?
+    @ObservedObject var viewModel: NewsViewModelWrapper
+    @State private var selectedArticle: NewsItem?
+    @State private var selectedFilter: ArticleFilterOption = .all
+    @State private var sortOption: ArticleSortOption = .newest
+    @State private var showMarkAllReadAlert = false
+    @State private var displayedItems: [NewsItem] = []
+
+    // Sticky filter: IDs captured when filter was applied (items stay visible until refresh)
+    @State private var stickyUnreadIds: Set<Int64> = []
+    @State private var stickyStarredIds: Set<Int64> = []
+
+    // Scroll mark as read tracking (based on FeedFlow pattern)
+    @State private var markAsReadTimer: Timer? = nil
+    @State private var isInitialLoad: Bool = true  // Ignore initial events
+    @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
+    @State private var lastAppearedIndex: Int = 0  // Index of last item that appeared
+    @State private var lastReadIndex: Int = 0  // Highest index already marked as read
+
+    // Scroll position management - ID for scrolling to top
+    @Namespace private var topID
+
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
+        self.feed = feed
+        self.folder = folder
+        self.viewModel = viewModel
+    }
+
+    var title: String {
+        feed?.title ?? folder?.name ?? "Articles"
+    }
+
+    /// Compute filtered and sorted items (used for async update)
+    /// Uses sticky IDs so items remain visible after being marked as read during scroll
+    private func computeDisplayedItems() -> [NewsItem] {
+        let items = viewModel.items
+
+        // Filter using sticky IDs (items stay visible until refresh)
+        let filtered: [NewsItem]
+        switch selectedFilter {
+        case .all:
+            filtered = items
+        case .unread:
+            // Show items that are unread OR were unread when filter was applied
+            filtered = items.filter { $0.unread || stickyUnreadIds.contains($0.id) }
+        case .starred:
+            // Show items that are starred OR were starred when filter was applied
+            filtered = items.filter { $0.starred || stickyStarredIds.contains($0.id) }
+        }
+
+        // Sort
+        switch sortOption {
+        case .newest:
+            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
+        case .oldest:
+            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
+        case .unreadFirst:
+            return filtered.sorted { item1, item2 in
+                if item1.unread != item2.unread {
+                    return item1.unread && !item2.unread
+                }
+                return (item1.pubDate?.int64Value ?? 0) > (item2.pubDate?.int64Value ?? 0)
+            }
+        }
+    }
+
+    /// Check if there are unread items (for mark all button)
+    private var hasUnreadItems: Bool {
+        viewModel.items.contains { $0.unread }
+    }
+
+    var body: some View {
+        Group {
+            if viewModel.isLoading && viewModel.items.isEmpty {
+                loadingView
+            } else if displayedItems.isEmpty {
+                emptyStateView
+            } else {
+                articleListContent
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            filterToolbar
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+        .navigationDestination(item: $selectedArticle) { article in
+            if let index = displayedItems.firstIndex(where: { $0.id == article.id }) {
+                NewsArticleDetailView(
+                    article: article,
+                    articles: displayedItems,
+                    currentIndex: index,
+                    viewModel: viewModel,
+                    onNavigateToArticle: { newArticle in
+                        selectedArticle = newArticle
+                    }
+                )
+            } else {
+                NewsArticleDetailView(article: article, viewModel: viewModel)
+            }
+        }
+        .alert("Mark All as Read", isPresented: $showMarkAllReadAlert) {
+            Button("Cancel", role: .cancel) { }
+            Button("Mark All Read", role: .destructive) {
+                if let feed = feed {
+                    viewModel.markFeedRead(feedId: feed.id)
+                } else {
+                    // For folders, mark all read globally (or implement folder-specific later)
+                    viewModel.markAllRead()
+                }
+            }
+        } message: {
+            Text("This will mark all articles in this feed as read.")
+        }
+        .task {
+            displayedItems = computeDisplayedItems()
+        }
+        .onChange(of: selectedArticle) { oldValue, newValue in
+            if newValue != nil {
+                // Entering article detail - pause scroll tracking
+                isViewingDetail = true
+                markAsReadTimer?.invalidate()
+            } else if oldValue != nil {
+                // Returning from article detail - keep paused briefly, then resume
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    isViewingDetail = false
+                }
+            }
+        }
+        .task(id: selectedFilter) {
+            // Temporarily disable scroll tracking during filter change
+            isInitialLoad = true
+            markAsReadTimer?.invalidate()
+            lastAppearedIndex = 0
+            lastReadIndex = 0
+
+            // Capture sticky IDs when applying a filter
+            switch selectedFilter {
+            case .all:
+                // Clear sticky IDs when showing all
+                stickyUnreadIds.removeAll()
+                stickyStarredIds.removeAll()
+            case .unread:
+                // Capture current unread IDs so they stay visible during scroll
+                stickyUnreadIds = Set(viewModel.items.filter { $0.unread }.map { $0.id })
+                stickyStarredIds.removeAll()
+            case .starred:
+                // Capture current starred IDs
+                stickyStarredIds = Set(viewModel.items.filter { $0.starred }.map { $0.id })
+                stickyUnreadIds.removeAll()
+            }
+
+            // Reset scroll tracking
+            markAsReadTimer?.invalidate()
+
+            // Small yield to allow animation to complete
+            try? await Task.sleep(for: .milliseconds(50))
+            displayedItems = computeDisplayedItems()
+
+            // Re-enable scroll tracking after layout settles
+            try? await Task.sleep(for: .milliseconds(500))
+            isInitialLoad = false
+            print("🔵 [iOS] Filter change complete, scroll tracking re-enabled")
+        }
+        .task(id: sortOption) {
+            // Reset scroll tracking
+            markAsReadTimer?.invalidate()
+
+            try? await Task.sleep(for: .milliseconds(50))
+            displayedItems = computeDisplayedItems()
+        }
+        .onChange(of: viewModel.items) { _, _ in
+            // Don't clear sticky IDs here - they should persist until filter changes or refresh
+            // The sticky IDs are cleared in .task(id: selectedFilter) and .refreshable
+
+            // Don't reset scroll tracking on item changes - just update displayed items
+            displayedItems = computeDisplayedItems()
+        }
+        .onAppear {
+            if let feed = feed {
+                viewModel.selectFeed(feed)
+            } else if let folder = folder {
+                viewModel.selectFolder(folder)
+            }
+        }
+    }
+
+    // MARK: - Filter Toolbar
+
+    @ViewBuilder
+    private var filterToolbar: some View {
+        if #available(iOS 26.0, *) {
+            glassFilterToolbar
+        } else {
+            legacyFilterToolbar
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private var glassFilterToolbar: some View {
+        HStack(spacing: 8) {
+            // Segmented filter with glass effect
+            GlassSegmentedFilterBar(
+                size: CGSize(width: 220, height: 44),
+                barTint: .gray.opacity(0.3),
+                activeFilter: $selectedFilter
+            ) { filter in
+                VStack(spacing: 2) {
+                    Image(systemName: filter.symbol)
+                        .font(.system(size: 14))
+                    Text(filter.rawValue)
+                        .font(.system(size: 10))
+                        .fontWeight(.medium)
+                }
+                .symbolVariant(.fill)
+                .frame(maxWidth: .infinity)
+            }
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .frame(width: 220, height: 44)
+
+            // Sort button with glass effect
+            Menu {
+                Picker("Sort", selection: $sortOption) {
+                    ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .glassEffect(.regular.interactive(), in: .circle)
+
+            // Mark all as read button with glass effect
+            Button {
+                showMarkAllReadAlert = true
+            } label: {
+                Image(systemName: "checkmark.rectangle.stack")
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .glassEffect(.regular.interactive(), in: .circle)
+            .disabled(!hasUnreadItems)
+        }
+    }
+
+    private var legacyFilterToolbar: some View {
+        HStack(spacing: 12) {
+            // Segmented picker for filters
+            Picker("Filter", selection: $selectedFilter) {
+                ForEach(ArticleFilterOption.allCases, id: \.self) { filter in
+                    Text(filter.rawValue).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Spacer()
+
+            // Sort menu
+            Menu {
+                Picker("Sort", selection: $sortOption) {
+                    ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+
+            // Mark all as read button
+            Button {
+                showMarkAllReadAlert = true
+            } label: {
+                Image(systemName: "checkmark.circle")
+            }
+            .disabled(!hasUnreadItems)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial)
+    }
+
+    // MARK: - Views
+
+    private var loadingView: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+            Text("Loading articles...")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyStateView: some View {
+        ContentUnavailableView {
+            Label("No Articles", systemImage: "doc.text")
+        } description: {
+            Text("No articles found in this feed")
+        }
+    }
+
+    private var articleListContent: some View {
+        ScrollViewReader { proxy in
+            List {
+                // Invisible anchor for scrolling to top
+                Color.clear
+                    .frame(height: 0)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .id(topID)
+
+                ForEach(displayedItems, id: \.id) { article in
+                    ArticleRowView(
+                        article: article,
+                        settings: viewModel.settings,
+                        feedTitle: viewModel.feedTitle(forFeedId: article.feedId)
+                    ) {
+                        selectedArticle = article
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
+                        } label: {
+                            Label(
+                                article.unread ? "Read" : "Unread",
+                                systemImage: article.unread ? "envelope.open" : "envelope.badge"
+                            )
+                        }
+                        .tint(.blue)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button {
+                            viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
+                        } label: {
+                            Label(
+                                article.starred ? "Unstar" : "Star",
+                                systemImage: article.starred ? "star.slash" : "star"
+                            )
+                        }
+                        .tint(.yellow)
+                    }
+                    // Track when items appear/disappear for scroll direction detection
+                    .onAppear {
+                        handleItemAppeared(article: article)
+                    }
+                    .onDisappear {
+                        handleItemDisappeared(article: article)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .onAppear {
+                print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
+                // Delay to skip initial layout events
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(500))
+                    isInitialLoad = false
+                    print("🔵 [iOS] Initial load complete, scroll tracking enabled")
+                }
+            }
+            .refreshable {
+                // Clear sticky IDs on refresh so marked items disappear
+                stickyUnreadIds.removeAll()
+                stickyStarredIds.removeAll()
+                markAsReadTimer?.invalidate()
+                lastAppearedIndex = 0
+                lastReadIndex = 0
+                await viewModel.refresh()
+            }
+            // Scroll to top and reset state when feed or folder changes
+            .onChange(of: feed?.id) { _, newFeedId in
+                resetScrollState()
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+                // Update ViewModel selection when feed changes (for iPad split view)
+                if let feed = feed, newFeedId != nil {
+                    viewModel.selectFeed(feed)
+                }
+            }
+            .onChange(of: folder?.id) { _, newFolderId in
+                resetScrollState()
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+                // Update ViewModel selection when folder changes (for iPad split view)
+                if let folder = folder, newFolderId != nil {
+                    viewModel.selectFolder(folder)
+                }
+            }
+        }
+    }
+
+    /// Reset scroll tracking state when feed/folder changes
+    private func resetScrollState() {
+        isInitialLoad = true
+        markAsReadTimer?.invalidate()
+        lastAppearedIndex = 0
+        lastReadIndex = 0
+        stickyUnreadIds.removeAll()
+        stickyStarredIds.removeAll()
+
+        // Re-enable scroll tracking after layout settles
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            isInitialLoad = false
+        }
+    }
+
+    /// Track when items appear - EXACTLY like FeedFlow: always update lastAppearedIndex
+    private func handleItemAppeared(article: NewsItem) {
+        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
+
+        // FeedFlow: simply sets lastAppearedIndex = index (always)
+        lastAppearedIndex = itemIndex
+    }
+
+    /// Track when items disappear - mark as read only if scrolled OFF THE TOP
+    /// EXACTLY like FeedFlow: index < lastAppearedIndex && index > lastReadIndex
+    private func handleItemDisappeared(article: NewsItem) {
+        // Skip during initial load, filter changes, or while viewing article detail
+        guard !isInitialLoad && !isViewingDetail else { return }
+        guard viewModel.settings.markReadOnScroll else { return }
+        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
+
+        // FeedFlow condition: shouldUpdateReadIndex
+        // index < lastAppearedIndex: item went off ABOVE the last appeared item
+        // index > lastReadIndex: item hasn't been marked yet
+        guard itemIndex < lastAppearedIndex && itemIndex > lastReadIndex else {
+            return
+        }
+
+        print("🔵 [iOS] Item at index \(itemIndex) went off TOP (lastAppeared: \(lastAppearedIndex), lastRead: \(lastReadIndex))")
+
+        // Update lastReadIndex immediately (like FeedFlow)
+        lastReadIndex = itemIndex
+
+        // Schedule mark as read with 2 second debounce (like FeedFlow)
+        scheduleMarkAsRead()
+    }
+
+    /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
+    private func scheduleMarkAsRead() {
+        markAsReadTimer?.invalidate()
+        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { [self] _ in
+            let indexToMark = lastReadIndex
+
+            // Mark all items from 0 to indexToMark as read
+            guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
+
+            let itemsToMark = displayedItems[0...indexToMark]
+                .filter { $0.unread }
+                .map { $0.id }
+
+            guard !itemsToMark.isEmpty else { return }
+
+            // Add to sticky IDs so they remain visible until refresh
+            if selectedFilter == .unread {
+                stickyUnreadIds.formUnion(itemsToMark)
+                print("🔵 [iOS] Added \(itemsToMark.count) items to stickyUnreadIds. Total sticky: \(stickyUnreadIds.count)")
+            }
+
+            print("🔵 [iOS] Committing \(itemsToMark.count) items as read (indices 0...\(indexToMark))")
+            viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
+        }
+    }
+
+}
+
+// MARK: - Article Row View
+
+struct ArticleRowView: View {
+    let article: NewsItem
+    let settings: NewsSettings
+    let feedTitle: String?
+    let onTap: () -> Void
+
+    /// Get the thumbnail URL from mediaThumbnail, enclosureLink (if image), or first image in body
+    private var thumbnailURL: URL? {
+        guard settings.showThumbnails else { return nil }
+        // 1. Try mediaThumbnail first
+        if let thumbnail = article.mediaThumbnail, !thumbnail.isEmpty {
+            return URL(string: thumbnail)
+        }
+        // 2. Try enclosureLink if it's an image
+        if let enclosure = article.enclosureLink,
+           let mime = article.enclosureMime,
+           mime.hasPrefix("image/") {
+            return URL(string: enclosure)
+        }
+        // 3. Extract first image from body HTML
+        if let body = article.body, !body.isEmpty,
+           let imageUrl = extractFirstImageURL(from: body) {
+            return URL(string: imageUrl)
+        }
+        return nil
+    }
+
+    /// Extract the first image URL from HTML content
+    private func extractFirstImageURL(from html: String) -> String? {
+        let pattern = "<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let nsString = html as NSString
+        let range = NSRange(location: 0, length: nsString.length)
+        guard let match = regex.firstMatch(in: html, options: [], range: range),
+              match.numberOfRanges > 1 else {
+            return nil
+        }
+        let urlRange = match.range(at: 1)
+        let imageUrl = nsString.substring(with: urlRange)
+        // Skip data URLs and tracking pixels
+        if imageUrl.hasPrefix("data:") || imageUrl.contains("1x1") || imageUrl.contains("pixel") {
+            return nil
+        }
+        return imageUrl
+    }
+
+    /// Map Kotlin ImagePosition to Swift ArticleImagePosition for display logic
+    private var currentImagePosition: ArticleImagePosition {
+        switch settings.imagePosition {
+        case .left: return .left
+        case .right: return .right
+        default: return .right
+        }
+    }
+
+    /// Image dimensions based on size setting from Kotlin settings
+    /// iPhone uses larger square for "Large Square"; iPad matches Android dimensions
+    private var imageFrame: (width: CGFloat, height: CGFloat) {
+        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+
+        switch settings.imageSize {
+        case .compact:
+            return (56, 56)   // Small thumbnail for compact layout (same on both)
+        case .large:
+            // Large falls back to Large Square on iPhone (Large Rectangular is hidden from picker)
+            // iPad: 200x140 for rectangular (wider aspect ratio)
+            return isPhone ? (90, 90) : (200, 140)
+        case .square:
+            // Large Square: bigger on iPhone (90x90), iPad uses 140x140
+            return isPhone ? (90, 90) : (140, 140)
+        default:
+            return (56, 56)
+        }
+    }
+
+    /// Check if image size is compact (for two-row layout)
+    private var isCompactImage: Bool {
+        settings.imageSize == .compact
+    }
+
+    var body: some View {
+        Button(action: onTap) {
+            Group {
+                if isCompactImage {
+                    compactLayout
+                } else {
+                    standardLayout
+                }
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .opacity(settings.dimReadArticles && !article.unread ? 0.6 : 1.0)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Standard layout for Large and Square image sizes (single row with image and content side by side)
+    private var standardLayout: some View {
+        HStack(alignment: .center, spacing: 12) {
+            // Image on left
+            if currentImagePosition == .left {
+                thumbnailView
+            }
+
+            // Unread indicator
+            if article.unread && currentImagePosition != .left {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 8, height: 8)
+            }
+
+            // Text content
+            textContent
+
+            Spacer()
+
+            // Image on right (default)
+            if currentImagePosition == .right {
+                thumbnailView
+            }
+        }
+    }
+
+    /// Compact layout: two rows - first row has image+title/meta, second row has preview
+    private var compactLayout: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // First row: thumbnail + title + meta info
+            HStack(alignment: .center, spacing: 12) {
+                // Image on left
+                if currentImagePosition == .left {
+                    thumbnailView
+                }
+
+                // Unread indicator for right position
+                if article.unread && currentImagePosition != .left {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 8, height: 8)
+                }
+
+                // Title and meta info
+                VStack(alignment: .leading, spacing: 4) {
+                    // Feed title
+                    if let feedTitle = feedTitle {
+                        Text(feedTitle)
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
+
+                    // Title with unread indicator for left position
+                    HStack(spacing: 8) {
+                        if article.unread && currentImagePosition == .left {
+                            Circle()
+                                .fill(Color.accentColor)
+                                .frame(width: 8, height: 8)
+                        }
+
+                        Text(article.title ?? "Untitled")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .fontWeight(article.unread ? .semibold : .regular)
+                    }
+
+                    // Author, date and star indicator
+                    HStack(spacing: 6) {
+                        if article.starred {
+                            Image(systemName: "star.fill")
+                                .foregroundStyle(.yellow)
+                                .font(.caption)
+                        }
+
+                        if let author = article.author, !author.isEmpty {
+                            Text(author)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        if let pubDate = article.pubDate?.int64Value {
+                            Text(formatDate(pubDate))
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                // Image on right (default)
+                if currentImagePosition == .right {
+                    thumbnailView
+                }
+            }
+
+            // Second row: body preview (limited to 150 chars like Android)
+            if let body = article.body {
+                let strippedBody = stripHTML(body)
+                let previewText = String(strippedBody.prefix(150))
+                Text(previewText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    /// Text content for standard (Large/Square) layout - includes body preview
+    private var textContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // Feed title
+            if let feedTitle = feedTitle {
+                Text(feedTitle)
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .lineLimit(1)
+            }
+
+            // Unread indicator for left image position
+            HStack(spacing: 8) {
+                if article.unread && currentImagePosition == .left {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 8, height: 8)
+                }
+
+                // Title
+                Text(article.title ?? "Untitled")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fontWeight(article.unread ? .semibold : .regular)
+            }
+
+            // Author, date and star indicator
+            HStack(spacing: 6) {
+                if article.starred {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(.yellow)
+                        .font(.caption)
+                }
+
+                if let author = article.author, !author.isEmpty {
+                    Text(author)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let pubDate = article.pubDate?.int64Value {
+                    Text(formatDate(pubDate))
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+
+            // Preview of body (3 lines for Large/Square since they have more height)
+            if let body = article.body {
+                Text(stripHTML(body))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnailView: some View {
+        if let url = thumbnailURL {
+            AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+                switch phase {
+                case .empty:
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.gray.opacity(0.2))
+                        .overlay {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        }
+                case .success(let image):
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                case .failure:
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.gray.opacity(0.1))
+                        .overlay {
+                            Image(systemName: "photo")
+                                .foregroundStyle(.tertiary)
+                        }
+                @unknown default:
+                    EmptyView()
+                }
+            }
+            .frame(width: imageFrame.width, height: imageFrame.height)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    // MARK: - Helpers
+
+    private func formatDate(_ timestamp: Int64) -> String {
+        let date = Date(timeIntervalSince1970: Double(timestamp))
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    private func stripHTML(_ html: String) -> String {
+        html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            .decodingHTMLEntities()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Previews
+
+#Preview {
+    NavigationStack {
+        NewsArticlesView(feed: nil, viewModel: NewsViewModelWrapper())
+    }
+}
