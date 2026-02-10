@@ -607,6 +607,12 @@ class StackRepositoryImpl(
             val archivedStacks = deckApi.getArchivedStacks(boardId)
             logger.d { "📦 Fetched ${archivedStacks.size} archived stacks for board $boardId" }
 
+            // Collect all archived card IDs from server
+            val remoteArchivedCardIds = archivedStacks
+                .flatMap { it.cards }
+                .map { it.id }
+                .toSet()
+
             database.useWriterConnection { transactor ->
                 transactor.immediateTransaction {
                     archivedStacks.forEach { stackDto ->
@@ -623,6 +629,23 @@ class StackRepositoryImpl(
                             stackDto.cards.map { it.toDomain() },
                             boardId
                         )
+                    }
+
+                    // Remove archived cards that no longer exist on server
+                    // (e.g., deleted via web interface)
+                    val stacks = stackDao.getStacksByBoardId(boardId)
+                    stacks.forEach { stack ->
+                        val localCards = cardDao.getCardsByStackId(stack.id)
+                        localCards.forEach { localCard ->
+                            if (localCard.archived &&
+                                localCard.syncStatus == SyncStatus.SYNCED &&
+                                localCard.id > 0 &&
+                                localCard.id !in remoteArchivedCardIds
+                            ) {
+                                logger.d { "🗑️ Removing archived card ${localCard.id} - deleted on server" }
+                                cardDao.deleteCardById(localCard.id)
+                            }
+                        }
                     }
                 }
             }

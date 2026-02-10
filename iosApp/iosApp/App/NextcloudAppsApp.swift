@@ -9,11 +9,29 @@ struct NextcloudAppsApp: App {
     @StateObject private var themeManager = ThemeManager()
 
     init() {
+        // Reset Deck preferences for E2E tests (before Koin initialization)
+        resetDeckPreferencesIfNeeded()
+
         // Configure offline simulation for E2E tests (no-op in production)
         OfflineSimulation.configureIfNeeded()
 
         // Initialize Koin when app starts
         MainViewControllerKt.doInitKoin()
+    }
+
+    /// Resets Deck view preferences when launched with --reset-deck-prefs argument.
+    /// Used by E2E tests to ensure consistent initial state.
+    private func resetDeckPreferencesIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--reset-deck-prefs") {
+            let defaults = UserDefaults.standard
+            // Keys from DeckPreferencesRepositoryImpl.kt
+            defaults.removeObject(forKey: "deck_show_archived")
+            defaults.removeObject(forKey: "deck_compact_mode")
+            defaults.removeObject(forKey: "deck_show_cover_images")
+            defaults.synchronize()
+            print("🧹 [E2E] Reset Deck preferences to defaults")
+        }
     }
 
     var body: some Scene {
