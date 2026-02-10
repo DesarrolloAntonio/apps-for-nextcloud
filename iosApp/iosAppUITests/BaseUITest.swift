@@ -40,9 +40,12 @@ class BaseUITest: XCTestCase {
     /// - Parameter offline: If `true`, launches in simulated offline mode from the start.
     ///   This avoids an extra relaunch when testing offline functionality.
     func launchAppAuthenticated(offline: Bool = false) {
+        // Always reset Deck preferences to ensure consistent test state
+        var args = ["--reset-deck-prefs"]
         if offline {
-            app.launchArguments = ["--simulate-offline"]
+            args.append("--simulate-offline")
         }
+        app.launchArguments = args
         app.launch()
         waitFor(shortWait)
 

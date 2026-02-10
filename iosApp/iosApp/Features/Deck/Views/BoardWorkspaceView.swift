@@ -274,26 +274,35 @@ struct BoardWorkspaceView: View {
 
                 // Display options menu
                 Menu {
-                    Toggle(isOn: Binding(
-                        get: { viewModel.showArchivedCards },
-                        set: { _ in viewModel.toggleShowArchivedCards() }
-                    )) {
-                        Label("Show Archived", systemImage: "archivebox")
+                    Button {
+                        viewModel.toggleShowArchivedCards()
+                    } label: {
+                        Label(
+                            viewModel.showArchivedCards ? "Hide Archived" : "Show Archived",
+                            systemImage: "archivebox"
+                        )
                     }
+                    .accessibilityIdentifier("toggle_show_archived")
 
-                    Toggle(isOn: Binding(
-                        get: { viewModel.showCardCoverImages },
-                        set: { _ in viewModel.toggleShowCardCoverImages() }
-                    )) {
-                        Label("Card Covers", systemImage: "photo")
+                    Button {
+                        viewModel.toggleShowCardCoverImages()
+                    } label: {
+                        Label(
+                            viewModel.showCardCoverImages ? "Hide Covers" : "Show Covers",
+                            systemImage: "photo"
+                        )
                     }
+                    .accessibilityIdentifier("toggle_card_covers")
 
-                    Toggle(isOn: Binding(
-                        get: { viewModel.isCompactMode },
-                        set: { _ in viewModel.toggleCompactMode() }
-                    )) {
-                        Label("Compact Mode", systemImage: "rectangle.compress.vertical")
+                    Button {
+                        viewModel.toggleCompactMode()
+                    } label: {
+                        Label(
+                            viewModel.isCompactMode ? "Normal Mode" : "Compact Mode",
+                            systemImage: "rectangle.compress.vertical"
+                        )
                     }
+                    .accessibilityIdentifier("toggle_compact_mode")
 
                     Divider()
 
@@ -543,6 +552,7 @@ struct StackColumnView: View {
                     .stroke(Color(hex: boardColor).opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5]))
             )
         }
+        .accessibilityIdentifier("add_card_\(stack.title)")
     }
 }
 
@@ -883,6 +893,7 @@ struct CardItemView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 24)
         }
+        .accessibilityIdentifier("card_menu_\(card.id)")
     }
 
     /// Check if current user is assigned to this card
@@ -1483,6 +1494,7 @@ struct MoveCopyCardSheet: View {
                                     }
                                 }
                             }
+                            .accessibilityIdentifier("move_copy_stack_\(stack.title)")
                         }
                     }
                 }
