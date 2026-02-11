@@ -54,10 +54,13 @@ fun NewsArticlesPaneContent(
     onFilterChange: (NewsFilter) -> Unit,
     onSortChange: (NewsSortOption) -> Unit,
     onScrollMarkAsRead: (List<Long>) -> Unit,
-    onBackClick: (() -> Unit)?
+    onBackClick: (() -> Unit)?,
+    pendingSyncCount: Int = 0,
+    isSyncing: Boolean = false,
+    onSyncPendingChanges: () -> Unit = {}
 ) {
-    var showFilterMenu by remember { mutableStateOf(false) }
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showSortSubmenu by remember { mutableStateOf(false) }
 
     val title = when {
         selectedFeed != null -> selectedFeed.title
@@ -105,29 +108,57 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // Filter button
+                        // Sync pending changes button (standalone — only visible when needed)
+                        if (pendingSyncCount > 0) {
+                            FilledIconButton(
+                                onClick = onSyncPendingChanges,
+                                enabled = !isSyncing,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                if (isSyncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CloudSync,
+                                        contentDescription = "Sync pending changes"
+                                    )
+                                }
+                            }
+                        }
+
+                        // Overflow menu: Filter + Sort + Mark all read
                         Box {
                             FilledIconButton(
-                                onClick = { showFilterMenu = true },
+                                onClick = { showOverflowMenu = true },
                                 colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = "Filter"
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = "More options"
                                 )
                             }
                             DropdownMenu(
-                                expanded = showFilterMenu,
-                                onDismissRequest = { showFilterMenu = false }
+                                expanded = showOverflowMenu,
+                                onDismissRequest = {
+                                    showOverflowMenu = false
+                                    showSortSubmenu = false
+                                }
                             ) {
+                                // — Filter section —
                                 DropdownMenuItem(
                                     text = { Text("All Articles") },
                                     onClick = {
                                         onFilterChange(NewsFilter.ALL)
-                                        showFilterMenu = false
+                                        showOverflowMenu = false
                                     },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.Article, contentDescription = null)
@@ -142,7 +173,7 @@ fun NewsArticlesPaneContent(
                                     text = { Text("Unread ($totalUnreadCount)") },
                                     onClick = {
                                         onFilterChange(NewsFilter.UNREAD)
-                                        showFilterMenu = false
+                                        showOverflowMenu = false
                                     },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.MarkEmailUnread, contentDescription = null)
@@ -157,7 +188,7 @@ fun NewsArticlesPaneContent(
                                     text = { Text("Starred ($totalStarredCount)") },
                                     onClick = {
                                         onFilterChange(NewsFilter.STARRED)
-                                        showFilterMenu = false
+                                        showOverflowMenu = false
                                     },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.Star, contentDescription = null)
@@ -168,57 +199,66 @@ fun NewsArticlesPaneContent(
                                         }
                                     }
                                 )
-                            }
-                        }
 
-                        // Sort button
-                        Box {
-                            FilledIconButton(
-                                onClick = { showSortMenu = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                                // — Sort section —
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Sort: ${currentSortOption.displayName}",
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    },
+                                    onClick = { showSortSubmenu = !showSortSubmenu },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.SwapVert, contentDescription = null)
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = if (showSortSubmenu) Icons.Default.ExpandLess
+                                                else Icons.Default.ExpandMore,
+                                            contentDescription = null
+                                        )
+                                    }
                                 )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SwapVert,
-                                    contentDescription = "Sort"
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false }
-                            ) {
-                                NewsSortOption.entries.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.displayName) },
-                                        onClick = {
-                                            onSortChange(option)
-                                            showSortMenu = false
-                                        },
-                                        trailingIcon = {
-                                            if (currentSortOption == option) {
-                                                Icon(Icons.Default.Check, contentDescription = null)
+                                if (showSortSubmenu) {
+                                    NewsSortOption.entries.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = option.displayName,
+                                                    modifier = Modifier.padding(start = 16.dp)
+                                                )
+                                            },
+                                            onClick = {
+                                                onSortChange(option)
+                                                showSortSubmenu = false
+                                                showOverflowMenu = false
+                                            },
+                                            trailingIcon = {
+                                                if (currentSortOption == option) {
+                                                    Icon(Icons.Default.Check, contentDescription = null)
+                                                }
                                             }
+                                        )
+                                    }
+                                }
+
+                                // — Mark all read —
+                                if (items.isNotEmpty()) {
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    DropdownMenuItem(
+                                        text = { Text("Mark all as read") },
+                                        onClick = {
+                                            onMarkAllRead()
+                                            showOverflowMenu = false
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.DoneAll, contentDescription = null)
                                         }
                                     )
                                 }
-                            }
-                        }
-
-                        // Mark all read
-                        if (items.isNotEmpty()) {
-                            FilledIconButton(
-                                onClick = onMarkAllRead,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DoneAll,
-                                    contentDescription = "Mark all as read"
-                                )
                             }
                         }
                     },

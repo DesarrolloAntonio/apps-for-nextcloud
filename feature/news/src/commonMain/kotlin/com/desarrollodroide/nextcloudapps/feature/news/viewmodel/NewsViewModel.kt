@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.*
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
@@ -18,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.data.CommitResult
 import com.desarrollodroide.nextcloudapps.feature.news.data.NewsReadStateDiffHolder
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -25,6 +27,8 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsItemType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -35,7 +39,8 @@ class NewsViewModel(
     private val manageNewsFoldersUseCase: ManageNewsFoldersUseCase,
     private val syncNewsUseCase: SyncNewsUseCase,
     private val sessionUseCase: SessionUseCase,
-    private val newsPreferencesUseCase: NewsPreferencesUseCase
+    private val newsPreferencesUseCase: NewsPreferencesUseCase,
+    private val newsSyncManager: NewsSyncManager
 ) : ViewModel() {
 
     private val logger = Logger.withTag("NewsViewModel")
@@ -45,15 +50,19 @@ class NewsViewModel(
 
     private var currentAccount: NextcloudAccount? = null
 
+    /** Active Flow observation jobs — cancelled and re-launched when context changes */
+    private var observeItemsJob: Job? = null
+
     /**
-     * DiffHolder for managing read state changes with debounced API persistence.
-     * Provides immediate UI updates and batched API calls.
+     * DiffHolder for managing read state changes with debounced Room persistence.
+     * Provides immediate UI updates and batched Room writes (which then trigger Flow emissions).
+     * Since Room writes never fail (unlike API calls), onRevertUi is a no-op.
      */
     private val readStateDiffHolder = NewsReadStateDiffHolder(
         applicationScope = viewModelScope,
         ioDispatcher = Dispatchers.Default,
-        onCommitToApi = { readIds, unreadIds -> commitReadStateChanges(readIds, unreadIds) },
-        onRevertUi = { failedReadIds, failedUnreadIds -> revertUiForFailedChanges(failedReadIds, failedUnreadIds) }
+        onCommitToApi = { readIds, unreadIds -> commitReadStateToRoom(readIds, unreadIds) },
+        onRevertUi = { _, _ -> /* Room writes don't fail — no revert needed */ }
     )
 
     init {
@@ -64,8 +73,39 @@ class NewsViewModel(
     private fun loadCurrentAccount() {
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
-            currentAccount?.let {
+            currentAccount?.let { account ->
+                // Start observing Room Flows immediately (show cached data)
                 loadData()
+
+                // Then sync in background
+                _uiState.update { it.copy(isLoading = true) }
+                newsSyncManager.performFullSync(account.id).fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isLoading = false) }
+                        // If no data after full sync, perform initial sync (DB was empty)
+                        if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
+                            logger.d { "No data after delta sync — performing initial sync" }
+                            syncNewsUseCase.performInitialSync(account).fold(
+                                onSuccess = {
+                                    _uiState.update { it.copy(isLoading = false) }
+                                },
+                                onFailure = { exception ->
+                                    _uiState.update {
+                                        it.copy(
+                                            error = "Failed to sync: ${exception.message}",
+                                            isLoading = false
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    },
+                    onFailure = { exception ->
+                        // Delta sync failed (probably network) — UI still shows cached data
+                        logger.w(exception) { "Background sync failed, showing cached data" }
+                        _uiState.update { it.copy(isLoading = false) }
+                    }
+                )
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found") }
             }
@@ -94,13 +134,16 @@ class NewsViewModel(
             is NewsUiAction.ClearSelection -> clearSelection()
             is NewsUiAction.UpdateSettings -> updateSettings(action.settings)
             is NewsUiAction.MarkItemsAsReadOnScroll -> markItemsAsReadOnScroll(action.itemIds)
+            is NewsUiAction.SyncPendingChanges -> syncPendingChanges()
+            is NewsUiAction.OnScreenResumed -> onScreenResumed()
         }
     }
 
     private fun loadData() {
-        loadFolders()
-        loadFeeds()
-        loadItems()
+        observeFolders()
+        observeFeeds()
+        observeItems()
+        observePendingSyncCount()
     }
 
     private fun refresh() {
@@ -117,10 +160,28 @@ class NewsViewModel(
                 )
             }
 
-            syncNewsUseCase.performInitialSync(account).fold(
+            // Use SyncManager: push pending local changes first, then pull delta updates
+            newsSyncManager.performFullSync(account.id).fold(
                 onSuccess = {
-                    loadData()
-                    _uiState.update { it.copy(isRefreshing = false) }
+                    // If no data after full sync, perform initial sync (DB was empty/wiped)
+                    if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
+                        logger.d { "No data after delta sync on refresh — performing initial sync" }
+                        syncNewsUseCase.performInitialSync(account).fold(
+                            onSuccess = {
+                                _uiState.update { it.copy(isRefreshing = false) }
+                            },
+                            onFailure = { exception ->
+                                _uiState.update {
+                                    it.copy(
+                                        error = "Failed to sync: ${exception.message}",
+                                        isRefreshing = false
+                                    )
+                                }
+                            }
+                        )
+                    } else {
+                        _uiState.update { it.copy(isRefreshing = false) }
+                    }
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -134,111 +195,100 @@ class NewsViewModel(
         }
     }
 
-    private fun loadFolders() {
+    private fun observeFolders() {
         val account = currentAccount ?: return
 
-        viewModelScope.launch {
-            manageNewsFoldersUseCase.getFolders(account).fold(
-                onSuccess = { folders ->
-                    _uiState.update { it.copy(folders = folders) }
-                },
-                onFailure = { error ->
-                    logger.w(error) { "Failed to load folders" }
-                }
-            )
-        }
-    }
-
-    private fun loadFeeds() {
-        val account = currentAccount ?: return
-
-        viewModelScope.launch {
-            manageNewsFeedsUseCase.getFeeds(account).fold(
-                onSuccess = { feeds ->
-                    val totalUnread = feeds.sumOf { it.unreadCount }
-                    _uiState.update {
-                        it.copy(
-                            feeds = feeds,
-                            totalUnreadCount = totalUnread
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    logger.w(error) { "Failed to load feeds" }
-                }
-            )
-        }
-    }
-
-    private fun loadItems() {
-        val account = currentAccount ?: return
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-
-            val selectedFeed = _uiState.value.selectedFeed
-            val selectedFolder = _uiState.value.selectedFolder
-            val currentFilter = _uiState.value.currentFilter
-            val searchQuery = _uiState.value.searchQuery
-
-            // When searching, always get all items for global search
-            // Otherwise, get items based on selected feed/folder
-            val baseResult = when {
-                searchQuery.isNotBlank() -> getNewsItemsUseCase(account)
-                selectedFeed != null -> getNewsItemsUseCase.getFeedItems(account, selectedFeed.id)
-                selectedFolder != null -> getNewsItemsUseCase.getFolderItems(account, selectedFolder.id)
-                else -> getNewsItemsUseCase(account)
+        manageNewsFoldersUseCase.observeFolders(account)
+            .onEach { folders ->
+                _uiState.update { it.copy(folders = folders) }
             }
+            .launchIn(viewModelScope)
+    }
 
-            baseResult.fold(
-                onSuccess = { items ->
-                    val state = _uiState.value
-                    // Apply filter using sticky IDs (items stay visible until refresh)
-                    val filteredByType = when (currentFilter) {
-                        NewsFilter.ALL -> items
-                        NewsFilter.UNREAD -> items.filter {
-                            it.unread || state.stickyUnreadIds.contains(it.id)
-                        }
-                        NewsFilter.STARRED -> items.filter {
-                            it.starred || state.stickyStarredIds.contains(it.id)
-                        }
-                    }
-                    val filteredItems = filterItems(filteredByType)
-                    val starredCount = items.count { it.starred }
+    private fun observeFeeds() {
+        val account = currentAccount ?: return
 
-                    // Calculate search result counts when searching
-                    val isSearching = searchQuery.isNotBlank()
-                    val searchResultCountByFeed = if (isSearching) {
-                        filteredItems.groupBy { it.feedId }.mapValues { it.value.size }
-                    } else {
-                        emptyMap()
-                    }
-                    val searchResultTotalCount = if (isSearching) filteredItems.size else 0
-                    val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
-                    val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
+        manageNewsFeedsUseCase.observeFeeds(account)
+            .onEach { feeds ->
+                val totalUnread = feeds.sumOf { it.unreadCount }
+                _uiState.update {
+                    it.copy(
+                        feeds = feeds,
+                        totalUnreadCount = totalUnread
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
+    }
 
-                    _uiState.update {
-                        it.copy(
-                            items = filteredItems,
-                            isLoading = false,
-                            totalStarredCount = starredCount,
-                            searchResultCountByFeed = searchResultCountByFeed,
-                            searchResultTotalCount = searchResultTotalCount,
-                            searchResultUnreadCount = searchResultUnreadCount,
-                            searchResultStarredCount = searchResultStarredCount
-                        )
+    /**
+     * Observe items from Room reactively.
+     * Re-launches the observation whenever feed/folder/filter/search context changes.
+     */
+    private fun observeItems() {
+        val account = currentAccount ?: return
+
+        // Cancel previous observation
+        observeItemsJob?.cancel()
+
+        val selectedFeed = _uiState.value.selectedFeed
+        val selectedFolder = _uiState.value.selectedFolder
+
+        // Choose the right Flow based on context
+        val itemsFlow = when {
+            _uiState.value.searchQuery.isNotBlank() -> getNewsItemsUseCase.observeItems(account)
+            selectedFeed != null -> getNewsItemsUseCase.observeItems(
+                account, type = NewsItemType.FEED, id = selectedFeed.id
+            )
+            selectedFolder != null -> getNewsItemsUseCase.observeItems(
+                account, type = NewsItemType.FOLDER, id = selectedFolder.id
+            )
+            else -> getNewsItemsUseCase.observeItems(account)
+        }
+
+        observeItemsJob = itemsFlow
+            .onEach { items ->
+                val state = _uiState.value
+                val currentFilter = state.currentFilter
+                val searchQuery = state.searchQuery
+
+                // Apply filter using sticky IDs (items stay visible until refresh)
+                val filteredByType = when (currentFilter) {
+                    NewsFilter.ALL -> items
+                    NewsFilter.UNREAD -> items.filter {
+                        it.unread || state.stickyUnreadIds.contains(it.id)
                     }
-                },
-                onFailure = { exception ->
-                    _uiState.update {
-                        it.copy(
-                            error = exception.message,
-                            isLoading = false
-                        )
+                    NewsFilter.STARRED -> items.filter {
+                        it.starred || state.stickyStarredIds.contains(it.id)
                     }
                 }
-            )
-        }
+                val filteredItems = filterItems(filteredByType)
+                val starredCount = items.count { it.starred }
+
+                // Calculate search result counts when searching
+                val isSearching = searchQuery.isNotBlank()
+                val searchResultCountByFeed = if (isSearching) {
+                    filteredItems.groupBy { it.feedId }.mapValues { it.value.size }
+                } else {
+                    emptyMap()
+                }
+                val searchResultTotalCount = if (isSearching) filteredItems.size else 0
+                val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
+                val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
+
+                _uiState.update {
+                    it.copy(
+                        items = filteredItems,
+                        isLoading = false,
+                        totalStarredCount = starredCount,
+                        searchResultCountByFeed = searchResultCountByFeed,
+                        searchResultTotalCount = searchResultTotalCount,
+                        searchResultUnreadCount = searchResultUnreadCount,
+                        searchResultStarredCount = searchResultStarredCount
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun filterItems(items: List<NewsItem>): List<NewsItem> {
@@ -264,7 +314,8 @@ class NewsViewModel(
                 stickyStarredIds = emptySet()
             )
         }
-        loadItems()
+        observeItems()
+        pushPendingSilently()
     }
 
     private fun selectFolder(folder: NewsFolder) {
@@ -277,7 +328,8 @@ class NewsViewModel(
                 stickyStarredIds = emptySet()
             )
         }
-        loadItems()
+        observeItems()
+        pushPendingSilently()
     }
 
     private fun selectItem(item: NewsItem) {
@@ -296,7 +348,7 @@ class NewsViewModel(
                 selectedItem = null
             )
         }
-        loadItems()
+        observeItems()
     }
 
     private fun toggleItemRead(itemId: Long, isCurrentlyRead: Boolean) {
@@ -305,16 +357,7 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsItemsUseCase.toggleItemRead(account, itemId, isCurrentlyRead).fold(
                 onSuccess = {
-                    // Update local state
-                    _uiState.update { state ->
-                        state.copy(
-                            items = state.items.map { item ->
-                                if (item.id == itemId) item.copy(unread = isCurrentlyRead) else item
-                            }
-                        )
-                    }
-                    // Refresh feeds to update unread counts
-                    loadFeeds()
+                    // Room Flow will emit updated items automatically — no manual UI update needed
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -331,19 +374,7 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsItemsUseCase.toggleItemStarred(account, itemId, isCurrentlyStarred).fold(
                 onSuccess = {
-                    // Update local state
-                    _uiState.update { state ->
-                        state.copy(
-                            items = state.items.map { item ->
-                                if (item.id == itemId) item.copy(starred = !isCurrentlyStarred) else item
-                            },
-                            totalStarredCount = if (isCurrentlyStarred) {
-                                state.totalStarredCount - 1
-                            } else {
-                                state.totalStarredCount + 1
-                            }
-                        )
-                    }
+                    // Room Flow will emit updated items automatically — no manual UI update needed
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -360,8 +391,8 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsItemsUseCase.markAllItemsRead(account, newestItemId).fold(
                 onSuccess = {
-                    loadItems()
-                    loadFeeds()
+                    // Push the batch of PENDING_READ changes to the server immediately
+                    pushPendingSilently()
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -378,8 +409,8 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsFeedsUseCase.markFeedRead(account, feedId, newestItemId).fold(
                 onSuccess = {
-                    loadItems()
-                    loadFeeds()
+                    // Push the batch of PENDING_READ changes to the server immediately
+                    pushPendingSilently()
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -392,9 +423,8 @@ class NewsViewModel(
 
     private fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        // Always reload items when search changes
-        // This ensures badges and results are updated correctly
-        loadItems()
+        // Re-observe items when search changes — might switch between all/filtered Flow
+        observeItems()
     }
 
     private fun updateFilter(filter: NewsFilter) {
@@ -416,7 +446,8 @@ class NewsViewModel(
                 stickyStarredIds = newStickyStarredIds
             )
         }
-        loadItems()
+        // Re-trigger observation — the filter logic in onEach will apply the new filter
+        observeItems()
     }
 
     private fun createFeed(url: String, folderId: Long?) {
@@ -427,8 +458,7 @@ class NewsViewModel(
 
             manageNewsFeedsUseCase.createFeed(account, url, folderId).fold(
                 onSuccess = {
-                    loadFeeds()
-                    loadItems()
+                    // Room Flows emit automatically after API + DB persist
                     _uiState.update { it.copy(isLoading = false) }
                 },
                 onFailure = { exception ->
@@ -451,11 +481,11 @@ class NewsViewModel(
 
             manageNewsFeedsUseCase.deleteFeed(account, feedId).fold(
                 onSuccess = {
-                    loadFeeds()
                     if (_uiState.value.selectedFeed?.id == feedId) {
                         _uiState.update { it.copy(selectedFeed = null) }
+                        observeItems() // Re-observe since context changed
                     }
-                    loadItems()
+                    // Room Flows emit automatically after API + DB persist
                     _uiState.update { it.copy(isLoading = false) }
                 },
                 onFailure = { exception ->
@@ -476,7 +506,7 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsFeedsUseCase.renameFeed(account, feedId, newTitle).fold(
                 onSuccess = {
-                    loadFeeds()
+                    // Room Flows emit automatically after API + DB persist
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -495,7 +525,7 @@ class NewsViewModel(
 
             manageNewsFoldersUseCase.createFolder(account, name).fold(
                 onSuccess = {
-                    loadFolders()
+                    // Room Flows emit automatically after API + DB persist
                     _uiState.update { it.copy(isLoading = false) }
                 },
                 onFailure = { exception ->
@@ -518,12 +548,11 @@ class NewsViewModel(
 
             manageNewsFoldersUseCase.deleteFolder(account, folderId).fold(
                 onSuccess = {
-                    loadFolders()
-                    loadFeeds()
                     if (_uiState.value.selectedFolder?.id == folderId) {
                         _uiState.update { it.copy(selectedFolder = null) }
+                        observeItems() // Re-observe since context changed
                     }
-                    loadItems()
+                    // Room Flows emit automatically after API + DB persist
                     _uiState.update { it.copy(isLoading = false) }
                 },
                 onFailure = { exception ->
@@ -544,7 +573,7 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsFoldersUseCase.renameFolder(account, folderId, newName).fold(
                 onSuccess = {
-                    loadFolders()
+                    // Room Flows emit automatically after API + DB persist
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -647,123 +676,116 @@ class NewsViewModel(
         }
     }
 
+    // ==================== Sync ====================
+
+    /**
+     * Observe pending sync count from Room to show badge in UI.
+     */
+    private fun observePendingSyncCount() {
+        val account = currentAccount ?: return
+        newsSyncManager.observePendingSyncCount(account.id)
+            .onEach { count ->
+                _uiState.update { it.copy(pendingSyncCount = count) }
+            }
+            .launchIn(viewModelScope)
+    }
+
+    /**
+     * Manual sync triggered by the user pressing the CloudSync button.
+     * Pushes all pending changes to the API.
+     */
+    private fun syncPendingChanges() {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncing = true) }
+            newsSyncManager.pushPendingChanges(account.id).fold(
+                onSuccess = { count ->
+                    logger.d { "Manual sync pushed $count items" }
+                },
+                onFailure = { exception ->
+                    logger.w(exception) { "Manual sync failed" }
+                    _uiState.update {
+                        it.copy(error = "Sync failed: ${exception.message}")
+                    }
+                }
+            )
+            _uiState.update { it.copy(isSyncing = false) }
+        }
+    }
+
+    /**
+     * Called when the News screen becomes visible again (e.g., returning from Home).
+     * Since the ViewModel is a singleton, init {} only runs once. This method
+     * handles the "re-entry" case by pushing any pending changes silently.
+     */
+    private fun onScreenResumed() {
+        pushPendingSilently()
+    }
+
+    /**
+     * Silent background push when changing feed/folder.
+     * Fires and forgets — doesn't block navigation or show errors.
+     */
+    private fun pushPendingSilently() {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            newsSyncManager.pushPendingChanges(account.id).fold(
+                onSuccess = { count ->
+                    if (count > 0) logger.d { "Silent push synced $count items" }
+                },
+                onFailure = { exception ->
+                    logger.w(exception) { "Silent push failed, changes remain in Room" }
+                }
+            )
+        }
+    }
+
     // ==================== Scroll Mark as Read ====================
 
     /**
      * Handle scroll-based marking of items as read.
-     * Updates UI immediately via DiffHolder, API calls are debounced.
+     * DiffHolder provides immediate visual feedback via diffMap.
+     * After debounce, commits to Room (PENDING_READ) which triggers Flow emission.
      */
     private fun markItemsAsReadOnScroll(itemIds: List<Long>) {
         if (itemIds.isEmpty()) return
 
         logger.d { "Marking ${itemIds.size} items as read on scroll" }
 
-        // Update diffMap immediately - UI will react instantly
+        // Update diffMap immediately — provides instant visual feedback in UI
+        // After debounce, DiffHolder calls commitReadStateToRoom() which writes to Room
+        // Room Flow then emits updated items → UI refreshes automatically
         readStateDiffHolder.markAsRead(*itemIds.toLongArray())
-
-        // Update local UI state for immediate visual feedback
-        _uiState.update { state ->
-            val markedCount = itemIds.count { id ->
-                state.items.find { it.id == id }?.unread == true
-            }
-            state.copy(
-                items = state.items.map { item ->
-                    if (item.id in itemIds && item.unread) {
-                        item.copy(unread = false)
-                    } else item
-                },
-                totalUnreadCount = (state.totalUnreadCount - markedCount).coerceAtLeast(0)
-            )
-        }
     }
 
     /**
-     * Callback invoked by DiffHolder after debounce to commit changes to API.
-     * Returns CommitResult indicating which items succeeded/failed.
+     * Callback invoked by DiffHolder after debounce to commit changes to Room.
+     * Room writes are local and don't fail, so all items succeed.
+     * The SyncManager will push these changes to the API later.
      */
-    private suspend fun commitReadStateChanges(readIds: Set<Long>, unreadIds: Set<Long>): CommitResult {
+    private suspend fun commitReadStateToRoom(readIds: Set<Long>, unreadIds: Set<Long>): CommitResult {
         val account = currentAccount ?: return CommitResult(
-            failedReadIds = readIds,
-            failedUnreadIds = unreadIds
+            successfulReadIds = readIds,
+            successfulUnreadIds = unreadIds
         )
 
-        logger.d { "Committing read state changes - Read: ${readIds.size}, Unread: ${unreadIds.size}" }
+        logger.d { "Committing read state to Room - Read: ${readIds.size}, Unread: ${unreadIds.size}" }
 
-        val successfulReadIds = mutableSetOf<Long>()
-        val failedReadIds = mutableSetOf<Long>()
-        val successfulUnreadIds = mutableSetOf<Long>()
-        val failedUnreadIds = mutableSetOf<Long>()
-
-        // Mark items as read
+        // Write to Room (sets syncStatus=PENDING_READ/PENDING_UNREAD)
+        // These are local operations that don't fail
         if (readIds.isNotEmpty()) {
-            manageNewsItemsUseCase.markMultipleItemsRead(account, readIds.toList()).fold(
-                onSuccess = {
-                    logger.d { "Successfully marked ${readIds.size} items as read" }
-                    successfulReadIds.addAll(readIds)
-                },
-                onFailure = { error ->
-                    logger.e(error) { "Failed to mark items as read" }
-                    failedReadIds.addAll(readIds)
-                }
-            )
+            manageNewsItemsUseCase.markMultipleItemsRead(account, readIds.toList())
         }
-
-        // Mark items as unread
         if (unreadIds.isNotEmpty()) {
-            manageNewsItemsUseCase.markMultipleItemsUnread(account, unreadIds.toList()).fold(
-                onSuccess = {
-                    logger.d { "Successfully marked ${unreadIds.size} items as unread" }
-                    successfulUnreadIds.addAll(unreadIds)
-                },
-                onFailure = { error ->
-                    logger.e(error) { "Failed to mark items as unread" }
-                    failedUnreadIds.addAll(unreadIds)
-                }
-            )
+            manageNewsItemsUseCase.markMultipleItemsUnread(account, unreadIds.toList())
         }
 
-        // Refresh feeds to update unread counts after API commit
-        if (successfulReadIds.isNotEmpty() || successfulUnreadIds.isNotEmpty()) {
-            loadFeeds()
-        }
+        // Room Flows emit automatically — UI updates reactively
 
         return CommitResult(
-            successfulReadIds = successfulReadIds,
-            successfulUnreadIds = successfulUnreadIds,
-            failedReadIds = failedReadIds,
-            failedUnreadIds = failedUnreadIds
+            successfulReadIds = readIds,
+            successfulUnreadIds = unreadIds
         )
-    }
-
-    /**
-     * Revert UI state for items that failed to commit to API.
-     * This is called by DiffHolder when API calls fail.
-     */
-    private fun revertUiForFailedChanges(failedReadIds: Set<Long>, failedUnreadIds: Set<Long>) {
-        if (failedReadIds.isEmpty() && failedUnreadIds.isEmpty()) return
-
-        logger.w { "Reverting UI for failed changes - Read: ${failedReadIds.size}, Unread: ${failedUnreadIds.size}" }
-
-        _uiState.update { state ->
-            val revertedCount = failedReadIds.count { id ->
-                state.items.find { it.id == id }?.unread == false
-            }
-            state.copy(
-                items = state.items.map { item ->
-                    when {
-                        // Failed to mark as read -> revert to unread
-                        item.id in failedReadIds -> item.copy(unread = true)
-                        // Failed to mark as unread -> revert to read
-                        item.id in failedUnreadIds -> item.copy(unread = false)
-                        else -> item
-                    }
-                },
-                // Restore unread count for items that failed to mark as read
-                totalUnreadCount = state.totalUnreadCount + revertedCount,
-                // Show error message to user
-                error = "Failed to sync some read states. Will retry automatically."
-            )
-        }
     }
 
     override fun onCleared() {

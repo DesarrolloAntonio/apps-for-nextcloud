@@ -287,6 +287,14 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.UpdateSettings(settings))
     }
 
+    fun newsSyncPendingChanges() {
+        getNewsViewModel().onAction(NewsUiAction.SyncPendingChanges)
+    }
+
+    fun newsOnScreenResumed() {
+        getNewsViewModel().onAction(NewsUiAction.OnScreenResumed)
+    }
+
     // MARK: - Board Details Flow Wrappers
 
     /**

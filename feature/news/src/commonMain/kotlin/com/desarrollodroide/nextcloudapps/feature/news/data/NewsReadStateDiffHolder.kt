@@ -207,8 +207,8 @@ class NewsReadStateDiffHolder(
     }
 
     companion object {
-        /** Debounce time in milliseconds - same as ReadYou */
-        private const val DEBOUNCE_MS = 2000L
+        /** Debounce time in milliseconds for batching scroll-mark-as-read changes */
+        private const val DEBOUNCE_MS = 1000L
     }
 }
 

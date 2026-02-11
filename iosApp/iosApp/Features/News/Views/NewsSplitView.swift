@@ -67,6 +67,9 @@ struct NewsSplitView: View {
         } message: {
             Text(viewModel.error ?? "")
         }
+        .onAppear {
+            viewModel.onScreenResumed()
+        }
     }
 
     // MARK: - Sidebar Content
@@ -258,7 +261,7 @@ struct NewsSplitView: View {
             }
         }
 
-        // Toolbar buttons on the right
+        // Toolbar buttons on the right (sync button is only in detail pane to avoid duplication)
         ToolbarItemGroup(placement: .topBarTrailing) {
             NewsAddMenu(
                 onAddFeed: { showAddFeedSheet = true },

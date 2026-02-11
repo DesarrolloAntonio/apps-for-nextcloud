@@ -43,6 +43,20 @@ struct NewsFeedsView: View {
         .navigationTitle("News")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                // Sync pending changes button
+                if viewModel.pendingSyncCount > 0 {
+                    Button {
+                        viewModel.syncPendingChanges()
+                    } label: {
+                        if viewModel.isSyncing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
+                        }
+                    }
+                    .disabled(viewModel.isSyncing)
+                }
+
                 NewsAddMenu(
                     onAddFeed: { showAddFeedSheet = true },
                     onAddFolder: { showAddFolderSheet = true }
@@ -92,6 +106,9 @@ struct NewsFeedsView: View {
             Button("OK") { viewModel.clearError() }
         } message: {
             Text(viewModel.error ?? "")
+        }
+        .onAppear {
+            viewModel.onScreenResumed()
         }
     }
 
