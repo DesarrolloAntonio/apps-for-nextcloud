@@ -42,6 +42,9 @@ class NewsViewModelWrapper: ObservableObject {
     var selectedItem: NewsItem? { uiState.selectedItem }
     var settings: NewsSettings { uiState.settings }
 
+    var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
+    var isSyncing: Bool { uiState.isSyncing }
+
     var filteredFeeds: [NewsFeed] {
         let query = uiState.searchQuery.lowercased()
         guard !query.isEmpty else { return feeds }
@@ -129,7 +132,9 @@ class NewsViewModelWrapper: ObservableObject {
             searchResultCountByFeed: [:],
             searchResultTotalCount: 0,
             searchResultUnreadCount: 0,
-            searchResultStarredCount: 0
+            searchResultStarredCount: 0,
+            pendingSyncCount: 0,
+            isSyncing: false
         )
         observeState()
     }
@@ -215,6 +220,16 @@ class NewsViewModelWrapper: ObservableObject {
 
     func renameFolder(folderId: Int64, newName: String) {
         helper.newsRenameFolder(folderId: folderId, newName: newName)
+    }
+
+    func syncPendingChanges() {
+        helper.newsSyncPendingChanges()
+    }
+
+    /// Notify ViewModel that the News screen is visible again.
+    /// Triggers a silent push of pending changes (ViewModel is singleton, init only runs once).
+    func onScreenResumed() {
+        helper.newsOnScreenResumed()
     }
 
     func markAllRead() {

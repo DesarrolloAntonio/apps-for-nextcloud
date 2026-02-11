@@ -1,9 +1,11 @@
 package com.desarrollodroide.nextcloudapps.feature.news.navigation
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.news.ui.NewsMainScreen
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.koinInject
@@ -34,6 +36,12 @@ fun NavGraphBuilder.newsNavGraph(
         // Main adaptive screen that handles all internal navigation
         composable(route = NavigationRoutes.News.feeds) {
             val viewModel: NewsViewModel = koinInject()
+
+            // Push pending changes every time this screen enters composition
+            // (ViewModel is a singleton, so init only runs once)
+            LaunchedEffect(Unit) {
+                viewModel.onAction(NewsUiAction.OnScreenResumed)
+            }
 
             NewsMainScreen(
                 viewModel = viewModel,

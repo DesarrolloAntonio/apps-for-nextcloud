@@ -46,7 +46,16 @@ data class NewsUiState(
      * Search results count for starred articles only.
      * Only populated when searchQuery is not blank.
      */
-    val searchResultStarredCount: Int = 0
+    val searchResultStarredCount: Int = 0,
+    /**
+     * Number of items with pending sync status (PENDING_READ, PENDING_UNREAD, etc.).
+     * When > 0, a sync button is shown in the TopAppBar.
+     */
+    val pendingSyncCount: Int = 0,
+    /**
+     * Whether a push sync is currently in progress.
+     */
+    val isSyncing: Boolean = false
 )
 
 enum class NewsFilter {
@@ -76,4 +85,7 @@ sealed class NewsUiAction {
     data object ClearSelection : NewsUiAction()
     data class UpdateSettings(val settings: NewsSettings) : NewsUiAction()
     data class MarkItemsAsReadOnScroll(val itemIds: List<Long>) : NewsUiAction()
+    data object SyncPendingChanges : NewsUiAction()
+    /** Called when the News screen becomes visible again (e.g., navigating back from Home). */
+    data object OnScreenResumed : NewsUiAction()
 }

@@ -325,6 +325,7 @@ open class BaseFakeStackRepository : StackRepository {
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
+    override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> = Result.success(Unit)
 }
 
 open class BaseFakeCardRepository : CardRepository {

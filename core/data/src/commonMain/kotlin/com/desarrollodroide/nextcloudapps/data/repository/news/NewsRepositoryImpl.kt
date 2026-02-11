@@ -1,174 +1,164 @@
 package com.desarrollodroide.nextcloudapps.data.repository.news
 
+import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
-import com.desarrollodroide.nextcloudapps.network.model.response.news.*
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsStatusDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsWarningsDTO
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 class NewsRepositoryImpl(
-    private val newsApi: NewsApi
+    private val newsApi: NewsApi,
+    private val newsItemDao: NewsItemDao,
+    private val newsFeedDao: NewsFeedDao,
+    private val newsFolderDao: NewsFolderDao
 ) : NewsRepository {
 
-    // Mappers
-    private fun NewsFolderDTO.toDomain() = NewsFolder(
-        id = id,
-        name = name
-    )
+    private val logger = Logger.withTag("NewsRepositoryImpl")
 
-    private fun NewsFeedDTO.toDomain() = NewsFeed(
-        id = id,
-        url = url,
-        title = title,
-        faviconLink = faviconLink,
-        added = added,
-        folderId = folderId,
-        unreadCount = unreadCount,
-        ordering = ordering,
-        link = link,
-        pinned = pinned,
-        updateErrorCount = updateErrorCount,
-        lastUpdateError = lastUpdateError
-    )
+    // === DTO -> Domain mappers (for status calls that don't go through DB) ===
 
-    private fun NewsItemDTO.toDomain() = NewsItem(
-        id = id,
-        guid = guid,
-        guidHash = guidHash,
-        url = url,
-        title = title,
-        author = author,
-        pubDate = pubDate,
-        body = body,
-        enclosureMime = enclosureMime,
-        enclosureLink = enclosureLink,
-        mediaThumbnail = mediaThumbnail,
-        mediaDescription = mediaDescription,
-        feedId = feedId,
-        unread = unread,
-        starred = starred,
-        lastModified = lastModified,
-        fingerprint = fingerprint,
-        rtl = rtl
-    )
-
-    private fun NewsWarningsDTO.toDomain() = NewsWarnings(
+    private fun NewsWarningsDTO.toDomainModel() = NewsWarnings(
         improperlyConfiguredCron = improperlyConfiguredCron,
         incorrectDbCharset = incorrectDbCharset
     )
 
-    private fun NewsStatusDTO.toDomain() = NewsStatus(
+    private fun NewsStatusDTO.toDomainModel() = NewsStatus(
         version = version,
-        warnings = warnings.toDomain()
+        warnings = warnings.toDomainModel()
     )
 
-    // Folder operations
+    // ==================== Flow operations: Room is the source of truth ====================
+
+    override fun observeFolders(account: NextcloudAccount): Flow<List<NewsFolder>> {
+        return newsFolderDao.observeFolders(account.id).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    override fun observeFeeds(account: NextcloudAccount): Flow<List<NewsFeed>> {
+        return newsFeedDao.observeFeeds(account.id).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    override fun observeItems(
+        account: NextcloudAccount,
+        type: NewsItemType,
+        id: Long
+    ): Flow<List<NewsItem>> {
+        return when (type) {
+            NewsItemType.ALL -> newsItemDao.observeAllItems(account.id)
+            NewsItemType.STARRED -> newsItemDao.observeStarredItems(account.id)
+            NewsItemType.FEED -> newsItemDao.observeItemsByFeed(account.id, id)
+            NewsItemType.FOLDER -> newsItemDao.observeItemsByFolder(account.id, id)
+        }.map { entities -> entities.map { it.toDomain() } }
+    }
+
+    override fun observeUnreadItems(account: NextcloudAccount): Flow<List<NewsItem>> {
+        return newsItemDao.observeUnreadItems(account.id).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    override fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>> {
+        return newsItemDao.observeStarredItems(account.id).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    // ==================== Sync operations ====================
+
+    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+        return try {
+            logger.d { "Performing initial sync for account ${account.id}" }
+
+            // Fetch all data from server
+            val foldersResponse = newsApi.getFolders()
+            val feedsResponse = newsApi.getFeeds()
+            val itemsResponse = newsApi.getItems(batchSize = -1)
+
+            // Persist folders first (feeds have FK to folders)
+            val folderEntities = foldersResponse.folders.map { it.toEntity(account.id) }
+            newsFolderDao.upsertFolders(folderEntities)
+            newsFolderDao.deleteRemovedFolders(account.id, folderEntities.map { it.id })
+
+            // Persist feeds (items have FK to feeds)
+            val feedEntities = feedsResponse.feeds.map { it.toEntity(account.id) }
+            newsFeedDao.upsertFeeds(feedEntities)
+            newsFeedDao.deleteRemovedFeeds(account.id, feedEntities.map { it.id })
+
+            // Persist items
+            val itemEntities = itemsResponse.items.map { it.toEntity(account.id) }
+            newsItemDao.upsertItems(itemEntities)
+
+            logger.d {
+                "Initial sync complete: ${folderEntities.size} folders, " +
+                    "${feedEntities.size} feeds, ${itemEntities.size} items"
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Initial sync failed" }
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
+        return try {
+            logger.d { "Delta sync: fetching items updated since $lastModified" }
+
+            // Pull updated items
+            val response = newsApi.getUpdatedItems(lastModified = lastModified)
+            if (response.items.isNotEmpty()) {
+                newsItemDao.upsertItems(response.items.map { it.toEntity(account.id) })
+                logger.d { "Delta sync: upserted ${response.items.size} items" }
+            } else {
+                logger.d { "Delta sync: no updated items" }
+            }
+
+            // Refresh feeds (for updated unreadCount) and folders
+            val feedsResponse = newsApi.getFeeds()
+            val feedEntities = feedsResponse.feeds.map { it.toEntity(account.id) }
+            newsFeedDao.upsertFeeds(feedEntities)
+            newsFeedDao.deleteRemovedFeeds(account.id, feedEntities.map { it.id })
+
+            val foldersResponse = newsApi.getFolders()
+            val folderEntities = foldersResponse.folders.map { it.toEntity(account.id) }
+            newsFolderDao.upsertFolders(folderEntities)
+            newsFolderDao.deleteRemovedFolders(account.id, folderEntities.map { it.id })
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Delta sync failed" }
+            Result.failure(e)
+        }
+    }
+
+    // ==================== Read from DB ====================
+
     override suspend fun getFolders(account: NextcloudAccount): Result<List<NewsFolder>> {
         return try {
-            val response = newsApi.getFolders()
-            Result.success(response.folders.map { it.toDomain() })
+            Result.success(newsFolderDao.getFolders(account.id).map { it.toDomain() })
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder> {
-        return try {
-            val response = newsApi.createFolder(name)
-            response.folders.firstOrNull()?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to create folder"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> {
-        return try {
-            newsApi.deleteFolder(folderId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun renameFolder(account: NextcloudAccount, folderId: Long, name: String): Result<Unit> {
-        return try {
-            newsApi.renameFolder(folderId, name)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun markFolderRead(account: NextcloudAccount, folderId: Long, newestItemId: Long): Result<Unit> {
-        return try {
-            newsApi.markFolderRead(folderId, newestItemId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // Feed operations
     override suspend fun getFeeds(account: NextcloudAccount): Result<List<NewsFeed>> {
         return try {
-            val response = newsApi.getFeeds()
-            Result.success(response.feeds.map { it.toDomain() })
+            Result.success(newsFeedDao.getFeeds(account.id).map { it.toDomain() })
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun createFeed(account: NextcloudAccount, url: String, folderId: Long?): Result<NewsFeed> {
-        return try {
-            val response = newsApi.createFeed(url, folderId)
-            response.feeds.firstOrNull()?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to create feed"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun deleteFeed(account: NextcloudAccount, feedId: Long): Result<Unit> {
-        return try {
-            newsApi.deleteFeed(feedId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?): Result<Unit> {
-        return try {
-            newsApi.moveFeed(feedId, folderId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String): Result<Unit> {
-        return try {
-            newsApi.renameFeed(feedId, feedTitle)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun markFeedRead(account: NextcloudAccount, feedId: Long, newestItemId: Long): Result<Unit> {
-        return try {
-            newsApi.markFeedRead(feedId, newestItemId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // Item operations
     override suspend fun getItems(
         account: NextcloudAccount,
         batchSize: Int,
@@ -178,37 +168,35 @@ class NewsRepositoryImpl(
         getRead: Boolean,
         oldestFirst: Boolean
     ): Result<List<NewsItem>> {
+        // Reads from local DB — batchSize/offset/oldestFirst are ignored since Room handles all data
         return try {
-            val response = newsApi.getItems(
-                batchSize = batchSize,
-                offset = offset,
-                type = type.value,
-                id = id,
-                getRead = getRead,
-                oldestFirst = oldestFirst
-            )
-            Result.success(response.items.map { it.toDomain() })
+            val flow = when (type) {
+                NewsItemType.ALL -> if (getRead) {
+                    newsItemDao.observeAllItems(account.id)
+                } else {
+                    newsItemDao.observeUnreadItems(account.id)
+                }
+                NewsItemType.STARRED -> newsItemDao.observeStarredItems(account.id)
+                NewsItemType.FEED -> newsItemDao.observeItemsByFeed(account.id, id)
+                NewsItemType.FOLDER -> newsItemDao.observeItemsByFolder(account.id, id)
+            }
+            var result = emptyList<NewsItem>()
+            flow.collect { entities ->
+                result = entities.map { it.toDomain() }
+                return@collect
+            }
+            Result.success(result)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     override suspend fun getUnreadItems(account: NextcloudAccount): Result<List<NewsItem>> {
-        return getItems(
-            account = account,
-            type = NewsItemType.ALL,
-            getRead = false,
-            batchSize = -1
-        )
+        return getItems(account = account, type = NewsItemType.ALL, getRead = false)
     }
 
     override suspend fun getStarredItems(account: NextcloudAccount): Result<List<NewsItem>> {
-        return getItems(
-            account = account,
-            type = NewsItemType.STARRED,
-            getRead = true,
-            batchSize = -1
-        )
+        return getItems(account = account, type = NewsItemType.STARRED)
     }
 
     override suspend fun getUpdatedItems(
@@ -223,15 +211,31 @@ class NewsRepositoryImpl(
                 type = type.value,
                 id = id
             )
-            Result.success(response.items.map { it.toDomain() })
+            // Persist to DB
+            if (response.items.isNotEmpty()) {
+                newsItemDao.upsertItems(response.items.map { it.toEntity(account.id) })
+            }
+            Result.success(response.items.map {
+                NewsItem(
+                    id = it.id, guid = it.guid, guidHash = it.guidHash,
+                    url = it.url, title = it.title, author = it.author,
+                    pubDate = it.pubDate, body = it.body,
+                    enclosureMime = it.enclosureMime, enclosureLink = it.enclosureLink,
+                    mediaThumbnail = it.mediaThumbnail, mediaDescription = it.mediaDescription,
+                    feedId = it.feedId, unread = it.unread, starred = it.starred,
+                    lastModified = it.lastModified, fingerprint = it.fingerprint, rtl = it.rtl
+                )
+            })
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
+    // ==================== Item state: optimistic update in Room ====================
+
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsApi.markItemRead(itemId)
+            newsItemDao.updateReadStatus(itemId, unread = false, NewsSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -240,7 +244,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsApi.markItemUnread(itemId)
+            newsItemDao.updateReadStatus(itemId, unread = true, NewsSyncStatus.PENDING_UNREAD)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -249,7 +253,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsApi.markMultipleItemsRead(itemIds)
+            newsItemDao.updateMultipleReadStatus(itemIds, unread = false, NewsSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -258,7 +262,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsApi.markMultipleItemsUnread(itemIds)
+            newsItemDao.updateMultipleReadStatus(itemIds, unread = true, NewsSyncStatus.PENDING_UNREAD)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -267,7 +271,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsApi.markItemStarred(itemId)
+            newsItemDao.updateStarredStatus(itemId, starred = true, NewsSyncStatus.PENDING_STAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -276,7 +280,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsApi.markItemUnstarred(itemId)
+            newsItemDao.updateStarredStatus(itemId, starred = false, NewsSyncStatus.PENDING_UNSTAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -285,7 +289,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsApi.markMultipleItemsStarred(itemIds)
+            newsItemDao.updateMultipleStarredStatus(itemIds, starred = true, NewsSyncStatus.PENDING_STAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -294,7 +298,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsApi.markMultipleItemsUnstarred(itemIds)
+            newsItemDao.updateMultipleStarredStatus(itemIds, starred = false, NewsSyncStatus.PENDING_UNSTAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -303,18 +307,153 @@ class NewsRepositoryImpl(
 
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit> {
         return try {
+            // markAll is a bulk server-side operation — go directly to API
             newsApi.markAllItemsRead(newestItemId)
+            // After server success, pull updated state
+            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
+            if (lastModified > 0) {
+                syncItems(account, lastModified)
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    // Status operations
+    // ==================== Folder CRUD: direct to API ====================
+
+    override suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder> {
+        return try {
+            val response = newsApi.createFolder(name)
+            val folderDto = response.folders.firstOrNull()
+                ?: return Result.failure(IllegalStateException("Failed to create folder"))
+            newsFolderDao.upsertFolders(listOf(folderDto.toEntity(account.id)))
+            Result.success(NewsFolder(id = folderDto.id, name = folderDto.name))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> {
+        return try {
+            newsApi.deleteFolder(folderId)
+            val remaining = newsFolderDao.getFolders(account.id).filter { it.id != folderId }
+            newsFolderDao.deleteRemovedFolders(account.id, remaining.map { it.id })
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun renameFolder(account: NextcloudAccount, folderId: Long, name: String): Result<Unit> {
+        return try {
+            newsApi.renameFolder(folderId, name)
+            // Refresh from server
+            val foldersResponse = newsApi.getFolders()
+            newsFolderDao.upsertFolders(foldersResponse.folders.map { it.toEntity(account.id) })
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun markFolderRead(
+        account: NextcloudAccount,
+        folderId: Long,
+        newestItemId: Long
+    ): Result<Unit> {
+        return try {
+            newsApi.markFolderRead(folderId, newestItemId)
+            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
+            if (lastModified > 0) {
+                syncItems(account, lastModified)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ==================== Feed CRUD: direct to API ====================
+
+    override suspend fun createFeed(
+        account: NextcloudAccount,
+        url: String,
+        folderId: Long?
+    ): Result<NewsFeed> {
+        return try {
+            val response = newsApi.createFeed(url, folderId)
+            val feedDto = response.feeds.firstOrNull()
+                ?: return Result.failure(IllegalStateException("Failed to create feed"))
+            newsFeedDao.upsertFeeds(listOf(feedDto.toEntity(account.id)))
+            Result.success(feedDto.let {
+                NewsFeed(
+                    id = it.id, url = it.url, title = it.title, faviconLink = it.faviconLink,
+                    added = it.added, folderId = it.folderId, unreadCount = it.unreadCount,
+                    ordering = it.ordering, link = it.link, pinned = it.pinned,
+                    updateErrorCount = it.updateErrorCount, lastUpdateError = it.lastUpdateError
+                )
+            })
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteFeed(account: NextcloudAccount, feedId: Long): Result<Unit> {
+        return try {
+            newsApi.deleteFeed(feedId)
+            val remaining = newsFeedDao.getFeeds(account.id).filter { it.id != feedId }
+            newsFeedDao.deleteRemovedFeeds(account.id, remaining.map { it.id })
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?): Result<Unit> {
+        return try {
+            newsApi.moveFeed(feedId, folderId)
+            val feedsResponse = newsApi.getFeeds()
+            newsFeedDao.upsertFeeds(feedsResponse.feeds.map { it.toEntity(account.id) })
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String): Result<Unit> {
+        return try {
+            newsApi.renameFeed(feedId, feedTitle)
+            val feedsResponse = newsApi.getFeeds()
+            newsFeedDao.upsertFeeds(feedsResponse.feeds.map { it.toEntity(account.id) })
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun markFeedRead(
+        account: NextcloudAccount,
+        feedId: Long,
+        newestItemId: Long
+    ): Result<Unit> {
+        return try {
+            newsApi.markFeedRead(feedId, newestItemId)
+            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
+            if (lastModified > 0) {
+                syncItems(account, lastModified)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ==================== Status: always from API ====================
+
     override suspend fun getVersion(account: NextcloudAccount): Result<String> {
         return try {
-            val response = newsApi.getVersion()
-            Result.success(response.version)
+            Result.success(newsApi.getVersion().version)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -322,92 +461,15 @@ class NewsRepositoryImpl(
 
     override suspend fun getStatus(account: NextcloudAccount): Result<NewsStatus> {
         return try {
-            val response = newsApi.getStatus()
-            Result.success(response.toDomain())
+            Result.success(newsApi.getStatus().toDomainModel())
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    // Flow operations
-    override fun observeFolders(account: NextcloudAccount): Flow<List<NewsFolder>> {
-        return flow {
-            getFolders(account).onSuccess { folders ->
-                emit(folders)
-            }.onFailure {
-                emit(emptyList())
-            }
-        }
-    }
+    // ==================== Utility for SyncManager ====================
 
-    override fun observeFeeds(account: NextcloudAccount): Flow<List<NewsFeed>> {
-        return flow {
-            getFeeds(account).onSuccess { feeds ->
-                emit(feeds)
-            }.onFailure {
-                emit(emptyList())
-            }
-        }
-    }
-
-    override fun observeItems(
-        account: NextcloudAccount,
-        type: NewsItemType,
-        id: Long
-    ): Flow<List<NewsItem>> {
-        return flow {
-            getItems(account = account, type = type, id = id).onSuccess { items ->
-                emit(items)
-            }.onFailure {
-                emit(emptyList())
-            }
-        }
-    }
-
-    override fun observeUnreadItems(account: NextcloudAccount): Flow<List<NewsItem>> {
-        return flow {
-            getUnreadItems(account).onSuccess { items ->
-                emit(items)
-            }.onFailure {
-                emit(emptyList())
-            }
-        }
-    }
-
-    override fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>> {
-        return flow {
-            getStarredItems(account).onSuccess { items ->
-                emit(items)
-            }.onFailure {
-                emit(emptyList())
-            }
-        }
-    }
-
-    // Initial sync - fetches all necessary data for first time use
-    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
-        return try {
-            // Fetch unread articles
-            getUnreadItems(account).getOrThrow()
-            // Fetch starred articles
-            getStarredItems(account).getOrThrow()
-            // Fetch folders
-            getFolders(account).getOrThrow()
-            // Fetch feeds
-            getFeeds(account).getOrThrow()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // Regular sync - fetches only updated items
-    override suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
-        return try {
-            getUpdatedItems(account, lastModified).getOrThrow()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    suspend fun getMaxLastModified(accountId: String): Long? {
+        return newsItemDao.getMaxLastModified(accountId)
     }
 }

@@ -12,7 +12,8 @@ val newsFeatureModule = module {
             manageNewsFoldersUseCase = get(),
             syncNewsUseCase = get(),
             sessionUseCase = get(),
-            newsPreferencesUseCase = get()
+            newsPreferencesUseCase = get(),
+            newsSyncManager = get()
         )
     }
 }

@@ -1,0 +1,88 @@
+package com.desarrollodroide.nextcloudapps.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
+import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface NewsItemDao {
+
+    // === Observe (source of truth for UI) ===
+
+    @Query("SELECT * FROM news_items WHERE accountId = :accountId ORDER BY pubDate DESC")
+    fun observeAllItems(accountId: String): Flow<List<NewsItemEntity>>
+
+    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND unread = 1 ORDER BY pubDate DESC")
+    fun observeUnreadItems(accountId: String): Flow<List<NewsItemEntity>>
+
+    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND starred = 1 ORDER BY pubDate DESC")
+    fun observeStarredItems(accountId: String): Flow<List<NewsItemEntity>>
+
+    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")
+    fun observeItemsByFeed(accountId: String, feedId: Long): Flow<List<NewsItemEntity>>
+
+    @Query("""
+        SELECT ni.* FROM news_items ni
+        INNER JOIN news_feeds nf ON ni.feedId = nf.id AND ni.accountId = nf.accountId
+        WHERE ni.accountId = :accountId AND nf.folderId = :folderId
+        ORDER BY ni.pubDate DESC
+    """)
+    fun observeItemsByFolder(accountId: String, folderId: Long): Flow<List<NewsItemEntity>>
+
+    // === Single item ===
+
+    @Query("SELECT * FROM news_items WHERE id = :itemId AND accountId = :accountId")
+    suspend fun getItemById(itemId: Long, accountId: String): NewsItemEntity?
+
+    // === Upsert from server ===
+
+    @Upsert
+    suspend fun upsertItems(items: List<NewsItemEntity>)
+
+    // === Local state operations (optimistic update) ===
+
+    @Query("UPDATE news_items SET unread = :unread, syncStatus = :syncStatus WHERE id = :itemId")
+    suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsSyncStatus)
+
+    @Query("UPDATE news_items SET starred = :starred, syncStatus = :syncStatus WHERE id = :itemId")
+    suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsSyncStatus)
+
+    @Query("UPDATE news_items SET unread = :unread, syncStatus = :syncStatus WHERE id IN (:itemIds)")
+    suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsSyncStatus)
+
+    @Query("UPDATE news_items SET starred = :starred, syncStatus = :syncStatus WHERE id IN (:itemIds)")
+    suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus)
+
+    @Query("UPDATE news_items SET syncStatus = :syncStatus WHERE id IN (:itemIds)")
+    suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus)
+
+    // === Sync queries ===
+
+    @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
+    suspend fun getMaxLastModified(accountId: String): Long?
+
+    @Query("SELECT * FROM news_items WHERE syncStatus != 'SYNCED' AND accountId = :accountId")
+    suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity>
+
+    @Query("SELECT COUNT(*) FROM news_items WHERE syncStatus != 'SYNCED' AND accountId = :accountId")
+    fun observePendingSyncCount(accountId: String): Flow<Int>
+
+    // === Counts ===
+
+    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND unread = 1")
+    fun observeUnreadCount(accountId: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1")
+    fun observeStarredCount(accountId: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND feedId = :feedId AND unread = 1")
+    fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int>
+
+    // === Cleanup ===
+
+    @Query("DELETE FROM news_items WHERE accountId = :accountId")
+    suspend fun deleteAllForAccount(accountId: String)
+}

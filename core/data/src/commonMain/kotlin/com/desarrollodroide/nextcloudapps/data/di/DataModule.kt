@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.di
 
 import com.desarrollodroide.nextcloudapps.common.di.commonModule
 import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
+import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
@@ -30,6 +31,7 @@ import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.data.security.createSecureSettings
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
@@ -48,7 +50,8 @@ val dataModule = module {
         deckNetworkModule,
         bookmarksNetworkModule,
         newsNetworkModule,
-        databaseModule
+        databaseModule,
+        newsDatabaseModule
     )
 
     single<Settings> {
@@ -143,13 +146,25 @@ val dataModule = module {
 
     single<NewsRepository> {
         NewsRepositoryImpl(
-            newsApi = get()
+            newsApi = get(),
+            newsItemDao = get(),
+            newsFeedDao = get(),
+            newsFolderDao = get()
         )
     }
 
     single<NewsPreferencesRepository> {
         NewsPreferencesRepositoryImpl(
             settings = get()
+        )
+    }
+
+    single {
+        NewsSyncManager(
+            newsApi = get(),
+            newsItemDao = get(),
+            newsFeedDao = get(),
+            newsFolderDao = get()
         )
     }
 }

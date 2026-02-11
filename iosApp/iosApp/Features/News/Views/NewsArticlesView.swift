@@ -180,6 +180,23 @@ struct NewsArticlesView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                // Sync pending changes button
+                if viewModel.pendingSyncCount > 0 {
+                    Button {
+                        viewModel.syncPendingChanges()
+                    } label: {
+                        if viewModel.isSyncing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
+                        }
+                    }
+                    .disabled(viewModel.isSyncing)
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             filterToolbar
                 .padding(.horizontal, 16)
@@ -548,7 +565,7 @@ struct NewsArticlesView: View {
     /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
     private func scheduleMarkAsRead() {
         markAsReadTimer?.invalidate()
-        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: false) { [self] _ in
+        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [self] _ in
             let indexToMark = lastReadIndex
 
             // Mark all items from 0 to indexToMark as read
