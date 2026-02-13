@@ -3,12 +3,14 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 
 class SessionUseCase(
     private val authRepository: AuthRepository,
-    private val boardRepository: BoardRepository
+    private val boardRepository: BoardRepository,
+    private val newsRepository: NewsRepository
 ) {
     private val logger = Logger.withTag("SessionUseCase")
 
@@ -27,7 +29,8 @@ class SessionUseCase(
         authRepository.clearSession()
         boardRepository.clearLocalCache()
         boardRepository.clearBoardsCache()
-        logger.d { "Local boards cache and ETags cleared" }
+        newsRepository.clearLocalCache()
+        logger.d { "All local caches cleared" }
     }
     
     suspend fun clearPersistedSession() {

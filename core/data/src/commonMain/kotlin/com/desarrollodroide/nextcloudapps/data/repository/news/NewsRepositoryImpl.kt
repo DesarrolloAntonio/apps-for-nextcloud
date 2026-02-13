@@ -467,6 +467,16 @@ class NewsRepositoryImpl(
         }
     }
 
+    // ==================== Cache management ====================
+
+    override suspend fun clearLocalCache() {
+        logger.d { "Clearing all News local cache" }
+        newsItemDao.deleteAll()
+        newsFeedDao.deleteAll()
+        newsFolderDao.deleteAll()
+        logger.d { "All News tables cleared" }
+    }
+
     // ==================== Utility for SyncManager ====================
 
     suspend fun getMaxLastModified(accountId: String): Long? {

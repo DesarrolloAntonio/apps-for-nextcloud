@@ -77,11 +77,9 @@ class NewsViewModel(
                 // Start observing Room Flows immediately (show cached data)
                 loadData()
 
-                // Then sync in background
-                _uiState.update { it.copy(isLoading = true) }
+                // Sync in background (isLoading is already true from default state)
                 newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
-                        _uiState.update { it.copy(isLoading = false) }
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
                             logger.d { "No data after delta sync — performing initial sync" }
@@ -98,6 +96,8 @@ class NewsViewModel(
                                     }
                                 }
                             )
+                        } else {
+                            _uiState.update { it.copy(isLoading = false) }
                         }
                     },
                     onFailure = { exception ->
@@ -107,7 +107,7 @@ class NewsViewModel(
                     }
                 )
             } ?: run {
-                _uiState.update { it.copy(error = "No active session found") }
+                _uiState.update { it.copy(error = "No active session found", isLoading = false) }
             }
         }
     }
@@ -214,6 +214,7 @@ class NewsViewModel(
                 _uiState.update {
                     it.copy(
                         feeds = feeds,
+                        isLoading = if (feeds.isNotEmpty()) false else it.isLoading,
                         totalUnreadCount = totalUnread
                     )
                 }
@@ -279,7 +280,9 @@ class NewsViewModel(
                 _uiState.update {
                     it.copy(
                         items = filteredItems,
-                        isLoading = false,
+                        // Only clear loading when we actually have data from Room;
+                        // if DB is empty (post-logout), let the sync flow manage isLoading
+                        isLoading = if (filteredItems.isNotEmpty()) false else it.isLoading,
                         totalStarredCount = starredCount,
                         searchResultCountByFeed = searchResultCountByFeed,
                         searchResultTotalCount = searchResultTotalCount,
@@ -716,10 +719,26 @@ class NewsViewModel(
     /**
      * Called when the News screen becomes visible again (e.g., returning from Home).
      * Since the ViewModel is a singleton, init {} only runs once. This method
-     * handles the "re-entry" case by pushing any pending changes silently.
+     * handles the "re-entry" case: detects account changes (logout→login) and
+     * reloads everything, or just pushes pending changes silently.
      */
     private fun onScreenResumed() {
-        pushPendingSilently()
+        viewModelScope.launch {
+            val newAccount = sessionUseCase.getCurrentSession()
+            val accountChanged = newAccount?.id != currentAccount?.id
+            val dataCleared = _uiState.value.feeds.isEmpty() && _uiState.value.items.isEmpty()
+
+            if (accountChanged || (newAccount != null && dataCleared)) {
+                // Account changed or DB was cleared (logout→login) — reset and reload
+                logger.d { "Reloading News: accountChanged=$accountChanged, dataCleared=$dataCleared" }
+                observeItemsJob?.cancel()
+                _uiState.value = NewsUiState()
+                currentAccount = null
+                loadCurrentAccount()
+            } else {
+                pushPendingSilently()
+            }
+        }
     }
 
     /**

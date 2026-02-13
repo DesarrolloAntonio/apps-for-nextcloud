@@ -95,4 +95,7 @@ interface NewsRepository {
 
     // Regular sync
     suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit>
+
+    // Cache management
+    suspend fun clearLocalCache()
 }
