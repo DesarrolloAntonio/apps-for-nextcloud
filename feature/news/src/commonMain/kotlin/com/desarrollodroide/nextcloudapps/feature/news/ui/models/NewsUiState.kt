@@ -11,7 +11,7 @@ data class NewsUiState(
     val selectedFeed: NewsFeed? = null,
     val selectedFolder: NewsFolder? = null,
     val selectedItem: NewsItem? = null,
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: String? = null,
     val searchQuery: String = "",

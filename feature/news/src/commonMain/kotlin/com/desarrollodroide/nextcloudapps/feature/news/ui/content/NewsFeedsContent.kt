@@ -80,7 +80,6 @@ fun NewsFeedsContent(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-        // Loading indicator while fetching folders/feeds
         if (isLoading && feeds.isEmpty() && folders.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -99,6 +98,7 @@ fun NewsFeedsContent(
                     )
                 }
             }
+            return@PullToRefreshBox
         }
 
         LazyColumn(

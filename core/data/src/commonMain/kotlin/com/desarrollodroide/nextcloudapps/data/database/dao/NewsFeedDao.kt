@@ -60,4 +60,7 @@ interface NewsFeedDao {
 
     @Query("DELETE FROM news_feeds WHERE accountId = :accountId")
     suspend fun deleteAllForAccount(accountId: String)
+
+    @Query("DELETE FROM news_feeds")
+    suspend fun deleteAll()
 }
