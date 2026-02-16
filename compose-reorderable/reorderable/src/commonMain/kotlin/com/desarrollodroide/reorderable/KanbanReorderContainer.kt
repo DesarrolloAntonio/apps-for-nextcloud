@@ -87,7 +87,7 @@ fun <T> KanbanReorderContainer(
                         .graphicsLayer {
                             translationX = state.itemBeingDraggedOffset.x
                             translationY = state.itemBeingDraggedOffset.y
-                            rotationZ = 2f
+                            rotationZ = 0f
                         }
                 ) {
                     cardDragOverlay(card)
@@ -106,7 +106,7 @@ fun <T> KanbanReorderContainer(
                         .graphicsLayer {
                             translationX = state.itemBeingDraggedOffset.x
                             translationY = state.itemBeingDraggedOffset.y
-                            rotationZ = 2f
+                            rotationZ = 0f
                         }
                 ) {
                     columnDragOverlay(columnKey)
