@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -224,6 +226,13 @@ fun KanbanBoardSample() {
             ) { stackIndex ->
                 val stack = stacks[stackIndex]
                 val columnListState = rememberLazyListState()
+                val isColumnDragged = kanbanState.isDraggingColumn &&
+                    kanbanState.draggedColumnKey == stack.id
+                val ghostAlpha by animateFloatAsState(
+                    targetValue = if (isColumnDragged) 0.05f else 1f,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "columnGhostAlpha"
+                )
 
                 Surface(
                     modifier = Modifier
@@ -237,9 +246,7 @@ fun KanbanBoardSample() {
                             listState = columnListState
                         )
                         .graphicsLayer {
-                            // Read state directly in draw phase for immediate response
-                            alpha = if (kanbanState.isDraggingColumn &&
-                                kanbanState.draggedColumnKey == stack.id) 0.05f else 1f
+                            alpha = ghostAlpha
                         },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
