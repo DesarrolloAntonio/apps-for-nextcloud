@@ -1,30 +1,30 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.EmptyListsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.StackColumnCard
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.mohamedrejeb.compose.dnd.annotation.ExperimentalDndApi
-import com.mohamedrejeb.compose.dnd.reorder.ReorderContainer
-import com.mohamedrejeb.compose.dnd.reorder.rememberReorderState
+import com.desarrollodroide.reorderable.KanbanReorderContainer
+import com.desarrollodroide.reorderable.rememberKanbanReorderState
 
 /**
  * Displays board content with horizontal scrolling stack columns.
@@ -32,11 +32,13 @@ import com.mohamedrejeb.compose.dnd.reorder.rememberReorderState
  * - Phone: Column width = screen width - padding (one column visible at a time)
  * - Tablet: Column width = 300dp (multiple columns visible)
  *
- * Uses compose-dnd for drag & drop reordering within and between visible stacks.
- * When dragging near screen edges, shows an overlay with non-visible stacks.
- * Drag starts on long press to allow normal scrolling.
+ * Uses compose-reorderable (KanOne pattern) for drag & drop:
+ * - ONE gesture handler on the entire board container
+ * - Card drag: within-column reorder + cross-column transfer
+ * - Column drag: long press on header to reorder stacks
+ * - Auto-scroll: vertical (within column) + horizontal (board)
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalDndApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BoardTabsContent(
     board: Board,
@@ -48,12 +50,13 @@ fun BoardTabsContent(
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     stacksReady: Boolean = true,
-    useHorizontalScroll: Boolean = true, // true = tablet mode (300dp columns), false = phone mode (full width columns)
-    columnWidth: Int = 300, // Column width in dp for tablet mode
+    useHorizontalScroll: Boolean = true,
+    columnWidth: Int = 300,
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
     onCardMoved: ((card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) -> Unit)? = null,
+    onStacksReordered: ((List<Stack>) -> Unit)? = null,
     onRenameStack: (Stack) -> Unit,
     onArchiveAllCards: (Stack) -> Unit,
     onDeleteStack: (Stack) -> Unit,
@@ -97,10 +100,6 @@ fun BoardTabsContent(
         }
     }
 
-    // Reorder state for compose-dnd - shared across all stacks
-    // dragAfterLongPress = true allows normal scrolling, drag starts only on long press
-    val reorderState = rememberReorderState<Card>(dragAfterLongPress = true)
-
     // Track container width to calculate phone column width
     var containerWidthPx by remember { mutableStateOf(0) }
     val density = LocalDensity.current
@@ -108,10 +107,8 @@ fun BoardTabsContent(
     // Calculate actual column width
     val actualColumnWidth = remember(useHorizontalScroll, containerWidthPx, columnWidth) {
         if (useHorizontalScroll) {
-            // Tablet mode: use fixed column width
             columnWidth.dp
         } else {
-            // Phone mode: full width minus horizontal padding (32dp total = 16dp each side)
             with(density) {
                 (containerWidthPx.toDp() - 48.dp).coerceAtLeast(280.dp)
             }
@@ -121,187 +118,156 @@ fun BoardTabsContent(
     // LazyRow state
     val lazyRowState = rememberLazyListState()
 
-    // Track drag state and pointer position for overlay
-    val isDragging by remember {
-        derivedStateOf { reorderState.dndState.draggedItem != null }
-    }
+    // Local mutable copy of stacks for column reorder
+    var localStacks by remember(stacks) { mutableStateOf(stacks) }
+    LaunchedEffect(stacks) { localStacks = stacks }
 
-    var pointerPositionX by remember { mutableStateOf(0f) }
+    // Kanban reorder state — ONE state for the entire board
+    val kanbanState = rememberKanbanReorderState<Card>(
+        boardListState = lazyRowState,
+        onCardReorder = { fromColumnKey, fromIndex, toColumnKey, toIndex ->
+            val fromStackId = fromColumnKey as Int
+            val toStackId = toColumnKey as Int
 
-    // Hot edge zones for showing overlay (in pixels)
-    val hotEdgeZone = with(density) { 80.dp.toPx() }
+            val newCardsByStack = cardsByStack.toMutableMap()
 
-    // Determine which overlay to show based on pointer position
-    val showLeftOverlay by remember(isDragging, pointerPositionX, containerWidthPx) {
-        derivedStateOf {
-            isDragging && pointerPositionX > 0 && pointerPositionX < hotEdgeZone
-        }
-    }
+            // Remove from source stack
+            val sourceCards = newCardsByStack[fromStackId]?.toMutableList() ?: return@rememberKanbanReorderState
+            if (fromIndex !in sourceCards.indices) return@rememberKanbanReorderState
+            val movedCard = sourceCards.removeAt(fromIndex)
+            newCardsByStack[fromStackId] = sourceCards
 
-    val showRightOverlay by remember(isDragging, pointerPositionX, containerWidthPx) {
-        derivedStateOf {
-            isDragging && containerWidthPx > 0 && pointerPositionX > containerWidthPx - hotEdgeZone
-        }
-    }
+            // Add to target stack at index
+            val targetCards = newCardsByStack[toStackId]?.toMutableList() ?: mutableListOf()
+            val safeIndex = toIndex.coerceIn(0, targetCards.size)
+            targetCards.add(safeIndex, movedCard)
+            newCardsByStack[toStackId] = targetCards
 
-    // Calculate visible stack indices
-    val firstVisibleStackIndex by remember {
-        derivedStateOf { lazyRowState.firstVisibleItemIndex }
-    }
+            cardsByStack = newCardsByStack
 
-    val lastVisibleStackIndex by remember {
-        derivedStateOf {
-            val layoutInfo = lazyRowState.layoutInfo
-            if (layoutInfo.visibleItemsInfo.isEmpty()) {
-                firstVisibleStackIndex
-            } else {
-                layoutInfo.visibleItemsInfo.last().index
+            // Notify about move for API sync
+            if (fromStackId != toStackId) {
+                onCardMoved?.invoke(movedCard, fromStackId, toStackId, safeIndex)
+            }
+        },
+        onColumnReorder = { fromIndex, toIndex ->
+            if (fromIndex in localStacks.indices && toIndex in localStacks.indices) {
+                localStacks = localStacks.toMutableList().apply {
+                    add(toIndex, removeAt(fromIndex))
+                }
+                onStacksReordered?.invoke(localStacks)
             }
         }
-    }
+    )
 
-    // Filter stacks for each overlay
-    val leftStacks by remember(stacks, firstVisibleStackIndex) {
-        derivedStateOf {
-            stacks.take(firstVisibleStackIndex)
-        }
-    }
-
-    val rightStacks by remember(stacks, lastVisibleStackIndex) {
-        derivedStateOf {
-            if (lastVisibleStackIndex < stacks.lastIndex) {
-                stacks.drop(lastVisibleStackIndex + 1)
-            } else {
-                emptyList()
-            }
-        }
-    }
-
-    // Helper function to find which stack contains a card
-    fun findStackIdForCard(card: Card): Int? {
-        return cardsByStack.entries.find { (_, stackCards) ->
-            stackCards.any { it.id == card.id }
-        }?.key
-    }
-
-    // Helper function to move card to a stack (for overlay drops)
-    fun moveCardToStack(draggedCard: Card, targetStack: Stack) {
-        val fromStackId = findStackIdForCard(draggedCard) ?: return
-
-        val newCardsByStack = cardsByStack.toMutableMap()
-
-        // Remove from source stack
-        val sourceCards = newCardsByStack[fromStackId]?.toMutableList() ?: return
-        val removed = sourceCards.removeAll { it.id == draggedCard.id }
-        if (!removed) return
-        newCardsByStack[fromStackId] = sourceCards
-
-        // Add to target stack at end
-        val targetCards = newCardsByStack[targetStack.id]?.toMutableList() ?: mutableListOf()
-        targetCards.add(draggedCard)
-        newCardsByStack[targetStack.id] = targetCards
-
-        cardsByStack = newCardsByStack
-
-        // Notify about cross-stack move
-        onCardMoved?.invoke(draggedCard, fromStackId, targetStack.id, targetCards.size - 1)
-    }
-
-    // Wrap everything in ReorderContainer for drag & drop
-    ReorderContainer(
-        state = reorderState,
+    // ONE container wrapping the entire board — KanOne pattern
+    KanbanReorderContainer(
+        state = kanbanState,
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { size ->
                 containerWidthPx = size.width
-            }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        // Track position when drag is in progress
-                        if (reorderState.dndState.draggedItem != null) {
-                            event.changes.firstOrNull()?.let { change ->
-                                pointerPositionX = change.position.x
-                            }
-                        }
-                    }
-                }
-            }
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Main content - LazyRow with stacks
-            LazyRow(
-                state = lazyRowState,
+            },
+        cardDragOverlay = { card ->
+            // Drag overlay for cards
+            Surface(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = 8.dp,
+                tonalElevation = 4.dp
             ) {
-                items(
-                    items = stacks,
-                    key = { it.id }
-                ) { stack ->
-                    LaunchedEffect(stack.id) {
-                        if (!visibleStackIds.contains(stack.id)) {
-                            visibleStackIds.add(stack.id)
-                        }
-                    }
-
-                    StackColumnCard(
-                        stack = stack,
-                        cards = cardsByStack[stack.id] ?: emptyList(),
-                        allCardsByStack = cardsByStack,
-                        reorderState = reorderState,
-                        boardId = board.id,
-                        authHeader = authHeader,
-                        serverUrl = serverUrl,
-                        currentUserId = currentUserId,
-                        isCompactMode = isCompactMode,
-                        showCardCoverImages = showCardCoverImages,
-                        isDragDropEnabled = isDragDropEnabled,
-                        stacksReady = stacksReady,
-                        columnWidth = actualColumnWidth,
-                        onCardClick = onCardClick,
-                        onAddCard = { onAddCard(stack) },
-                        onCardsChanged = { newCardsByStack ->
-                            cardsByStack = newCardsByStack
-                        },
-                        onCardMoved = onCardMoved,
-                        onRenameStack = { onRenameStack(stack) },
-                        onArchiveAllCards = { onArchiveAllCards(stack) },
-                        onDeleteStack = { onDeleteStack(stack) },
-                        cardMenuActions = cardMenuActions
-                    )
-                }
+                CardItem(
+                    card = card,
+                    authHeader = authHeader,
+                    serverUrl = serverUrl,
+                    currentUserId = currentUserId,
+                    boardId = board.id,
+                    isCompact = isCompactMode,
+                    showImages = showCardCoverImages,
+                    cardMenuActions = null,
+                    onClick = { }
+                )
             }
+        },
+        columnDragOverlay = { columnKey ->
+            // Drag overlay for columns
+            val columnStackId = columnKey as Int
+            val stack = localStacks.find { it.id == columnStackId }
+            val stackCards = cardsByStack[columnStackId] ?: emptyList()
+            if (stack != null) {
+                StackColumnCard(
+                    stack = stack,
+                    cards = stackCards,
+                    kanbanState = null,
+                    boardId = board.id,
+                    authHeader = authHeader,
+                    serverUrl = serverUrl,
+                    currentUserId = currentUserId,
+                    isCompactMode = isCompactMode,
+                    showCardCoverImages = showCardCoverImages,
+                    isDragDropEnabled = false,
+                    stacksReady = stacksReady,
+                    columnWidth = actualColumnWidth,
+                    onCardClick = { },
+                    onAddCard = { },
+                    onRenameStack = { },
+                    onArchiveAllCards = { },
+                    onDeleteStack = { },
+                    isOverlay = true
+                )
+            }
+        }
+    ) {
+        // Main content — LazyRow with stacks
+        LazyRow(
+            state = lazyRowState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            items(
+                count = localStacks.size
+            ) { stackIndex ->
+                val stack = localStacks[stackIndex]
 
-            // Left overlay - shows stacks to the left of visible area
-            StackSelectorOverlay(
-                isVisible = showLeftOverlay,
-                side = OverlaySide.Left,
-                stacks = leftStacks,
-                dndState = reorderState.dndState,
-                onStackSelected = { targetStack ->
-                    reorderState.dndState.draggedItem?.data?.let { draggedCard ->
-                        moveCardToStack(draggedCard, targetStack)
+                LaunchedEffect(stack.id) {
+                    if (!visibleStackIds.contains(stack.id)) {
+                        visibleStackIds.add(stack.id)
                     }
-                },
-                modifier = Modifier.align(Alignment.CenterStart)
-            )
+                }
 
-            // Right overlay - shows stacks to the right of visible area
-            StackSelectorOverlay(
-                isVisible = showRightOverlay,
-                side = OverlaySide.Right,
-                stacks = rightStacks,
-                dndState = reorderState.dndState,
-                onStackSelected = { targetStack ->
-                    reorderState.dndState.draggedItem?.data?.let { draggedCard ->
-                        moveCardToStack(draggedCard, targetStack)
-                    }
-                },
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
+                // Ghost alpha for dragged column
+                val isColumnDragged = kanbanState.isDraggingColumn &&
+                    kanbanState.draggedColumnKey == stack.id
+                val ghostAlpha by animateFloatAsState(
+                    targetValue = if (isColumnDragged) 0.05f else 1f,
+                    animationSpec = tween(durationMillis = 150),
+                    label = "columnGhostAlpha"
+                )
+
+                StackColumnCard(
+                    stack = stack,
+                    cards = cardsByStack[stack.id] ?: emptyList(),
+                    kanbanState = if (isDragDropEnabled) kanbanState else null,
+                    stackIndex = stackIndex,
+                    boardId = board.id,
+                    authHeader = authHeader,
+                    serverUrl = serverUrl,
+                    currentUserId = currentUserId,
+                    isCompactMode = isCompactMode,
+                    showCardCoverImages = showCardCoverImages,
+                    isDragDropEnabled = isDragDropEnabled,
+                    stacksReady = stacksReady,
+                    columnWidth = actualColumnWidth,
+                    ghostAlpha = ghostAlpha,
+                    onCardClick = onCardClick,
+                    onAddCard = { onAddCard(stack) },
+                    onRenameStack = { onRenameStack(stack) },
+                    onArchiveAllCards = { onArchiveAllCards(stack) },
+                    onDeleteStack = { onDeleteStack(stack) },
+                    cardMenuActions = cardMenuActions
+                )
+            }
         }
     }
 }

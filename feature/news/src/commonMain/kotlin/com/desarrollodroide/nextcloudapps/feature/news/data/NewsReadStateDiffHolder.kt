@@ -8,7 +8,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Result of committing read state changes to the API.
@@ -51,6 +50,16 @@ class NewsReadStateDiffHolder(
     private val _diffMap = mutableMapOf<Long, ReadStateDiff>()
     val diffMap: Map<Long, ReadStateDiff> get() = _diffMap.toMap()
 
+    /**
+     * IDs that have already been committed to Room (PENDING_READ/PENDING_UNREAD).
+     * Used to prevent iOS re-sending the same items (via its 0...lastReadIndex range)
+     * from being re-added to _diffMap after they were already committed and cleared.
+     * Without this, re-sent items would create new diffs → another Room write →
+     * overwrite SYNCED back to PENDING_READ after the server push.
+     */
+    private val _committedReadIds = mutableSetOf<Long>()
+    private val _committedUnreadIds = mutableSetOf<Long>()
+
     // Flow to trigger debounced commits - emits Unit whenever diffMap changes
     private val changeSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -66,6 +75,9 @@ class NewsReadStateDiffHolder(
     fun markAsRead(vararg itemIds: Long) {
         var changed = false
         itemIds.forEach { id ->
+            // Skip items already committed to Room — iOS may re-send them
+            if (id in _committedReadIds) return@forEach
+
             val existing = _diffMap[id]
             if (existing == null) {
                 // New diff: mark as read
@@ -74,6 +86,7 @@ class NewsReadStateDiffHolder(
             } else if (existing.isUnread) {
                 // Was marked unread, now read - remove diff (back to original)
                 _diffMap.remove(id)
+                _committedUnreadIds.remove(id)
                 changed = true
             }
             // If already marked as read in diff, do nothing
@@ -90,6 +103,9 @@ class NewsReadStateDiffHolder(
     fun markAsUnread(vararg itemIds: Long) {
         var changed = false
         itemIds.forEach { id ->
+            // Skip items already committed to Room — iOS may re-send them
+            if (id in _committedUnreadIds) return@forEach
+
             val existing = _diffMap[id]
             if (existing == null) {
                 // New diff: mark as unread
@@ -98,6 +114,7 @@ class NewsReadStateDiffHolder(
             } else if (!existing.isUnread) {
                 // Was marked read, now unread - remove diff (back to original)
                 _diffMap.remove(id)
+                _committedReadIds.remove(id)
                 changed = true
             }
             // If already marked as unread in diff, do nothing
@@ -140,6 +157,18 @@ class NewsReadStateDiffHolder(
     }
 
     /**
+     * Clear the committed-ID tracking sets.
+     * Call after a successful push to the server so that if the user scrolls back
+     * and items reappear, they can be marked again in future sessions.
+     * Also call on refresh/feed change to reset tracking.
+     */
+    fun clearCommittedTracking() {
+        _committedReadIds.clear()
+        _committedUnreadIds.clear()
+        logger.d { "Cleared committed tracking sets" }
+    }
+
+    /**
      * Force immediate commit (e.g., on app background or ViewModel clear).
      */
     fun forceCommit() {
@@ -176,9 +205,15 @@ class NewsReadStateDiffHolder(
         try {
             val result = onCommitToApi(readIds, unreadIds)
 
-            // Clear only successful diffs
-            result.successfulReadIds.forEach { _diffMap.remove(it) }
-            result.successfulUnreadIds.forEach { _diffMap.remove(it) }
+            // Clear only successful diffs and track them as committed
+            result.successfulReadIds.forEach {
+                _diffMap.remove(it)
+                _committedReadIds.add(it)
+            }
+            result.successfulUnreadIds.forEach {
+                _diffMap.remove(it)
+                _committedUnreadIds.add(it)
+            }
 
             logger.d {
                 "Commit result - Success: ${result.successfulReadIds.size + result.successfulUnreadIds.size}, " +
