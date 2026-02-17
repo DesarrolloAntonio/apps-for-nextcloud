@@ -160,6 +160,10 @@ class NewsViewModel(
                 )
             }
 
+            // Reset DiffHolder tracking on refresh — full sync will reconcile state
+            readStateDiffHolder.clearDiffs()
+            readStateDiffHolder.clearCommittedTracking()
+
             // Use SyncManager: push pending local changes first, then pull delta updates
             newsSyncManager.performFullSync(account.id).fold(
                 onSuccess = {
@@ -704,6 +708,8 @@ class NewsViewModel(
             newsSyncManager.pushPendingChanges(account.id).fold(
                 onSuccess = { count ->
                     logger.d { "Manual sync pushed $count items" }
+                    // Clear committed tracking so items won't be re-written to PENDING_READ
+                    readStateDiffHolder.clearCommittedTracking()
                 },
                 onFailure = { exception ->
                     logger.w(exception) { "Manual sync failed" }
@@ -735,6 +741,7 @@ class NewsViewModel(
                 _uiState.value = NewsUiState()
                 currentAccount = null
                 loadCurrentAccount()
+                loadSettingsFromPreferences()  // Re-load settings after state reset
             } else {
                 pushPendingSilently()
             }
@@ -750,7 +757,10 @@ class NewsViewModel(
         viewModelScope.launch {
             newsSyncManager.pushPendingChanges(account.id).fold(
                 onSuccess = { count ->
-                    if (count > 0) logger.d { "Silent push synced $count items" }
+                    if (count > 0) {
+                        logger.d { "Silent push synced $count items" }
+                        readStateDiffHolder.clearCommittedTracking()
+                    }
                 },
                 onFailure = { exception ->
                     logger.w(exception) { "Silent push failed, changes remain in Room" }

@@ -311,11 +311,21 @@ class KanbanReorderState<T> internal constructor(
         val visibleColumnIndices = boardListState.layoutInfo.visibleItemsInfo
             .map { it.index }.toSet()
 
-        return columnRegistry.values.find { col ->
+        // First try exact hit (X inside column bounds)
+        val exactHit = columnRegistry.values.find { col ->
             col.index in visibleColumnIndices &&
                 xInRoot >= col.boundsInRoot.left &&
                 xInRoot <= col.boundsInRoot.right
         }
+        if (exactHit != null) return exactHit
+
+        // If X falls in the gap between columns, find the nearest visible column
+        return columnRegistry.values
+            .filter { it.index in visibleColumnIndices }
+            .minByOrNull { minOf(
+                kotlin.math.abs(xInRoot - it.boundsInRoot.left),
+                kotlin.math.abs(xInRoot - it.boundsInRoot.right)
+            ) }
     }
 
     // ---- Card Swap / Transfer Logic ----
@@ -488,8 +498,6 @@ class KanbanReorderState<T> internal constructor(
         // KanOne's getCenter: target column center from registry
         val targetCenterXInRoot = targetColumn.centerX
 
-        println("COL3 check: dragIdx=$currentColumnIndex targetIdx=${targetColumn.index} overlayCenterRoot=$overlayCenterXInRoot targetCenterRoot=$targetCenterXInRoot")
-
         // KanOne's shouldSwapColumns directional check
         if (shouldSwapColumns(
                 currentColumnCenterX = overlayCenterXInRoot,
@@ -501,7 +509,6 @@ class KanbanReorderState<T> internal constructor(
             val fromIndex = draggedColumnIndex
             draggedColumnIndex = targetColumn.index
             pendingColumnSwapSettled = true
-            println("COL3 🔄 SWAP! from=$fromIndex to=${targetColumn.index} draggedColumnKey=$draggedColumnKey")
             onColumnReorder(fromIndex, targetColumn.index)
         }
     }

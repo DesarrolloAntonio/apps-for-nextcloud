@@ -126,15 +126,10 @@ fun KanbanBoardSample() {
             stacks = newStacks
         },
         onColumnReorder = { fromIndex, toIndex ->
-            println("COL3 📋 onColumnReorder from=$fromIndex to=$toIndex stacksSize=${stacks.size} stackIds=${stacks.map { it.id }}")
             if (fromIndex in stacks.indices && toIndex in stacks.indices) {
-                val newStacks = stacks.toMutableList().apply {
+                stacks = stacks.toMutableList().apply {
                     add(toIndex, removeAt(fromIndex))
                 }
-                stacks = newStacks
-                println("COL3 📋 after reorder stackIds=${newStacks.map { it.id }}")
-            } else {
-                println("COL3 ⚠️ INVALID indices! from=$fromIndex to=$toIndex size=${stacks.size}")
             }
         }
     )
