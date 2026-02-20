@@ -168,6 +168,7 @@ fun DeckAdaptiveScreen(
                     pendingSyncItems = pendingSyncItems,
                     selectedBoardId = selectedBoardId,
                     isUpcomingSelected = isUpcomingSelected,
+                    isExpanded = isExpanded,
                     onSearchQueryChange = { boardsListViewModel.updateSearchQuery(it) },
                     onToggleShowArchived = { boardsListViewModel.toggleShowArchived() },
                     onBoardClick = { boardId ->
