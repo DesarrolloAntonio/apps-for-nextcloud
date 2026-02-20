@@ -275,30 +275,7 @@ struct BoardListSidebarContent: View {
                             .frame(width: 36, height: 32)
                     }
 
-                    // Sync button (if pending)
-                    if viewModel.pendingSyncCount > 0 {
-                        Divider()
-                            .frame(height: 16)
-
-                        Button {
-                            showPendingSyncSheet = true
-                        } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: "arrow.triangle.2.circlepath.icloud")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(.primary)
-
-                                Text("\(viewModel.pendingSyncCount)")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(3)
-                                    .background(Circle().fill(Color.red))
-                                    .offset(x: 6, y: -6)
-                            }
-                            .frame(width: 36, height: 32)
-                        }
-                        .accessibilityIdentifier("pending_sync_button")
-                    }
+                    // Sync button hidden on iPad — shown in workspace pane instead
                 }
                 .background(
                     Capsule()

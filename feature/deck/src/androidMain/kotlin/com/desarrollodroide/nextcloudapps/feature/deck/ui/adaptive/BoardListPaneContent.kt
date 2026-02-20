@@ -47,6 +47,7 @@ fun BoardListPaneContent(
     pendingSyncItems: List<PendingSyncItem>,
     selectedBoardId: Int?,
     isUpcomingSelected: Boolean = false,
+    isExpanded: Boolean = false,
     onSearchQueryChange: (String) -> Unit,
     onToggleShowArchived: () -> Unit,
     onBoardClick: (Int) -> Unit,
@@ -128,8 +129,8 @@ fun BoardListPaneContent(
                             }
                         },
                         actions = {
-                            // Pending sync count button
-                            if (pendingSyncCount > 0) {
+                            // Pending sync count button — hidden on tablets (shown in workspace pane instead)
+                            if (pendingSyncCount > 0 && !isExpanded) {
                                 BadgedBox(
                                     badge = {
                                         Badge(
