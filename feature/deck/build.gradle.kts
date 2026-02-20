@@ -18,8 +18,7 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
-            implementation("com.desarrollodroide.reorderable:reorderable:1.0.0")
-            implementation(libs.compose.dnd) // TODO: remove after migrating ReorderStacksSheet + StackColumn
+            implementation(libs.compose.reorderable)
             implementation(libs.kotlinx.datetime)
             implementation(libs.multiplatform.markdown.renderer.m3)
         }

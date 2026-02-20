@@ -90,6 +90,8 @@ interface NewsRepository {
 
     fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>>
 
+    fun observeStarredCount(account: NextcloudAccount): Flow<Int>
+
     // Initial sync
     suspend fun performInitialSync(account: NextcloudAccount): Result<Unit>
 

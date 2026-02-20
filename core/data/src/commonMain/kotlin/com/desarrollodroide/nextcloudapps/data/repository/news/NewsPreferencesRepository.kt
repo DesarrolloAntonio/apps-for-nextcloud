@@ -38,9 +38,6 @@ interface NewsPreferencesRepository {
     fun getRefreshOnOpen(): StateFlow<Boolean>
     suspend fun setRefreshOnOpen(enabled: Boolean)
 
-    fun getRefreshIntervalMinutes(): StateFlow<Int>
-    suspend fun setRefreshIntervalMinutes(minutes: Int)
-
     // Article Settings
     fun getSortNewestFirst(): StateFlow<Boolean>
     suspend fun setSortNewestFirst(enabled: Boolean)

@@ -67,7 +67,7 @@ fun NewsArticlesPaneContent(
         selectedFolder != null -> selectedFolder.name
         currentFilter == NewsFilter.STARRED -> "Starred"
         currentFilter == NewsFilter.UNREAD -> "Unread"
-        else -> "All Articles"
+        else -> "Articles"
     }
 
     Surface(
@@ -154,21 +154,6 @@ fun NewsArticlesPaneContent(
                                 }
                             ) {
                                 // — Filter section —
-                                DropdownMenuItem(
-                                    text = { Text("All Articles") },
-                                    onClick = {
-                                        onFilterChange(NewsFilter.ALL)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Article, contentDescription = null)
-                                    },
-                                    trailingIcon = {
-                                        if (currentFilter == NewsFilter.ALL) {
-                                            Icon(Icons.Default.Check, contentDescription = null)
-                                        }
-                                    }
-                                )
                                 DropdownMenuItem(
                                     text = { Text("Unread ($totalUnreadCount)") },
                                     onClick = {

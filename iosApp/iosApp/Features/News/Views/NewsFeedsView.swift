@@ -120,15 +120,8 @@ struct NewsFeedsView: View {
             accentColor: themeManager.accentColor,
             totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
             totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
-            totalArticlesCount: viewModel.isSearching ? viewModel.searchResultTotalCount : nil,
-            isSearching: viewModel.isSearching,
             currentFilter: viewModel.uiState.currentFilter,
             showAllArticles: false, // iPhone doesn't track selection visually
-            onAllArticles: {
-                viewModel.updateFilter(.all)
-                viewModel.clearSelection()
-                showAllArticles = true
-            },
             onUnread: {
                 viewModel.updateFilter(.unread)
                 showAllArticles = true

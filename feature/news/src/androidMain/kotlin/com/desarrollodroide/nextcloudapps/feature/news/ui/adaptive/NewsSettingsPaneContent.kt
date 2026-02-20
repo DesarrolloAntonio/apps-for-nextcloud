@@ -23,7 +23,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.RefreshInterval
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 
 /**
@@ -34,7 +33,6 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackgrou
 fun NewsSettingsPaneContent(
     settings: NewsSettings,
     onSettingsChange: (NewsSettings) -> Unit,
-    onMarkAllAsRead: () -> Unit,
     onBackClick: (() -> Unit)?
 ) {
     val scrollState = rememberScrollState()
@@ -196,13 +194,6 @@ fun NewsSettingsPaneContent(
                             onSettingsChange(settings.copy(refreshOnOpen = it))
                         }
                     )
-
-                    RefreshIntervalSettingItem(
-                        currentInterval = RefreshInterval.fromMinutes(settings.refreshIntervalMinutes),
-                        onIntervalSelected = { interval ->
-                            onSettingsChange(settings.copy(refreshIntervalMinutes = interval.minutes))
-                        }
-                    )
                 }
 
                 // Articles Section
@@ -233,18 +224,6 @@ fun NewsSettingsPaneContent(
                         onActionSelected = {
                             onSettingsChange(settings.copy(swipeRightAction = it))
                         }
-                    )
-                }
-
-                // Actions Section
-                SettingsSection(
-                    title = "Actions",
-                    icon = Icons.Outlined.FlashOn
-                ) {
-                    ActionSettingItem(
-                        title = "Mark all as read",
-                        icon = Icons.Outlined.DoneAll,
-                        onClick = onMarkAllAsRead
                     )
                 }
 
@@ -339,68 +318,6 @@ private fun SwitchSettingItem(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RefreshIntervalSettingItem(
-    currentInterval: RefreshInterval,
-    onIntervalSelected: (RefreshInterval) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Auto refresh interval",
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = "Syncs with your Nextcloud News server",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
-        ) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
-            ) {
-                Text(currentInterval.displayName)
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
-            }
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                RefreshInterval.entries.forEach { interval ->
-                    DropdownMenuItem(
-                        text = { Text(interval.displayName) },
-                        onClick = {
-                            onIntervalSelected(interval)
-                            expanded = false
-                        },
-                        trailingIcon = if (interval == currentInterval) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -540,37 +457,6 @@ private fun SwipeActionSettingItem(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ActionSettingItem(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.error
-            )
         }
     }
 }

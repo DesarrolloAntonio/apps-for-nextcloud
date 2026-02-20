@@ -68,4 +68,8 @@ class GetNewsItemsUseCase(
     fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>> {
         return newsRepository.observeStarredItems(account)
     }
+
+    fun observeStarredCount(account: NextcloudAccount): Flow<Int> {
+        return newsRepository.observeStarredCount(account)
+    }
 }

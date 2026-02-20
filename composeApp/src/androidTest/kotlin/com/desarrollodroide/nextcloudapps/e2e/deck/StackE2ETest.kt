@@ -770,7 +770,7 @@ class StackE2ETest : BaseE2ETest() {
             fromBounds.centerY(),
             toBounds.centerX(),
             toBounds.centerY(),
-            40 // Slow enough for compose-dnd to register
+            40 // Slow enough for compose-reorderable to register
         )
         waitFor(1500)
     }

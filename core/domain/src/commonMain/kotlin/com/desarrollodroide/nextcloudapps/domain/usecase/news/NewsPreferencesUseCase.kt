@@ -37,9 +37,6 @@ class NewsPreferencesUseCase(
     fun getRefreshOnOpen(): StateFlow<Boolean> = preferencesRepository.getRefreshOnOpen()
     suspend fun setRefreshOnOpen(enabled: Boolean) = preferencesRepository.setRefreshOnOpen(enabled)
 
-    fun getRefreshIntervalMinutes(): StateFlow<Int> = preferencesRepository.getRefreshIntervalMinutes()
-    suspend fun setRefreshIntervalMinutes(minutes: Int) = preferencesRepository.setRefreshIntervalMinutes(minutes)
-
     // Article Settings
     fun getSortNewestFirst(): StateFlow<Boolean> = preferencesRepository.getSortNewestFirst()
     suspend fun setSortNewestFirst(enabled: Boolean) = preferencesRepository.setSortNewestFirst(enabled)

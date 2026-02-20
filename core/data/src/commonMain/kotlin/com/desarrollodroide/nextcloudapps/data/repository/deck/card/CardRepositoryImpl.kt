@@ -255,6 +255,36 @@ class CardRepositoryImpl(
         order: Int,
         newStackId: Int
     ): Result<List<Card>> {
+        // Optimistic update: move card in Room immediately so UI reflects the change
+        val existingCard = cardDao.getCardById(cardId)
+        if (existingCard != null) {
+            val currentTime = Clock.System.now().epochSeconds
+            val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
+                SyncStatus.PENDING_CREATE
+            } else {
+                SyncStatus.PENDING_UPDATE
+            }
+
+            // Shift orders of other cards in the target stack to make room
+            val targetStackCards = cardDao.getCardsByStackId(newStackId)
+                .sortedBy { it.order }
+                .filter { it.id != cardId }
+            targetStackCards.forEachIndexed { index, card ->
+                val newOrder = if (index >= order) index + 1 else index
+                if (card.order != newOrder) {
+                    cardDao.updateCard(card.copy(order = newOrder))
+                }
+            }
+
+            val optimisticCard = existingCard.copy(
+                stackId = newStackId,
+                order = order,
+                syncStatus = newSyncStatus,
+                lastModified = currentTime
+            )
+            cardDao.updateCard(optimisticCard)
+        }
+
         return try {
             val cards = deckApi.reorderCard(
                 boardId = boardId,
@@ -264,6 +294,7 @@ class CardRepositoryImpl(
                 newStackId = if (newStackId != stackId) newStackId else null
             )
 
+            // Server responded: update Room with authoritative data
             val domainCards = cards.map { it.toDomain() }
             domainCards.forEach { card ->
                 cardDao.updateCard(card.toEntity())
@@ -273,25 +304,11 @@ class CardRepositoryImpl(
 
             Result.success(domainCards)
         } catch (e: Exception) {
-            logger.w(e) { "Failed to reorder card on server, updating locally" }
-
-            val existingCard = cardDao.getCardById(cardId)
-            if (existingCard != null) {
-                val currentTime = Clock.System.now().epochSeconds
-                // Preserve PENDING_CREATE status if the card was created offline
-                val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
-                    SyncStatus.PENDING_CREATE
-                } else {
-                    SyncStatus.PENDING_UPDATE
-                }
-                val updatedCard = existingCard.copy(
-                    stackId = newStackId,
-                    order = order,
-                    syncStatus = newSyncStatus,
-                    lastModified = currentTime
-                )
-                cardDao.updateCard(updatedCard)
-                Result.success(listOf(updatedCard.toDomain()))
+            logger.w(e) { "Failed to reorder card on server, saved locally as pending" }
+            // Card already updated locally with PENDING status, just return it
+            val localCard = cardDao.getCardById(cardId)
+            if (localCard != null) {
+                Result.success(listOf(localCard.toDomain()))
             } else {
                 Result.failure(e)
             }

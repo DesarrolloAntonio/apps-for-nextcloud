@@ -27,7 +27,6 @@ fun NewsFeedsScreen(
     onAction: (NewsUiAction) -> Unit,
     onFeedClick: (NewsFeed) -> Unit,
     onFolderClick: (NewsFolder) -> Unit,
-    onAllArticlesClick: () -> Unit,
     onUnreadClick: () -> Unit,
     onStarredClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -91,17 +90,6 @@ fun NewsFeedsScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-
-                item {
-                    QuickFilterItem(
-                        icon = Icons.Default.Article,
-                        title = "All Articles",
-                        isSelected = uiState.currentFilter == NewsFilter.ALL &&
-                                    uiState.selectedFeed == null &&
-                                    uiState.selectedFolder == null,
-                        onClick = onAllArticlesClick
                     )
                 }
 

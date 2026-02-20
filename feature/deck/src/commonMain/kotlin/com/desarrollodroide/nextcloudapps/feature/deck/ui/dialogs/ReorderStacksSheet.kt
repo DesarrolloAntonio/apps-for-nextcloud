@@ -1,10 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,10 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.mohamedrejeb.compose.dnd.drag.DropStrategy
-import com.mohamedrejeb.compose.dnd.reorder.ReorderContainer
-import com.mohamedrejeb.compose.dnd.reorder.ReorderableItem
-import com.mohamedrejeb.compose.dnd.reorder.rememberReorderState
+import com.desarrollodroide.reorderable.ReorderContainer
+import com.desarrollodroide.reorderable.reorderableItem
+import com.desarrollodroide.reorderable.rememberReorderState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,15 +108,41 @@ fun ReorderStacksSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Reorderable list with compose-dnd
-                val reorderState = rememberReorderState<Stack>()
+                // Reorderable list with compose-reorderable
+                val lazyListState = rememberLazyListState()
+                val reorderState = rememberReorderState<Stack>(
+                    lazyListState = lazyListState,
+                    onReorder = { fromIndex, toIndex ->
+                        localStacks = localStacks.toMutableList().apply {
+                            add(toIndex, removeAt(fromIndex))
+                        }
+                        hasChanges = true
+                    }
+                )
 
                 ReorderContainer(
                     state = reorderState,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    dragOverlay = { stack ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            StackItemContent(
+                                stack = stack,
+                                isDragging = true
+                            )
+                        }
+                    }
                 ) {
-                    val lazyListState = rememberLazyListState()
-
                     LazyColumn(
                         state = lazyListState,
                         modifier = Modifier
@@ -127,77 +150,34 @@ fun ReorderStacksSheet(
                             .wrapContentHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(
+                        itemsIndexed(
                             items = localStacks,
-                            key = { it.id }
-                        ) { stack ->
-                            ReorderableItem(
-                                state = reorderState,
-                                key = stack.id,
-                                data = stack,
-                                zIndex = 1f,
-                                dropStrategy = DropStrategy.CenterDistance,
-                                onDragEnter = { state ->
-                                    val draggedStack = state.data
-                                    val targetIndex = localStacks.indexOf(stack)
-                                    val sourceIndex = localStacks.indexOf(draggedStack)
+                            key = { _, stack -> stack.id }
+                        ) { index, stack ->
+                            val isDragged = reorderState.draggedKey == stack.id
 
-                                    if (sourceIndex != -1 && targetIndex != -1 && sourceIndex != targetIndex) {
-                                        val mutableList = localStacks.toMutableList()
-                                        val movedStack = mutableList.removeAt(sourceIndex)
-                                        mutableList.add(targetIndex, movedStack)
-                                        localStacks = mutableList
-                                        hasChanges = true
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = if (isDragged) 0f else 1f
                                     }
-                                },
-                                draggableContent = {
-                                    // Drag shadow
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .shadow(
-                                                elevation = 8.dp,
-                                                shape = RoundedCornerShape(12.dp)
-                                            ),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        StackItemContent(
-                                            stack = stack,
-                                            isDragging = true
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                val elevation by animateDpAsState(
-                                    targetValue = if (isDragging) 6.dp else 0.dp,
-                                    animationSpec = tween(200),
-                                    label = "elevation"
-                                )
-
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            alpha = if (isDragging) 0f else 1f
-                                        }
-                                        .shadow(
-                                            elevation = elevation,
-                                            shape = RoundedCornerShape(12.dp)
-                                        ),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    StackItemContent(
-                                        stack = stack,
-                                        isDragging = isDragging
+                                    .reorderableItem(
+                                        state = reorderState,
+                                        key = stack.id,
+                                        index = index,
+                                        data = stack
                                     )
-                                }
+                                    .animateItem(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                StackItemContent(
+                                    stack = stack,
+                                    isDragging = isDragged
+                                )
                             }
                         }
                     }

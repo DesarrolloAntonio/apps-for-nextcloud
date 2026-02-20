@@ -21,7 +21,6 @@ data class NewsSettings(
 
     // Sync Settings
     val refreshOnOpen: Boolean = true,
-    val refreshIntervalMinutes: Int = 30,
 
     // Article Settings
     val sortNewestFirst: Boolean = true,
@@ -46,21 +45,6 @@ enum class NewsSwipeAction {
             SHARE -> "Share"
             NONE -> "None"
         }
-}
-
-/**
- * Available refresh intervals in minutes
- */
-enum class RefreshInterval(val minutes: Int, val displayName: String) {
-    FIFTEEN(15, "15 minutes"),
-    THIRTY(30, "30 minutes"),
-    ONE_HOUR(60, "1 hour"),
-    TWO_HOURS(120, "2 hours");
-
-    companion object {
-        fun fromMinutes(minutes: Int): RefreshInterval =
-            entries.find { it.minutes == minutes } ?: THIRTY
-    }
 }
 
 /**

@@ -63,7 +63,7 @@ class CardDetailE2ETest : BaseE2ETest() {
 
     /**
      * Opens a card detail via the card options menu → "Card details".
-     * Direct tap on the card doesn't work with UIAutomator because compose-dnd's
+     * Direct tap on the card doesn't work with UIAutomator because compose-reorderable's
      * dragAfterLongPress gesture handler intercepts the pointer events.
      */
     private fun openCardDetail(cardName: String) {

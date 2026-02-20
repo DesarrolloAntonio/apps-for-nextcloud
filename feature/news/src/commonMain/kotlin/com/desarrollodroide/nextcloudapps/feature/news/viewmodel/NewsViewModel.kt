@@ -24,6 +24,8 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.news.NewsItemType
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalTime::class)
 class NewsViewModel(
     private val getNewsItemsUseCase: GetNewsItemsUseCase,
     private val manageNewsItemsUseCase: ManageNewsItemsUseCase,
@@ -52,6 +55,20 @@ class NewsViewModel(
 
     /** Active Flow observation jobs — cancelled and re-launched when context changes */
     private var observeItemsJob: Job? = null
+
+    /** Tracks whether the initial load from init{} is still in progress.
+     *  Prevents onScreenResumed from triggering a duplicate reload while init is running. */
+    private var initialLoadComplete = false
+
+    /** Timestamp of the last successful full sync. Used to throttle refreshOnOpen
+     *  so navigating between feeds doesn't trigger repeated syncs. */
+    private var lastSyncTimestamp = 0L
+
+    companion object {
+        /** Minimum interval (ms) between full syncs triggered by refreshOnOpen.
+         *  Prevents excessive syncing when navigating between feeds on iPhone. */
+        private const val SYNC_THROTTLE_MS = 60_000L // 1 minute
+    }
 
     /**
      * DiffHolder for managing read state changes with debounced Room persistence.
@@ -80,6 +97,7 @@ class NewsViewModel(
                 // Sync in background (isLoading is already true from default state)
                 newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
+                        lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
                             logger.d { "No data after delta sync — performing initial sync" }
@@ -109,6 +127,7 @@ class NewsViewModel(
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found", isLoading = false) }
             }
+            initialLoadComplete = true
         }
     }
 
@@ -142,8 +161,44 @@ class NewsViewModel(
     private fun loadData() {
         observeFolders()
         observeFeeds()
-        observeItems()
+        observeStarredCount()
         observePendingSyncCount()
+    }
+
+    /**
+     * Finds and selects the first feed with unread articles.
+     * Priority: feeds inside folders (by folder order, then feed order), then feeds without folder.
+     * Only acts if nothing is currently selected.
+     */
+    fun autoSelectFirstUnreadFeed(): NewsFeed? {
+        val state = _uiState.value
+        // Don't override an existing selection
+        if (state.selectedFeed != null || state.selectedFolder != null) return state.selectedFeed
+
+        val folders = state.folders
+        val feeds = state.feeds
+
+        // First: look in folders (ordered by folder list order)
+        for (folder in folders) {
+            val feedInFolder = feeds
+                .filter { it.folderId == folder.id && it.unreadCount > 0 }
+                .firstOrNull()
+            if (feedInFolder != null) {
+                selectFeed(feedInFolder)
+                return feedInFolder
+            }
+        }
+
+        // Then: feeds without folder
+        val feedWithoutFolder = feeds
+            .filter { it.folderId == null && it.unreadCount > 0 }
+            .firstOrNull()
+        if (feedWithoutFolder != null) {
+            selectFeed(feedWithoutFolder)
+            return feedWithoutFolder
+        }
+
+        return null
     }
 
     private fun refresh() {
@@ -167,6 +222,7 @@ class NewsViewModel(
             // Use SyncManager: push pending local changes first, then pull delta updates
             newsSyncManager.performFullSync(account.id).fold(
                 onSuccess = {
+                    lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
                     // If no data after full sync, perform initial sync (DB was empty/wiped)
                     if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
                         logger.d { "No data after delta sync on refresh — performing initial sync" }
@@ -238,27 +294,38 @@ class NewsViewModel(
 
         val selectedFeed = _uiState.value.selectedFeed
         val selectedFolder = _uiState.value.selectedFolder
+        val currentFilter = _uiState.value.currentFilter
 
         // Choose the right Flow based on context
         val itemsFlow = when {
+            // Search: load all items (paginate in future iteration)
             _uiState.value.searchQuery.isNotBlank() -> getNewsItemsUseCase.observeItems(account)
+            // Specific feed selected
             selectedFeed != null -> getNewsItemsUseCase.observeItems(
                 account, type = NewsItemType.FEED, id = selectedFeed.id
             )
+            // Specific folder selected
             selectedFolder != null -> getNewsItemsUseCase.observeItems(
                 account, type = NewsItemType.FOLDER, id = selectedFolder.id
             )
-            else -> getNewsItemsUseCase.observeItems(account)
+            // Quick filter without feed/folder: load only matching items from Room
+            currentFilter == NewsFilter.UNREAD -> getNewsItemsUseCase.observeUnreadItems(account)
+            currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeStarredItems(account)
+            // No selection, no filter → feeds list only, don't load items
+            else -> {
+                observeItemsJob = null
+                _uiState.update { it.copy(items = emptyList()) }
+                return
+            }
         }
 
         observeItemsJob = itemsFlow
             .onEach { items ->
                 val state = _uiState.value
-                val currentFilter = state.currentFilter
                 val searchQuery = state.searchQuery
 
-                // Apply filter using sticky IDs (items stay visible until refresh)
-                val filteredByType = when (currentFilter) {
+                // Apply in-memory filter for sticky IDs (items stay visible until refresh)
+                val filteredByType = when (state.currentFilter) {
                     NewsFilter.ALL -> items
                     NewsFilter.UNREAD -> items.filter {
                         it.unread || state.stickyUnreadIds.contains(it.id)
@@ -268,7 +335,6 @@ class NewsViewModel(
                     }
                 }
                 val filteredItems = filterItems(filteredByType)
-                val starredCount = items.count { it.starred }
 
                 // Calculate search result counts when searching
                 val isSearching = searchQuery.isNotBlank()
@@ -287,7 +353,6 @@ class NewsViewModel(
                         // Only clear loading when we actually have data from Room;
                         // if DB is empty (post-logout), let the sync flow manage isLoading
                         isLoading = if (filteredItems.isNotEmpty()) false else it.isLoading,
-                        totalStarredCount = starredCount,
                         searchResultCountByFeed = searchResultCountByFeed,
                         searchResultTotalCount = searchResultTotalCount,
                         searchResultUnreadCount = searchResultUnreadCount,
@@ -449,6 +514,8 @@ class NewsViewModel(
         _uiState.update {
             it.copy(
                 currentFilter = filter,
+                selectedFeed = null,
+                selectedFolder = null,
                 stickyUnreadIds = newStickyUnreadIds,
                 stickyStarredIds = newStickyStarredIds
             )
@@ -614,7 +681,6 @@ class NewsViewModel(
                 markReadOnScroll = newsPreferencesUseCase.getMarkReadOnScroll().value,
                 openInExternalBrowser = newsPreferencesUseCase.getOpenInExternalBrowser().value,
                 refreshOnOpen = newsPreferencesUseCase.getRefreshOnOpen().value,
-                refreshIntervalMinutes = newsPreferencesUseCase.getRefreshIntervalMinutes().value,
                 sortNewestFirst = newsPreferencesUseCase.getSortNewestFirst().value,
                 sortOption = NewsSortOption.entries.find {
                     it.name == newsPreferencesUseCase.getSortOption().value
@@ -662,9 +728,6 @@ class NewsViewModel(
             if (newSettings.refreshOnOpen != currentSettings.refreshOnOpen) {
                 newsPreferencesUseCase.setRefreshOnOpen(newSettings.refreshOnOpen)
             }
-            if (newSettings.refreshIntervalMinutes != currentSettings.refreshIntervalMinutes) {
-                newsPreferencesUseCase.setRefreshIntervalMinutes(newSettings.refreshIntervalMinutes)
-            }
             if (newSettings.sortNewestFirst != currentSettings.sortNewestFirst) {
                 newsPreferencesUseCase.setSortNewestFirst(newSettings.sortNewestFirst)
             }
@@ -681,6 +744,20 @@ class NewsViewModel(
             // Update UI state
             _uiState.update { it.copy(settings = newSettings) }
         }
+    }
+
+    // ==================== Counts ====================
+
+    /**
+     * Observe total starred count via SQL COUNT(*) — no items loaded into memory.
+     */
+    private fun observeStarredCount() {
+        val account = currentAccount ?: return
+        getNewsItemsUseCase.observeStarredCount(account)
+            .onEach { count ->
+                _uiState.update { it.copy(totalStarredCount = count) }
+            }
+            .launchIn(viewModelScope)
     }
 
     // ==================== Sync ====================
@@ -729,20 +806,46 @@ class NewsViewModel(
      * reloads everything, or just pushes pending changes silently.
      */
     private fun onScreenResumed() {
+        if (!initialLoadComplete) {
+            logger.d { "Skipping onScreenResumed — initial load still in progress" }
+            return
+        }
+
         viewModelScope.launch {
             val newAccount = sessionUseCase.getCurrentSession()
             val accountChanged = newAccount?.id != currentAccount?.id
-            val dataCleared = _uiState.value.feeds.isEmpty() && _uiState.value.items.isEmpty()
 
-            if (accountChanged || (newAccount != null && dataCleared)) {
-                // Account changed or DB was cleared (logout→login) — reset and reload
-                logger.d { "Reloading News: accountChanged=$accountChanged, dataCleared=$dataCleared" }
+            if (accountChanged) {
+                // Account changed (logout→login with different account) — reset and reload
+                logger.d { "Reloading News: account changed" }
+                initialLoadComplete = false
                 observeItemsJob?.cancel()
                 _uiState.value = NewsUiState()
                 currentAccount = null
                 loadCurrentAccount()
-                loadSettingsFromPreferences()  // Re-load settings after state reset
+                loadSettingsFromPreferences()
+            } else if (_uiState.value.settings.refreshOnOpen) {
+                val now = Clock.System.now().toEpochMilliseconds()
+                val elapsed = now - lastSyncTimestamp
+                if (elapsed < SYNC_THROTTLE_MS) {
+                    // Sync was done recently — just push pending changes silently
+                    logger.d { "Skipping refreshOnOpen — last sync was ${elapsed / 1000}s ago (throttle: ${SYNC_THROTTLE_MS / 1000}s)" }
+                    pushPendingSilently()
+                } else {
+                    // Refresh on open: push local changes + pull server updates
+                    val account = currentAccount ?: return@launch
+                    newsSyncManager.performFullSync(account.id).fold(
+                        onSuccess = {
+                            lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
+                            logger.d { "Refresh on open: sync complete" }
+                        },
+                        onFailure = { exception ->
+                            logger.w(exception) { "Refresh on open: sync failed" }
+                        }
+                    )
+                }
             } else {
+                // No refresh on open: just push pending changes silently
                 pushPendingSilently()
             }
         }
