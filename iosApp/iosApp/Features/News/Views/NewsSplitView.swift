@@ -39,10 +39,19 @@ struct NewsSplitView: View {
             syncSearchQuery()
         }
         .onChange(of: viewModel.isLoading) { _, isLoading in
-            // Auto-select Unread filter when feeds finish loading (most useful default)
+            // Auto-select first feed with unread articles when data loads
             if !isLoading && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
                 showAllArticles = true
-                viewModel.updateFilter(.unread)
+                if let feed = viewModel.autoSelectFirstUnreadFeed() {
+                    selectedFeed = feed
+                    // Expand the parent folder so the selected feed is visible
+                    if let folderId = feed.folderId as? Int64 {
+                        expandedFolders.insert(folderId)
+                    }
+                } else {
+                    // No unread feeds — fall back to Unread filter (shows empty state)
+                    viewModel.updateFilter(.unread)
+                }
             }
         }
         .sheet(isPresented: $showAddFeedSheet) {
@@ -111,17 +120,8 @@ struct NewsSplitView: View {
             accentColor: themeManager.accentColor,
             totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
             totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
-            totalArticlesCount: viewModel.isSearching ? viewModel.searchResultTotalCount : nil,
-            isSearching: viewModel.isSearching,
             currentFilter: viewModel.uiState.currentFilter,
             showAllArticles: showAllArticles,
-            onAllArticles: {
-                selectedFeed = nil
-                selectedArticle = nil
-                showAllArticles = true
-                viewModel.updateFilter(.all)
-                viewModel.clearSelection()
-            },
             onUnread: {
                 selectedFeed = nil
                 selectedArticle = nil

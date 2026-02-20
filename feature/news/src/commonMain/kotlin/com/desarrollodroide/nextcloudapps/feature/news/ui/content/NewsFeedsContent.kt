@@ -47,7 +47,6 @@ fun NewsFeedsContent(
     searchResultStarredCount: Int = 0,
     onFeedClick: (NewsFeed) -> Unit,
     onFolderClick: (NewsFolder) -> Unit,
-    onAllArticlesClick: () -> Unit,
     onUnreadClick: () -> Unit,
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
@@ -165,19 +164,6 @@ fun NewsFeedsContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(vertical = 8.dp)
-                )
-            }
-
-            item {
-                QuickFilterItem(
-                    icon = Icons.Default.Article,
-                    title = "All Articles",
-                    count = if (isSearching) searchResultTotalCount else 0,
-                    isSelected = currentFilter == NewsFilter.ALL &&
-                                selectedFeed == null &&
-                                selectedFolder == null,
-                    isSearching = isSearching,
-                    onClick = onAllArticlesClick
                 )
             }
 

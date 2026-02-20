@@ -28,8 +28,6 @@ class NewsPreferencesRepositoryImpl(
 
         // Sync Settings
         private const val KEY_REFRESH_ON_OPEN = "news_refresh_on_open"
-        private const val KEY_REFRESH_INTERVAL_MINUTES = "news_refresh_interval_minutes"
-
         // Article Settings
         private const val KEY_SORT_NEWEST_FIRST = "news_sort_newest_first"
         private const val KEY_SORT_OPTION = "news_sort_option"
@@ -79,10 +77,6 @@ class NewsPreferencesRepositoryImpl(
     private val _refreshOnOpen = MutableStateFlow(
         settings.get(KEY_REFRESH_ON_OPEN, true)
     )
-    private val _refreshIntervalMinutes = MutableStateFlow(
-        settings.get(KEY_REFRESH_INTERVAL_MINUTES, 30)
-    )
-
     // Article Settings
     private val _sortNewestFirst = MutableStateFlow(
         settings.get(KEY_SORT_NEWEST_FIRST, true)
@@ -162,13 +156,6 @@ class NewsPreferencesRepositoryImpl(
     override suspend fun setRefreshOnOpen(enabled: Boolean) {
         settings[KEY_REFRESH_ON_OPEN] = enabled
         _refreshOnOpen.value = enabled
-    }
-
-    override fun getRefreshIntervalMinutes(): StateFlow<Int> = _refreshIntervalMinutes.asStateFlow()
-
-    override suspend fun setRefreshIntervalMinutes(minutes: Int) {
-        settings[KEY_REFRESH_INTERVAL_MINUTES] = minutes
-        _refreshIntervalMinutes.value = minutes
     }
 
     // Article Settings

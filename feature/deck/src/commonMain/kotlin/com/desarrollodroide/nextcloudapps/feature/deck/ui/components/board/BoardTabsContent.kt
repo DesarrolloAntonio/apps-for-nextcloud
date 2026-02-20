@@ -126,6 +126,7 @@ fun BoardTabsContent(
     val kanbanState = rememberKanbanReorderState<Card>(
         boardListState = lazyRowState,
         onCardReorder = { fromColumnKey, fromIndex, toColumnKey, toIndex ->
+            // Local UI reorder only — no API calls here
             val fromStackId = fromColumnKey as Int
             val toStackId = toColumnKey as Int
 
@@ -144,11 +145,6 @@ fun BoardTabsContent(
             newCardsByStack[toStackId] = targetCards
 
             cardsByStack = newCardsByStack
-
-            // Notify about move for API sync
-            if (fromStackId != toStackId) {
-                onCardMoved?.invoke(movedCard, fromStackId, toStackId, safeIndex)
-            }
         },
         onColumnReorder = { fromIndex, toIndex ->
             if (fromIndex in localStacks.indices && toIndex in localStacks.indices) {
@@ -157,6 +153,12 @@ fun BoardTabsContent(
                 }
                 onStacksReordered?.invoke(localStacks)
             }
+        },
+        onCardDrop = { card, fromColumnKey, toColumnKey, toIndex ->
+            // Called once when drag ends — sync with server
+            val fromStackId = fromColumnKey as Int
+            val toStackId = toColumnKey as Int
+            onCardMoved?.invoke(card, fromStackId, toStackId, toIndex)
         }
     )
 

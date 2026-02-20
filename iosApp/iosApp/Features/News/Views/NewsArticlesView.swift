@@ -129,6 +129,11 @@ struct NewsArticlesView: View {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
+    /// Unread count computed from actual loaded items (reactive, updates on mark as read)
+    private var currentUnreadCount: Int {
+        viewModel.items.filter { $0.unread }.count
+    }
+
     /// Compute filtered and sorted items (used for async update)
     /// Uses sticky IDs so items remain visible after being marked as read during scroll
     private func computeDisplayedItems() -> [NewsItem] {
@@ -178,9 +183,21 @@ struct NewsArticlesView: View {
                 articleListContent
             }
         }
-        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 1) {
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                    if currentUnreadCount > 0 {
+                        Text("\(currentUnreadCount) unread")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // Sync pending changes button
                 if viewModel.pendingSyncCount > 0 {
@@ -435,7 +452,7 @@ struct NewsArticlesView: View {
                     ArticleRowView(
                         article: article,
                         settings: viewModel.settings,
-                        feedTitle: viewModel.feedTitle(forFeedId: article.feedId)
+                        feedTitle: feed != nil ? nil : viewModel.feedTitle(forFeedId: article.feedId)
                     ) {
                         selectedArticle = article
                     }
@@ -755,7 +772,7 @@ struct ArticleRowView: View {
                         Text(article.title ?? "Untitled")
                             .font(.headline)
                             .foregroundStyle(.primary)
-                            .lineLimit(2)
+                            .lineLimit(3)
                             .fontWeight(article.unread ? .semibold : .regular)
                     }
 

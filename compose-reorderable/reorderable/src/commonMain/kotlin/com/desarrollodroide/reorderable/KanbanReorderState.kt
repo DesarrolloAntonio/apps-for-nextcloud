@@ -76,6 +76,7 @@ class KanbanReorderState<T> internal constructor(
     val boardListState: LazyListState,
     internal val onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     internal val onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit,
+    internal val onCardDrop: ((cardData: T, fromColumnKey: Any, toColumnKey: Any, toIndex: Int) -> Unit)? = null,
     internal val autoScrollConfig: AutoScrollConfig = AutoScrollConfig()
 ) {
     // ---- Registries ----
@@ -111,6 +112,9 @@ class KanbanReorderState<T> internal constructor(
     /** Current column key where the dragged card lives */
     var draggedCardColumnKey: Any? by mutableStateOf(null)
         internal set
+
+    /** Column key where the card was when the drag started */
+    private var originalCardColumnKey: Any? = null
 
     /** Current index of the dragged card within its column */
     var draggedCardIndex: Int by mutableStateOf(-1)
@@ -221,6 +225,7 @@ class KanbanReorderState<T> internal constructor(
         draggedCardSize = hitCard.size
         draggedCardColumnKey = hitCard.columnKey
         draggedCardIndex = hitCard.index
+        originalCardColumnKey = hitCard.columnKey
 
         val itemTopLeftInContainer = hitCard.offsetInRoot - containerPositionInRoot
         pointerToItemOffset = itemTopLeftInContainer - pressPositionInContainer
@@ -280,6 +285,16 @@ class KanbanReorderState<T> internal constructor(
     }
 
     internal fun onDragEnd() {
+        // Notify about the final card position before resetting state
+        if (dragMode == KanbanDragMode.CARD) {
+            val card = draggedCard
+            val fromColumn = originalCardColumnKey
+            val toColumn = draggedCardColumnKey
+            val toIndex = draggedCardIndex
+            if (card != null && fromColumn != null && toColumn != null && toIndex >= 0) {
+                onCardDrop?.invoke(card, fromColumn, toColumn, toIndex)
+            }
+        }
         cancelAllAutoScroll()
         reset()
     }
@@ -652,6 +667,7 @@ class KanbanReorderState<T> internal constructor(
         draggedCardSize = IntSize.Zero
         draggedCardColumnKey = null
         draggedCardIndex = -1
+        originalCardColumnKey = null
         // Column state
         draggedColumnKey = null
         draggedColumnIndex = -1
@@ -669,25 +685,30 @@ class KanbanReorderState<T> internal constructor(
  * Creates and remembers a [KanbanReorderState].
  *
  * @param boardListState The LazyListState for the horizontal board (LazyRow).
- * @param onCardReorder Called when a card moves:
+ * @param onCardReorder Called on every position change during drag (for local UI reorder).
  *   - If fromColumnKey == toColumnKey: reorder within column
  *   - If fromColumnKey != toColumnKey: transfer card between columns
  * @param onColumnReorder Called when a column is reordered by dragging its header.
+ * @param onCardDrop Called once when the user drops a card (drag ends).
+ *   Use this for API/sync operations instead of onCardReorder.
  */
 @Composable
 fun <T> rememberKanbanReorderState(
     boardListState: LazyListState,
     onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onCardDrop: ((cardData: T, fromColumnKey: Any, toColumnKey: Any, toIndex: Int) -> Unit)? = null,
     autoScrollConfig: AutoScrollConfig = AutoScrollConfig()
 ): KanbanReorderState<T> {
     val currentOnCardReorder by rememberUpdatedState(onCardReorder)
     val currentOnColumnReorder by rememberUpdatedState(onColumnReorder)
+    val currentOnCardDrop by rememberUpdatedState(onCardDrop)
     return remember(boardListState) {
         KanbanReorderState(
             boardListState = boardListState,
             onCardReorder = { fck, fi, tck, ti -> currentOnCardReorder(fck, fi, tck, ti) },
             onColumnReorder = { fi, ti -> currentOnColumnReorder(fi, ti) },
+            onCardDrop = { card, from, to, idx -> currentOnCardDrop?.invoke(card, from, to, idx) },
             autoScrollConfig = autoScrollConfig
         )
     }

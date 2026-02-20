@@ -8,6 +8,8 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Manages synchronization of News offline changes with the server.
@@ -27,16 +29,31 @@ class NewsSyncManager(
     private val newsFolderDao: NewsFolderDao
 ) {
     private val logger = Logger.withTag("NewsSyncManager")
+    private val syncMutex = Mutex()
+    private val pushMutex = Mutex()
 
     // ==================== Push ====================
 
     /**
      * Push all pending local state changes (read/unread/star/unstar) to the server.
      * On success, marks the items as SYNCED in Room.
+     * Uses a Mutex to prevent duplicate concurrent pushes.
      *
      * @return the number of items successfully synced.
      */
     suspend fun pushPendingChanges(accountId: String): Result<Int> {
+        if (!pushMutex.tryLock()) {
+            logger.d { "Push already in progress, skipping duplicate" }
+            return Result.success(0)
+        }
+        return try {
+            pushPendingChangesInternal(accountId)
+        } finally {
+            pushMutex.unlock()
+        }
+    }
+
+    private suspend fun pushPendingChangesInternal(accountId: String): Result<Int> {
         val pending = newsItemDao.getPendingSyncItems(accountId)
         if (pending.isEmpty()) {
             logger.d { "No pending changes to push" }
@@ -129,8 +146,16 @@ class NewsSyncManager(
             logger.d { "Pulling delta: items updated since $lastModified" }
             val response = newsApi.getUpdatedItems(lastModified = lastModified)
             if (response.items.isNotEmpty()) {
-                newsItemDao.upsertItems(response.items.map { it.toEntity(accountId) })
-                logger.d { "Delta pull: upserted ${response.items.size} items" }
+                // Exclude items that have pending local changes to avoid overwriting
+                // their syncStatus (PENDING_READ/UNREAD/STAR/UNSTAR → SYNCED)
+                val pendingIds = newsItemDao.getPendingSyncItems(accountId).map { it.id }.toSet()
+                val safeItems = response.items
+                    .map { it.toEntity(accountId) }
+                    .filter { it.id !in pendingIds }
+                if (safeItems.isNotEmpty()) {
+                    newsItemDao.upsertItems(safeItems)
+                }
+                logger.d { "Delta pull: upserted ${safeItems.size} items (skipped ${response.items.size - safeItems.size} with pending changes)" }
             } else {
                 logger.d { "Delta pull: no updated items" }
             }
@@ -150,23 +175,32 @@ class NewsSyncManager(
      * This is the recommended method for regular sync triggers (pull-to-refresh, periodic).
      */
     suspend fun performFullSync(accountId: String): Result<Unit> {
-        logger.d { "Starting full sync for account $accountId" }
-
-        // 1. Push local changes first (so the server has our state before we pull)
-        val pushResult = pushPendingChanges(accountId)
-        if (pushResult.isFailure) {
-            logger.w { "Push failed, continuing with pull anyway" }
-            // We still pull even if push fails — user should see latest server state
+        if (!syncMutex.tryLock()) {
+            logger.d { "Sync already in progress, skipping duplicate for account $accountId" }
+            return Result.success(Unit)
         }
+        return try {
+            logger.d { "Starting full sync for account $accountId" }
 
-        // 2. Pull server updates
-        val pullResult = pullUpdates(accountId)
-        if (pullResult.isFailure) {
-            return pullResult
+            // 1. Push local changes first (so the server has our state before we pull)
+            // Use internal (no pushMutex) since fullSync already has its own syncMutex
+            val pushResult = pushPendingChangesInternal(accountId)
+            if (pushResult.isFailure) {
+                logger.w { "Push failed, continuing with pull anyway" }
+                // We still pull even if push fails — user should see latest server state
+            }
+
+            // 2. Pull server updates
+            val pullResult = pullUpdates(accountId)
+            if (pullResult.isFailure) {
+                return pullResult
+            }
+
+            logger.d { "Full sync complete" }
+            Result.success(Unit)
+        } finally {
+            syncMutex.unlock()
         }
-
-        logger.d { "Full sync complete" }
-        return Result.success(Unit)
     }
 
     // ==================== Observable state ====================

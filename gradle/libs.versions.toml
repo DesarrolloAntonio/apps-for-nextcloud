@@ -45,7 +45,7 @@ multiplatform-paging = "3.3.0-alpha02-0.5.1"
 kotlinx-datetime = "0.7.1"
 multiplatform-settings = "1.3.0"
 androidx-security-crypto = "1.1.0"
-compose-dnd = "0.4.0"
+compose-reorderable = "1.0.0"
 compose-material3-adaptive = "1.2.0"
 multiplatform-markdown-renderer = "0.31.0"
 room = "2.8.0"
@@ -119,7 +119,7 @@ multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", vers
 multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatform-settings" }
 multiplatform-settings-coroutines = { module = "com.russhwolf:multiplatform-settings-coroutines", version.ref = "multiplatform-settings" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "androidx-security-crypto" }
-compose-dnd = { module = "com.mohamedrejeb.dnd:compose-dnd", version.ref = "compose-dnd" }
+compose-reorderable = { module = "com.desarrollodroide.reorderable:reorderable", version.ref = "compose-reorderable" }
 
 # Compose Material 3 Adaptive (Android only)
 compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "compose-material3-adaptive" }

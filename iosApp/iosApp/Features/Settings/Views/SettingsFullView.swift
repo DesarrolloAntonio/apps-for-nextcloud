@@ -134,13 +134,15 @@ struct SettingsFullView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Logged In")
+                        Text(sessionUsername)
                             .font(.body)
                             .fontWeight(.medium)
 
-                        Text("Connected to Nextcloud")
+                        Text(sessionServerUrl)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
 
                     Spacer()
@@ -222,6 +224,16 @@ struct SettingsFullView: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    }
+
+    private var sessionUsername: String {
+        let username = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        return username.isEmpty ? "Logged In" : username
+    }
+
+    private var sessionServerUrl: String {
+        let url = KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
+        return url.isEmpty ? "Connected to Nextcloud" : url
     }
 }
 

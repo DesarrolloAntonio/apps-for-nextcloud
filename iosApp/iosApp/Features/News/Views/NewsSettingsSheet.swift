@@ -219,9 +219,6 @@ struct NewsSettingsSheet: View {
                 // MARK: - Articles Section
                 articlesSection
 
-                // MARK: - Actions Section
-                actionsSection
-
                 // MARK: - About Section
                 aboutSection
             }
@@ -346,16 +343,6 @@ struct NewsSettingsSheet: View {
                 get: { settings.refreshOnOpen },
                 set: { viewModel.updateRefreshOnOpen($0) }
             ))
-
-            Picker("Auto refresh interval", selection: Binding(
-                get: { Int(settings.refreshIntervalMinutes) },
-                set: { viewModel.updateRefreshIntervalMinutes(Int32($0)) }
-            )) {
-                Text("15 minutes").tag(15)
-                Text("30 minutes").tag(30)
-                Text("1 hour").tag(60)
-                Text("2 hours").tag(120)
-            }
         } header: {
             Label("Sync", systemImage: "arrow.triangle.2.circlepath")
         } footer: {
@@ -408,18 +395,6 @@ struct NewsSettingsSheet: View {
             }
         } header: {
             Label("Articles", systemImage: "doc.text")
-        }
-    }
-
-    private var actionsSection: some View {
-        Section {
-            Button(role: .destructive) {
-                viewModel.markAllRead()
-            } label: {
-                Label("Mark all as read", systemImage: "checkmark.circle")
-            }
-        } header: {
-            Label("Actions", systemImage: "bolt")
         }
     }
 

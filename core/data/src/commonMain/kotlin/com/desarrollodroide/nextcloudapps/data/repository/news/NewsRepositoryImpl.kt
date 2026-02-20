@@ -74,6 +74,10 @@ class NewsRepositoryImpl(
         }
     }
 
+    override fun observeStarredCount(account: NextcloudAccount): Flow<Int> {
+        return newsItemDao.observeStarredCount(account.id)
+    }
+
     // ==================== Sync operations ====================
 
     override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {

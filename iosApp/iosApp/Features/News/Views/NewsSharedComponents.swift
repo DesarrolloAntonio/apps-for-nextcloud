@@ -63,42 +63,41 @@ struct NewsSearchFilter {
     }
 }
 
-// MARK: - All Articles Row
+// MARK: - Filter Row
 
-/// Prominent row for "All Articles" filter
-struct NewsAllArticlesRow: View {
+/// Prominent row for quick filter options (Unread, Starred)
+struct NewsFilterRow: View {
+    let title: String
+    let subtitle: String
+    let icon: String
+    let iconColor: Color
+    let count: Int
     let isSelected: Bool
     let showChevron: Bool
-    let accentColor: Color
-    /// Count to show (only when searching)
-    var count: Int? = nil
-    /// Whether a search is currently active
-    var isSearching: Bool = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "newspaper.fill")
+            Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(.white)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("All Articles")
+                Text(title)
                     .font(.headline)
                     .foregroundStyle(.white)
 
-                Text("View all your feeds")
+                Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.8))
             }
 
             Spacer()
 
-            // Show count badge when searching
-            if let count = count, count > 0, isSearching {
+            if count > 0 {
                 Text(count > 999 ? "999+" : "\(count)")
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(iconColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(Color.white)
@@ -114,67 +113,11 @@ struct NewsAllArticlesRow: View {
         .padding(showChevron ? 16 : 12)
         .background(
             RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
-                .fill(accentColor)
+                .fill(iconColor)
                 .overlay(
                     RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
                         .stroke(isSelected ? Color.white : Color.clear, lineWidth: 3)
                 )
-        )
-    }
-}
-
-// MARK: - Filter Row
-
-/// Row for quick filter options (Unread, Starred)
-struct NewsFilterRow: View {
-    let title: String
-    let icon: String
-    let iconColor: Color
-    let count: Int
-    let isSelected: Bool
-    let showChevron: Bool
-    /// When true, uses tertiary color for badge (search mode)
-    var isSearching: Bool = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(iconColor)
-                .frame(width: 32)
-
-            Text(title)
-                .font(.body)
-                .foregroundStyle(.primary)
-
-            Spacer()
-
-            if count > 0 {
-                Text(count > 999 ? "999+" : "\(count)")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(isSearching ? Color.teal : iconColor)
-                    .clipShape(Capsule())
-            }
-
-            if showChevron {
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .padding(.vertical, showChevron ? 12 : 8)
-        .padding(.horizontal, showChevron ? 12 : 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isSelected ? iconColor.opacity(0.15) : Color(.systemBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(isSelected ? iconColor : Color.clear, lineWidth: 2)
         )
     }
 }
@@ -239,19 +182,14 @@ struct NewsBackgroundGradient: View {
 
 // MARK: - Quick Filters Section
 
-/// Section containing All Articles, Unread, and Starred filters
+/// Section containing Unread and Starred filters
 struct NewsQuickFiltersSection<Content: View>: View {
     let showChevron: Bool
     let accentColor: Color
     let totalUnreadCount: Int
     let totalStarredCount: Int
-    /// Total articles count to show in All Articles (only when searching)
-    var totalArticlesCount: Int? = nil
-    /// Whether a search is currently active
-    var isSearching: Bool = false
     let currentFilter: NewsFilter
     let showAllArticles: Bool
-    let onAllArticles: () -> Void
     let onUnread: () -> Void
     let onStarred: () -> Void
     @ViewBuilder let additionalContent: () -> Content
@@ -261,11 +199,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
         accentColor: Color,
         totalUnreadCount: Int,
         totalStarredCount: Int,
-        totalArticlesCount: Int? = nil,
-        isSearching: Bool = false,
         currentFilter: NewsFilter,
         showAllArticles: Bool,
-        onAllArticles: @escaping () -> Void,
         onUnread: @escaping () -> Void,
         onStarred: @escaping () -> Void,
         @ViewBuilder additionalContent: @escaping () -> Content = { EmptyView() }
@@ -274,11 +209,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
         self.accentColor = accentColor
         self.totalUnreadCount = totalUnreadCount
         self.totalStarredCount = totalStarredCount
-        self.totalArticlesCount = totalArticlesCount
-        self.isSearching = isSearching
         self.currentFilter = currentFilter
         self.showAllArticles = showAllArticles
-        self.onAllArticles = onAllArticles
         self.onUnread = onUnread
         self.onStarred = onStarred
         self.additionalContent = additionalContent
@@ -286,28 +218,16 @@ struct NewsQuickFiltersSection<Content: View>: View {
 
     var body: some View {
         Section {
-            // All Articles
-            Button(action: onAllArticles) {
-                NewsAllArticlesRow(
-                    isSelected: showAllArticles && currentFilter == .all,
-                    showChevron: showChevron,
-                    accentColor: accentColor,
-                    count: totalArticlesCount,
-                    isSearching: isSearching
-                )
-            }
-            .buttonStyle(.plain)
-
             // Unread
             Button(action: onUnread) {
                 NewsFilterRow(
                     title: "Unread",
+                    subtitle: "Articles not yet read",
                     icon: "circle.fill",
-                    iconColor: .accentColor,
+                    iconColor: accentColor,
                     count: totalUnreadCount,
                     isSelected: showAllArticles && currentFilter == .unread,
-                    showChevron: showChevron,
-                    isSearching: isSearching
+                    showChevron: showChevron
                 )
             }
             .buttonStyle(.plain)
@@ -316,12 +236,12 @@ struct NewsQuickFiltersSection<Content: View>: View {
             Button(action: onStarred) {
                 NewsFilterRow(
                     title: "Starred",
+                    subtitle: "Your saved articles",
                     icon: "star.fill",
-                    iconColor: .yellow,
+                    iconColor: .orange,
                     count: totalStarredCount,
                     isSelected: showAllArticles && currentFilter == .starred,
-                    showChevron: showChevron,
-                    isSearching: isSearching
+                    showChevron: showChevron
                 )
             }
             .buttonStyle(.plain)

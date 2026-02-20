@@ -106,7 +106,6 @@ class NewsViewModelWrapper: ObservableObject {
             markReadOnScroll: false,
             openInExternalBrowser: false,
             refreshOnOpen: true,
-            refreshIntervalMinutes: 30,
             sortNewestFirst: true,
             sortOption: .newestFirst,
             swipeLeftAction: .star,
@@ -232,6 +231,13 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsOnScreenResumed()
     }
 
+    /// Auto-selects the first feed with unread articles (folders first, then root feeds).
+    /// Returns the selected feed, or nil if none found.
+    @discardableResult
+    func autoSelectFirstUnreadFeed() -> NewsFeed? {
+        return helper.newsAutoSelectFirstUnreadFeed()
+    }
+
     func markAllRead() {
         guard let newestId = items.map({ $0.id }).max() else { return }
         helper.newsMarkAllRead(newestItemId: newestId)
@@ -266,7 +272,6 @@ class NewsViewModelWrapper: ObservableObject {
         markReadOnScroll: Bool? = nil,
         openInExternalBrowser: Bool? = nil,
         refreshOnOpen: Bool? = nil,
-        refreshIntervalMinutes: Int32? = nil,
         sortNewestFirst: Bool? = nil,
         sortOption: KotlinSortOption? = nil,
         swipeLeftAction: KotlinSwipeAction? = nil,
@@ -283,7 +288,6 @@ class NewsViewModelWrapper: ObservableObject {
             markReadOnScroll: markReadOnScroll ?? settings.markReadOnScroll,
             openInExternalBrowser: openInExternalBrowser ?? settings.openInExternalBrowser,
             refreshOnOpen: refreshOnOpen ?? settings.refreshOnOpen,
-            refreshIntervalMinutes: refreshIntervalMinutes ?? settings.refreshIntervalMinutes,
             sortNewestFirst: sortNewestFirst ?? settings.sortNewestFirst,
             sortOption: sortOption ?? settings.sortOption,
             swipeLeftAction: swipeLeftAction ?? settings.swipeLeftAction,
@@ -329,10 +333,6 @@ class NewsViewModelWrapper: ObservableObject {
 
     func updateRefreshOnOpen(_ value: Bool) {
         updateSettings(copySettings(refreshOnOpen: value))
-    }
-
-    func updateRefreshIntervalMinutes(_ value: Int32) {
-        updateSettings(copySettings(refreshIntervalMinutes: value))
     }
 
     func updateSortNewestFirst(_ value: Bool) {

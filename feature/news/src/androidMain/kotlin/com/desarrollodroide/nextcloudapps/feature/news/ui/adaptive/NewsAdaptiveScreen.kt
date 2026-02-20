@@ -35,7 +35,7 @@ sealed class NewsDetailPaneContent : Parcelable {
     data class ArticlesList(
         val feedId: Long? = null,
         val folderId: Long? = null,
-        val filter: NewsFilter = NewsFilter.ALL
+        val filter: NewsFilter = NewsFilter.UNREAD
     ) : NewsDetailPaneContent() {
         override fun writeToParcel(parcel: Parcel, flags: Int) {
             parcel.writeInt(0) // Type indicator
@@ -78,7 +78,7 @@ sealed class NewsDetailPaneContent : Parcelable {
                     0 -> {
                         val feedId = parcel.readLong().takeIf { it != -1L }
                         val folderId = parcel.readLong().takeIf { it != -1L }
-                        val filter = NewsFilter.valueOf(parcel.readString() ?: "ALL")
+                        val filter = NewsFilter.valueOf(parcel.readString() ?: "UNREAD")
                         ArticlesList(feedId, folderId, filter)
                     }
                     1 -> ArticleDetail(parcel.readLong())
@@ -144,13 +144,28 @@ fun NewsAdaptiveScreen(
         }
     }
 
-    // Auto-select first filter in expanded mode
-    LaunchedEffect(isExpanded) {
-        if (isExpanded && navigator.currentDestination?.contentKey == null) {
-            navigator.navigateTo(
-                ListDetailPaneScaffoldRole.Detail,
-                NewsDetailPaneContent.ArticlesList(filter = NewsFilter.ALL)
-            )
+    // Auto-select first feed with unread articles when data finishes loading (expanded mode)
+    var hasAutoSelected by remember { mutableStateOf(false) }
+    LaunchedEffect(isExpanded, uiState.isLoading, uiState.feeds) {
+        if (isExpanded && !hasAutoSelected && !uiState.isLoading && uiState.feeds.isNotEmpty()) {
+            hasAutoSelected = true
+            val feed = viewModel.autoSelectFirstUnreadFeed()
+            if (feed != null) {
+                // Expand the parent folder so the selected feed is visible
+                feed.folderId?.let { folderId ->
+                    expandedFolders = expandedFolders + folderId
+                }
+                navigator.navigateTo(
+                    ListDetailPaneScaffoldRole.Detail,
+                    NewsDetailPaneContent.ArticlesList(feedId = feed.id)
+                )
+            } else {
+                // No unread feeds — show Unread filter (empty state)
+                navigator.navigateTo(
+                    ListDetailPaneScaffoldRole.Detail,
+                    NewsDetailPaneContent.ArticlesList(filter = NewsFilter.UNREAD)
+                )
+            }
         }
     }
 
@@ -194,16 +209,6 @@ fun NewsAdaptiveScreen(
                             navigator.navigateTo(
                                 ListDetailPaneScaffoldRole.Detail,
                                 NewsDetailPaneContent.ArticlesList(folderId = folder.id)
-                            )
-                        }
-                    },
-                    onAllArticlesClick = {
-                        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.ALL))
-                        viewModel.onAction(NewsUiAction.ClearSelection)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                NewsDetailPaneContent.ArticlesList(filter = NewsFilter.ALL)
                             )
                         }
                     },
@@ -384,12 +389,6 @@ fun NewsAdaptiveScreen(
                             settings = settings,
                             onSettingsChange = { newSettings ->
                                 viewModel.onAction(NewsUiAction.UpdateSettings(newSettings))
-                            },
-                            onMarkAllAsRead = {
-                                val newestId = uiState.items.maxOfOrNull { it.id }
-                                if (newestId != null) {
-                                    viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
-                                }
                             },
                             // Always show back button for Settings screen
                             // Use PopLatest to go back to previous content in the backstack

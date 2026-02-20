@@ -295,6 +295,10 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.OnScreenResumed)
     }
 
+    fun newsAutoSelectFirstUnreadFeed(): NewsFeed? {
+        return getNewsViewModel().autoSelectFirstUnreadFeed()
+    }
+
     // MARK: - Board Details Flow Wrappers
 
     /**
