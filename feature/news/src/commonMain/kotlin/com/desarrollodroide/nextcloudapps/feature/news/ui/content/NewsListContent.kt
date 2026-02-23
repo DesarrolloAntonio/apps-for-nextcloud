@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -43,10 +44,10 @@ fun NewsListContent(
     onRefresh: () -> Unit,
     onScrollMarkAsRead: (List<Long>) -> Unit = {},
     markReadOnScroll: Boolean = false,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    val listState = rememberLazyListState()
 
     // Scroll-based mark as read handler
     ScrollMarkAsReadHandler(

@@ -248,7 +248,7 @@ struct NewsQuickFiltersSection<Content: View>: View {
 
             additionalContent()
         }
-        .listRowInsets(EdgeInsets(top: showChevron ? 8 : 4, leading: showChevron ? 16 : 8, bottom: showChevron ? 8 : 4, trailing: showChevron ? 16 : 8))
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }

@@ -29,39 +29,45 @@ class LoadBoardUseCase(
 
     /**
      * Loads board data, using cache when valid.
+     * @param forceRefresh if true, bypasses cache and always fetches from server.
+     *        Use after local mutations (create/delete stack) that need server reconciliation.
      * @return Result<Unit>
      */
     @OptIn(ExperimentalTime::class)
-    suspend operator fun invoke(boardId: Int): Result<Unit> {
+    suspend operator fun invoke(boardId: Int, forceRefresh: Boolean = false): Result<Unit> {
         val account = authRepository.getCurrentSession()
             ?: return Result.failure(Exception("No active session"))
 
         // Mark board as offline
         preferencesRepository.addOfflineBoard(boardId)
 
-        // Check if we already have cards locally
-        val hasLocalCards = stackRepository.hasLocalCards(boardId)
+        if (!forceRefresh) {
+            // Check if we already have cards locally
+            val hasLocalCards = stackRepository.hasLocalCards(boardId)
 
-        // Check if we recently got a 304 from syncBoards
-        val lastNotModified = preferencesRepository.getLastBoardsSyncNotModified()
-        val currentTime = Clock.System.now().epochSeconds
-        val cacheAge = currentTime - lastNotModified
-        val cacheIsValid = lastNotModified > 0 && cacheAge < MAX_CACHE_AGE_SECONDS
+            // Check if we recently got a 304 from syncBoards
+            val lastNotModified = preferencesRepository.getLastBoardsSyncNotModified()
+            val currentTime = Clock.System.now().epochSeconds
+            val cacheAge = currentTime - lastNotModified
+            val cacheIsValid = lastNotModified > 0 && cacheAge < MAX_CACHE_AGE_SECONDS
 
-        if (hasLocalCards && cacheIsValid) {
-            // We have local cards AND the last syncBoards returned 304 recently
-            // No need to call getStacks - data is already up to date
-            logger.d { "⏭️ Skipping getStacks for board $boardId - cache valid (304 was ${cacheAge}s ago)" }
-            return Result.success(Unit)
+            if (hasLocalCards && cacheIsValid) {
+                // We have local cards AND the last syncBoards returned 304 recently
+                // No need to call getStacks - data is already up to date
+                logger.d { "⏭️ Skipping getStacks for board $boardId - cache valid (304 was ${cacheAge}s ago)" }
+                return Result.success(Unit)
+            }
+
+            // Either we don't have local cards, or the cache is stale - fetch from server
+            val reason = when {
+                !hasLocalCards -> "no local cards"
+                !cacheIsValid -> "cache expired (${cacheAge}s old)"
+                else -> "unknown"
+            }
+            logger.d { "🔄 Fetching stacks for board $boardId - $reason" }
+        } else {
+            logger.d { "🔄 Force-refreshing stacks for board $boardId" }
         }
-
-        // Either we don't have local cards, or the cache is stale - fetch from server
-        val reason = when {
-            !hasLocalCards -> "no local cards"
-            !cacheIsValid -> "cache expired (${cacheAge}s old)"
-            else -> "unknown"
-        }
-        logger.d { "🔄 Fetching stacks for board $boardId - $reason" }
 
         stackRepository.getStacks(account, boardId)
 

@@ -34,10 +34,6 @@ struct NewsSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        .searchable(text: $localSearchText, prompt: "Search all articles...")
-        .onChange(of: localSearchText) { _, newValue in
-            syncSearchQuery()
-        }
         .onChange(of: viewModel.isLoading) { _, isLoading in
             // Auto-select first feed with unread articles when data loads
             if !isLoading && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
@@ -103,13 +99,24 @@ struct NewsSplitView: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(NewsBackgroundGradient(colors: themeManager.gradientColors))
+        .background(
+            LinearGradient(
+                colors: themeManager.gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        )
         .refreshable {
             await viewModel.refresh()
         }
         .navigationTitle("News")
         .navigationBarTitleDisplayMode(.large)
+        .searchable(text: $localSearchText, prompt: "Search")
         .toolbar { toolbarContent }
+        .onChange(of: localSearchText) { _, newValue in
+            syncSearchQuery()
+        }
     }
 
     // MARK: - Quick Filters Section
@@ -219,7 +226,7 @@ struct NewsSplitView: View {
         } header: {
             Text("Feeds")
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }
@@ -249,7 +256,7 @@ struct NewsSplitView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // Back arrow on the left
+        // Back arrow on the left (matching Deck pattern)
         if let onDismiss = onDismiss {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -261,8 +268,9 @@ struct NewsSplitView: View {
             }
         }
 
-        // Toolbar buttons on the right (sync button is only in detail pane to avoid duplication)
+        // Toolbar buttons on the right (matching Deck pattern)
         ToolbarItemGroup(placement: .topBarTrailing) {
+            // Add feed/folder menu
             NewsAddMenu(
                 onAddFeed: { showAddFeedSheet = true },
                 onAddFolder: { showAddFolderSheet = true }
