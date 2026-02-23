@@ -7,6 +7,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,7 @@ fun NewsArticlesPaneContent(
     onSortChange: (NewsSortOption) -> Unit,
     onScrollMarkAsRead: (List<Long>) -> Unit,
     onBackClick: (() -> Unit)?,
+    articlesListState: LazyListState = rememberLazyListState(),
     pendingSyncCount: Int = 0,
     isSyncing: Boolean = false,
     onSyncPendingChanges: () -> Unit = {}
@@ -270,6 +273,7 @@ fun NewsArticlesPaneContent(
                     onRefresh = onRefresh,
                     onScrollMarkAsRead = onScrollMarkAsRead,
                     markReadOnScroll = settings.markReadOnScroll,
+                    listState = articlesListState,
                     modifier = Modifier.fillMaxSize()
                 )
                 // Fade overlay at top for visual separation from TopAppBar

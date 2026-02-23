@@ -80,7 +80,7 @@ struct FeedRowView: View {
             }
         }
         .padding(.vertical, 8)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .background(
             RoundedRectangle(cornerRadius: 12)
                 .fill(isSelected ? accentColor.opacity(0.15) : Color(.systemBackground))

@@ -80,6 +80,34 @@ class CardRepositoryImpl(
         stackId: Int,
         request: CreateCardRequest
     ): Result<Card> {
+        // Optimistic UI: insert card locally FIRST so it appears immediately
+        val currentTime = Clock.System.now().epochSeconds
+        val optimisticCard = Card(
+            id = -currentTime.toInt(),
+            stackId = stackId,
+            title = request.title,
+            description = request.description,
+            type = request.type ?: "plain",
+            order = request.order,
+            archived = false,
+            done = null,
+            duedate = request.duedate,
+            owner = account.username,
+            lastModified = currentTime,
+            createdAt = currentTime,
+            deletedAt = 0,
+            commentsUnread = 0,
+            attachmentCount = 0,
+            overdue = 0,
+            etag = null,
+            labels = null,
+            assignedUsers = null,
+            attachments = null
+        )
+        val optimisticEntity = optimisticCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE)
+        cardDao.insertCard(optimisticEntity)
+        logger.d { "📝 Optimistic card created locally: ${optimisticCard.id} (${request.title})" }
+
         return try {
             val card = deckApi.createCard(
                 boardId = boardId,
@@ -90,14 +118,9 @@ class CardRepositoryImpl(
                 order = request.order,
                 duedate = request.duedate
             )
-            
-            // Remove any pending create for this card
-            val pendingCards = cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
-            pendingCards.filter {
-                it.title == request.title && it.stackId == stackId
-            }.forEach { pendingCard ->
-                cardDao.deleteCardById(pendingCard.id)
-            }
+
+            // Replace optimistic card with server response
+            cardDao.deleteCardById(optimisticCard.id)
 
             // Save to database as synced
             val domainCard = card.toDomain()
@@ -107,42 +130,12 @@ class CardRepositoryImpl(
             // Save label relationships
             saveCardLabelRelations(domainCard, boardId)
 
+            logger.d { "✅ Card synced: ${optimisticCard.id} → ${domainCard.id}" }
             Result.success(domainCard)
         } catch (e: Exception) {
-            logger.e(e) { "Failed to create card online, creating offline" }
-            try {
-                val currentTime = Clock.System.now().epochSeconds
-                val localCard = Card(
-                    id = -currentTime.toInt(),
-                    stackId = stackId,
-                    title = request.title,
-                    description = request.description,
-                    type = request.type ?: "plain",
-                    order = request.order,
-                    archived = false,
-                    done = null,
-                    duedate = request.duedate,
-                    owner = account.username,
-                    lastModified = currentTime,
-                    createdAt = currentTime,
-                    deletedAt = 0,
-                    commentsUnread = 0,
-                    attachmentCount = 0,
-                    overdue = 0,
-                    etag = null,
-                    labels = null,
-                    assignedUsers = null,
-                    attachments = null
-                )
-                
-                val localEntity = localCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE)
-                cardDao.insertCard(localEntity)
-                
-                Result.success(localCard)
-            } catch (dbError: Exception) {
-                logger.e(dbError) { "Failed to create card offline" }
-                Result.failure(e)
-            }
+            logger.w(e) { "Failed to create card online, keeping local optimistic card as pending" }
+            // Optimistic card is already in DB with PENDING_CREATE status
+            Result.success(optimisticCard)
         }
     }
     

@@ -11,6 +11,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
@@ -131,6 +132,14 @@ fun NewsAdaptiveScreen(
 
     // Sort state - derive from settings
     var currentSortOption by remember(settings.sortOption) { mutableStateOf(settings.sortOption) }
+
+    // Articles list scroll state — hoisted here so it survives detail pane content changes
+    val articlesListState = rememberLazyListState()
+
+    // Reset scroll position when feed/folder/filter context changes
+    LaunchedEffect(uiState.selectedFeed?.id, uiState.selectedFolder?.id, uiState.currentFilter) {
+        articlesListState.scrollToItem(0)
+    }
 
     // Sorted items based on current sort option
     val sortedItems = remember(uiState.items, currentSortOption) {
@@ -276,6 +285,7 @@ fun NewsAdaptiveScreen(
                             settings = settings,
                             isExpanded = isExpanded,
                             searchQuery = uiState.searchQuery,
+                            articlesListState = articlesListState,
                             onItemClick = { item ->
                                 viewModel.onAction(NewsUiAction.SelectItem(item))
                                 scope.launch {

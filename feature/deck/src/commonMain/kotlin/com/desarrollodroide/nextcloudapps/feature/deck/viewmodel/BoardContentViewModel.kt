@@ -425,7 +425,7 @@ class BoardContentViewModel(
                         title = title
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId)
+                            loadBoardUseCase(boardId, forceRefresh = true)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating stack"
@@ -451,12 +451,11 @@ class BoardContentViewModel(
                         title = title,
                         description = description
                     )
-                        .onSuccess {
-                            loadBoardUseCase(boardId)
-                        }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating card"
                         }
+                    // No need to call loadBoardUseCase - optimistic card is already in Room
+                    // and observeStacks() will emit the update automatically
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
@@ -505,12 +504,11 @@ class BoardContentViewModel(
                         stackId = stackId,
                         cardId = cardId
                     )
-                        .onSuccess {
-                            loadBoardUseCase(boardId)
-                        }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting card"
                         }
+                    // deleteCard already updates Room (delete or mark PENDING_DELETE)
+                    // observeStacks() will emit the update automatically
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
@@ -895,7 +893,7 @@ class BoardContentViewModel(
     fun syncCurrentBoard() {
         val boardId = _boardId.value ?: return
         viewModelScope.launch {
-            loadBoardUseCase(boardId)
+            loadBoardUseCase(boardId, forceRefresh = true)
         }
     }
 
@@ -916,7 +914,7 @@ class BoardContentViewModel(
                         order = currentOrder
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId)
+                            loadBoardUseCase(boardId, forceRefresh = true)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error renaming stack"
@@ -949,7 +947,7 @@ class BoardContentViewModel(
                                 )
                             }
                         }
-                        loadBoardUseCase(boardId)
+                        loadBoardUseCase(boardId, forceRefresh = true)
                     }
                 }
             } catch (e: Exception) {
@@ -966,11 +964,16 @@ class BoardContentViewModel(
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
-                    // Find the stack that was moved by the user
-                    // The API automatically adjusts other stacks' orders
+                    // Build a map of stack ID -> old position (index in sorted list)
+                    val sortedCurrent = currentStacks.sortedBy { it.order }
+                    val oldPositionById = sortedCurrent.mapIndexed { index, stack -> stack.id to index }.toMap()
+
+                    // Find the stack whose position changed
+                    // The Nextcloud API only needs one updateStack call;
+                    // the server automatically adjusts the other stacks' orders.
                     val movedStack = reorderedStacks.withIndex().firstOrNull { (newIndex, stack) ->
-                        val currentOrder = currentStacks.find { it.id == stack.id }?.order ?: -1
-                        currentOrder != newIndex
+                        val oldIndex = oldPositionById[stack.id] ?: -1
+                        oldIndex != newIndex
                     }
 
                     movedStack?.let { (newOrder, stack) ->
@@ -983,7 +986,7 @@ class BoardContentViewModel(
                         )
                     }
 
-                    loadBoardUseCase(boardId)
+                    loadBoardUseCase(boardId, forceRefresh = true)
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
@@ -1004,7 +1007,7 @@ class BoardContentViewModel(
                         stackId = stackId
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId)
+                            loadBoardUseCase(boardId, forceRefresh = true)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting stack"
@@ -1045,7 +1048,7 @@ class BoardContentViewModel(
                     )
                         .onSuccess {
                             if (sourceBoardId == _boardId.value) {
-                                loadBoardUseCase(sourceBoardId)
+                                loadBoardUseCase(sourceBoardId, forceRefresh = true)
                             }
                             _error.value = null
                         }
@@ -1100,7 +1103,7 @@ class BoardContentViewModel(
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
                             logger.d { "✅ Synced $syncedCount operations" }
-                            loadBoardUseCase(boardId)
+                            loadBoardUseCase(boardId, forceRefresh = true)
                         }
                         .onFailure { error ->
                             logger.e(error) { "❌ Sync failed" }
