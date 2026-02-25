@@ -77,13 +77,13 @@ struct NewsFeedsView: View {
             await viewModel.refresh()
         }
         .navigationDestination(isPresented: $showAllArticles) {
-            NewsArticlesView(feed: nil, viewModel: viewModel)
+            NewsArticlesViewLocal(feed: nil, viewModel: viewModel)
         }
         .navigationDestination(item: $selectedFeed) { feed in
-            NewsArticlesView(feed: feed, viewModel: viewModel)
+            NewsArticlesViewLocal(feed: feed, viewModel: viewModel)
         }
         .navigationDestination(item: $selectedFolder) { folder in
-            NewsArticlesView(folder: folder, viewModel: viewModel)
+            NewsArticlesViewLocal(folder: folder, viewModel: viewModel)
         }
         .sheet(isPresented: $showAddFeedSheet) {
             AddFeedSheet(folders: viewModel.folders) { url, folderId in

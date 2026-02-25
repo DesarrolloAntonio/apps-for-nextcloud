@@ -240,7 +240,8 @@ struct NewsSplitView: View {
                 NewsArticlesView(
                     feed: selectedFeed,
                     folder: selectedFolder,
-                    viewModel: viewModel
+                    viewModel: viewModel,
+                    selectedArticle: $selectedArticle
                 )
             }
         } else {

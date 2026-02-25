@@ -99,7 +99,7 @@ struct NewsArticlesView: View {
     let feed: NewsFeed?
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
-    @State private var selectedArticle: NewsItem?
+    @Binding var selectedArticle: NewsItem?
     @State private var selectedFilter: ArticleFilterOption = .all
     @State private var sortOption: ArticleSortOption = .newest
     @State private var showMarkAllReadAlert = false
@@ -119,10 +119,11 @@ struct NewsArticlesView: View {
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
 
-    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, selectedArticle: Binding<NewsItem?>) {
         self.feed = feed
         self.folder = folder
         self.viewModel = viewModel
+        self._selectedArticle = selectedArticle
     }
 
     var title: String {
@@ -926,10 +927,37 @@ struct ArticleRowView: View {
     }
 }
 
+// MARK: - iPhone Wrapper (owns selectedArticle as @State)
+
+/// Wrapper for iPhone: creates a local @State for selectedArticle
+/// so NavigationStack push/pop works with internal state management.
+/// iPad uses NewsArticlesView directly with a Binding from NewsSplitView.
+struct NewsArticlesViewLocal: View {
+    let feed: NewsFeed?
+    let folder: NewsFolder?
+    @ObservedObject var viewModel: NewsViewModelWrapper
+    @State private var selectedArticle: NewsItem?
+
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
+        self.feed = feed
+        self.folder = folder
+        self.viewModel = viewModel
+    }
+
+    var body: some View {
+        NewsArticlesView(
+            feed: feed,
+            folder: folder,
+            viewModel: viewModel,
+            selectedArticle: $selectedArticle
+        )
+    }
+}
+
 // MARK: - Previews
 
 #Preview {
     NavigationStack {
-        NewsArticlesView(feed: nil, viewModel: NewsViewModelWrapper())
+        NewsArticlesViewLocal(feed: nil, viewModel: NewsViewModelWrapper())
     }
 }
