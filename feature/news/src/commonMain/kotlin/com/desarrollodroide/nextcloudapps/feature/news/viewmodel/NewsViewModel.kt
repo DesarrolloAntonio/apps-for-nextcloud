@@ -381,6 +381,7 @@ class NewsViewModel(
             it.copy(
                 selectedFeed = feed,
                 selectedFolder = null,
+                selectedItem = null,
                 currentFilter = NewsFilter.ALL,
                 stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
@@ -395,6 +396,7 @@ class NewsViewModel(
             it.copy(
                 selectedFolder = folder,
                 selectedFeed = null,
+                selectedItem = null,
                 currentFilter = NewsFilter.ALL,
                 stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
@@ -516,6 +518,7 @@ class NewsViewModel(
                 currentFilter = filter,
                 selectedFeed = null,
                 selectedFolder = null,
+                selectedItem = null,
                 stickyUnreadIds = newStickyUnreadIds,
                 stickyStarredIds = newStickyStarredIds
             )
