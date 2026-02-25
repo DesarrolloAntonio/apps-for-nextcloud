@@ -17,7 +17,6 @@ struct DeckSplitView: View {
     @State private var boardToEdit: Board?
     @State private var boardToClone: Board?
     @State private var boardForDetails: Board?
-    @State private var showPendingSyncSheet = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var workspaceRefreshId = UUID()
 
@@ -56,17 +55,6 @@ struct DeckSplitView: View {
         }
         .sheet(item: $boardForDetails) { board in
             BoardDetailsSheet(board: board)
-        }
-        .sheet(isPresented: $showPendingSyncSheet) {
-            PendingSyncSheet(
-                pendingItems: viewModel.pendingSyncItems,
-                onSyncAll: {
-                    viewModel.syncAll()
-                },
-                onDiscardItem: { operation in
-                    viewModel.discardPendingOperation(operation)
-                }
-            )
         }
     }
 
@@ -330,26 +318,8 @@ struct DeckSplitView: View {
         }
 
         // Toolbar buttons on the right
+        // Sync button hidden on iPad — shown in workspace pane instead
         ToolbarItemGroup(placement: .topBarTrailing) {
-            // Sync button (if pending)
-            if viewModel.pendingSyncCount > 0 {
-                Button {
-                    showPendingSyncSheet = true
-                } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: "arrow.triangle.2.circlepath.icloud")
-
-                        Text("\(viewModel.pendingSyncCount)")
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .padding(4)
-                            .background(Circle().fill(Color.red))
-                            .offset(x: 8, y: -8)
-                    }
-                }
-                .accessibilityIdentifier("pending_sync_button")
-            }
-
             // Create board button
             Button {
                 showCreateSheet = true
