@@ -12,6 +12,11 @@ struct NewsArticleDetailView: View {
     /// Callback to navigate to another article
     var onNavigateToArticle: ((NewsItem) -> Void)?
 
+    /// Live article state from ViewModel (updates when read/starred changes)
+    private var currentArticle: NewsItem {
+        viewModel.items.first { $0.id == article.id } ?? article
+    }
+
     // Convenience init for backward compatibility
     init(article: NewsItem, viewModel: NewsViewModelWrapper) {
         self.article = article
@@ -130,17 +135,17 @@ struct NewsArticleDetailView: View {
                 // Left side actions
                 // Toggle read
                 Button {
-                    viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
+                    viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !currentArticle.unread)
                 } label: {
-                    Image(systemName: article.unread ? "circle" : "checkmark.circle.fill")
+                    Image(systemName: currentArticle.unread ? "envelope.badge" : "envelope.open")
                 }
 
                 // Toggle starred
                 Button {
-                    viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
+                    viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: currentArticle.starred)
                 } label: {
-                    Image(systemName: article.starred ? "star.fill" : "star")
-                        .foregroundStyle(article.starred ? .yellow : .secondary)
+                    Image(systemName: currentArticle.starred ? "star.fill" : "star")
+                        .foregroundStyle(currentArticle.starred ? .yellow : .secondary)
                 }
 
                 // Previous article

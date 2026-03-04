@@ -144,9 +144,7 @@ class NewsViewModelWrapper: ObservableObject {
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                if let errorMessage = state.error {
-                    self?.error = errorMessage
-                }
+                self?.error = state.error
             }
         }
     }

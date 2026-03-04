@@ -1,0 +1,210 @@
+package com.desarrollodroide.nextcloudapps.domain.usecase.deck
+
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncPendingOperationsUseCaseTest {
+
+    private lateinit var syncManager: FakeSyncManager
+    private lateinit var stackRepository: FakeStackRepository
+    private lateinit var cardRepository: FakeCardRepository
+    private lateinit var useCase: SyncPendingOperationsUseCase
+    private val account = testAccount()
+
+    @BeforeTest
+    fun setup() {
+        syncManager = FakeSyncManager()
+        stackRepository = FakeStackRepository()
+        cardRepository = FakeCardRepository()
+        useCase = SyncPendingOperationsUseCase(syncManager, stackRepository, cardRepository)
+    }
+
+    // ── syncPendingOperations ────────────────────────────────────────
+
+    @Test
+    fun `syncPendingOperations delegates to syncManager`() = runTest {
+        syncManager.syncResult = Result.success(3)
+
+        val result = useCase.syncPendingOperations(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals(3, result.getOrNull())
+    }
+
+    @Test
+    fun `syncPendingOperations when syncManager fails returns failure`() = runTest {
+        syncManager.syncResult = Result.failure(Exception("Sync failed"))
+
+        val result = useCase.syncPendingOperations(account)
+
+        assertTrue(result.isFailure)
+    }
+
+    // ── syncWithRetry ────────────────────────────────────────────────
+
+    @Test
+    fun `syncWithRetry succeeds on first attempt`() = runTest {
+        syncManager.syncResult = Result.success(5)
+
+        val result = useCase.syncWithRetry(account, maxRetries = 3)
+
+        assertTrue(result.isSuccess)
+        assertEquals(5, result.getOrNull())
+    }
+
+    @Test
+    fun `syncWithRetry fails after maxRetries`() = runTest {
+        syncManager.syncResult = Result.failure(Exception("Network"))
+
+        val result = useCase.syncWithRetry(account, maxRetries = 1)
+
+        assertTrue(result.isFailure)
+        assertEquals("Failed to sync after 1 attempts", result.exceptionOrNull()?.message)
+    }
+
+    // ── getPendingSyncCount ──────────────────────────────────────────
+
+    @Test
+    fun `getPendingSyncCount delegates to syncManager`() = runTest {
+        syncManager.pendingSyncCount = 7
+
+        val count = useCase.getPendingSyncCount()
+
+        assertEquals(7, count)
+    }
+
+    // ── discardPendingOperation ──────────────────────────────────────
+
+    @Test
+    fun `discardPendingOperation CARD_CREATE deletes pending card`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op1",
+            type = PendingSyncOperationType.CARD_CREATE,
+            title = "New Card",
+            description = "Created offline",
+            entityId = 42,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(42), cardRepository.deletedPendingCardIds)
+    }
+
+    @Test
+    fun `discardPendingOperation CARD_UPDATE marks card as synced and clears cache`() = runTest {
+        cardRepository.boardIdByStackId[1] = 10
+        stackRepository.stackIdForCard = 1
+
+        val operation = PendingSyncOperation(
+            id = "op2",
+            type = PendingSyncOperationType.CARD_UPDATE,
+            title = "Updated Card",
+            description = "Modified offline",
+            entityId = 42,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(42), cardRepository.syncedCardIds)
+        // Should have cleared stacks cache for the board
+        assertEquals(10, stackRepository.clearStacksCacheBoardId)
+    }
+
+    @Test
+    fun `discardPendingOperation CARD_DELETE deletes pending card`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op3",
+            type = PendingSyncOperationType.CARD_DELETE,
+            title = "Deleted Card",
+            description = "Marked for deletion",
+            entityId = 42,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(42), cardRepository.deletedPendingCardIds)
+    }
+
+    @Test
+    fun `discardPendingOperation STACK_CREATE deletes pending stack`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op4",
+            type = PendingSyncOperationType.STACK_CREATE,
+            title = "New Stack",
+            description = "Created offline",
+            entityId = 99,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(99), stackRepository.deletedPendingStackIds)
+    }
+
+    @Test
+    fun `discardPendingOperation STACK_UPDATE marks stack as synced`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op5",
+            type = PendingSyncOperationType.STACK_UPDATE,
+            title = "Updated Stack",
+            description = "Modified offline",
+            entityId = 99,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(99), stackRepository.syncedStackIds)
+    }
+
+    @Test
+    fun `discardPendingOperation STACK_DELETE marks stack as synced`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op6",
+            type = PendingSyncOperationType.STACK_DELETE,
+            title = "Deleted Stack",
+            description = "Marked for deletion",
+            entityId = 99,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(99), stackRepository.syncedStackIds)
+    }
+
+    @Test
+    fun `discardPendingOperation with unknown type succeeds silently`() = runTest {
+        val operation = PendingSyncOperation(
+            id = "op7",
+            type = PendingSyncOperationType.BOARD_CREATE,
+            title = "Board",
+            description = "Not handled yet",
+            entityId = 1,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        // No cards or stacks should be affected
+        assertTrue(cardRepository.deletedPendingCardIds.isEmpty())
+        assertTrue(stackRepository.deletedPendingStackIds.isEmpty())
+    }
+}

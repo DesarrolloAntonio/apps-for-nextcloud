@@ -19,10 +19,19 @@ struct NewsSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var expandedFolders: Set<Int64> = []
     @State private var selectedFolder: NewsFolder?
-
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
         viewModel.updateSearchQuery(localSearchText)
+    }
+
+    /// Sync local SwiftUI state from Kotlin ViewModel's auto-selection
+    private func syncSelectionFromViewModel() {
+        guard let feed = viewModel.selectedFeed, selectedFeed == nil && !showAllArticles else { return }
+        selectedFeed = feed
+        showAllArticles = false
+        if let folderId = feed.folderId as? Int64 {
+            expandedFolders.insert(folderId)
+        }
     }
 
     var body: some View {
@@ -34,20 +43,15 @@ struct NewsSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        .onChange(of: viewModel.selectedFeed?.id) { _, _ in
+            // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state
+            syncSelectionFromViewModel()
+        }
         .onChange(of: viewModel.isLoading) { _, isLoading in
-            // Auto-select first feed with unread articles when data loads
-            if !isLoading && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
+            // After sync completes, if Kotlin didn't select any feed, fall back to Unread filter
+            if !isLoading && viewModel.selectedFeed == nil && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
                 showAllArticles = true
-                if let feed = viewModel.autoSelectFirstUnreadFeed() {
-                    selectedFeed = feed
-                    // Expand the parent folder so the selected feed is visible
-                    if let folderId = feed.folderId as? Int64 {
-                        expandedFolders.insert(folderId)
-                    }
-                } else {
-                    // No unread feeds — fall back to Unread filter (shows empty state)
-                    viewModel.updateFilter(.unread)
-                }
+                viewModel.updateFilter(.unread)
             }
         }
         .sheet(isPresented: $showAddFeedSheet) {
@@ -74,6 +78,8 @@ struct NewsSplitView: View {
         }
         .onAppear {
             viewModel.onScreenResumed()
+            // Sync selection on re-entry (ViewModel is singleton, may already have a selection)
+            syncSelectionFromViewModel()
         }
     }
 
@@ -224,7 +230,13 @@ struct NewsSplitView: View {
                 .buttonStyle(.plain)
             }
         } header: {
-            Text("Feeds")
+            HStack(spacing: 6) {
+                Text(viewModel.isLoading ? "Syncing feeds…" : "Feeds")
+                if viewModel.isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
+            }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
