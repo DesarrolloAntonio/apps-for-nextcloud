@@ -104,6 +104,7 @@ class NewsViewModel(
                             syncNewsUseCase.performInitialSync(account).fold(
                                 onSuccess = {
                                     _uiState.update { it.copy(isLoading = false) }
+                                    autoSelectFirstUnreadFeed()
                                 },
                                 onFailure = { exception ->
                                     _uiState.update {
@@ -116,12 +117,14 @@ class NewsViewModel(
                             )
                         } else {
                             _uiState.update { it.copy(isLoading = false) }
+                            autoSelectFirstUnreadFeed()
                         }
                     },
                     onFailure = { exception ->
                         // Delta sync failed (probably network) — UI still shows cached data
                         logger.w(exception) { "Background sync failed, showing cached data" }
                         _uiState.update { it.copy(isLoading = false) }
+                        autoSelectFirstUnreadFeed()
                     }
                 )
             } ?: run {
@@ -274,7 +277,6 @@ class NewsViewModel(
                 _uiState.update {
                     it.copy(
                         feeds = feeds,
-                        isLoading = if (feeds.isNotEmpty()) false else it.isLoading,
                         totalUnreadCount = totalUnread
                     )
                 }
@@ -350,9 +352,6 @@ class NewsViewModel(
                 _uiState.update {
                     it.copy(
                         items = filteredItems,
-                        // Only clear loading when we actually have data from Room;
-                        // if DB is empty (post-logout), let the sync flow manage isLoading
-                        isLoading = if (filteredItems.isNotEmpty()) false else it.isLoading,
                         searchResultCountByFeed = searchResultCountByFeed,
                         searchResultTotalCount = searchResultTotalCount,
                         searchResultUnreadCount = searchResultUnreadCount,

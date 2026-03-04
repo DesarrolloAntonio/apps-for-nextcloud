@@ -1,0 +1,150 @@
+package com.desarrollodroide.nextcloudapps.domain.usecase.deck
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LoadBoardUseCaseTest {
+
+    private lateinit var authRepository: FakeAuthRepository
+    private lateinit var preferencesRepository: FakeDeckPreferencesRepository
+    private lateinit var stackRepository: FakeStackRepository
+    private lateinit var useCase: LoadBoardUseCase
+
+    @BeforeTest
+    fun setup() {
+        authRepository = FakeAuthRepository()
+        preferencesRepository = FakeDeckPreferencesRepository()
+        stackRepository = FakeStackRepository()
+        useCase = LoadBoardUseCase(authRepository, preferencesRepository, stackRepository)
+    }
+
+    // ── hasLocalData ─────────────────────────────────────────────────
+
+    @Test
+    fun `hasLocalData returns true when stack repository has local cards`() = runTest {
+        stackRepository.hasLocalCardsResult = true
+
+        val result = useCase.hasLocalData(boardId = 1)
+
+        assertTrue(result)
+    }
+
+    @Test
+    fun `hasLocalData returns false when no local cards`() = runTest {
+        stackRepository.hasLocalCardsResult = false
+
+        val result = useCase.hasLocalData(boardId = 1)
+
+        assertEquals(false, result)
+    }
+
+    // ── invoke ───────────────────────────────────────────────────────
+
+    @Test
+    fun `invoke without session returns failure`() = runTest {
+        authRepository.currentSession = null
+
+        val result = useCase(boardId = 1)
+
+        assertTrue(result.isFailure)
+        assertEquals("No active session", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `invoke with forceRefresh always fetches stacks from server`() = runTest {
+        stackRepository.hasLocalCardsResult = true
+        // Set a very recent 304 timestamp (should be valid cache)
+        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
+
+        val result = useCase(boardId = 1, forceRefresh = true)
+
+        assertTrue(result.isSuccess)
+        // Should have called getStacks despite valid cache
+        assertEquals(1, stackRepository.getStacksCalls.size)
+        assertEquals(1, stackRepository.getStacksCalls[0])
+    }
+
+    @Test
+    fun `invoke with local cards and valid cache skips server fetch`() = runTest {
+        stackRepository.hasLocalCardsResult = true
+        // Set lastNotModified to a very recent time (within 300s)
+        // We need this to be "recent" relative to Clock.System.now()
+        // Since we can't control Clock, we set it to a very high value
+        // that ensures (currentTime - lastNotModified) < 300
+        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
+
+        val result = useCase(boardId = 1)
+
+        assertTrue(result.isSuccess)
+        // Should NOT have called getStacks
+        assertEquals(0, stackRepository.getStacksCalls.size)
+    }
+
+    @Test
+    fun `invoke with local cards but expired cache fetches from server`() = runTest {
+        stackRepository.hasLocalCardsResult = true
+        // Set lastNotModified to a very old timestamp (cache expired)
+        preferencesRepository._lastBoardsSyncNotModifiedValue = 1L
+
+        val result = useCase(boardId = 1)
+
+        assertTrue(result.isSuccess)
+        // Should have called getStacks because cache is stale
+        assertEquals(1, stackRepository.getStacksCalls.size)
+    }
+
+    @Test
+    fun `invoke without local cards fetches from server even with valid cache`() = runTest {
+        stackRepository.hasLocalCardsResult = false
+        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
+
+        val result = useCase(boardId = 1)
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, stackRepository.getStacksCalls.size)
+    }
+
+    @Test
+    fun `invoke with zero lastNotModified treats cache as invalid`() = runTest {
+        stackRepository.hasLocalCardsResult = true
+        preferencesRepository._lastBoardsSyncNotModifiedValue = 0L
+
+        val result = useCase(boardId = 1)
+
+        assertTrue(result.isSuccess)
+        // lastNotModified > 0 is false, so cache is invalid
+        assertEquals(1, stackRepository.getStacksCalls.size)
+    }
+
+    @Test
+    fun `invoke adds board to offline boards`() = runTest {
+        val result = useCase(boardId = 42)
+
+        assertTrue(result.isSuccess)
+        // The use case calls preferencesRepository.addOfflineBoard(boardId)
+        assertTrue(preferencesRepository.isOfflineBoard(42))
+    }
+
+    // ── fetchArchivedCards ───────────────────────────────────────────
+
+    @Test
+    fun `fetchArchivedCards delegates to stackRepository`() = runTest {
+        val result = useCase.fetchArchivedCards(boardId = 1)
+
+        assertTrue(result.isSuccess)
+    }
+
+    @Test
+    fun `fetchArchivedCards when repository fails returns failure`() = runTest {
+        stackRepository.fetchArchivedResult = Result.failure(Exception("Error"))
+
+        val result = useCase.fetchArchivedCards(boardId = 1)
+
+        assertTrue(result.isFailure)
+    }
+}

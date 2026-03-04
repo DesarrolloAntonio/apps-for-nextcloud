@@ -211,7 +211,13 @@ struct NewsFeedsView: View {
                 .buttonStyle(.plain)
             }
         } header: {
-            Text("Feeds")
+            HStack(spacing: 6) {
+                Text(viewModel.isLoading ? "Syncing feeds…" : "Feeds")
+                if viewModel.isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
+            }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
         .listRowBackground(Color.clear)
