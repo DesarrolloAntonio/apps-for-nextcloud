@@ -23,8 +23,10 @@ struct SettingsFullView: View {
                 aboutSection
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
         }
+        .scrollIndicators(.hidden)
         .background(backgroundGradient)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)

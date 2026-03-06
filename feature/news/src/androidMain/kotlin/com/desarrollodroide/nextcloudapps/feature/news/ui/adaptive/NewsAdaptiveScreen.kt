@@ -259,7 +259,8 @@ fun NewsAdaptiveScreen(
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
                     hideEmptyFolders = settings.hideEmptyFolders,
-                    initialSyncProgress = uiState.initialSyncProgress
+                    initialSyncProgress = uiState.initialSyncProgress,
+                    showRefreshIndicator = !isExpanded
                 )
             }
         },

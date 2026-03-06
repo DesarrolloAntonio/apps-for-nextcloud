@@ -97,10 +97,10 @@ struct NewsFilterRow: View {
                 Text(count > 999 ? "999+" : "\(count)")
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(iconColor)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.white)
+                    .background(Color.white.opacity(0.3))
                     .clipShape(Capsule())
             }
 

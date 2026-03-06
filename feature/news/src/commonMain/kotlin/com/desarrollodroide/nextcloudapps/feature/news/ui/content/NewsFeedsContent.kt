@@ -54,7 +54,8 @@ fun NewsFeedsContent(
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     hideEmptyFolders: Boolean = false,
-    initialSyncProgress: Int? = null
+    initialSyncProgress: Int? = null,
+    showRefreshIndicator: Boolean = true
 ) {
     val isSearching = searchQuery.isNotBlank()
     val focusManager = LocalFocusManager.current
@@ -75,46 +76,110 @@ fun NewsFeedsContent(
         }
     }
 
+    // Pull gesture always works; on tablet the spinning indicator is suppressed
+    // (only the articles pane shows it) to avoid double indicators.
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = isRefreshing && showRefreshIndicator,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-        if (isLoading && feeds.isEmpty() && folders.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = if (initialSyncProgress != null) {
-                            "Syncing articles… $initialSyncProgress"
-                        } else {
-                            "Loading feeds..."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            return@PullToRefreshBox
-        }
+        NewsFeedsInnerContent(
+            isLoading = isLoading,
+            feeds = feeds,
+            folders = visibleFolders,
+            feedsByFolder = feedsByFolder,
+            selectedFeed = selectedFeed,
+            selectedFolder = selectedFolder,
+            currentFilter = currentFilter,
+            totalUnreadCount = totalUnreadCount,
+            totalStarredCount = totalStarredCount,
+            isSearching = isSearching,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            searchResultCountByFeed = searchResultCountByFeed,
+            searchResultTotalCount = searchResultTotalCount,
+            searchResultUnreadCount = searchResultUnreadCount,
+            searchResultStarredCount = searchResultStarredCount,
+            expandedFolders = expandedFolders,
+            onFeedClick = onFeedClick,
+            onFolderClick = onFolderClick,
+            onUnreadClick = onUnreadClick,
+            onStarredClick = onStarredClick,
+            onToggleFolderExpand = onToggleFolderExpand,
+            bottomPadding = bottomPadding,
+            isRefreshing = isRefreshing,
+            hideEmptyFolders = hideEmptyFolders,
+            initialSyncProgress = initialSyncProgress,
+            focusManager = focusManager
+        )
+    }
+}
 
-        LazyColumn(
+@Composable
+private fun NewsFeedsInnerContent(
+    isLoading: Boolean,
+    feeds: List<NewsFeed>,
+    folders: List<NewsFolder>,
+    feedsByFolder: Map<Long?, List<NewsFeed>>,
+    selectedFeed: NewsFeed?,
+    selectedFolder: NewsFolder?,
+    currentFilter: NewsFilter,
+    totalUnreadCount: Int,
+    totalStarredCount: Int,
+    isSearching: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    searchResultCountByFeed: Map<Long, Int>,
+    searchResultTotalCount: Int,
+    searchResultUnreadCount: Int,
+    searchResultStarredCount: Int,
+    expandedFolders: Set<Long>,
+    onFeedClick: (NewsFeed) -> Unit,
+    onFolderClick: (NewsFolder) -> Unit,
+    onUnreadClick: () -> Unit,
+    onStarredClick: () -> Unit,
+    isRefreshing: Boolean = false,
+    onToggleFolderExpand: (Long) -> Unit,
+    bottomPadding: PaddingValues,
+    hideEmptyFolders: Boolean,
+    initialSyncProgress: Int?,
+    focusManager: androidx.compose.ui.focus.FocusManager
+) {
+    if (isLoading && feeds.isEmpty() && folders.isEmpty()) {
+        Box(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 16.dp,
-                bottom = bottomPadding.calculateBottomPadding() + 16.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentAlignment = Alignment.Center
         ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = if (initialSyncProgress != null) {
+                        "Syncing articles… $initialSyncProgress"
+                    } else {
+                        "Loading feeds..."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = bottomPadding.calculateBottomPadding() + 16.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
             // Search bar
             item {
                 TextField(
@@ -195,7 +260,7 @@ fun NewsFeedsContent(
             }
 
             // Folders section
-            if (visibleFolders.isNotEmpty()) {
+            if (folders.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(
@@ -218,7 +283,7 @@ fun NewsFeedsContent(
                     }
                 }
 
-                items(visibleFolders, key = { "folder_${it.id}" }) { folder ->
+                items(folders, key = { "folder_${it.id}" }) { folder ->
                     val feedsInFolder = feedsByFolder[folder.id] ?: emptyList()
                     val isExpanded = expandedFolders.contains(folder.id)
 
@@ -261,32 +326,31 @@ fun NewsFeedsContent(
                 }
             }
 
-            // Empty state
-            if (feeds.isEmpty() && !isLoading) {
-                item {
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RssFeed,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "No feeds yet",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Add your first RSS feed to get started",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+        // Empty state
+        if (feeds.isEmpty() && !isLoading) {
+            item {
+                Spacer(modifier = Modifier.height(32.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RssFeed,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "No feeds yet",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Add your first RSS feed to get started",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
