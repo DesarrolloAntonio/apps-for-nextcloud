@@ -24,7 +24,6 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.news.NewsItemType
-import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,16 +59,6 @@ class NewsViewModel(
      *  Prevents onScreenResumed from triggering a duplicate reload while init is running. */
     private var initialLoadComplete = false
 
-    /** Timestamp of the last successful full sync. Used to throttle refreshOnOpen
-     *  so navigating between feeds doesn't trigger repeated syncs. */
-    private var lastSyncTimestamp = 0L
-
-    companion object {
-        /** Minimum interval (ms) between full syncs triggered by refreshOnOpen.
-         *  Prevents excessive syncing when navigating between feeds on iPhone. */
-        private const val SYNC_THROTTLE_MS = 60_000L // 1 minute
-    }
-
     /**
      * DiffHolder for managing read state changes with debounced Room persistence.
      * Provides immediate UI updates and batched Room writes (which then trigger Flow emissions).
@@ -91,26 +80,31 @@ class NewsViewModel(
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
+                // Clear any stale error from previous failed attempts
+                _uiState.update { it.copy(error = null) }
+
                 // Start observing Room Flows immediately (show cached data)
                 loadData()
 
                 // Sync in background (isLoading is already true from default state)
                 newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
-                        lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
                             logger.d { "No data after delta sync — performing initial sync" }
-                            syncNewsUseCase.performInitialSync(account).fold(
+                            syncNewsUseCase.performInitialSync(account) { itemsSynced ->
+                                _uiState.update { it.copy(initialSyncProgress = itemsSynced) }
+                            }.fold(
                                 onSuccess = {
-                                    _uiState.update { it.copy(isLoading = false) }
+                                    _uiState.update { it.copy(isLoading = false, initialSyncProgress = null) }
                                     autoSelectFirstUnreadFeed()
                                 },
                                 onFailure = { exception ->
                                     _uiState.update {
                                         it.copy(
                                             error = "Failed to sync: ${exception.message}",
-                                            isLoading = false
+                                            isLoading = false,
+                                            initialSyncProgress = null
                                         )
                                     }
                                 }
@@ -225,19 +219,21 @@ class NewsViewModel(
             // Use SyncManager: push pending local changes first, then pull delta updates
             newsSyncManager.performFullSync(account.id).fold(
                 onSuccess = {
-                    lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
                     // If no data after full sync, perform initial sync (DB was empty/wiped)
                     if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
                         logger.d { "No data after delta sync on refresh — performing initial sync" }
-                        syncNewsUseCase.performInitialSync(account).fold(
+                        syncNewsUseCase.performInitialSync(account) { itemsSynced ->
+                            _uiState.update { it.copy(initialSyncProgress = itemsSynced) }
+                        }.fold(
                             onSuccess = {
-                                _uiState.update { it.copy(isRefreshing = false) }
+                                _uiState.update { it.copy(isRefreshing = false, initialSyncProgress = null) }
                             },
                             onFailure = { exception ->
                                 _uiState.update {
                                     it.copy(
                                         error = "Failed to sync: ${exception.message}",
-                                        isRefreshing = false
+                                        isRefreshing = false,
+                                        initialSyncProgress = null
                                     )
                                 }
                             }
@@ -815,11 +811,32 @@ class NewsViewModel(
 
         viewModelScope.launch {
             val newAccount = sessionUseCase.getCurrentSession()
-            val accountChanged = newAccount?.id != currentAccount?.id
 
-            if (accountChanged) {
-                // Account changed (logout→login with different account) — reset and reload
-                logger.d { "Reloading News: account changed" }
+            // If no session available, skip all processing — don't reset state.
+            // This prevents a transient null from triggering a false "account changed"
+            // that would wipe the UI and set "No active session found" error.
+            if (newAccount == null) {
+                logger.d { "onScreenResumed: no session available, skipping" }
+                return@launch
+            }
+
+            // Clear stale errors (e.g. "No active session" from a previous failed load)
+            if (_uiState.value.error != null) {
+                logger.d { "Clearing stale error on screen resume — session now available" }
+                _uiState.update { it.copy(error = null) }
+            }
+
+            val accountChanged = newAccount.id != currentAccount?.id
+            // Detect logout→re-login with same user: account ID matches but Room was
+            // cleared during logout, so feeds are empty and need a full reload.
+            // No throttle here — if feeds are empty we always need to reload,
+            // otherwise the first entry after logout shows "No Feeds".
+            val dataCleared = !accountChanged && currentAccount != null
+                    && _uiState.value.feeds.isEmpty()
+
+            if (accountChanged || dataCleared) {
+                // Account changed OR data was wiped (logout+re-login same user) — full reload
+                logger.d { "Reloading News: ${if (accountChanged) "account changed" else "data cleared (same user re-login)"}" }
                 initialLoadComplete = false
                 observeItemsJob?.cancel()
                 _uiState.value = NewsUiState()
@@ -827,25 +844,16 @@ class NewsViewModel(
                 loadCurrentAccount()
                 loadSettingsFromPreferences()
             } else if (_uiState.value.settings.refreshOnOpen) {
-                val now = Clock.System.now().toEpochMilliseconds()
-                val elapsed = now - lastSyncTimestamp
-                if (elapsed < SYNC_THROTTLE_MS) {
-                    // Sync was done recently — just push pending changes silently
-                    logger.d { "Skipping refreshOnOpen — last sync was ${elapsed / 1000}s ago (throttle: ${SYNC_THROTTLE_MS / 1000}s)" }
-                    pushPendingSilently()
-                } else {
-                    // Refresh on open: push local changes + pull server updates
-                    val account = currentAccount ?: return@launch
-                    newsSyncManager.performFullSync(account.id).fold(
-                        onSuccess = {
-                            lastSyncTimestamp = Clock.System.now().toEpochMilliseconds()
-                            logger.d { "Refresh on open: sync complete" }
-                        },
-                        onFailure = { exception ->
-                            logger.w(exception) { "Refresh on open: sync failed" }
-                        }
-                    )
-                }
+                // Refresh on open: push local changes + pull server updates
+                val account = currentAccount ?: return@launch
+                newsSyncManager.performFullSync(account.id).fold(
+                    onSuccess = {
+                        logger.d { "Refresh on open: sync complete" }
+                    },
+                    onFailure = { exception ->
+                        logger.w(exception) { "Refresh on open: sync failed" }
+                    }
+                )
             } else {
                 // No refresh on open: just push pending changes silently
                 pushPendingSilently()

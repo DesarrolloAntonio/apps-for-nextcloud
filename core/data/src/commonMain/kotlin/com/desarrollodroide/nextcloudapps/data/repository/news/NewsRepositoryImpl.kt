@@ -80,32 +80,55 @@ class NewsRepositoryImpl(
 
     // ==================== Sync operations ====================
 
-    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+    override suspend fun performInitialSync(
+        account: NextcloudAccount,
+        onProgress: ((itemsSynced: Int) -> Unit)?
+    ): Result<Unit> {
         return try {
             logger.d { "Performing initial sync for account ${account.id}" }
 
-            // Fetch all data from server
+            // 1. Fetch folders and feeds first (small payloads, populates sidebar immediately)
             val foldersResponse = newsApi.getFolders()
-            val feedsResponse = newsApi.getFeeds()
-            val itemsResponse = newsApi.getItems(batchSize = -1)
-
-            // Persist folders first (feeds have FK to folders)
             val folderEntities = foldersResponse.folders.map { it.toEntity(account.id) }
             newsFolderDao.upsertFolders(folderEntities)
             newsFolderDao.deleteRemovedFolders(account.id, folderEntities.map { it.id })
 
-            // Persist feeds (items have FK to feeds)
+            val feedsResponse = newsApi.getFeeds()
             val feedEntities = feedsResponse.feeds.map { it.toEntity(account.id) }
             newsFeedDao.upsertFeeds(feedEntities)
             newsFeedDao.deleteRemovedFeeds(account.id, feedEntities.map { it.id })
 
-            // Persist items
-            val itemEntities = itemsResponse.items.map { it.toEntity(account.id) }
-            newsItemDao.upsertItems(itemEntities)
+            logger.d { "Initial sync: ${folderEntities.size} folders, ${feedEntities.size} feeds persisted" }
+
+            // 2. Fetch items in paginated batches to avoid OOM
+            val batchSize = 200
+            var totalItemsSynced = 0
+            var offset = 0L
+            var hasMore = true
+
+            onProgress?.invoke(0)
+
+            while (hasMore) {
+                val response = newsApi.getItems(
+                    batchSize = batchSize,
+                    offset = offset,
+                    getRead = true
+                )
+                val items = response.items
+                if (items.isNotEmpty()) {
+                    newsItemDao.upsertItems(items.map { it.toEntity(account.id) })
+                    totalItemsSynced += items.size
+                    // Next page: offset = oldest item ID in this batch
+                    offset = items.minOf { it.id }
+                    onProgress?.invoke(totalItemsSynced)
+                    logger.d { "Initial sync batch: ${items.size} items (total: $totalItemsSynced)" }
+                }
+                hasMore = items.size >= batchSize
+            }
 
             logger.d {
                 "Initial sync complete: ${folderEntities.size} folders, " +
-                    "${feedEntities.size} feeds, ${itemEntities.size} items"
+                    "${feedEntities.size} feeds, $totalItemsSynced items"
             }
             Result.success(Unit)
         } catch (e: Exception) {

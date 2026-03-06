@@ -53,7 +53,8 @@ fun NewsFeedsContent(
     onToggleFolderExpand: (Long) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
-    hideEmptyFolders: Boolean = false
+    hideEmptyFolders: Boolean = false,
+    initialSyncProgress: Int? = null
 ) {
     val isSearching = searchQuery.isNotBlank()
     val focusManager = LocalFocusManager.current
@@ -91,7 +92,11 @@ fun NewsFeedsContent(
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Loading feeds...",
+                        text = if (initialSyncProgress != null) {
+                            "Syncing articles… $initialSyncProgress"
+                        } else {
+                            "Loading feeds..."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -199,11 +204,11 @@ fun NewsFeedsContent(
                         modifier = Modifier.padding(vertical = 8.dp)
                     ) {
                         Text(
-                            text = if (isLoading) "Syncing feeds…" else "Folders",
+                            text = if (isLoading || isRefreshing) "Syncing feeds…" else "Folders",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        if (isLoading) {
+                        if (isLoading || isRefreshing) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp,

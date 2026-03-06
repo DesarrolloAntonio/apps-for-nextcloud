@@ -7,8 +7,11 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsStatus
 class SyncNewsUseCase(
     private val newsRepository: NewsRepository
 ) {
-    suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
-        return newsRepository.performInitialSync(account)
+    suspend fun performInitialSync(
+        account: NextcloudAccount,
+        onProgress: ((itemsSynced: Int) -> Unit)? = null
+    ): Result<Unit> {
+        return newsRepository.performInitialSync(account, onProgress)
     }
 
     suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
