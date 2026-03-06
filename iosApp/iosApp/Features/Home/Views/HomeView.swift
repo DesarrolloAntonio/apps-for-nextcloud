@@ -104,6 +104,7 @@ struct HomeView: View {
                                 }
                             }
                     }
+                    .presentationCornerRadius(24)
                 }
             }
         }
