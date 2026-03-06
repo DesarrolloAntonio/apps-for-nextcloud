@@ -44,6 +44,7 @@ class NewsViewModelWrapper: ObservableObject {
 
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     var isSyncing: Bool { uiState.isSyncing }
+    var initialSyncProgress: Int? { uiState.initialSyncProgress?.intValue }
 
     var filteredFeeds: [NewsFeed] {
         let query = uiState.searchQuery.lowercased()
@@ -133,7 +134,8 @@ class NewsViewModelWrapper: ObservableObject {
             searchResultUnreadCount: 0,
             searchResultStarredCount: 0,
             pendingSyncCount: 0,
-            isSyncing: false
+            isSyncing: false,
+            initialSyncProgress: nil
         )
         observeState()
     }

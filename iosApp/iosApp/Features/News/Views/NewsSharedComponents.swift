@@ -126,12 +126,19 @@ struct NewsFilterRow: View {
 
 /// Loading indicator for feeds
 struct NewsLoadingView: View {
+    var initialSyncProgress: Int? = nil
+
     var body: some View {
         VStack(spacing: 16) {
             ProgressView()
                 .scaleEffect(1.2)
-            Text("Loading feeds...")
-                .foregroundStyle(.secondary)
+            if let progress = initialSyncProgress {
+                Text("Syncing articles… \(progress)")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Loading feeds...")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

@@ -77,6 +77,5 @@ enum class FolderTapBehavior(val displayName: String, val description: String) {
  */
 enum class NewsSortOption(val displayName: String) {
     NEWEST_FIRST("Newest First"),
-    OLDEST_FIRST("Oldest First"),
-    UNREAD_FIRST("Unread First");
+    OLDEST_FIRST("Oldest First");
 }

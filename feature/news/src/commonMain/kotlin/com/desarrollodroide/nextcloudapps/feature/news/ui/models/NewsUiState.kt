@@ -55,7 +55,12 @@ data class NewsUiState(
     /**
      * Whether a push sync is currently in progress.
      */
-    val isSyncing: Boolean = false
+    val isSyncing: Boolean = false,
+    /**
+     * Progress of initial sync (first load / after logout).
+     * null = not in initial sync, 0+ = number of articles synced so far.
+     */
+    val initialSyncProgress: Int? = null
 )
 
 enum class NewsFilter {

@@ -22,7 +22,7 @@ struct NewsFeedsView: View {
     var body: some View {
         List {
             if viewModel.isLoading && viewModel.feeds.isEmpty {
-                NewsLoadingView()
+                NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -212,8 +212,8 @@ struct NewsFeedsView: View {
             }
         } header: {
             HStack(spacing: 6) {
-                Text(viewModel.isLoading ? "Syncing feeds…" : "Feeds")
-                if viewModel.isLoading {
+                Text((viewModel.isLoading || viewModel.isRefreshing) ? "Syncing feeds…" : "Feeds")
+                if viewModel.isLoading || viewModel.isRefreshing {
                     ProgressView()
                         .controlSize(.mini)
                 }

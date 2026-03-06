@@ -5,7 +5,6 @@ import ComposeApp
 enum ArticleSortOption: String, CaseIterable {
     case newest = "Newest First"
     case oldest = "Oldest First"
-    case unreadFirst = "Unread First"
 }
 
 /// Filter options for articles with display properties
@@ -159,13 +158,6 @@ struct NewsArticlesView: View {
             return filtered.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
         case .oldest:
             return filtered.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
-        case .unreadFirst:
-            return filtered.sorted { item1, item2 in
-                if item1.unread != item2.unread {
-                    return item1.unread && !item2.unread
-                }
-                return (item1.pubDate?.int64Value ?? 0) > (item2.pubDate?.int64Value ?? 0)
-            }
         }
     }
 

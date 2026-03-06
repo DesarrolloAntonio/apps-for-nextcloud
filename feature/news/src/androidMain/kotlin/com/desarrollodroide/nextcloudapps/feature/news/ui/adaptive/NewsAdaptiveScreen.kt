@@ -146,10 +146,6 @@ fun NewsAdaptiveScreen(
         when (currentSortOption) {
             NewsSortOption.NEWEST_FIRST -> uiState.items.sortedByDescending { it.pubDate ?: 0L }
             NewsSortOption.OLDEST_FIRST -> uiState.items.sortedBy { it.pubDate ?: 0L }
-            NewsSortOption.UNREAD_FIRST -> uiState.items.sortedWith(
-                compareByDescending<NewsItem> { it.unread }
-                    .thenByDescending { it.pubDate ?: 0L }
-            )
         }
     }
 
@@ -262,7 +258,8 @@ fun NewsAdaptiveScreen(
                     onCreateFolder = { name ->
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
-                    hideEmptyFolders = settings.hideEmptyFolders
+                    hideEmptyFolders = settings.hideEmptyFolders,
+                    initialSyncProgress = uiState.initialSyncProgress
                 )
             }
         },
