@@ -700,7 +700,7 @@ struct CardItemView: View {
                 // Card content
                 VStack(alignment: .leading, spacing: 6) {
                     // Title row with menu
-                    HStack(alignment: .top) {
+                    HStack(alignment: .center) {
                         Text(card.title)
                             .font(.subheadline)
                             .fontWeight(.medium)
