@@ -23,9 +23,10 @@ fun AddCardDialog(
             Column {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = { if (it.length <= 255) title = it },
                     label = { Text("Card Title") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text("${title.length}/255") }
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(

@@ -244,7 +244,7 @@ internal fun CardDetailsScreenContent(
                         BasicTextField(
                             value = localTitle,
                             onValueChange = {
-                                if (!isArchived) {
+                                if (!isArchived && it.length <= 255) {
                                     localTitle = it
                                     onTitleChange(it)
                                 }

@@ -218,7 +218,7 @@ private fun CardContentSection(
         // Title row with due date icon (in compact mode) and menu button
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Text(
                 text = card.title,
@@ -228,8 +228,8 @@ private fun CardContentSection(
                     isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = if (isCompact) 1 else 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = if (isCompact) 1 else Int.MAX_VALUE,
+                overflow = if (isCompact) TextOverflow.Ellipsis else TextOverflow.Clip,
                 lineHeight = 20.sp,
                 modifier = Modifier.weight(1f)
             )
