@@ -147,11 +147,11 @@ fun BoardTabsContent(
             cardsByStack = newCardsByStack
         },
         onColumnReorder = { fromIndex, toIndex ->
+            // Local UI reorder only — no API calls here
             if (fromIndex in localStacks.indices && toIndex in localStacks.indices) {
                 localStacks = localStacks.toMutableList().apply {
                     add(toIndex, removeAt(fromIndex))
                 }
-                onStacksReordered?.invoke(localStacks)
             }
         },
         onCardDrop = { card, fromColumnKey, toColumnKey, toIndex ->
@@ -159,6 +159,10 @@ fun BoardTabsContent(
             val fromStackId = fromColumnKey as Int
             val toStackId = toColumnKey as Int
             onCardMoved?.invoke(card, fromStackId, toStackId, toIndex)
+        },
+        onColumnDrop = {
+            // Called once when column drag ends — sync with server
+            onStacksReordered?.invoke(localStacks)
         }
     )
 

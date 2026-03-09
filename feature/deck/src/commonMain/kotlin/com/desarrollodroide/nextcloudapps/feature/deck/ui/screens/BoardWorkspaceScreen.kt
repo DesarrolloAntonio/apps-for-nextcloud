@@ -272,6 +272,9 @@ fun BoardWorkspaceScreen(
                     onCardMoved = { card, fromStackId, toStackId, newIndex ->
                         boardContentViewModel.moveCard(card, fromStackId, toStackId, newIndex)
                     },
+                    onStacksReordered = { reorderedStacks ->
+                        boardContentViewModel.reorderStacks(reorderedStacks)
+                    },
                     onRenameStack = { stack ->
                         renamingStack = stack
                     },
