@@ -308,7 +308,8 @@ class NewsViewModel(
             )
             // Quick filter without feed/folder: load only matching items from Room
             currentFilter == NewsFilter.UNREAD -> getNewsItemsUseCase.observeUnreadItems(account)
-            currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeStarredItems(account)
+            // Load all items and filter in memory so unstarred items remain visible via stickyStarredIds
+            currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeItems(account)
             // No selection, no filter → feeds list only, don't load items
             else -> {
                 observeItemsJob = null
@@ -345,9 +346,15 @@ class NewsViewModel(
                 val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
                 val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
 
+                // Keep selectedItem in sync with latest data from Room
+                val updatedSelectedItem = state.selectedItem?.let { selected ->
+                    items.find { it.id == selected.id } ?: selected
+                }
+
                 _uiState.update {
                     it.copy(
                         items = filteredItems,
+                        selectedItem = updatedSelectedItem,
                         searchResultCountByFeed = searchResultCountByFeed,
                         searchResultTotalCount = searchResultTotalCount,
                         searchResultUnreadCount = searchResultUnreadCount,
@@ -439,6 +446,19 @@ class NewsViewModel(
 
     private fun toggleItemStarred(itemId: Long, isCurrentlyStarred: Boolean) {
         val account = currentAccount ?: return
+
+        // Keep unstarred items visible in STARRED filter via sticky IDs
+        if (isCurrentlyStarred && _uiState.value.currentFilter == NewsFilter.STARRED) {
+            _uiState.update {
+                it.copy(stickyStarredIds = it.stickyStarredIds + itemId)
+            }
+        }
+        // Remove from sticky set when re-starring (it's now genuinely starred again)
+        if (!isCurrentlyStarred && _uiState.value.stickyStarredIds.contains(itemId)) {
+            _uiState.update {
+                it.copy(stickyStarredIds = it.stickyStarredIds - itemId)
+            }
+        }
 
         viewModelScope.launch {
             manageNewsItemsUseCase.toggleItemStarred(account, itemId, isCurrentlyStarred).fold(

@@ -334,13 +334,8 @@ class NewsRepositoryImpl(
 
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit> {
         return try {
-            // markAll is a bulk server-side operation — go directly to API
-            newsApi.markAllItemsRead(newestItemId)
-            // After server success, pull updated state
-            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
-            if (lastModified > 0) {
-                syncItems(account, lastModified)
-            }
+            // Optimistic local update — Room Flow updates UI immediately
+            newsItemDao.markAllAsRead(account.id, newestItemId, NewsSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -390,11 +385,8 @@ class NewsRepositoryImpl(
         newestItemId: Long
     ): Result<Unit> {
         return try {
-            newsApi.markFolderRead(folderId, newestItemId)
-            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
-            if (lastModified > 0) {
-                syncItems(account, lastModified)
-            }
+            // Optimistic local update — Room Flow updates UI immediately
+            newsItemDao.markFolderAsRead(account.id, folderId, newestItemId, NewsSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -465,11 +457,8 @@ class NewsRepositoryImpl(
         newestItemId: Long
     ): Result<Unit> {
         return try {
-            newsApi.markFeedRead(feedId, newestItemId)
-            val lastModified = newsItemDao.getMaxLastModified(account.id) ?: 0L
-            if (lastModified > 0) {
-                syncItems(account, lastModified)
-            }
+            // Optimistic local update — Room Flow updates UI immediately
+            newsItemDao.markFeedAsRead(account.id, feedId, newestItemId, NewsSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

@@ -59,6 +59,19 @@ interface NewsItemDao {
     @Query("UPDATE news_items SET syncStatus = :syncStatus WHERE id IN (:itemIds)")
     suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus)
 
+    @Query("UPDATE news_items SET unread = 0, syncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId")
+    suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus)
+
+    @Query("UPDATE news_items SET unread = 0, syncStatus = :syncStatus WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND id <= :newestItemId")
+    suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus)
+
+    @Query("""
+        UPDATE news_items SET unread = 0, syncStatus = :syncStatus
+        WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId
+        AND feedId IN (SELECT id FROM news_feeds WHERE accountId = :accountId AND folderId = :folderId)
+    """)
+    suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus)
+
     // === Sync queries ===
 
     @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
