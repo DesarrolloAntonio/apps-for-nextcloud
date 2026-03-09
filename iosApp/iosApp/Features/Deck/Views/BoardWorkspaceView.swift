@@ -705,7 +705,6 @@ struct CardItemView: View {
                             .font(.subheadline)
                             .fontWeight(.medium)
                             .foregroundStyle(card.archived ? .secondary : .primary)
-                            .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
                         Spacer()
@@ -1087,6 +1086,15 @@ struct AddCardSheet: View {
             Form {
                 Section("Card Title") {
                     TextField("Enter card title", text: $title)
+                        .onChange(of: title) { _, newValue in
+                            if newValue.count > 255 {
+                                title = String(newValue.prefix(255))
+                            }
+                        }
+                    Text("\(title.count)/255")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
 
                 Section("Description (Optional)") {
@@ -1133,6 +1141,15 @@ struct EditCardTitleSheet: View {
             Form {
                 Section("Card Title") {
                     TextField("Enter card title", text: $title)
+                        .onChange(of: title) { _, newValue in
+                            if newValue.count > 255 {
+                                title = String(newValue.prefix(255))
+                            }
+                        }
+                    Text("\(title.count)/255")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
             .navigationTitle("Edit Card")

@@ -252,7 +252,6 @@ struct UpcomingCardRow: View {
                         .font(.subheadline)
                         .fontWeight(.medium)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
 
                     // Labels
                     if let labels = card.labels, !labels.isEmpty {

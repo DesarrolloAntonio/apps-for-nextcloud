@@ -41,13 +41,14 @@ fun EditCardTitleDialog(
             ) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = { if (it.length <= 255) title = it },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                     label = { Text("Card title") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    supportingText = { Text("${title.length}/255") }
                 )
             }
         },
