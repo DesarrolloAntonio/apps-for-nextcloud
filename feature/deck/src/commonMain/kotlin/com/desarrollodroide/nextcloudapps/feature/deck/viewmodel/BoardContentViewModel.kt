@@ -966,24 +966,22 @@ class BoardContentViewModel(
                 if (account != null) {
                     // Build a map of stack ID -> old position (index in sorted list)
                     val sortedCurrent = currentStacks.sortedBy { it.order }
-                    val oldPositionById = sortedCurrent.mapIndexed { index, stack -> stack.id to index }.toMap()
+                    val oldPositionById = sortedCurrent.mapIndexed { index, stack ->
+                        stack.id to index
+                    }.toMap()
 
-                    // Find the stack whose position changed
-                    // The Nextcloud API only needs one updateStack call;
-                    // the server automatically adjusts the other stacks' orders.
-                    val movedStack = reorderedStacks.withIndex().firstOrNull { (newIndex, stack) ->
-                        val oldIndex = oldPositionById[stack.id] ?: -1
-                        oldIndex != newIndex
-                    }
-
-                    movedStack?.let { (newOrder, stack) ->
-                        manageStacksUseCase.updateStack(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stack.id,
-                            title = stack.title, // Required by Nextcloud API
-                            order = newOrder
-                        )
+                    // Update all stacks whose position changed
+                    reorderedStacks.forEachIndexed { newOrder, stack ->
+                        val oldOrder = oldPositionById[stack.id] ?: -1
+                        if (oldOrder != newOrder) {
+                            manageStacksUseCase.updateStack(
+                                account = account,
+                                boardId = boardId,
+                                stackId = stack.id,
+                                title = stack.title,
+                                order = newOrder
+                            )
+                        }
                     }
 
                     loadBoardUseCase(boardId, forceRefresh = true)

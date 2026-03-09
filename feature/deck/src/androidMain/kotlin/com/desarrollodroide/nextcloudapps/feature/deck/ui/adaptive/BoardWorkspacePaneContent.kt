@@ -309,6 +309,9 @@ fun BoardWorkspacePaneContent(
                     onCardMoved = { card, fromStackId, toStackId, newIndex ->
                         viewModel.moveCard(card, fromStackId, toStackId, newIndex)
                     },
+                    onStacksReordered = { reorderedStacks ->
+                        viewModel.reorderStacks(reorderedStacks)
+                    },
                     onRenameStack = { stack ->
                         renamingStack = stack
                     },

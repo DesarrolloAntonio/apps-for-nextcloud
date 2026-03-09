@@ -77,6 +77,7 @@ class KanbanReorderState<T> internal constructor(
     internal val onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     internal val onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit,
     internal val onCardDrop: ((cardData: T, fromColumnKey: Any, toColumnKey: Any, toIndex: Int) -> Unit)? = null,
+    internal val onColumnDrop: (() -> Unit)? = null,
     internal val autoScrollConfig: AutoScrollConfig = AutoScrollConfig()
 ) {
     // ---- Registries ----
@@ -285,15 +286,21 @@ class KanbanReorderState<T> internal constructor(
     }
 
     internal fun onDragEnd() {
-        // Notify about the final card position before resetting state
-        if (dragMode == KanbanDragMode.CARD) {
-            val card = draggedCard
-            val fromColumn = originalCardColumnKey
-            val toColumn = draggedCardColumnKey
-            val toIndex = draggedCardIndex
-            if (card != null && fromColumn != null && toColumn != null && toIndex >= 0) {
-                onCardDrop?.invoke(card, fromColumn, toColumn, toIndex)
+        // Notify about the final position before resetting state
+        when (dragMode) {
+            KanbanDragMode.CARD -> {
+                val card = draggedCard
+                val fromColumn = originalCardColumnKey
+                val toColumn = draggedCardColumnKey
+                val toIndex = draggedCardIndex
+                if (card != null && fromColumn != null && toColumn != null && toIndex >= 0) {
+                    onCardDrop?.invoke(card, fromColumn, toColumn, toIndex)
+                }
             }
+            KanbanDragMode.COLUMN -> {
+                onColumnDrop?.invoke()
+            }
+            KanbanDragMode.NONE -> {}
         }
         cancelAllAutoScroll()
         reset()
@@ -691,6 +698,8 @@ class KanbanReorderState<T> internal constructor(
  * @param onColumnReorder Called when a column is reordered by dragging its header.
  * @param onCardDrop Called once when the user drops a card (drag ends).
  *   Use this for API/sync operations instead of onCardReorder.
+ * @param onColumnDrop Called once when the user drops a column (drag ends).
+ *   Use this for API/sync operations instead of onColumnReorder.
  */
 @Composable
 fun <T> rememberKanbanReorderState(
@@ -698,17 +707,20 @@ fun <T> rememberKanbanReorderState(
     onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onCardDrop: ((cardData: T, fromColumnKey: Any, toColumnKey: Any, toIndex: Int) -> Unit)? = null,
+    onColumnDrop: (() -> Unit)? = null,
     autoScrollConfig: AutoScrollConfig = AutoScrollConfig()
 ): KanbanReorderState<T> {
     val currentOnCardReorder by rememberUpdatedState(onCardReorder)
     val currentOnColumnReorder by rememberUpdatedState(onColumnReorder)
     val currentOnCardDrop by rememberUpdatedState(onCardDrop)
+    val currentOnColumnDrop by rememberUpdatedState(onColumnDrop)
     return remember(boardListState) {
         KanbanReorderState(
             boardListState = boardListState,
             onCardReorder = { fck, fi, tck, ti -> currentOnCardReorder(fck, fi, tck, ti) },
             onColumnReorder = { fi, ti -> currentOnColumnReorder(fi, ti) },
             onCardDrop = { card, from, to, idx -> currentOnCardDrop?.invoke(card, from, to, idx) },
+            onColumnDrop = { currentOnColumnDrop?.invoke() },
             autoScrollConfig = autoScrollConfig
         )
     }
