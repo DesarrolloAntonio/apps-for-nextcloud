@@ -500,6 +500,12 @@ struct NewsArticlesView: View {
                 lastReadIndex = 0
                 await viewModel.refresh()
             }
+            // Scroll to top when filter changes
+            .onChange(of: selectedFilter) { _, _ in
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+            }
             // Scroll to top and reset state when feed or folder changes
             .onChange(of: feed?.id) { _, newFeedId in
                 resetScrollState()
