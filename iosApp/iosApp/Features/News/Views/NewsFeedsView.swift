@@ -80,7 +80,14 @@ struct NewsFeedsView: View {
             NewsArticlesViewLocal(feed: nil, viewModel: viewModel)
         }
         .navigationDestination(item: $selectedFeed) { feed in
-            NewsArticlesViewLocal(feed: feed, viewModel: viewModel)
+            NewsArticlesViewLocal(feed: feed, viewModel: viewModel) { newFeed in
+                selectedFeed = newFeed
+                viewModel.selectFeed(newFeed)
+                // Auto-expand parent folder when navigating back
+                if let folderId = newFeed.folderId?.int64Value {
+                    expandedFolders.insert(folderId)
+                }
+            }
         }
         .navigationDestination(item: $selectedFolder) { folder in
             NewsArticlesViewLocal(folder: folder, viewModel: viewModel)

@@ -118,15 +118,57 @@ struct NewsArticlesView: View {
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
 
-    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, selectedArticle: Binding<NewsItem?>) {
+    /// Callback to navigate to a different feed (arrow navigation)
+    var onFeedChange: ((NewsFeed) -> Void)?
+
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, selectedArticle: Binding<NewsItem?>, onFeedChange: ((NewsFeed) -> Void)? = nil) {
         self.feed = feed
         self.folder = folder
         self.viewModel = viewModel
         self._selectedArticle = selectedArticle
+        self.onFeedChange = onFeedChange
     }
 
     var title: String {
         feed?.title ?? folder?.name ?? "Articles"
+    }
+
+    /// Folder name lookup: folderId → folder name (lowercased for sorting)
+    private var folderNameMap: [Int64: String] {
+        Dictionary(uniqueKeysWithValues: viewModel.folders.map { ($0.id, $0.name.lowercased()) })
+    }
+
+    /// Feeds with unread articles, sorted matching sidebar visual order:
+    /// root feeds (no folder) first by title, then folder feeds grouped by folder NAME (alphabetical)
+    private var sortedFeeds: [NewsFeed] {
+        let nameMap = folderNameMap
+        return viewModel.feeds
+            .filter { $0.unreadCount > 0 }
+            .sorted {
+                let aIsRoot = $0.folderId?.int64Value == nil || $0.folderId?.int64Value == 0
+                let bIsRoot = $1.folderId?.int64Value == nil || $1.folderId?.int64Value == 0
+                if aIsRoot != bIsRoot { return aIsRoot }
+                let aFolderName = nameMap[$0.folderId?.int64Value ?? 0] ?? ""
+                let bFolderName = nameMap[$1.folderId?.int64Value ?? 0] ?? ""
+                if aFolderName != bFolderName { return aFolderName < bFolderName }
+                return ($0.title ?? "").localizedCaseInsensitiveCompare($1.title ?? "") == .orderedAscending
+            }
+    }
+
+    /// Previous feed (nil if current is first or not viewing a feed)
+    private var previousFeed: NewsFeed? {
+        guard let feed = feed else { return nil }
+        let feeds = sortedFeeds
+        guard let index = feeds.firstIndex(where: { $0.id == feed.id }), index > 0 else { return nil }
+        return feeds[index - 1]
+    }
+
+    /// Next feed (nil if current is last or not viewing a feed)
+    private var nextFeed: NewsFeed? {
+        guard let feed = feed else { return nil }
+        let feeds = sortedFeeds
+        guard let index = feeds.firstIndex(where: { $0.id == feed.id }), index < feeds.count - 1 else { return nil }
+        return feeds[index + 1]
     }
 
     /// Unread count computed from actual loaded items (reactive, updates on mark as read)
@@ -178,6 +220,20 @@ struct NewsArticlesView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Left arrow — navigate to previous feed with unread
+            if feed != nil && onFeedChange != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        if let prev = previousFeed { onFeedChange?(prev) }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .disabled(previousFeed == nil)
+                }
+            }
+
+            // Centered title + unread count
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
                     Text(title)
@@ -191,7 +247,19 @@ struct NewsArticlesView: View {
                     }
                 }
             }
+
             ToolbarItemGroup(placement: .topBarTrailing) {
+                // Right arrow — navigate to next feed with unread
+                if feed != nil && onFeedChange != nil {
+                    Button {
+                        if let next = nextFeed { onFeedChange?(next) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .disabled(nextFeed == nil)
+                }
+
                 // Sync pending changes button
                 if viewModel.pendingSyncCount > 0 {
                     Button {
@@ -935,11 +1003,13 @@ struct NewsArticlesViewLocal: View {
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @State private var selectedArticle: NewsItem?
+    var onFeedChange: ((NewsFeed) -> Void)?
 
-    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper) {
+    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, onFeedChange: ((NewsFeed) -> Void)? = nil) {
         self.feed = feed
         self.folder = folder
         self.viewModel = viewModel
+        self.onFeedChange = onFeedChange
     }
 
     var body: some View {
@@ -947,7 +1017,8 @@ struct NewsArticlesViewLocal: View {
             feed: feed,
             folder: folder,
             viewModel: viewModel,
-            selectedArticle: $selectedArticle
+            selectedArticle: $selectedArticle,
+            onFeedChange: onFeedChange
         )
     }
 }
