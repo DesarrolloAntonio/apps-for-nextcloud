@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
 import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -13,13 +16,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsDetailContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import kotlinx.coroutines.launch
 
 /**
  * Content for the article detail pane in the adaptive layout.
@@ -42,6 +53,75 @@ fun ArticleDetailPane(
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
+    // Pull-to-dismiss state
+    val dismissThresholdPx = with(density) { 150.dp.toPx() }
+    val dismissExitPx = with(density) { 400.dp.toPx() }
+    val pullOffset = remember { Animatable(0f) }
+    val dampingFactor = 0.45f
+
+    val pullToDismissConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                // Content is at the top and user is pulling down → accumulate offset
+                if (available.y > 0f && source == NestedScrollSource.UserInput) {
+                    scope.launch {
+                        pullOffset.snapTo(
+                            (pullOffset.value + available.y * dampingFactor).coerceAtLeast(0f)
+                        )
+                    }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                // User is scrolling back up while pull offset is active → reduce offset
+                if (pullOffset.value > 0f && available.y < 0f) {
+                    val consumed = available.y.coerceAtLeast(-pullOffset.value)
+                    scope.launch {
+                        pullOffset.snapTo(
+                            (pullOffset.value + consumed).coerceAtLeast(0f)
+                        )
+                    }
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pullOffset.value >= dismissThresholdPx) {
+                    // Animate content off-screen, then dismiss
+                    pullOffset.animateTo(
+                        targetValue = dismissExitPx,
+                        animationSpec = tween(
+                            durationMillis = 220,
+                            easing = FastOutLinearInEasing
+                        )
+                    )
+                    onBackClick?.invoke()
+                } else {
+                    // Snap back to 0
+                    pullOffset.animateTo(0f)
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    // Derived visual values — progressive fade & scale during drag and exit
+    val pullProgress = pullOffset.value / dismissThresholdPx
+    val contentScale = (1f - pullProgress * 0.04f).coerceIn(0.88f, 1f)
+    val contentAlpha = (1f - pullProgress * 0.35f).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
@@ -52,7 +132,15 @@ fun ArticleDetailPane(
         GradientBackground()
 
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(pullToDismissConnection)
+                .graphicsLayer {
+                    translationY = pullOffset.value
+                    scaleX = contentScale
+                    scaleY = contentScale
+                    alpha = contentAlpha
+                },
             containerColor = Color.Transparent,
             topBar = {
                 // Minimalist top bar with just back button
