@@ -59,6 +59,10 @@ class NewsViewModel(
      *  Prevents onScreenResumed from triggering a duplicate reload while init is running. */
     private var initialLoadComplete = false
 
+    /** Prevents repeated auto-selection after the first successful attempt.
+     *  Reset on account change / data wipe to allow re-selection. */
+    private var hasAutoSelected = false
+
     /**
      * DiffHolder for managing read state changes with debounced Room persistence.
      * Provides immediate UI updates and batched Room writes (which then trigger Flow emissions).
@@ -96,8 +100,8 @@ class NewsViewModel(
                                 _uiState.update { it.copy(initialSyncProgress = itemsSynced) }
                             }.fold(
                                 onSuccess = {
-                                    _uiState.update { it.copy(isLoading = false, initialSyncProgress = null) }
                                     autoSelectFirstUnreadFeed()
+                                    _uiState.update { it.copy(isLoading = false, initialSyncProgress = null) }
                                 },
                                 onFailure = { exception ->
                                     _uiState.update {
@@ -110,15 +114,15 @@ class NewsViewModel(
                                 }
                             )
                         } else {
-                            _uiState.update { it.copy(isLoading = false) }
                             autoSelectFirstUnreadFeed()
+                            _uiState.update { it.copy(isLoading = false) }
                         }
                     },
                     onFailure = { exception ->
                         // Delta sync failed (probably network) — UI still shows cached data
                         logger.w(exception) { "Background sync failed, showing cached data" }
-                        _uiState.update { it.copy(isLoading = false) }
                         autoSelectFirstUnreadFeed()
+                        _uiState.update { it.copy(isLoading = false) }
                     }
                 )
             } ?: run {
@@ -170,10 +174,19 @@ class NewsViewModel(
     fun autoSelectFirstUnreadFeed(): NewsFeed? {
         val state = _uiState.value
         // Don't override an existing selection
-        if (state.selectedFeed != null || state.selectedFolder != null) return state.selectedFeed
+        if (state.selectedFeed != null || state.selectedFolder != null) {
+            logger.d { "autoSelectFirstUnreadFeed: skipping — already selected feed=${state.selectedFeed?.title} folder=${state.selectedFolder?.name}" }
+            return state.selectedFeed
+        }
 
         val folders = state.folders
         val feeds = state.feeds
+        logger.d { "autoSelectFirstUnreadFeed: ${folders.size} folders, ${feeds.size} feeds" }
+
+        // Mark as attempted once feeds are available (even if none have unread)
+        if (feeds.isNotEmpty()) {
+            hasAutoSelected = true
+        }
 
         // First: look in folders (ordered by folder list order)
         for (folder in folders) {
@@ -181,6 +194,7 @@ class NewsViewModel(
                 .filter { it.folderId == folder.id && it.unreadCount > 0 }
                 .firstOrNull()
             if (feedInFolder != null) {
+                logger.d { "autoSelectFirstUnreadFeed: selected '${feedInFolder.title}' (unread=${feedInFolder.unreadCount}) in folder '${folder.name}'" }
                 selectFeed(feedInFolder)
                 return feedInFolder
             }
@@ -191,10 +205,12 @@ class NewsViewModel(
             .filter { it.folderId == null && it.unreadCount > 0 }
             .firstOrNull()
         if (feedWithoutFolder != null) {
+            logger.d { "autoSelectFirstUnreadFeed: selected root feed '${feedWithoutFolder.title}' (unread=${feedWithoutFolder.unreadCount})" }
             selectFeed(feedWithoutFolder)
             return feedWithoutFolder
         }
 
+        logger.d { "autoSelectFirstUnreadFeed: no feed with unread found" }
         return null
     }
 
@@ -275,6 +291,12 @@ class NewsViewModel(
                         feeds = feeds,
                         totalUnreadCount = totalUnread
                     )
+                }
+                // Auto-select first unread feed reactively when feeds arrive from Room.
+                // This fixes the race condition where autoSelectFirstUnreadFeed() was called
+                // before Room had emitted feeds, resulting in no feed being selected.
+                if (!hasAutoSelected && feeds.isNotEmpty()) {
+                    autoSelectFirstUnreadFeed()
                 }
             }
             .launchIn(viewModelScope)
@@ -858,6 +880,7 @@ class NewsViewModel(
                 // Account changed OR data was wiped (logout+re-login same user) — full reload
                 logger.d { "Reloading News: ${if (accountChanged) "account changed" else "data cleared (same user re-login)"}" }
                 initialLoadComplete = false
+                hasAutoSelected = false
                 observeItemsJob?.cancel()
                 _uiState.value = NewsUiState()
                 currentAccount = null
