@@ -8,9 +8,14 @@ struct NewsArticleDetailView: View {
     let currentIndex: Int     // Current position in list
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
 
     /// Callback to navigate to another article
     var onNavigateToArticle: ((NewsItem) -> Void)?
+
+    // Pull-to-dismiss state
+    @State private var isDismissing = false
+    private let dismissThreshold: CGFloat = 120
 
     /// Live article state from ViewModel (updates when read/starred changes)
     private var currentArticle: NewsItem {
@@ -128,7 +133,23 @@ struct NewsArticleDetailView: View {
                 Spacer(minLength: 32)
             }
             .padding(.top, featuredImageURL == nil ? 16 : 0)
+            .background(
+                ScrollOffsetReader(dismissThreshold: dismissThreshold) { offset in
+                    guard !isDismissing else { return }
+                    if offset > dismissThreshold {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            isDismissing = true
+                        }
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(180))
+                            dismiss()
+                        }
+                    }
+                }
+            )
         }
+        .scaleEffect(isDismissing ? 0.95 : 1.0)
+        .opacity(isDismissing ? 0.0 : 1.0)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
@@ -217,6 +238,84 @@ struct NewsArticleDetailView: View {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
             .decodingHTMLEntities()
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Pull-to-dismiss UIScrollView observer
+
+/// Finds the parent UIScrollView via UIKit hierarchy and observes contentOffset via KVO.
+/// Detects finger release via pan gesture KVO — only calls back when the user lifts
+/// their finger while overscrolled past the threshold.
+/// Offset is tracked internally (no SwiftUI state updates) to avoid re-render jitter.
+private struct ScrollOffsetReader: UIViewRepresentable {
+    let dismissThreshold: CGFloat
+    let onRelease: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        DispatchQueue.main.async {
+            if let scrollView = view.findParentScrollView() {
+                context.coordinator.observe(scrollView: scrollView)
+            }
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(dismissThreshold: dismissThreshold, onRelease: onRelease)
+    }
+
+    class Coordinator: NSObject {
+        let dismissThreshold: CGFloat
+        let onRelease: (CGFloat) -> Void
+        private var offsetObservation: NSKeyValueObservation?
+        private var panObservation: NSKeyValueObservation?
+        private var currentOffset: CGFloat = 0
+
+        init(dismissThreshold: CGFloat, onRelease: @escaping (CGFloat) -> Void) {
+            self.dismissThreshold = dismissThreshold
+            self.onRelease = onRelease
+        }
+
+        func observe(scrollView: UIScrollView) {
+            // Track contentOffset internally (no SwiftUI state updates → no jitter)
+            offsetObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] sv, change in
+                let contentOffsetY = change.newValue?.y ?? 0
+                let offset = -(contentOffsetY + sv.adjustedContentInset.top)
+                self?.currentOffset = offset
+            }
+
+            // Detect finger release via pan gesture state
+            panObservation = scrollView.panGestureRecognizer.observe(\.state, options: [.new]) { [weak self] gesture, _ in
+                if gesture.state == .ended || gesture.state == .cancelled {
+                    let offset = self?.currentOffset ?? 0
+                    // Freeze scroll view to prevent bounce-back during dismiss
+                    if offset > (self?.dismissThreshold ?? 0) {
+                        scrollView.isScrollEnabled = false
+                    }
+                    DispatchQueue.main.async {
+                        self?.onRelease(offset)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension UIView {
+    func findParentScrollView() -> UIScrollView? {
+        var current: UIView? = superview
+        while let view = current {
+            if let scrollView = view as? UIScrollView {
+                return scrollView
+            }
+            current = view.superview
+        }
+        return nil
     }
 }
 
