@@ -95,10 +95,10 @@ fun ArticleDetailPane(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Toggle read
+                        // Toggle read (envelope icons matching iOS)
                         IconButton(onClick = onToggleRead) {
                             Icon(
-                                imageVector = if (item.unread) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle,
+                                imageVector = if (item.unread) Icons.Outlined.MarkEmailUnread else Icons.Outlined.Drafts,
                                 contentDescription = if (item.unread) "Mark as read" else "Mark as unread",
                                 tint = if (!item.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -688,98 +688,98 @@ struct CardItemView: View {
     }
 
     var body: some View {
-        Button {
-            onTap()
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                // Image preview section
-                if shouldShowImagePreview {
-                    imagePreviewSection
-                }
-
-                // Card content
-                VStack(alignment: .leading, spacing: 6) {
-                    // Title row with menu
-                    HStack(alignment: .center) {
-                        Text(card.title)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .foregroundStyle(card.archived ? .secondary : .primary)
-                            .multilineTextAlignment(.leading)
-
-                        Spacer()
-
-                        cardMenu
-                    }
-
-                    // Labels - FlowLayout like Android
-                    if let labels = card.labels, !labels.isEmpty {
-                        CardFlowLayout(spacing: 4) {
-                            ForEach(Array(labels), id: \.id) { label in
-                                LabelBadgeView(label: label)
-                            }
-                        }
-                    }
-
-                    // Footer row: attachments, description, comments, spacer, avatars
-                    HStack(spacing: 8) {
-                        // Attachments count
-                        if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
-                            HStack(spacing: 2) {
-                                Image(systemName: "paperclip")
-                                Text("\(attachmentCount)")
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        }
-
-                        // Description indicator (icon only, no text)
-                        if let description = card.description_, !description.isEmpty {
-                            Image(systemName: "text.alignleft")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        // Comments count
-                        if card.commentsCount > 0 {
-                            HStack(spacing: 2) {
-                                Image(systemName: "bubble.left")
-                                Text("\(card.commentsCount)")
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        // Assigned users avatars
-                        if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
-                            let usersArray = Array(assignedUsers)
-                            HStack(spacing: -6) {
-                                ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
-                                    UserAvatarView(user: assignment.participant, size: 22)
-                                }
-                                if usersArray.count > 3 {
-                                    Text("+\(usersArray.count - 3)")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(10)
+        // NOTE: Using onTapGesture instead of Button to avoid expanded touch
+        // targets conflicting with .draggable() gesture recognizers, which caused
+        // long-pressing cards above the image card to drag the image card instead.
+        VStack(alignment: .leading, spacing: 0) {
+            // Image preview section
+            if shouldShowImagePreview {
+                imagePreviewSection
             }
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.secondarySystemBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.black.opacity(0.04), lineWidth: 0.5)
-            )
+
+            // Card content
+            VStack(alignment: .leading, spacing: 6) {
+                // Title row with menu
+                HStack(alignment: .center) {
+                    Text(card.title)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundStyle(card.archived ? .secondary : .primary)
+                        .multilineTextAlignment(.leading)
+
+                    Spacer()
+
+                    cardMenu
+                }
+
+                // Labels - FlowLayout like Android
+                if let labels = card.labels, !labels.isEmpty {
+                    CardFlowLayout(spacing: 4) {
+                        ForEach(Array(labels), id: \.id) { label in
+                            LabelBadgeView(label: label)
+                        }
+                    }
+                }
+
+                // Footer row: attachments, description, comments, spacer, avatars
+                HStack(spacing: 8) {
+                    // Attachments count
+                    if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "paperclip")
+                            Text("\(attachmentCount)")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    // Description indicator (icon only, no text)
+                    if let description = card.description_, !description.isEmpty {
+                        Image(systemName: "text.alignleft")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    // Comments count
+                    if card.commentsCount > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "bubble.left")
+                            Text("\(card.commentsCount)")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    // Assigned users avatars
+                    if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
+                        let usersArray = Array(assignedUsers)
+                        HStack(spacing: -6) {
+                            ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
+                                UserAvatarView(user: assignment.participant, size: 22)
+                            }
+                            if usersArray.count > 3 {
+                                Text("+\(usersArray.count - 3)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(10)
         }
-        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(.secondarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.black.opacity(0.04), lineWidth: 0.5)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .onTapGesture { onTap() }
     }
 
     // MARK: - Image Preview Section

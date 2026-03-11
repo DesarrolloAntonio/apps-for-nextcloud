@@ -1,19 +1,24 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
@@ -87,6 +92,10 @@ fun NewsArticlesPaneContent(
             NewsFilter.STARRED -> items.filter { it.starred }
         }
     }
+
+    // Compute counts for filter badges
+    val unreadCount = if (hasFeedOrFolder) items.count { it.unread } else totalUnreadCount
+    val starredCount = if (hasFeedOrFolder) items.count { it.starred } else totalStarredCount
 
     val title = when {
         selectedFeed != null -> selectedFeed.title
@@ -165,54 +174,50 @@ fun NewsArticlesPaneContent(
                 )
             },
             bottomBar = {
-                // Inline filter bar: FilterChips + Sort + Mark all read
-                Surface(
-                    tonalElevation = 2.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                ) {
+                // Polished filter bar with custom pill buttons
+                Column {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Filter chips (All | Unread | Starred)
-                        NewsFilter.entries.forEach { filter ->
-                            FilterChip(
-                                selected = activeFilter == filter,
-                                onClick = {
-                                    if (hasFeedOrFolder) {
-                                        localFilter = filter
-                                    } else {
-                                        onFilterChange(filter)
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        text = when (filter) {
-                                            NewsFilter.ALL -> "All"
-                                            NewsFilter.UNREAD -> "Unread"
-                                            NewsFilter.STARRED -> "Starred"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = when (filter) {
-                                            NewsFilter.ALL -> Icons.Outlined.AllInbox
-                                            NewsFilter.UNREAD -> Icons.Outlined.MarkEmailUnread
-                                            NewsFilter.STARRED -> Icons.Outlined.StarOutline
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.height(36.dp)
-                            )
-                        }
+                        // Filter pills
+                        FilterPill(
+                            label = "All",
+                            icon = Icons.Outlined.Inbox,
+                            selected = activeFilter == NewsFilter.ALL,
+                            onClick = {
+                                if (hasFeedOrFolder) localFilter = NewsFilter.ALL
+                                else onFilterChange(NewsFilter.ALL)
+                            }
+                        )
+                        FilterPill(
+                            label = "Unread",
+                            icon = Icons.Outlined.MarkEmailUnread,
+                            selected = activeFilter == NewsFilter.UNREAD,
+                            count = unreadCount,
+                            onClick = {
+                                if (hasFeedOrFolder) localFilter = NewsFilter.UNREAD
+                                else onFilterChange(NewsFilter.UNREAD)
+                            }
+                        )
+                        FilterPill(
+                            label = "Starred",
+                            icon = Icons.Outlined.StarOutline,
+                            selected = activeFilter == NewsFilter.STARRED,
+                            count = starredCount,
+                            onClick = {
+                                if (hasFeedOrFolder) localFilter = NewsFilter.STARRED
+                                else onFilterChange(NewsFilter.STARRED)
+                            }
+                        )
 
                         Spacer(modifier = Modifier.weight(1f))
 
@@ -297,4 +302,79 @@ fun NewsArticlesPaneContent(
             }
         }
     }
+}
+
+// ── Custom pill-shaped filter button ─────────────────────────────────────────
+
+/**
+ * A pill-shaped filter toggle inspired by Twine's PostTypePill.
+ * Uses animated color transitions for a polished feel.
+ */
+@Composable
+private fun FilterPill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    count: Int? = null
+) {
+    val backgroundColor by animateColorAsState(
+        targetValue = if (selected)
+            MaterialTheme.colorScheme.primaryContainer
+        else
+            MaterialTheme.colorScheme.surfaceContainerHighest,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "pillBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected)
+            MaterialTheme.colorScheme.onPrimaryContainer
+        else
+            MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "pillContent"
+    )
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(34.dp),
+        shape = RoundedCornerShape(50),
+        color = backgroundColor,
+        contentColor = contentColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+            // Show badge count for Unread/Starred
+            if (count != null && count > 0) {
+                Text(
+                    text = formatCount(count),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = contentColor.copy(alpha = 0.65f)
+                )
+            }
+        }
+    }
+}
+
+// ── Utilities ────────────────────────────────────────────────────────────────
+
+private fun formatCount(count: Int): String = when {
+    count > 999 -> "${count / 1000}k"
+    count > 99 -> "99+"
+    else -> count.toString()
 }
