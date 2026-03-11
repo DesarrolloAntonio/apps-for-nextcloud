@@ -82,9 +82,11 @@ struct NativeHTMLText: View {
         Group {
             if let attributed = attributedString {
                 Text(attributed)
+                    .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
             } else if isLoading {
                 Text(stripHTML(html))
+                    .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -158,6 +160,7 @@ struct NativeHTMLText: View {
                     ],
                     documentAttributes: nil
                 )
+
                 return AttributedString(nsAttributed)
             } catch {
                 return nil

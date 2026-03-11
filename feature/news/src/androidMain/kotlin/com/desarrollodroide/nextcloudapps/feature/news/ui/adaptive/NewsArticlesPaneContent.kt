@@ -1,10 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -28,7 +26,12 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 
 /**
  * Content for the articles list pane in the adaptive layout.
- * Contains the TopAppBar, filters, and NewsListContent.
+ * Contains the TopAppBar, inline filter bar, and NewsListContent.
+ *
+ * Filter behavior:
+ * - When viewing a specific feed/folder: filters are LOCAL (applied in-memory).
+ *   This prevents clearing the feed selection when toggling Unread/Starred.
+ * - When viewing a global quick filter (Unread/Starred from sidebar): uses ViewModel filter.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,8 +65,28 @@ fun NewsArticlesPaneContent(
     isSyncing: Boolean = false,
     onSyncPendingChanges: () -> Unit = {}
 ) {
-    var showOverflowMenu by remember { mutableStateOf(false) }
-    var showSortSubmenu by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
+
+    // --- Local filter state for within-feed/folder filtering ---
+    var localFilter by remember { mutableStateOf(NewsFilter.ALL) }
+    val hasFeedOrFolder = selectedFeed != null || selectedFolder != null
+
+    // Reset local filter when feed/folder context changes
+    LaunchedEffect(selectedFeed?.id, selectedFolder?.id) {
+        localFilter = NewsFilter.ALL
+    }
+
+    // Active filter: local when viewing a feed/folder, global otherwise
+    val activeFilter = if (hasFeedOrFolder) localFilter else currentFilter
+
+    // Apply local in-memory filter when viewing a specific feed/folder
+    val displayedItems = remember(items, activeFilter) {
+        when (activeFilter) {
+            NewsFilter.ALL -> items
+            NewsFilter.UNREAD -> items.filter { it.unread }
+            NewsFilter.STARRED -> items.filter { it.starred }
+        }
+    }
 
     val title = when {
         selectedFeed != null -> selectedFeed.title
@@ -111,7 +134,7 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // Sync pending changes button (standalone — only visible when needed)
+                        // Sync pending changes button (only visible when needed)
                         if (pendingSyncCount > 0) {
                             FilledIconButton(
                                 onClick = onSyncPendingChanges,
@@ -134,134 +157,127 @@ fun NewsArticlesPaneContent(
                                 }
                             }
                         }
-
-                        // Overflow menu: Filter + Sort + Mark all read
-                        Box {
-                            FilledIconButton(
-                                onClick = { showOverflowMenu = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.MoreVert,
-                                    contentDescription = "More options"
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showOverflowMenu,
-                                onDismissRequest = {
-                                    showOverflowMenu = false
-                                    showSortSubmenu = false
-                                }
-                            ) {
-                                // — Filter section —
-                                DropdownMenuItem(
-                                    text = { Text("Unread ($totalUnreadCount)") },
-                                    onClick = {
-                                        onFilterChange(NewsFilter.UNREAD)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.MarkEmailUnread, contentDescription = null)
-                                    },
-                                    trailingIcon = {
-                                        if (currentFilter == NewsFilter.UNREAD) {
-                                            Icon(Icons.Default.Check, contentDescription = null)
-                                        }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Starred ($totalStarredCount)") },
-                                    onClick = {
-                                        onFilterChange(NewsFilter.STARRED)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Star, contentDescription = null)
-                                    },
-                                    trailingIcon = {
-                                        if (currentFilter == NewsFilter.STARRED) {
-                                            Icon(Icons.Default.Check, contentDescription = null)
-                                        }
-                                    }
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                                // — Sort section —
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Sort: ${currentSortOption.displayName}",
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    },
-                                    onClick = { showSortSubmenu = !showSortSubmenu },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.SwapVert, contentDescription = null)
-                                    },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = if (showSortSubmenu) Icons.Default.ExpandLess
-                                                else Icons.Default.ExpandMore,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                                if (showSortSubmenu) {
-                                    NewsSortOption.entries.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = option.displayName,
-                                                    modifier = Modifier.padding(start = 16.dp)
-                                                )
-                                            },
-                                            onClick = {
-                                                onSortChange(option)
-                                                showSortSubmenu = false
-                                                showOverflowMenu = false
-                                            },
-                                            trailingIcon = {
-                                                if (currentSortOption == option) {
-                                                    Icon(Icons.Default.Check, contentDescription = null)
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                // — Mark all read —
-                                if (items.isNotEmpty()) {
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    DropdownMenuItem(
-                                        text = { Text("Mark all as read") },
-                                        onClick = {
-                                            onMarkAllRead()
-                                            showOverflowMenu = false
-                                        },
-                                        leadingIcon = {
-                                            Icon(Icons.Outlined.DoneAll, contentDescription = null)
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f),
                         scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f)
                     )
                 )
+            },
+            bottomBar = {
+                // Inline filter bar: FilterChips + Sort + Mark all read
+                Surface(
+                    tonalElevation = 2.dp,
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Filter chips (All | Unread | Starred)
+                        NewsFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = activeFilter == filter,
+                                onClick = {
+                                    if (hasFeedOrFolder) {
+                                        localFilter = filter
+                                    } else {
+                                        onFilterChange(filter)
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = when (filter) {
+                                            NewsFilter.ALL -> "All"
+                                            NewsFilter.UNREAD -> "Unread"
+                                            NewsFilter.STARRED -> "Starred"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = when (filter) {
+                                            NewsFilter.ALL -> Icons.Outlined.AllInbox
+                                            NewsFilter.UNREAD -> Icons.Outlined.MarkEmailUnread
+                                            NewsFilter.STARRED -> Icons.Outlined.StarOutline
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                modifier = Modifier.height(36.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        // Sort button with dropdown
+                        Box {
+                            FilledTonalIconButton(
+                                onClick = { showSortMenu = true },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SwapVert,
+                                    contentDescription = "Sort",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                NewsSortOption.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.displayName) },
+                                        onClick = {
+                                            onSortChange(option)
+                                            showSortMenu = false
+                                        },
+                                        leadingIcon = {
+                                            if (currentSortOption == option) {
+                                                Icon(
+                                                    Icons.Outlined.Check,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Mark all as read button
+                        FilledTonalIconButton(
+                            onClick = onMarkAllRead,
+                            enabled = displayedItems.isNotEmpty(),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DoneAll,
+                                contentDescription = "Mark all as read",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
             }
         ) { paddingValues ->
-            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            Box(
+                modifier = Modifier.padding(
+                    top = paddingValues.calculateTopPadding(),
+                    bottom = paddingValues.calculateBottomPadding()
+                )
+            ) {
                 NewsListContent(
-                    items = items,
+                    items = displayedItems,
                     feeds = feeds,
-                    currentFilter = currentFilter,
+                    currentFilter = activeFilter,
                     selectedItem = selectedItem,
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
