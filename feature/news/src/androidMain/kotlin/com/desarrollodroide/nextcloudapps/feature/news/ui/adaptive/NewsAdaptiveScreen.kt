@@ -271,6 +271,7 @@ fun NewsAdaptiveScreen(
                         NewsArticlesPaneContent(
                             items = sortedItems,
                             feeds = uiState.feeds,
+                            folders = uiState.folders,
                             selectedFeed = uiState.selectedFeed,
                             selectedFolder = uiState.selectedFolder,
                             selectedItem = if (isExpanded) uiState.selectedItem else null,
@@ -332,6 +333,13 @@ fun NewsAdaptiveScreen(
                             isSyncing = uiState.isSyncing,
                             onSyncPendingChanges = {
                                 viewModel.onAction(NewsUiAction.SyncPendingChanges)
+                            },
+                            onFeedChange = { feed ->
+                                viewModel.onAction(NewsUiAction.SelectFeed(feed))
+                                // Auto-expand parent folder in sidebar
+                                feed.folderId?.let { folderId ->
+                                    expandedFolders = expandedFolders + folderId
+                                }
                             }
                         )
                     }

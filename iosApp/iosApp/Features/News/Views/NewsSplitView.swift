@@ -253,7 +253,17 @@ struct NewsSplitView: View {
                     feed: selectedFeed,
                     folder: selectedFolder,
                     viewModel: viewModel,
-                    selectedArticle: $selectedArticle
+                    selectedArticle: $selectedArticle,
+                    onFeedChange: { newFeed in
+                        selectedFeed = newFeed
+                        selectedFolder = nil
+                        selectedArticle = nil
+                        viewModel.selectFeed(newFeed)
+                        // Auto-expand parent folder in sidebar
+                        if let folderId = newFeed.folderId?.int64Value {
+                            expandedFolders.insert(folderId)
+                        }
+                    }
                 )
             }
         } else {

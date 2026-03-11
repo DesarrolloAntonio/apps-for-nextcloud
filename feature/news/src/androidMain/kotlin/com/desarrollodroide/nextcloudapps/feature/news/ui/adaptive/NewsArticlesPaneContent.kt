@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +45,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 fun NewsArticlesPaneContent(
     items: List<NewsItem>,
     feeds: List<NewsFeed>,
+    folders: List<NewsFolder>,
     selectedFeed: NewsFeed?,
     selectedFolder: NewsFolder?,
     selectedItem: NewsItem?,
@@ -68,7 +71,8 @@ fun NewsArticlesPaneContent(
     articlesListState: LazyListState = rememberLazyListState(),
     pendingSyncCount: Int = 0,
     isSyncing: Boolean = false,
-    onSyncPendingChanges: () -> Unit = {}
+    onSyncPendingChanges: () -> Unit = {},
+    onFeedChange: ((NewsFeed) -> Unit)? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
 
@@ -88,6 +92,26 @@ fun NewsArticlesPaneContent(
     LaunchedEffect(activeFilter) {
         articlesListState.scrollToItem(0)
     }
+
+    // Calculate previous/next feeds for arrow navigation
+    // Only feeds with unread articles, sorted matching sidebar visual order:
+    // root feeds first by title, then folder feeds grouped by folder NAME (alphabetical)
+    val folderNameMap = remember(folders) {
+        folders.associate { it.id to it.name.lowercase() }
+    }
+    val sortedFeeds = remember(feeds, folders) {
+        feeds.filter { it.unreadCount > 0 }
+            .sortedWith(
+                compareBy<NewsFeed> { if (it.folderId == null || it.folderId == 0L) 0 else 1 }
+                    .thenBy { folderNameMap[it.folderId] ?: "" }
+                    .thenBy { it.title.lowercase() }
+            )
+    }
+    val currentFeedIndex = remember(sortedFeeds, selectedFeed?.id) {
+        if (selectedFeed != null) sortedFeeds.indexOfFirst { it.id == selectedFeed.id } else -1
+    }
+    val previousFeed = if (currentFeedIndex > 0) sortedFeeds[currentFeedIndex - 1] else null
+    val nextFeed = if (currentFeedIndex in 0 until sortedFeeds.lastIndex) sortedFeeds[currentFeedIndex + 1] else null
 
     // Apply local in-memory filter when viewing a specific feed/folder
     val displayedItems = remember(items, activeFilter) {
@@ -121,33 +145,68 @@ fun NewsArticlesPaneContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
+                CenterAlignedTopAppBar(
                     title = {
-                        Text(
-                            text = title,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    navigationIcon = {
-                        if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = title,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (unreadCount > 0) {
+                                Text(
+                                    text = "$unreadCount unread",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                                 )
                             }
                         }
                     },
+                    navigationIcon = {
+                        Row {
+                            if (onBackClick != null) {
+                                FilledIconButton(
+                                    onClick = onBackClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            }
+                            if (selectedFeed != null && onFeedChange != null) {
+                                IconButton(
+                                    onClick = { previousFeed?.let { onFeedChange(it) } },
+                                    enabled = previousFeed != null
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                        contentDescription = "Previous feed"
+                                    )
+                                }
+                            }
+                        }
+                    },
                     actions = {
+                        if (selectedFeed != null && onFeedChange != null) {
+                            IconButton(
+                                onClick = { nextFeed?.let { onFeedChange(it) } },
+                                enabled = nextFeed != null
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = "Next feed"
+                                )
+                            }
+                        }
                         // Sync pending changes button (only visible when needed)
                         if (pendingSyncCount > 0) {
                             FilledIconButton(
