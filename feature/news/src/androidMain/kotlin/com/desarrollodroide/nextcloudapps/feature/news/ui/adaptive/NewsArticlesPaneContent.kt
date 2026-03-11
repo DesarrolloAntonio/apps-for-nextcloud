@@ -84,6 +84,11 @@ fun NewsArticlesPaneContent(
     // Active filter: local when viewing a feed/folder, global otherwise
     val activeFilter = if (hasFeedOrFolder) localFilter else currentFilter
 
+    // Scroll to top when filter changes
+    LaunchedEffect(activeFilter) {
+        articlesListState.scrollToItem(0)
+    }
+
     // Apply local in-memory filter when viewing a specific feed/folder
     val displayedItems = remember(items, activeFilter) {
         when (activeFilter) {
