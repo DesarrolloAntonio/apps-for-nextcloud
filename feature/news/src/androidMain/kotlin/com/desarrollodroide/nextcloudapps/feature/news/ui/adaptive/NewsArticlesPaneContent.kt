@@ -99,8 +99,9 @@ fun NewsArticlesPaneContent(
     val folderNameMap = remember(folders) {
         folders.associate { it.id to it.name.lowercase() }
     }
-    val sortedFeeds = remember(feeds, folders) {
-        feeds.filter { it.unreadCount > 0 }
+    val currentFeedId = selectedFeed?.id
+    val sortedFeeds = remember(feeds, folders, currentFeedId) {
+        feeds.filter { it.unreadCount > 0 || it.id == currentFeedId }
             .sortedWith(
                 compareBy<NewsFeed> { if (it.folderId == null || it.folderId == 0L) 0 else 1 }
                     .thenBy { folderNameMap[it.folderId] ?: "" }

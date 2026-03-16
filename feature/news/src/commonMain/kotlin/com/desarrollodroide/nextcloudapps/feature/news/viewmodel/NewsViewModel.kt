@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.*
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
@@ -42,7 +42,7 @@ class NewsViewModel(
     private val syncNewsUseCase: SyncNewsUseCase,
     private val sessionUseCase: SessionUseCase,
     private val newsPreferencesUseCase: NewsPreferencesUseCase,
-    private val newsSyncManager: NewsSyncManager
+    private val newsSyncManager: NewsSyncManagerContract
 ) : ViewModel() {
 
     private val logger = Logger.withTag("NewsViewModel")

@@ -1,0 +1,629 @@
+package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
+
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.GetNewsItemsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFeedsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFoldersUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsItemsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.NewsPreferencesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.news.SyncNewsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NewsViewModelTest {
+
+    private lateinit var authRepo: FakeAuthRepository
+    private lateinit var boardRepo: MinimalFakeBoardRepository
+    private lateinit var newsRepo: FakeNewsRepository
+    private lateinit var prefsRepo: FakeNewsPreferencesRepository
+    private lateinit var syncManager: FakeNewsSyncManager
+
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        authRepo = FakeAuthRepository()
+        boardRepo = MinimalFakeBoardRepository()
+        newsRepo = FakeNewsRepository()
+        prefsRepo = FakeNewsPreferencesRepository()
+        syncManager = FakeNewsSyncManager()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    /**
+     * Creates a ViewModel with all use case dependencies wired to fakes.
+     * By default, no session is set — call setupSession() before creating ViewModel
+     * for tests that need an active account.
+     */
+    private fun createViewModel(): NewsViewModel {
+        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+        val getNewsItemsUseCase = GetNewsItemsUseCase(newsRepo)
+        val manageNewsItemsUseCase = ManageNewsItemsUseCase(newsRepo)
+        val manageNewsFeedsUseCase = ManageNewsFeedsUseCase(newsRepo)
+        val manageNewsFoldersUseCase = ManageNewsFoldersUseCase(newsRepo)
+        val syncNewsUseCase = SyncNewsUseCase(newsRepo)
+        val newsPreferencesUseCase = NewsPreferencesUseCase(prefsRepo)
+
+        return NewsViewModel(
+            getNewsItemsUseCase = getNewsItemsUseCase,
+            manageNewsItemsUseCase = manageNewsItemsUseCase,
+            manageNewsFeedsUseCase = manageNewsFeedsUseCase,
+            manageNewsFoldersUseCase = manageNewsFoldersUseCase,
+            syncNewsUseCase = syncNewsUseCase,
+            sessionUseCase = sessionUseCase,
+            newsPreferencesUseCase = newsPreferencesUseCase,
+            newsSyncManager = syncManager
+        )
+    }
+
+    /**
+     * Sets up a valid session and pre-populates feeds to avoid
+     * triggering the initial sync path (which is a separate concern).
+     */
+    private fun setupSession() {
+        val account = testAccount()
+        authRepo.currentSession = account
+        // Pre-populate feeds so init doesn't trigger performInitialSync
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, title = "Feed 1"))
+    }
+
+    // MARK: - Init
+
+    @Test
+    fun `init with no session sets error`() = runTest {
+        authRepo.currentSession = null
+
+        val viewModel = createViewModel()
+
+        assertEquals("No active session found", viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `init with valid session loads data and completes`() = runTest {
+        setupSession()
+
+        val viewModel = createViewModel()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.feeds.isNotEmpty())
+    }
+
+    @Test
+    fun `init with valid session and sync failure still shows cached data`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, title = "Cached Feed"))
+        syncManager.fullSyncResult = Result.failure(Exception("Network error"))
+
+        val viewModel = createViewModel()
+
+        // Even if sync fails, cached data should be visible
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(1, viewModel.uiState.value.feeds.size)
+    }
+
+    // MARK: - SelectFeed
+
+    @Test
+    fun `selectFeed updates selectedFeed and clears folder`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val feed = testNewsFeed(id = 1, title = "Feed 1")
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+
+        assertEquals(feed, viewModel.uiState.value.selectedFeed)
+        assertNull(viewModel.uiState.value.selectedFolder)
+        assertNull(viewModel.uiState.value.selectedItem)
+    }
+
+    // MARK: - SelectFolder
+
+    @Test
+    fun `selectFolder updates selectedFolder and clears feed`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val folder = testNewsFolder(id = 1, name = "My Folder")
+        viewModel.onAction(NewsUiAction.SelectFolder(folder))
+
+        assertEquals(folder, viewModel.uiState.value.selectedFolder)
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertNull(viewModel.uiState.value.selectedItem)
+    }
+
+    // MARK: - SelectItem
+
+    @Test
+    fun `selectItem sets selectedItem`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val item = testNewsItem(id = 10, title = "Article", unread = true)
+        viewModel.onAction(NewsUiAction.SelectItem(item))
+
+        assertEquals(item, viewModel.uiState.value.selectedItem)
+    }
+
+    @Test
+    fun `selectItem marks unread item as read`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val item = testNewsItem(id = 10, unread = true)
+        viewModel.onAction(NewsUiAction.SelectItem(item))
+
+        // Should have called markItemRead (through toggleItemRead with isCurrentlyRead=false)
+        assertTrue(newsRepo.markItemReadCalls.contains(10L))
+    }
+
+    @Test
+    fun `selectItem does not mark already read item`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val item = testNewsItem(id = 10, unread = false)
+        viewModel.onAction(NewsUiAction.SelectItem(item))
+
+        // Should NOT have called markItemRead
+        assertFalse(newsRepo.markItemReadCalls.contains(10L))
+    }
+
+    // MARK: - ClearSelection
+
+    @Test
+    fun `clearSelection clears all selection state`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val feed = testNewsFeed(id = 1)
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+        viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 1, unread = false)))
+
+        viewModel.onAction(NewsUiAction.ClearSelection)
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertNull(viewModel.uiState.value.selectedFolder)
+        assertNull(viewModel.uiState.value.selectedItem)
+    }
+
+    // MARK: - ToggleItemRead
+
+    @Test
+    fun `toggleItemRead with unread item calls markItemRead`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 5, isCurrentlyRead = false))
+
+        assertTrue(newsRepo.markItemReadCalls.contains(5L))
+    }
+
+    @Test
+    fun `toggleItemRead with read item calls markItemUnread`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 5, isCurrentlyRead = true))
+
+        assertTrue(newsRepo.markItemUnreadCalls.contains(5L))
+    }
+
+    @Test
+    fun `toggleItemRead failure sets error`() = runTest {
+        setupSession()
+        newsRepo.markItemReadResult = Result.failure(Exception("Network error"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 5, isCurrentlyRead = false))
+
+        assertEquals("Failed to update item: Network error", viewModel.uiState.value.error)
+    }
+
+    // MARK: - ToggleItemStarred
+
+    @Test
+    fun `toggleItemStarred with unstarred item calls markItemStarred`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 5, isCurrentlyStarred = false))
+
+        assertTrue(newsRepo.markItemStarredCalls.contains(5L))
+    }
+
+    @Test
+    fun `toggleItemStarred with starred item calls markItemUnstarred`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 5, isCurrentlyStarred = true))
+
+        assertTrue(newsRepo.markItemUnstarredCalls.contains(5L))
+    }
+
+    @Test
+    fun `toggleItemStarred adds sticky id when unstarring in starred filter`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        // Set filter to STARRED
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.STARRED))
+
+        // Unstar an item (isCurrentlyStarred = true → toggle to unstarred)
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 42, isCurrentlyStarred = true))
+
+        // Item should be in sticky set so it remains visible
+        assertTrue(viewModel.uiState.value.stickyStarredIds.contains(42L))
+    }
+
+    // MARK: - MarkAllRead
+
+    @Test
+    fun `markAllRead calls use case`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkAllRead(newestItemId = 100))
+
+        assertTrue(newsRepo.markAllItemsReadCalls.contains(100L))
+    }
+
+    @Test
+    fun `markAllRead triggers push pending changes`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkAllRead(newestItemId = 100))
+
+        // Should have pushed pending changes after marking all read
+        assertTrue(syncManager.pushPendingCalls.size > 0)
+    }
+
+    // MARK: - MarkFeedRead
+
+    @Test
+    fun `markFeedRead calls use case with correct parameters`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkFeedRead(feedId = 5, newestItemId = 200))
+
+        assertTrue(newsRepo.markFeedReadCalls.contains(5L to 200L))
+    }
+
+    // MARK: - UpdateSearchQuery
+
+    @Test
+    fun `updateSearchQuery updates search query in state`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.UpdateSearchQuery("kotlin"))
+
+        assertEquals("kotlin", viewModel.uiState.value.searchQuery)
+    }
+
+    // MARK: - UpdateFilter
+
+    @Test
+    fun `updateFilter updates filter and clears selection`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        // First select a feed
+        viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 1)))
+
+        // Then apply filter
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
+
+        assertEquals(NewsFilter.UNREAD, viewModel.uiState.value.currentFilter)
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertNull(viewModel.uiState.value.selectedFolder)
+    }
+
+    // MARK: - CreateFeed
+
+    @Test
+    fun `createFeed success does not set error`() = runTest {
+        setupSession()
+        newsRepo.createFeedResult = Result.success(testNewsFeed(id = 10, title = "New Feed"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFeed(url = "https://example.com/feed", folderId = null))
+
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `createFeed failure sets error`() = runTest {
+        setupSession()
+        newsRepo.createFeedResult = Result.failure(Exception("Invalid feed URL"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFeed(url = "invalid", folderId = null))
+
+        assertEquals("Failed to create feed: Invalid feed URL", viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    // MARK: - DeleteFeed
+
+    @Test
+    fun `deleteFeed success clears selection when deleting selected feed`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val feed = testNewsFeed(id = 5)
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+        assertEquals(5L, viewModel.uiState.value.selectedFeed?.id)
+
+        viewModel.onAction(NewsUiAction.DeleteFeed(feedId = 5))
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `deleteFeed failure sets error`() = runTest {
+        setupSession()
+        newsRepo.deleteFeedResult = Result.failure(Exception("Cannot delete"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.DeleteFeed(feedId = 1))
+
+        assertEquals("Failed to delete feed: Cannot delete", viewModel.uiState.value.error)
+    }
+
+    // MARK: - RenameFeed
+
+    @Test
+    fun `renameFeed failure sets error`() = runTest {
+        setupSession()
+        newsRepo.renameFeedResult = Result.failure(Exception("Rename failed"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.RenameFeed(feedId = 1, newTitle = "New Name"))
+
+        assertEquals("Failed to rename feed: Rename failed", viewModel.uiState.value.error)
+    }
+
+    // MARK: - CreateFolder
+
+    @Test
+    fun `createFolder success does not set error`() = runTest {
+        setupSession()
+        newsRepo.createFolderResult = Result.success(testNewsFolder(id = 10, name = "New Folder"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFolder(name = "New Folder"))
+
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `createFolder failure sets error`() = runTest {
+        setupSession()
+        newsRepo.createFolderResult = Result.failure(Exception("Folder exists"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFolder(name = "Duplicate"))
+
+        assertEquals("Failed to create folder: Folder exists", viewModel.uiState.value.error)
+    }
+
+    // MARK: - DeleteFolder
+
+    @Test
+    fun `deleteFolder success clears selection when deleting selected folder`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val folder = testNewsFolder(id = 3)
+        viewModel.onAction(NewsUiAction.SelectFolder(folder))
+        assertEquals(3L, viewModel.uiState.value.selectedFolder?.id)
+
+        viewModel.onAction(NewsUiAction.DeleteFolder(folderId = 3))
+
+        assertNull(viewModel.uiState.value.selectedFolder)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `deleteFolder failure sets error`() = runTest {
+        setupSession()
+        newsRepo.deleteFolderResult = Result.failure(Exception("Cannot delete"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.DeleteFolder(folderId = 1))
+
+        assertEquals("Failed to delete folder: Cannot delete", viewModel.uiState.value.error)
+    }
+
+    // MARK: - RenameFolder
+
+    @Test
+    fun `renameFolder failure sets error`() = runTest {
+        setupSession()
+        newsRepo.renameFolderResult = Result.failure(Exception("Rename failed"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.RenameFolder(folderId = 1, newName = "New Name"))
+
+        assertEquals("Failed to rename folder: Rename failed", viewModel.uiState.value.error)
+    }
+
+    // MARK: - ClearError
+
+    @Test
+    fun `clearError clears error state`() = runTest {
+        setupSession()
+        newsRepo.createFeedResult = Result.failure(Exception("Some error"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFeed(url = "bad", folderId = null))
+        assertNotNull(viewModel.uiState.value.error)
+
+        viewModel.onAction(NewsUiAction.ClearError)
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    // MARK: - SyncPendingChanges
+
+    @Test
+    fun `syncPendingChanges success clears syncing state`() = runTest {
+        setupSession()
+        syncManager.pushPendingResult = Result.success(5)
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.SyncPendingChanges)
+
+        assertFalse(viewModel.uiState.value.isSyncing)
+    }
+
+    @Test
+    fun `syncPendingChanges failure sets error`() = runTest {
+        setupSession()
+        syncManager.pushPendingResult = Result.failure(Exception("Sync failed"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.SyncPendingChanges)
+
+        assertEquals("Sync failed: Sync failed", viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isSyncing)
+    }
+
+    // MARK: - Refresh
+
+    @Test
+    fun `refresh performs full sync`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        // Clear calls from init
+        syncManager.fullSyncCalls.clear()
+
+        viewModel.onAction(NewsUiAction.Refresh)
+
+        assertTrue(syncManager.fullSyncCalls.isNotEmpty())
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `refresh failure sets error`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        // Now make sync fail
+        syncManager.fullSyncResult = Result.failure(Exception("No network"))
+
+        viewModel.onAction(NewsUiAction.Refresh)
+
+        assertEquals("Failed to sync: No network", viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    // MARK: - AutoSelectFirstUnreadFeed
+
+    @Test
+    fun `autoSelectFirstUnreadFeed selects feed with unread articles`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        val feedWithUnread = testNewsFeed(id = 1, title = "Has Unread", unreadCount = 3)
+        val feedNoUnread = testNewsFeed(id = 2, title = "All Read", unreadCount = 0)
+        newsRepo.feedsFlow.value = listOf(feedNoUnread, feedWithUnread)
+
+        val viewModel = createViewModel()
+
+        // After init, the feed with unread should be auto-selected
+        assertEquals(feedWithUnread, viewModel.uiState.value.selectedFeed)
+    }
+
+    @Test
+    fun `autoSelectFirstUnreadFeed does not override existing selection`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        // Manually select a feed
+        val selectedFeed = testNewsFeed(id = 99, title = "Manual Selection", unreadCount = 0)
+        viewModel.onAction(NewsUiAction.SelectFeed(selectedFeed))
+
+        // Auto-select should not override
+        val result = viewModel.autoSelectFirstUnreadFeed()
+
+        assertEquals(selectedFeed, viewModel.uiState.value.selectedFeed)
+        assertEquals(selectedFeed, result)
+    }
+
+    // MARK: - UpdateSettings
+
+    @Test
+    fun `updateSettings updates ui state`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        val newSettings = viewModel.uiState.value.settings.copy(
+            showThumbnails = false,
+            dimReadArticles = false
+        )
+        viewModel.onAction(NewsUiAction.UpdateSettings(newSettings))
+
+        assertFalse(viewModel.uiState.value.settings.showThumbnails)
+        assertFalse(viewModel.uiState.value.settings.dimReadArticles)
+    }
+
+    // MARK: - PendingSyncCount
+
+    @Test
+    fun `pending sync count is observed from sync manager`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        syncManager.pendingSyncCountFlow.value = 7
+
+        assertEquals(7, viewModel.uiState.value.pendingSyncCount)
+    }
+
+    // MARK: - No session guard
+
+    @Test
+    fun `actions with no session do not crash`() = runTest {
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+
+        // These should all be no-ops without crashing
+        viewModel.onAction(NewsUiAction.Refresh)
+        viewModel.onAction(NewsUiAction.ToggleItemRead(1, false))
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(1, false))
+        viewModel.onAction(NewsUiAction.MarkAllRead(1))
+        viewModel.onAction(NewsUiAction.CreateFeed("url", null))
+        viewModel.onAction(NewsUiAction.DeleteFeed(1))
+        viewModel.onAction(NewsUiAction.CreateFolder("name"))
+        viewModel.onAction(NewsUiAction.SyncPendingChanges)
+
+        // Should not crash — just verify we get here
+        assertNotNull(viewModel.uiState.value)
+    }
+}

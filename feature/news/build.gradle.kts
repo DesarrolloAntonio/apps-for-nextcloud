@@ -25,6 +25,11 @@ kotlin {
             implementation(libs.coil.network.ktor)
         }
 
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         androidMain.dependencies {
             implementation(libs.androidx.ui.tooling)
             // Adaptive layouts for tablets

@@ -39,7 +39,7 @@ object OwnerDTOSerializer : KSerializer<OwnerDTO> {
                         ?: "",
                     uid = element["uid"]?.jsonPrimitive?.content ?: "",
                     displayname = element["displayname"]?.jsonPrimitive?.content,
-                    type = element["type"]?.jsonPrimitive?.int
+                    type = element["type"]?.jsonPrimitive?.content?.toIntOrNull()
                 )
             }
             is JsonPrimitive -> {

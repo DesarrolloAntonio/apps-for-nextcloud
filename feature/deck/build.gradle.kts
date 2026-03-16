@@ -23,6 +23,11 @@ kotlin {
             implementation(libs.multiplatform.markdown.renderer.m3)
         }
         
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         androidMain.dependencies {
             implementation(libs.androidx.ui.tooling)
             // Adaptive layouts for tablets

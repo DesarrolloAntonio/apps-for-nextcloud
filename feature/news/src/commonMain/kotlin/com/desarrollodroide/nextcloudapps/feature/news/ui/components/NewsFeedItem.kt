@@ -20,11 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 
@@ -64,15 +68,10 @@ fun NewsFeedItem(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.RssFeed,
-                contentDescription = null,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(20.dp)
+            FeedFavicon(
+                faviconLink = feed.faviconLink,
+                isSelected = isSelected,
+                size = 20
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -296,4 +295,52 @@ fun NewsFolderItem(
             }
         }
     }
+}
+
+@Composable
+private fun FeedFavicon(
+    faviconLink: String?,
+    isSelected: Boolean,
+    size: Int
+) {
+    val iconTint = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+
+    if (!faviconLink.isNullOrBlank()) {
+        SubcomposeAsyncImage(
+            model = faviconLink,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(size.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            loading = {
+                RssFeedIcon(tint = iconTint, size = size)
+            },
+            error = {
+                RssFeedIcon(tint = iconTint, size = size)
+            },
+            success = {
+                SubcomposeAsyncImageContent()
+            }
+        )
+    } else {
+        RssFeedIcon(tint = iconTint, size = size)
+    }
+}
+
+@Composable
+private fun RssFeedIcon(
+    tint: androidx.compose.ui.graphics.Color,
+    size: Int
+) {
+    Icon(
+        imageVector = Icons.Default.RssFeed,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.size(size.dp)
+    )
 }

@@ -12,6 +12,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
+ * Interface for News sync operations, decoupled from concrete implementation.
+ */
+interface NewsSyncManagerContract {
+    suspend fun pushPendingChanges(accountId: String): Result<Int>
+    suspend fun pullUpdates(accountId: String): Result<Unit>
+    suspend fun performFullSync(accountId: String): Result<Unit>
+    fun observePendingSyncCount(accountId: String): Flow<Int>
+}
+
+/**
  * Manages synchronization of News offline changes with the server.
  *
  * Responsibilities:
@@ -27,7 +37,7 @@ class NewsSyncManager(
     private val newsItemDao: NewsItemDao,
     private val newsFeedDao: NewsFeedDao,
     private val newsFolderDao: NewsFolderDao
-) {
+) : NewsSyncManagerContract {
     private val logger = Logger.withTag("NewsSyncManager")
     private val syncMutex = Mutex()
     private val pushMutex = Mutex()
@@ -41,7 +51,7 @@ class NewsSyncManager(
      *
      * @return the number of items successfully synced.
      */
-    suspend fun pushPendingChanges(accountId: String): Result<Int> {
+    override suspend fun pushPendingChanges(accountId: String): Result<Int> {
         if (!pushMutex.tryLock()) {
             logger.d { "Push already in progress, skipping duplicate" }
             return Result.success(0)
@@ -115,7 +125,7 @@ class NewsSyncManager(
      * Pull delta updates from the server: updated items, feeds, and folders.
      * Uses `getUpdatedItems(lastModified)` for items and full refresh for feeds/folders.
      */
-    suspend fun pullUpdates(accountId: String): Result<Unit> {
+    override suspend fun pullUpdates(accountId: String): Result<Unit> {
         return try {
             val lastModified = newsItemDao.getMaxLastModified(accountId) ?: 0L
 
@@ -174,7 +184,7 @@ class NewsSyncManager(
      * Perform a full sync cycle: push pending changes first, then pull updates.
      * This is the recommended method for regular sync triggers (pull-to-refresh, periodic).
      */
-    suspend fun performFullSync(accountId: String): Result<Unit> {
+    override suspend fun performFullSync(accountId: String): Result<Unit> {
         if (!syncMutex.tryLock()) {
             logger.d { "Sync already in progress, skipping duplicate for account $accountId" }
             return Result.success(Unit)
@@ -208,7 +218,7 @@ class NewsSyncManager(
     /**
      * Observe the count of items pending sync (not yet pushed to server).
      */
-    fun observePendingSyncCount(accountId: String): Flow<Int> {
+    override fun observePendingSyncCount(accountId: String): Flow<Int> {
         return newsItemDao.observePendingSyncCount(accountId)
     }
 }

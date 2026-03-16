@@ -138,12 +138,14 @@ struct NewsArticlesView: View {
         Dictionary(uniqueKeysWithValues: viewModel.folders.map { ($0.id, $0.name.lowercased()) })
     }
 
-    /// Feeds with unread articles, sorted matching sidebar visual order:
+    /// Feeds with unread articles (plus the current feed so arrows stay enabled),
+    /// sorted matching sidebar visual order:
     /// root feeds (no folder) first by title, then folder feeds grouped by folder NAME (alphabetical)
     private var sortedFeeds: [NewsFeed] {
         let nameMap = folderNameMap
+        let currentFeedId = feed?.id
         return viewModel.feeds
-            .filter { $0.unreadCount > 0 }
+            .filter { $0.unreadCount > 0 || $0.id == currentFeedId }
             .sorted {
                 let aIsRoot = $0.folderId?.int64Value == nil || $0.folderId?.int64Value == 0
                 let bIsRoot = $1.folderId?.int64Value == nil || $1.folderId?.int64Value == 0

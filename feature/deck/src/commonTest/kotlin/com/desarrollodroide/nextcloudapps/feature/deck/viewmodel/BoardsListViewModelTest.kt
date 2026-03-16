@@ -1,0 +1,388 @@
+package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
+
+import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.CreateBoardUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import com.desarrollodroide.nextcloudapps.model.User
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BoardsListViewModelTest {
+
+    private lateinit var authRepo: FakeAuthRepository
+    private lateinit var boardRepo: FakeBoardRepository
+    private lateinit var stackRepo: FakeStackRepository
+    private lateinit var cardRepo: FakeCardRepository
+    private lateinit var prefsRepo: FakeDeckPreferencesRepository
+    private lateinit var userRepo: FakeUserRepository
+    private lateinit var syncManager: FakeSyncManager
+    private lateinit var newsRepo: MinimalFakeNewsRepository
+
+    @BeforeTest
+    fun setup() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        authRepo = FakeAuthRepository()
+        boardRepo = FakeBoardRepository()
+        stackRepo = FakeStackRepository()
+        cardRepo = FakeCardRepository()
+        prefsRepo = FakeDeckPreferencesRepository()
+        userRepo = FakeUserRepository()
+        syncManager = FakeSyncManager()
+        newsRepo = MinimalFakeNewsRepository()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createViewModel(): BoardsListViewModel {
+        val createBoardUseCase = CreateBoardUseCase(boardRepo)
+        val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager, prefsRepo)
+        val manageStacksUseCase = ManageStacksUseCase(stackRepo)
+        val manageCardsUseCase = ManageCardsUseCase(cardRepo)
+        val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo)
+        val searchUsersUseCase = SearchUsersUseCase(userRepo)
+
+        return BoardsListViewModel(
+            authRepository = authRepo,
+            createBoardUseCase = createBoardUseCase,
+            manageBoardUseCase = manageBoardUseCase,
+            manageStacksUseCase = manageStacksUseCase,
+            manageCardsUseCase = manageCardsUseCase,
+            syncPendingOperationsUseCase = syncPendingOperationsUseCase,
+            preferencesRepository = prefsRepo,
+            searchUsersUseCase = searchUsersUseCase
+        )
+    }
+
+    /**
+     * Helper to collect uiState (WhileSubscribed requires active subscriber)
+     */
+    private fun runWithSubscription(viewModel: BoardsListViewModel, block: () -> Unit) {
+        val scope = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher())
+        val job = scope.launch { viewModel.uiState.collect {} }
+        try {
+            block()
+        } finally {
+            job.cancel()
+        }
+    }
+
+    // MARK: - Init and session
+
+    @Test
+    fun `init with no session shows empty boards`() = runTest {
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            assertTrue(viewModel.uiState.value.boards.isEmpty())
+        }
+    }
+
+    @Test
+    fun `init with session triggers board loading`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1, title = "My Board"))
+
+        authRepo.setSessionState(account)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            assertEquals(1, viewModel.uiState.value.boards.size)
+            assertEquals("My Board", viewModel.uiState.value.boards.first().title)
+        }
+    }
+
+    @Test
+    fun `session change clears state and reloads`() = runTest {
+        val account1 = testAccount(id = "account-1")
+        authRepo.currentSession = account1
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1, title = "Board A"))
+        authRepo.setSessionState(account1)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            assertEquals(1, viewModel.uiState.value.boards.size)
+
+            // Switch session
+            val account2 = testAccount(id = "account-2")
+            authRepo.currentSession = account2
+            boardRepo.boardsFlow.value = listOf(testBoard(id = 2, title = "Board B"))
+            authRepo.setSessionState(account2)
+
+            assertEquals("Board B", viewModel.uiState.value.boards.first().title)
+        }
+    }
+
+    // MARK: - loadBoards
+
+    @Test
+    fun `loadBoards with no account sets error`() = runTest {
+        authRepo.currentSession = null
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoards()
+            assertEquals("No active account found. Please login first.", viewModel.uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `loadBoards sync failure sets error but still observes`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        boardRepo.fetchBoardsResult = Result.failure(Exception("Network error"))
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1, title = "Cached"))
+        authRepo.setSessionState(account)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            // Boards should still show from cache
+            assertEquals(1, viewModel.uiState.value.boards.size)
+        }
+    }
+
+    // MARK: - createNewBoard
+
+    @Test
+    fun `createNewBoard success does not set error`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.createBoardResult = Result.success(testBoard(title = "New Board"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.createNewBoard("New Board", "FF0000")
+
+            assertNull(viewModel.uiState.value.error)
+            assertEquals(1, boardRepo.createBoardCalls.size)
+            assertEquals("New Board", boardRepo.createBoardCalls[0].first)
+        }
+    }
+
+    @Test
+    fun `createNewBoard failure sets error`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.createBoardResult = Result.failure(Exception("Creation failed"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.createNewBoard("Test", "FF0000")
+
+            assertNotNull(viewModel.uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `createNewBoard with no session sets error`() = runTest {
+        authRepo.currentSession = null
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.createNewBoard("Test", "FF0000")
+
+            assertEquals("No active account found", viewModel.uiState.value.error)
+        }
+    }
+
+    // MARK: - deleteBoard
+
+    @Test
+    fun `deleteBoard success does not set error`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 5))
+        boardRepo.deleteBoardResult = Result.success(Unit)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.deleteBoard(5)
+
+            assertNull(viewModel.uiState.value.error)
+            assertEquals(5, boardRepo.deleteBoardCalls.first())
+        }
+    }
+
+    @Test
+    fun `deleteBoard failure sets error`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.deleteBoardResult = Result.failure(Exception("Delete failed"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.deleteBoard(5)
+
+            assertNotNull(viewModel.uiState.value.error)
+        }
+    }
+
+    // MARK: - updateSearchQuery
+
+    @Test
+    fun `updateSearchQuery updates state`() = runTest {
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.updateSearchQuery("project")
+
+            assertEquals("project", viewModel.uiState.value.searchQuery)
+        }
+    }
+
+    // MARK: - toggleShowArchived
+
+    @Test
+    fun `toggleShowArchived toggles state`() = runTest {
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            assertFalse(viewModel.uiState.value.showArchived)
+            viewModel.toggleShowArchived()
+            assertTrue(viewModel.uiState.value.showArchived)
+            viewModel.toggleShowArchived()
+            assertFalse(viewModel.uiState.value.showArchived)
+        }
+    }
+
+    // MARK: - searchUsers
+
+    @Test
+    fun `searchUsers success updates searched users`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        userRepo.searchResult = Result.success(listOf(
+            User(id = "user1", username = "user1", displayName = "User One")
+        ))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.searchUsers("user")
+
+            assertEquals(1, viewModel.uiState.value.searchedUsers.size)
+            assertEquals("User One", viewModel.uiState.value.searchedUsers.first().displayName)
+        }
+    }
+
+    @Test
+    fun `clearUserSearch clears searched users`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        userRepo.searchResult = Result.success(listOf(
+            User(id = "u1", username = "u1", displayName = "U1")
+        ))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.searchUsers("us")
+            assertEquals(1, viewModel.uiState.value.searchedUsers.size)
+
+            viewModel.clearUserSearch()
+            assertTrue(viewModel.uiState.value.searchedUsers.isEmpty())
+        }
+    }
+
+    // MARK: - clearError
+
+    @Test
+    fun `clearError clears error message`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.createBoardResult = Result.failure(Exception("Error"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.createNewBoard("test", "000")
+            assertNotNull(viewModel.uiState.value.error)
+
+            viewModel.clearError()
+            assertNull(viewModel.uiState.value.error)
+        }
+    }
+
+    // MARK: - clearSelectedBoard
+
+    @Test
+    fun `clearSelectedBoard clears selection`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        val board = testBoard(id = 1, title = "Selected")
+        boardRepo.boardById = board
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.initializeSelectedBoard(board)
+            assertNotNull(viewModel.uiState.value.selectedBoard)
+
+            viewModel.clearSelectedBoard()
+            assertNull(viewModel.uiState.value.selectedBoard)
+        }
+    }
+
+    // MARK: - initializeSelectedBoard
+
+    @Test
+    fun `initializeSelectedBoard sets selected board directly`() = runTest {
+        authRepo.setSessionState(null)
+        val viewModel = createViewModel()
+        val board = testBoard(id = 99, title = "Direct Board")
+
+        runWithSubscription(viewModel) {
+            viewModel.initializeSelectedBoard(board)
+
+            assertEquals(99, viewModel.uiState.value.selectedBoard?.id)
+            assertEquals("Direct Board", viewModel.uiState.value.selectedBoard?.title)
+        }
+    }
+
+    // MARK: - archiveBoard
+
+    @Test
+    fun `archiveBoard calls use case`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 3, title = "To Archive"))
+        boardRepo.updateBoardResult = Result.success(testBoard(id = 3, archived = true))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.archiveBoard(3)
+            assertNull(viewModel.uiState.value.error)
+        }
+    }
+}
