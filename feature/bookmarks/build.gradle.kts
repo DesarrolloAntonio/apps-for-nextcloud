@@ -20,6 +20,11 @@ kotlin {
             implementation(libs.navigation.compose)
         }
         
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         androidMain.dependencies {
             implementation(libs.androidx.ui.tooling)
         }

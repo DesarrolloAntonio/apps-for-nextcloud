@@ -363,7 +363,10 @@ class FakeNewsRepository : NewsRepository {
 
     // --- Sync ---
 
-    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+    override suspend fun performInitialSync(
+        account: NextcloudAccount,
+        onProgress: ((itemsSynced: Int) -> Unit)?
+    ): Result<Unit> {
         performInitialSyncCalls.add(account)
         return performInitialSyncResult
     }

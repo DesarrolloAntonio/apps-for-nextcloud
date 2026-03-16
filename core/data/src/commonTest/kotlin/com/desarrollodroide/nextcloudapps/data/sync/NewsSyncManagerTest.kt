@@ -371,6 +371,10 @@ class FakeNewsItemDao : NewsItemDao {
     override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int> = flowOf(0)
+    override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun deleteAll() {}
     override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
@@ -382,6 +386,7 @@ class FakeNewsFeedDao : NewsFeedDao {
     override suspend fun getFeeds(accountId: String): List<NewsFeedEntity> = emptyList()
     override suspend fun upsertFeeds(feeds: List<NewsFeedEntity>) { upsertedFeeds.addAll(feeds) }
     override suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>) {}
+    override suspend fun deleteAll() {}
     override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
@@ -392,5 +397,6 @@ class FakeNewsFolderDao : NewsFolderDao {
     override suspend fun getFolders(accountId: String): List<NewsFolderEntity> = emptyList()
     override suspend fun upsertFolders(folders: List<NewsFolderEntity>) { upsertedFolders.addAll(folders) }
     override suspend fun deleteRemovedFolders(accountId: String, serverIds: List<Long>) {}
+    override suspend fun deleteAll() {}
     override suspend fun deleteAllForAccount(accountId: String) {}
 }
