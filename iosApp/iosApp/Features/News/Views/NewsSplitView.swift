@@ -86,35 +86,44 @@ struct NewsSplitView: View {
     // MARK: - Sidebar Content
 
     private var sidebarContent: some View {
-        List {
-            if viewModel.isLoading && viewModel.feeds.isEmpty {
-                NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
-                    .frame(maxWidth: .infinity)
+        ScrollViewReader { proxy in
+            List {
+                if viewModel.isLoading && viewModel.feeds.isEmpty {
+                    NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                } else if viewModel.feeds.isEmpty {
+                    NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                        showAddFeedSheet = true
+                    }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-            } else if viewModel.feeds.isEmpty {
-                NewsEmptyStateView(accentColor: themeManager.accentColor) {
-                    showAddFeedSheet = true
+                } else {
+                    quickFiltersSection
+                    feedsSection
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else {
-                quickFiltersSection
-                feedsSection
             }
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(
-            LinearGradient(
-                colors: themeManager.gradientColors,
-                startPoint: .top,
-                endPoint: .bottom
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .background(
+                LinearGradient(
+                    colors: themeManager.gradientColors,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
             )
-            .ignoresSafeArea()
-        )
-        .refreshable {
-            await viewModel.refresh()
+            .refreshable {
+                await viewModel.refresh()
+            }
+            .onChange(of: selectedFeed?.id) { _, newId in
+                if let feedId = newId {
+                    withAnimation {
+                        proxy.scrollTo("feed-\(feedId)", anchor: .center)
+                    }
+                }
+            }
         }
         .navigationTitle("News")
         .navigationBarTitleDisplayMode(.large)
@@ -228,6 +237,7 @@ struct NewsSplitView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .id("feed-\(feed.id)")
             }
         } header: {
             HStack(spacing: 6) {

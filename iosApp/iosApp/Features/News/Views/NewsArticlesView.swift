@@ -230,6 +230,8 @@ struct NewsArticlesView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .contentShape(Circle())
                     }
                     .disabled(previousFeed == nil)
                 }
@@ -258,6 +260,8 @@ struct NewsArticlesView: View {
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .contentShape(Circle())
                     }
                     .disabled(nextFeed == nil)
                 }

@@ -41,7 +41,8 @@ private sealed class HtmlSegment {
 fun HtmlText(
     html: String,
     modifier: Modifier,
-    onLinkClick: ((String) -> Unit)?
+    onLinkClick: ((String) -> Unit)?,
+    featuredImageUrl: String? = null
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
     val linkColor = MaterialTheme.colorScheme.primary
@@ -50,8 +51,10 @@ fun HtmlText(
         lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.5f
     )
 
-    // Parse HTML into segments (text and images)
-    val segments = remember(html) { parseHtmlSegments(html) }
+    // Parse HTML into segments (text and images), removing duplicate featured image
+    val segments = remember(html, featuredImageUrl) {
+        parseHtmlSegments(html).filterDuplicateFeaturedImage(featuredImageUrl)
+    }
 
     Column(modifier = modifier) {
         segments.forEachIndexed { index, segment ->
@@ -161,6 +164,38 @@ private fun parseHtmlSegments(html: String): List<HtmlSegment> {
     }
 
     return segments
+}
+
+/**
+ * Removes the first image from segments if it matches the featured image URL,
+ * avoiding duplicate display when the header already shows it.
+ */
+private fun List<HtmlSegment>.filterDuplicateFeaturedImage(
+    featuredImageUrl: String?
+): List<HtmlSegment> {
+    if (featuredImageUrl.isNullOrBlank()) return this
+    val featuredPath = extractImagePath(featuredImageUrl)
+    val firstImageIndex = indexOfFirst { it is HtmlSegment.ImageSegment }
+    if (firstImageIndex == -1) return this
+    val firstImage = this[firstImageIndex] as HtmlSegment.ImageSegment
+    return if (extractImagePath(firstImage.url) == featuredPath) {
+        toMutableList().apply { removeAt(firstImageIndex) }
+    } else {
+        this
+    }
+}
+
+/**
+ * Extracts the path component from a URL, ignoring query params and protocol,
+ * so URLs like "https://cdn.com/img.jpg?w=800" and "https://cdn.com/img.jpg" match.
+ */
+private fun extractImagePath(url: String): String {
+    return url
+        .substringAfter("://")
+        .substringBefore("?")
+        .substringBefore("#")
+        .trimEnd('/')
+        .lowercase()
 }
 
 /**

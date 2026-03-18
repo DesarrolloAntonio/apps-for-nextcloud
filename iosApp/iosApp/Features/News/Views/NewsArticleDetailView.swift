@@ -119,10 +119,13 @@ struct NewsArticleDetailView: View {
 
                 Divider()
 
-                // Body content with inline images
+                // Body content with inline images (filter duplicate featured image)
                 if let body = article.body {
-                    HTMLContentView(html: body)
-                        .padding(.horizontal)
+                    HTMLContentView(
+                        html: body,
+                        featuredImageURL: featuredImageURL?.absoluteString
+                    )
+                    .padding(.horizontal)
                 }
 
                 Spacer(minLength: 32)
@@ -132,7 +135,6 @@ struct NewsArticleDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {
-                // Left side actions
                 // Toggle read
                 Button {
                     viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !currentArticle.unread)
@@ -172,7 +174,6 @@ struct NewsArticleDetailView: View {
 
                 Spacer()
 
-                // Right side actions
                 // Share
                 if let urlString = article.url, let url = URL(string: urlString) {
                     ShareLink(item: url) {

@@ -98,14 +98,18 @@ fun NewsDetailContent(
             }
         }
 
-        // Article body with HTML rendering
+        // Article body with HTML rendering (filter duplicate featured image)
+        val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
+            ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
+
         SelectionContainer {
             HtmlText(
                 html = item.body ?: "<p>No content</p>",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                onLinkClick = { url -> onOpenInBrowser(url) }
+                onLinkClick = { url -> onOpenInBrowser(url) },
+                featuredImageUrl = featuredImageUrl
             )
         }
 
