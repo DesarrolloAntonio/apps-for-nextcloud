@@ -48,6 +48,7 @@ struct FolderRowView: View {
                     nestedFeedRow(feed: feed, isSelected: selectedFeed?.id == feed.id)
                 }
                 .buttonStyle(.plain)
+                .id("feed-\(feed.id)")
             }
         } label: {
             folderLabel
@@ -76,6 +77,7 @@ struct FolderRowView: View {
                     nestedFeedRow(feed: feed, isSelected: selectedFeed?.id == feed.id)
                 }
                 .buttonStyle(.plain)
+                .id("feed-\(feed.id)")
             }
         } label: {
             Button {

@@ -4,10 +4,12 @@ import SwiftUI
 /// and AsyncImage for images
 struct HTMLContentView: View {
     let html: String
+    /// URL of the featured image to filter from body to avoid duplicates
+    var featuredImageURL: String? = nil
 
     /// Parsed content segments (text blocks and images)
     private var segments: [ContentSegment] {
-        ContentSegment.parse(html)
+        ContentSegment.parse(html, removingFeaturedImage: featuredImageURL)
     }
 
     var body: some View {
@@ -182,8 +184,9 @@ enum ContentSegment {
     case text(String)
     case image(url: String, alt: String?)
 
-    /// Parse HTML into segments, separating images from text
-    static func parse(_ html: String) -> [ContentSegment] {
+    /// Parse HTML into segments, separating images from text.
+    /// Optionally removes the first image that matches the featured image URL.
+    static func parse(_ html: String, removingFeaturedImage featuredImageURL: String? = nil) -> [ContentSegment] {
         var segments: [ContentSegment] = []
 
         let imgPattern = try? NSRegularExpression(
@@ -241,7 +244,37 @@ enum ContentSegment {
             segments.append(.text(html))
         }
 
+        // Remove duplicate featured image from body
+        if let featured = featuredImageURL, !featured.isEmpty {
+            let featuredPath = extractImagePath(featured)
+            if let firstImageIndex = segments.firstIndex(where: {
+                if case .image(let url, _) = $0 { return true }
+                return false
+            }) {
+                if case .image(let url, _) = segments[firstImageIndex],
+                   extractImagePath(url) == featuredPath {
+                    segments.remove(at: firstImageIndex)
+                }
+            }
+        }
+
         return segments
+    }
+
+    /// Extracts path from URL ignoring query params and protocol for comparison
+    private static func extractImagePath(_ url: String) -> String {
+        var path = url
+        if let range = path.range(of: "://") {
+            path = String(path[range.upperBound...])
+        }
+        if let queryIndex = path.firstIndex(of: "?") {
+            path = String(path[..<queryIndex])
+        }
+        if let hashIndex = path.firstIndex(of: "#") {
+            path = String(path[..<hashIndex])
+        }
+        while path.hasSuffix("/") { path.removeLast() }
+        return path.lowercased()
     }
 
     private static func extractAttribute(from tag: String, name: String) -> String? {
