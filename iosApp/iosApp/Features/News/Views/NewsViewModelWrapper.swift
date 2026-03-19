@@ -31,6 +31,8 @@ class NewsViewModelWrapper: ObservableObject {
 
     var feeds: [NewsFeed] { Array(uiState.feeds) }
     var folders: [NewsFolder] { Array(uiState.folders) }
+    /// Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display.
+    var visibleFolders: [NewsFolder] { Array(uiState.visibleFolders) }
     var items: [NewsItem] { Array(uiState.items) }
     var isLoading: Bool { uiState.isLoading }
     var isRefreshing: Bool { uiState.isRefreshing }

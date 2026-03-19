@@ -136,9 +136,45 @@ fun NewsAdaptiveScreen(
     // Articles list scroll state — hoisted here so it survives detail pane content changes
     val articlesListState = rememberLazyListState()
 
-    // Reset scroll position when feed/folder/filter context changes
-    LaunchedEffect(uiState.selectedFeed?.id, uiState.selectedFolder?.id, uiState.currentFilter) {
-        articlesListState.scrollToItem(0)
+    // Feeds list scroll state — for auto-scrolling sidebar on feed change
+    val feedsListState = rememberLazyListState()
+
+    // Track feed ID to scroll to — only set by arrow navigation, not initial selection
+    var scrollToFeedId by remember { mutableStateOf<Long?>(null) }
+
+    // Auto-scroll feeds sidebar when navigating with arrows (tablet only)
+    // Uses the same keys as LazyColumn items: "folder_{id}" and "feed_{id}"
+    LaunchedEffect(scrollToFeedId) {
+        val feedId = scrollToFeedId ?: return@LaunchedEffect
+        if (!isExpanded) return@LaunchedEffect
+
+        val feed = uiState.feeds.find { it.id == feedId } ?: return@LaunchedEffect
+        val folderId = feed.folderId
+        val targetKey = if (folderId != null && folderId != 0L) "folder_$folderId" else "feed_$feedId"
+
+        // Find item index matching the target key among currently laid-out items
+        val targetItem = feedsListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == targetKey }
+        if (targetItem != null) {
+            feedsListState.animateScrollToItem(targetItem.index)
+        } else {
+            // Item is off-screen — compute index from data structure
+            // LazyColumn layout: search(1) + header(1) + unread(1) + starred(1) = 4 fixed items
+            var index = 4
+            if (uiState.visibleFolders.isNotEmpty()) {
+                index++ // "Folders" header
+                if (folderId != null && folderId != 0L) {
+                    val fi = uiState.visibleFolders.indexOfFirst { it.id == folderId }
+                    if (fi >= 0) { feedsListState.animateScrollToItem(index + fi); return@LaunchedEffect }
+                }
+                index += uiState.visibleFolders.size
+            }
+            val rootFeeds = uiState.feeds.filter { it.folderId == null || it.folderId == 0L }
+            if (rootFeeds.isNotEmpty()) {
+                index++ // "Feeds" header
+                val fi = rootFeeds.indexOfFirst { it.id == feedId }
+                if (fi >= 0) { feedsListState.animateScrollToItem(index + fi) }
+            }
+        }
     }
 
     // Sorted items based on current sort option
@@ -180,7 +216,7 @@ fun NewsAdaptiveScreen(
         listPane = {
             AnimatedPane {
                 NewsFeedsPaneContent(
-                    folders = uiState.folders,
+                    folders = uiState.visibleFolders,
                     feeds = uiState.feeds,
                     selectedFeed = if (isExpanded) uiState.selectedFeed else null,
                     selectedFolder = if (isExpanded) uiState.selectedFolder else null,
@@ -258,9 +294,9 @@ fun NewsAdaptiveScreen(
                     onCreateFolder = { name ->
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
-                    hideEmptyFolders = settings.hideEmptyFolders,
                     initialSyncProgress = uiState.initialSyncProgress,
-                    showRefreshIndicator = !isExpanded
+                    showRefreshIndicator = !isExpanded,
+                    feedsListState = feedsListState
                 )
             }
         },
@@ -340,6 +376,8 @@ fun NewsAdaptiveScreen(
                                 feed.folderId?.let { folderId ->
                                     expandedFolders = expandedFolders + folderId
                                 }
+                                // Trigger sidebar scroll (only for arrow navigation)
+                                scrollToFeedId = feed.id
                             }
                         )
                     }

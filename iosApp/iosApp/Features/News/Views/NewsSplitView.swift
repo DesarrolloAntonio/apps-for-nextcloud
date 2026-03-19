@@ -19,6 +19,8 @@ struct NewsSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var expandedFolders: Set<Int64> = []
     @State private var selectedFolder: NewsFolder?
+    /// Feed ID to scroll to in sidebar — only set by arrow navigation
+    @State private var scrollToFeedId: Int64?
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
         viewModel.updateSearchQuery(localSearchText)
@@ -117,11 +119,12 @@ struct NewsSplitView: View {
             .refreshable {
                 await viewModel.refresh()
             }
-            .onChange(of: selectedFeed?.id) { _, newId in
+            .onChange(of: scrollToFeedId) { _, newId in
                 if let feedId = newId {
                     withAnimation {
                         proxy.scrollTo("feed-\(feedId)", anchor: .center)
                     }
+                    scrollToFeedId = nil
                 }
             }
         }
@@ -161,20 +164,10 @@ struct NewsSplitView: View {
 
     // MARK: - Feeds & Folders Section
 
-    /// Filter folders based on hideEmptyFolders setting
-    private var visibleFolders: [NewsFolder] {
-        let folders = viewModel.folders
-        guard viewModel.settings.hideEmptyFolders else { return folders }
-        return folders.filter { folder in
-            let feedsInFolder = viewModel.feeds(inFolder: folder.id)
-            return !feedsInFolder.isEmpty
-        }
-    }
-
     private var feedsSection: some View {
         Section {
             // Folders with their nested feeds
-            ForEach(visibleFolders, id: \.id) { folder in
+            ForEach(viewModel.visibleFolders, id: \.id) { folder in
                 FolderRowView(
                     folder: folder,
                     feeds: viewModel.feeds(inFolder: folder.id),
@@ -273,6 +266,8 @@ struct NewsSplitView: View {
                         if let folderId = newFeed.folderId?.int64Value {
                             expandedFolders.insert(folderId)
                         }
+                        // Trigger sidebar scroll (only for arrow navigation)
+                        scrollToFeedId = newFeed.id
                     }
                 )
             }

@@ -100,7 +100,7 @@ class NewsViewModel(
                                 _uiState.update { it.copy(initialSyncProgress = itemsSynced) }
                             }.fold(
                                 onSuccess = {
-                                    autoSelectFirstUnreadFeed()
+                                    revalidateAutoSelection()
                                     _uiState.update { it.copy(isLoading = false, initialSyncProgress = null) }
                                 },
                                 onFailure = { exception ->
@@ -114,7 +114,7 @@ class NewsViewModel(
                                 }
                             )
                         } else {
-                            autoSelectFirstUnreadFeed()
+                            revalidateAutoSelection()
                             _uiState.update { it.copy(isLoading = false) }
                         }
                     },
@@ -212,6 +212,23 @@ class NewsViewModel(
 
         logger.d { "autoSelectFirstUnreadFeed: no feed with unread found" }
         return null
+    }
+
+    /**
+     * After sync completes, the previously auto-selected feed may have 0 unreads
+     * (stale local cache). Re-run auto-selection if that's the case.
+     */
+    private fun revalidateAutoSelection() {
+        val state = _uiState.value
+        val currentFeed = state.selectedFeed ?: return
+        // Only re-select if the current feed was auto-selected and now has 0 unreads
+        val updatedFeed = state.feeds.find { it.id == currentFeed.id }
+        if (updatedFeed != null && updatedFeed.unreadCount == 0) {
+            logger.d { "revalidateAutoSelection: '${currentFeed.title}' now has 0 unreads, re-selecting" }
+            hasAutoSelected = false
+            _uiState.update { it.copy(selectedFeed = null, selectedFolder = null) }
+            autoSelectFirstUnreadFeed()
+        }
     }
 
     private fun refresh() {
@@ -406,6 +423,7 @@ class NewsViewModel(
                 selectedFeed = feed,
                 selectedFolder = null,
                 selectedItem = null,
+                items = emptyList(),
                 currentFilter = NewsFilter.ALL,
                 stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
@@ -421,6 +439,7 @@ class NewsViewModel(
                 selectedFolder = folder,
                 selectedFeed = null,
                 selectedItem = null,
+                items = emptyList(),
                 currentFilter = NewsFilter.ALL,
                 stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
