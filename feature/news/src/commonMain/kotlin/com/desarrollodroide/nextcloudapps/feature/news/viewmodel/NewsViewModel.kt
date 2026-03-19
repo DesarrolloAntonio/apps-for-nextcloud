@@ -100,7 +100,7 @@ class NewsViewModel(
                                 _uiState.update { it.copy(initialSyncProgress = itemsSynced) }
                             }.fold(
                                 onSuccess = {
-                                    revalidateAutoSelection()
+                                    autoSelectFirstUnreadFeed()
                                     _uiState.update { it.copy(isLoading = false, initialSyncProgress = null) }
                                 },
                                 onFailure = { exception ->
@@ -114,7 +114,7 @@ class NewsViewModel(
                                 }
                             )
                         } else {
-                            revalidateAutoSelection()
+                            autoSelectFirstUnreadFeed()
                             _uiState.update { it.copy(isLoading = false) }
                         }
                     },
@@ -214,23 +214,6 @@ class NewsViewModel(
         return null
     }
 
-    /**
-     * After sync completes, the previously auto-selected feed may have 0 unreads
-     * (stale local cache). Re-run auto-selection if that's the case.
-     */
-    private fun revalidateAutoSelection() {
-        val state = _uiState.value
-        val currentFeed = state.selectedFeed ?: return
-        // Only re-select if the current feed was auto-selected and now has 0 unreads
-        val updatedFeed = state.feeds.find { it.id == currentFeed.id }
-        if (updatedFeed != null && updatedFeed.unreadCount == 0) {
-            logger.d { "revalidateAutoSelection: '${currentFeed.title}' now has 0 unreads, re-selecting" }
-            hasAutoSelected = false
-            _uiState.update { it.copy(selectedFeed = null, selectedFolder = null) }
-            autoSelectFirstUnreadFeed()
-        }
-    }
-
     private fun refresh() {
         val account = currentAccount ?: return
 
@@ -309,12 +292,8 @@ class NewsViewModel(
                         totalUnreadCount = totalUnread
                     )
                 }
-                // Auto-select first unread feed reactively when feeds arrive from Room.
-                // This fixes the race condition where autoSelectFirstUnreadFeed() was called
-                // before Room had emitted feeds, resulting in no feed being selected.
-                if (!hasAutoSelected && feeds.isNotEmpty()) {
-                    autoSelectFirstUnreadFeed()
-                }
+                // Note: auto-selection is deferred until sync completes
+                // to avoid selecting a feed with stale unread counts from cache.
             }
             .launchIn(viewModelScope)
     }
