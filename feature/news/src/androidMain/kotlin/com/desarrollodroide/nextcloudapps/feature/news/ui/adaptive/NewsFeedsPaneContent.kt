@@ -6,6 +6,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,9 +55,9 @@ fun NewsFeedsPaneContent(
     onSettingsClick: () -> Unit,
     onCreateFeed: (String, Long?) -> Unit,
     onCreateFolder: (String) -> Unit,
-    hideEmptyFolders: Boolean = false,
     initialSyncProgress: Int? = null,
-    showRefreshIndicator: Boolean = true
+    showRefreshIndicator: Boolean = true,
+    feedsListState: LazyListState = rememberLazyListState()
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
@@ -168,9 +170,9 @@ fun NewsFeedsPaneContent(
                     onRefresh = onRefresh,
                     onToggleFolderExpand = onToggleFolderExpand,
                     modifier = Modifier.fillMaxSize(),
-                    hideEmptyFolders = hideEmptyFolders,
                     initialSyncProgress = initialSyncProgress,
-                    showRefreshIndicator = showRefreshIndicator
+                    showRefreshIndicator = showRefreshIndicator,
+                    feedsListState = feedsListState
                 )
                 // Fade overlay at top for visual separation from TopAppBar
                 TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))

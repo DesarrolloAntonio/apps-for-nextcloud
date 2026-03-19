@@ -61,7 +61,16 @@ data class NewsUiState(
      * null = not in initial sync, 0+ = number of articles synced so far.
      */
     val initialSyncProgress: Int? = null
-)
+) {
+    /** Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display. */
+    val visibleFolders: List<NewsFolder> by lazy {
+        if (!settings.hideEmptyFolders) folders
+        else {
+            val feedsByFolder = feeds.groupBy { it.folderId }
+            folders.filter { folder -> (feedsByFolder[folder.id] ?: emptyList()).isNotEmpty() }
+        }
+    }
+}
 
 enum class NewsFilter {
     ALL,

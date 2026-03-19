@@ -2,7 +2,9 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -53,27 +55,15 @@ fun NewsFeedsContent(
     onToggleFolderExpand: (Long) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
-    hideEmptyFolders: Boolean = false,
     initialSyncProgress: Int? = null,
-    showRefreshIndicator: Boolean = true
+    showRefreshIndicator: Boolean = true,
+    feedsListState: LazyListState = rememberLazyListState()
 ) {
     val isSearching = searchQuery.isNotBlank()
     val focusManager = LocalFocusManager.current
     // Group feeds by folder
     val feedsByFolder = remember(feeds) {
         feeds.groupBy { it.folderId }
-    }
-
-    // Filter folders based on hideEmptyFolders setting
-    val visibleFolders = remember(folders, feedsByFolder, hideEmptyFolders) {
-        if (hideEmptyFolders) {
-            folders.filter { folder ->
-                val feedsInFolder = feedsByFolder[folder.id] ?: emptyList()
-                feedsInFolder.isNotEmpty()
-            }
-        } else {
-            folders
-        }
     }
 
     // Pull gesture always works; on tablet the spinning indicator is suppressed
@@ -86,7 +76,7 @@ fun NewsFeedsContent(
         NewsFeedsInnerContent(
             isLoading = isLoading,
             feeds = feeds,
-            folders = visibleFolders,
+            folders = folders,
             feedsByFolder = feedsByFolder,
             selectedFeed = selectedFeed,
             selectedFolder = selectedFolder,
@@ -108,9 +98,9 @@ fun NewsFeedsContent(
             onToggleFolderExpand = onToggleFolderExpand,
             bottomPadding = bottomPadding,
             isRefreshing = isRefreshing,
-            hideEmptyFolders = hideEmptyFolders,
             initialSyncProgress = initialSyncProgress,
-            focusManager = focusManager
+            focusManager = focusManager,
+            feedsListState = feedsListState
         )
     }
 }
@@ -141,9 +131,9 @@ private fun NewsFeedsInnerContent(
     isRefreshing: Boolean = false,
     onToggleFolderExpand: (Long) -> Unit,
     bottomPadding: PaddingValues,
-    hideEmptyFolders: Boolean,
     initialSyncProgress: Int?,
-    focusManager: androidx.compose.ui.focus.FocusManager
+    focusManager: androidx.compose.ui.focus.FocusManager,
+    feedsListState: LazyListState = rememberLazyListState()
 ) {
     if (isLoading && feeds.isEmpty() && folders.isEmpty()) {
         Box(
@@ -171,6 +161,7 @@ private fun NewsFeedsInnerContent(
     }
 
     LazyColumn(
+        state = feedsListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
