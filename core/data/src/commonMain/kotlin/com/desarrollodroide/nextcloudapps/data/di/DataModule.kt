@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
 import com.desarrollodroide.nextcloudapps.common.di.commonModule
+import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
@@ -52,7 +53,8 @@ val dataModule = module {
         bookmarksNetworkModule,
         newsNetworkModule,
         databaseModule,
-        newsDatabaseModule
+        newsDatabaseModule,
+        bookmarksDatabaseModule
     )
 
     single<Settings> {
@@ -135,7 +137,10 @@ val dataModule = module {
     
     single<BookmarksRepository> {
         BookmarksRepositoryImpl(
-            bookmarksApi = get()
+            bookmarksApi = get(),
+            bookmarkDao = get(),
+            bookmarkFolderDao = get(),
+            bookmarkTagDao = get()
         )
     }
     

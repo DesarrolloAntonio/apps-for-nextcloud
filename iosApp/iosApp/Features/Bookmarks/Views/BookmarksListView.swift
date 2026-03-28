@@ -69,8 +69,8 @@ struct BookmarksListView: View {
             }
         }
         .sheet(item: $editingBookmark) { bookmark in
-            EditBookmarkSheet(bookmark: bookmark) { title, description, tags in
-                viewModel.updateBookmark(bookmark: bookmark, title: title, description: description, tags: tags)
+            EditBookmarkSheet(bookmark: bookmark) { title, description, tags, url in
+                viewModel.updateBookmark(bookmark: bookmark, title: title, description: description, tags: tags, url: url)
             }
         }
         .refreshable {
@@ -282,19 +282,22 @@ struct BookmarksListView: View {
 
                 Divider()
 
-                // Filter toggles
-                Toggle(isOn: Binding(
-                    get: { viewModel.showArchived },
-                    set: { _ in viewModel.toggleShowArchived() }
-                )) {
-                    Label("Show Archived", systemImage: "archivebox")
-                }
-
-                Toggle(isOn: Binding(
-                    get: { viewModel.showUnavailable },
-                    set: { _ in viewModel.toggleShowUnavailable() }
-                )) {
-                    Label("Show Unavailable", systemImage: "exclamationmark.triangle")
+                // Filter options
+                Menu {
+                    ForEach(BookmarkFilterOption.allCases, id: \.self) { filter in
+                        Button {
+                            viewModel.selectFilter(filter)
+                        } label: {
+                            HStack {
+                                Text(filter.displayName)
+                                if viewModel.activeFilter == filter {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Filter", systemImage: "line.3.horizontal.decrease")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -599,15 +602,17 @@ struct EditBookmarkSheet: View {
 
     @State private var title: String
     @State private var description: String
+    @State private var url: String
     @State private var tagsText: String
 
-    let onSave: (String, String, [String]) -> Void
+    let onSave: (String, String, [String], String) -> Void
 
-    init(bookmark: Bookmark, onSave: @escaping (String, String, [String]) -> Void) {
+    init(bookmark: Bookmark, onSave: @escaping (String, String, [String], String) -> Void) {
         self.bookmark = bookmark
         self.onSave = onSave
         _title = State(initialValue: bookmark.title)
         _description = State(initialValue: bookmark.description)
+        _url = State(initialValue: bookmark.url)
         _tagsText = State(initialValue: bookmark.tags.joined(separator: ", "))
     }
 
@@ -615,8 +620,10 @@ struct EditBookmarkSheet: View {
         NavigationStack {
             Form {
                 Section("URL") {
-                    Text(bookmark.url)
-                        .foregroundStyle(.secondary)
+                    TextField("https://example.com", text: $url)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        .autocorrectionDisabled()
                 }
 
                 Section("Title") {
@@ -642,10 +649,10 @@ struct EditBookmarkSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let tags = tagsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                        onSave(title, description, tags)
+                        onSave(title, description, tags, url)
                         dismiss()
                     }
-                    .disabled(title.isEmpty)
+                    .disabled(title.isEmpty || url.isEmpty)
                 }
             }
         }
@@ -672,122 +679,26 @@ enum BookmarkSortOption: String, CaseIterable {
     }
 }
 
-// MARK: - ViewModel Wrapper
+// MARK: - Filter Options
 
-@MainActor
-class BookmarksViewModelWrapper: ObservableObject {
-    @Published private(set) var uiState: BookmarksUiState
-    @Published var searchQuery: String = ""
-    @Published var error: String?
+enum BookmarkFilterOption: String, CaseIterable {
+    case all = "ALL"
+    case recent = "RECENT"
+    case frequentlyClicked = "FREQUENTLY_CLICKED"
+    case sharedWithYou = "SHARED_WITH_YOU"
+    case duplicated = "DUPLICATED"
+    case brokenLinks = "BROKEN_LINKS"
 
-    private let viewModel: BookmarksViewModel
-    private var uiStateCancellable: Cancellable?
-
-    var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
-    var folders: [Folder] { Array(uiState.folders) }
-    var tags: [String] { Array(uiState.tags) }
-    var selectedTags: Set<String> { (uiState.selectedTags as? Set<String>) ?? Set() }
-    var isLoading: Bool { uiState.isLoading }
-    var showArchived: Bool { uiState.showArchived }
-    var showUnavailable: Bool { uiState.showUnavailable }
-    var isGridView: Bool { uiState.viewMode == .grid }
-    var sortBy: BookmarkSortOption {
-        switch uiState.sortBy {
-        case .lastModified: return .lastModified
-        case .title: return .title
-        case .url: return .url
-        case .clickCount: return .clickCount
-        case .added: return .added
-        default: return .lastModified
+    var displayName: String {
+        switch self {
+        case .all: return "All"
+        case .recent: return "Recent"
+        case .frequentlyClicked: return "Frequently Clicked"
+        case .sharedWithYou: return "Shared with You"
+        case .duplicated: return "Duplicated"
+        case .brokenLinks: return "Broken Links"
         }
-    }
-
-    init() {
-        self.uiState = BookmarksUiState(
-            bookmarks: [],
-            folders: [],
-            tags: [],
-            selectedFolder: nil,
-            selectedTags: Set(),
-            searchQuery: "",
-            isLoading: true,
-            error: nil,
-            showArchived: false,
-            showUnavailable: false,
-            sortBy: .lastModified,
-            viewMode: .grid
-        )
-        self.viewModel = KoinHelper.shared.getBookmarksViewModel()
-        observeState()
-    }
-
-    private func observeState() {
-        let wrapper = KoinIOSHelperKt.koinHelper.observeBookmarksUiState()
-        uiStateCancellable = wrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-                if let errorMessage = state.error {
-                    self?.error = errorMessage
-                }
-            }
-        }
-    }
-
-    func refresh() async {
-        viewModel.refreshBookmarks()
-        try? await Task.sleep(nanoseconds: 500_000_000)
-    }
-
-    func updateSearchQuery(_ query: String) {
-        viewModel.updateSearchQuery(query: query)
-    }
-
-    func toggleTag(_ tag: String) {
-        viewModel.toggleTag(tag: tag)
-    }
-
-    func toggleViewMode() {
-        let newMode: BookmarkViewMode = isGridView ? .list : .grid
-        viewModel.changeViewMode(viewMode: newMode)
-    }
-
-    func changeSortBy(_ sortOption: BookmarkSortOption) {
-        let kotlinSortBy: BookmarkSortBy
-        switch sortOption {
-        case .lastModified: kotlinSortBy = .lastModified
-        case .title: kotlinSortBy = .title
-        case .url: kotlinSortBy = .url
-        case .clickCount: kotlinSortBy = .clickCount
-        case .added: kotlinSortBy = .added
-        }
-        viewModel.changeSortBy(sortBy: kotlinSortBy)
-    }
-
-    func toggleShowArchived() {
-        viewModel.toggleShowArchived()
-    }
-
-    func toggleShowUnavailable() {
-        viewModel.toggleShowUnavailable()
-    }
-
-    func createBookmark(url: String, title: String, description: String, tags: [String]) {
-        viewModel.createBookmark(url: url, title: title, description: description, tags: tags)
-    }
-
-    func updateBookmark(bookmark: Bookmark, title: String, description: String, tags: [String]) {
-        viewModel.updateBookmark(bookmark: bookmark, title: title, description: description, tags: tags)
-    }
-
-    func deleteBookmark(bookmarkId: Int32) {
-        viewModel.deleteBookmark(bookmarkId: bookmarkId)
-    }
-
-    func clickBookmark(_ bookmark: Bookmark) {
-        viewModel.clickBookmark(bookmark: bookmark)
-    }
-
-    deinit {
-        uiStateCancellable?.cancel()
     }
 }
+
+// BookmarksViewModelWrapper is now in its own file: BookmarksViewModelWrapper.swift

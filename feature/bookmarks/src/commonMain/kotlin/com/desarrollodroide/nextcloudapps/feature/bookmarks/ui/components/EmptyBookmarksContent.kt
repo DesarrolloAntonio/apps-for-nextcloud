@@ -3,6 +3,10 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PeopleOutline
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -10,11 +14,42 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 
 @Composable
 fun EmptyBookmarksContent(
-    onCreateBookmark: () -> Unit
+    onCreateBookmark: () -> Unit,
+    activeFilter: BookmarkFilter? = null,
+    searchQuery: String = ""
 ) {
+    val isSearching = searchQuery.isNotBlank()
+
+    val icon = when {
+        isSearching -> Icons.Default.SearchOff
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> Icons.Default.BrokenImage
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> Icons.Default.PeopleOutline
+        activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
+        else -> Icons.Default.BookmarkBorder
+    }
+    val title = when {
+        isSearching -> "No results found"
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> "No broken links"
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Nothing shared yet"
+        activeFilter == BookmarkFilter.DUPLICATED -> "No duplicated bookmarks"
+        else -> "No bookmarks yet"
+    }
+    val subtitle = when {
+        isSearching -> "Try a different search term"
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> "All your bookmarks are healthy"
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "No bookmarks have been shared with you"
+        activeFilter == BookmarkFilter.DUPLICATED -> "No bookmarks are in multiple folders"
+        else -> "Start saving your favorite websites and articles"
+    }
+    val showAddButton = !isSearching &&
+            activeFilter != BookmarkFilter.BROKEN_LINKS &&
+            activeFilter != BookmarkFilter.SHARED_WITH_YOU &&
+            activeFilter != BookmarkFilter.DUPLICATED
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -27,38 +62,40 @@ fun EmptyBookmarksContent(
                 .padding(32.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.BookmarkBorder,
+                imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(48.dp),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
             )
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             Text(
-                text = "No bookmarks yet",
-                fontSize = 20.sp,
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             Text(
-                text = "Start saving your favorite websites and articles",
-                fontSize = 14.sp,
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            
-            Spacer(modifier = Modifier.height(32.dp))
-            
-            Button(
-                onClick = onCreateBookmark,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text("Add your first bookmark")
+
+            if (showAddButton) {
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Button(
+                    onClick = onCreateBookmark,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Text("Add your first bookmark")
+                }
             }
         }
     }

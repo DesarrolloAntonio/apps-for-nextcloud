@@ -1,16 +1,30 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
+import com.desarrollodroide.nextcloudapps.data.database.mappers.buildHierarchy
+import com.desarrollodroide.nextcloudapps.data.database.mappers.flattenToEntities
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toBookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.mapper.*
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 class BookmarksRepositoryImpl(
-    private val bookmarksApi: BookmarksApi
+    private val bookmarksApi: BookmarksApi,
+    private val bookmarkDao: BookmarkDao,
+    private val bookmarkFolderDao: BookmarkFolderDao,
+    private val bookmarkTagDao: BookmarkTagDao
 ) : BookmarksRepository {
-    
+
+    private val logger = Logger.withTag("BookmarksRepository")
+
     override suspend fun getBookmarks(
         account: NextcloudAccount,
         tags: List<String>,
@@ -42,12 +56,23 @@ class BookmarksRepositoryImpl(
                 duplicated = duplicated
             )
             val bookmarks = response.data?.map { it.toDomain() } ?: emptyList()
+
+            // Cache results when fetching without server-only filters
+            if (duplicated == null && unavailable == null && untagged == null) {
+                try {
+                    val accountId = "${account.username}@${account.serverUrl}"
+                    bookmarkDao.upsertBookmarks(bookmarks.map { it.toEntity(accountId) })
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to cache bookmarks" }
+                }
+            }
+
             Result.success(bookmarks)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun createBookmark(
         account: NextcloudAccount,
         url: String,
@@ -72,7 +97,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getBookmark(
         account: NextcloudAccount,
         bookmarkId: Int
@@ -86,7 +111,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun updateBookmark(
         account: NextcloudAccount,
         bookmarkId: Int,
@@ -101,19 +126,26 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun deleteBookmark(
         account: NextcloudAccount,
         bookmarkId: Int
     ): Result<Unit> {
         return try {
             bookmarksApi.deleteBookmark(bookmarkId)
+            // Remove from local cache
+            try {
+                val accountId = "${account.username}@${account.serverUrl}"
+                bookmarkDao.deleteBookmark(bookmarkId, accountId)
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to remove bookmark from cache" }
+            }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getBookmarkImage(
         account: NextcloudAccount,
         bookmarkId: Int
@@ -125,7 +157,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getBookmarkFavicon(
         account: NextcloudAccount,
         bookmarkId: Int
@@ -137,7 +169,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun exportBookmarks(
         account: NextcloudAccount
     ): Result<String> {
@@ -148,7 +180,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun clickBookmark(
         account: NextcloudAccount,
         url: String
@@ -160,7 +192,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     // Folder operations
     override suspend fun getFolderHierarchy(
         account: NextcloudAccount,
@@ -170,12 +202,23 @@ class BookmarksRepositoryImpl(
         return try {
             val response = bookmarksApi.getFolderHierarchy(root, layers)
             val folders = response.data?.map { it.toDomain() } ?: emptyList()
+
+            // Cache folders (flatten hierarchy for storage)
+            if (root == -1) {
+                try {
+                    val accountId = "${account.username}@${account.serverUrl}"
+                    bookmarkFolderDao.upsertFolders(folders.flattenToEntities(accountId))
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to cache folders" }
+                }
+            }
+
             Result.success(folders)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolder(
         account: NextcloudAccount,
         folderId: Int
@@ -189,7 +232,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun createFolder(
         account: NextcloudAccount,
         title: String,
@@ -208,7 +251,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun updateFolder(
         account: NextcloudAccount,
         folderId: Int,
@@ -223,7 +266,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun deleteFolder(
         account: NextcloudAccount,
         folderId: Int
@@ -235,7 +278,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolderContents(
         account: NextcloudAccount,
         folderId: Int,
@@ -249,7 +292,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolderBookmarkCount(
         account: NextcloudAccount,
         folderId: Int
@@ -261,7 +304,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolderChildOrder(
         account: NextcloudAccount,
         folderId: Int,
@@ -275,7 +318,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun setFolderChildOrder(
         account: NextcloudAccount,
         folderId: Int,
@@ -289,7 +332,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun addBookmarkToFolder(
         account: NextcloudAccount,
         folderId: Int,
@@ -302,7 +345,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun removeBookmarkFromFolder(
         account: NextcloudAccount,
         folderId: Int,
@@ -315,7 +358,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
@@ -327,7 +370,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun createFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
@@ -339,7 +382,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun deleteFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int
@@ -351,7 +394,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getFolderHash(
         account: NextcloudAccount,
         folderId: Int,
@@ -364,19 +407,28 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     // Tag operations
     override suspend fun getTags(
         account: NextcloudAccount
     ): Result<List<String>> {
         return try {
             val tags = bookmarksApi.getTags()
+
+            // Cache tags
+            try {
+                val accountId = "${account.username}@${account.serverUrl}"
+                bookmarkTagDao.upsertTags(tags.map { it.toBookmarkTagEntity(accountId) })
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to cache tags" }
+            }
+
             Result.success(tags)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-    
+
     override suspend fun deleteTag(
         account: NextcloudAccount,
         tag: String
@@ -388,7 +440,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun renameTag(
         account: NextcloudAccount,
         oldTag: String,
@@ -402,7 +454,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     // Share operations
     override suspend fun getFolderShares(
         account: NextcloudAccount,
@@ -416,7 +468,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun createShare(
         account: NextcloudAccount,
         folderId: Int,
@@ -440,7 +492,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun getShare(
         account: NextcloudAccount,
         shareId: Int
@@ -454,7 +506,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun updateShare(
         account: NextcloudAccount,
         shareId: Int,
@@ -474,7 +526,7 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
+
     override suspend fun deleteShare(
         account: NextcloudAccount,
         shareId: Int
@@ -486,49 +538,36 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
-    
-    // Flow operations
+
+    // Flow operations — Room as source of truth
     override fun observeBookmarks(
         account: NextcloudAccount,
         folder: Int
     ): Flow<List<Bookmark>> {
-        return flow {
-            getBookmarks(
-                account = account,
-                folder = folder,
-                limit = 100
-            ).onSuccess { bookmarks ->
-                emit(bookmarks)
-            }.onFailure {
-                emit(emptyList())
-            }
+        val accountId = "${account.username}@${account.serverUrl}"
+        return bookmarkDao.observeAllBookmarks(accountId).map { entities ->
+            entities.map { it.toDomain() }
         }
     }
-    
+
     override fun observeFolders(
         account: NextcloudAccount
     ): Flow<List<Folder>> {
-        return flow {
-            getFolderHierarchy(account).onSuccess { folders ->
-                emit(folders)
-            }.onFailure {
-                emit(emptyList())
-            }
+        val accountId = "${account.username}@${account.serverUrl}"
+        return bookmarkFolderDao.observeFolders(accountId).map { entities ->
+            entities.buildHierarchy()
         }
     }
-    
+
     override fun observeTags(
         account: NextcloudAccount
     ): Flow<List<String>> {
-        return flow {
-            getTags(account).onSuccess { tags ->
-                emit(tags)
-            }.onFailure {
-                emit(emptyList())
-            }
+        val accountId = "${account.username}@${account.serverUrl}"
+        return bookmarkTagDao.observeTags(accountId).map { entities ->
+            entities.map { it.name }
         }
     }
-    
+
     // Search operations
     override suspend fun searchBookmarks(
         account: NextcloudAccount,
@@ -544,7 +583,7 @@ class BookmarksRepositoryImpl(
             limit = 50
         )
     }
-    
+
     // Quick bookmark creation
     override suspend fun quickCreateBookmark(
         account: NextcloudAccount,
@@ -557,7 +596,41 @@ class BookmarksRepositoryImpl(
             title = title,
             description = null,
             tags = emptyList(),
-            folders = listOf(-1) // Add to root folder by default
+            folders = listOf(-1)
         )
+    }
+
+    // Offline cache operations
+    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+        val accountId = "${account.username}@${account.serverUrl}"
+        return try {
+            logger.d { "Starting initial sync for $accountId" }
+
+            // Fetch all bookmarks
+            val bookmarksResponse = bookmarksApi.getBookmarks(limit = 500)
+            val bookmarks = bookmarksResponse.data?.map { it.toDomain() } ?: emptyList()
+            bookmarkDao.upsertBookmarks(bookmarks.map { it.toEntity(accountId) })
+
+            // Fetch folder hierarchy
+            val foldersResponse = bookmarksApi.getFolderHierarchy(-1, null)
+            val folders = foldersResponse.data?.map { it.toDomain() } ?: emptyList()
+            bookmarkFolderDao.upsertFolders(folders.flattenToEntities(accountId))
+
+            // Fetch tags
+            val tags = bookmarksApi.getTags()
+            bookmarkTagDao.upsertTags(tags.map { it.toBookmarkTagEntity(accountId) })
+
+            logger.d { "Initial sync complete: ${bookmarks.size} bookmarks, ${folders.size} folders, ${tags.size} tags" }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.w(e) { "Initial sync failed" }
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun clearLocalCache() {
+        bookmarkDao.deleteAll()
+        bookmarkFolderDao.deleteAll()
+        bookmarkTagDao.deleteAll()
     }
 }

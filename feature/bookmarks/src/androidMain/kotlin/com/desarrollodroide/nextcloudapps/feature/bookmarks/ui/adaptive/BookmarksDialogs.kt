@@ -1,0 +1,311 @@
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkDetailSheet
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+
+/**
+ * All dialogs shared between the adaptive screen panes.
+ * Extracted to reduce duplication between adaptive and standard screens.
+ */
+@Composable
+fun BookmarksDialogs(
+    uiState: BookmarksUiState,
+    viewModel: BookmarksViewModel,
+    showCreateDialog: Boolean,
+    onDismissCreate: () -> Unit,
+    editingBookmark: Bookmark?,
+    onDismissEdit: () -> Unit,
+    bookmarkToDelete: Bookmark?,
+    onDismissDelete: () -> Unit,
+    bookmarkToMove: Bookmark?,
+    onDismissMove: () -> Unit,
+    tagToDelete: String?,
+    onDismissTagDelete: () -> Unit,
+    showBulkDeleteConfirm: Boolean,
+    onDismissBulkDelete: () -> Unit,
+    showBulkMoveDialog: Boolean,
+    onDismissBulkMove: () -> Unit,
+    showBulkTagDialog: Boolean,
+    onDismissBulkTag: () -> Unit,
+    onBookmarkClick: (Bookmark) -> Unit
+) {
+    if (showCreateDialog) {
+        CreateBookmarkDialog(
+            onDismiss = onDismissCreate,
+            onCreate = { url, title, description, tags ->
+                viewModel.createBookmark(url, title, description, tags)
+                onDismissCreate()
+            }
+        )
+    }
+
+    editingBookmark?.let { bookmark ->
+        EditBookmarkDialog(
+            bookmark = bookmark,
+            onDismiss = onDismissEdit,
+            onSave = { title, url, description, tags ->
+                viewModel.updateBookmark(bookmark, title, description, tags, url)
+                onDismissEdit()
+            }
+        )
+    }
+
+    bookmarkToDelete?.let { bookmark ->
+        DeleteBookmarkDialog(
+            bookmarkTitle = bookmark.title,
+            onDismiss = onDismissDelete,
+            onConfirm = {
+                viewModel.deleteBookmark(bookmark.id)
+                onDismissDelete()
+            }
+        )
+    }
+
+    bookmarkToMove?.let { bookmark ->
+        FolderPickerDialog(
+            title = "Move bookmark",
+            folders = uiState.folders,
+            onDismiss = onDismissMove,
+            onFolderSelected = { folderId ->
+                viewModel.moveBookmarkToFolder(bookmark, folderId)
+                onDismissMove()
+            }
+        )
+    }
+
+    // Folder dialogs
+    if (uiState.showCreateFolderDialog) {
+        CreateFolderDialog(
+            onDismiss = { viewModel.dismissCreateFolderDialog() },
+            onCreate = { title -> viewModel.createFolder(title) }
+        )
+    }
+
+    uiState.editingFolder?.let { folder ->
+        RenameFolderDialog(
+            currentTitle = folder.title,
+            onDismiss = { viewModel.dismissEditFolder() },
+            onRename = { newTitle -> viewModel.renameFolder(folder, newTitle) }
+        )
+    }
+
+    uiState.folderToDelete?.let { folder ->
+        DeleteFolderDialog(
+            folderTitle = folder.title,
+            onDismiss = { viewModel.dismissDeleteFolder() },
+            onConfirm = { viewModel.deleteFolder(folder) }
+        )
+    }
+
+    if (uiState.showMoveFolderPicker) {
+        uiState.movingFolder?.let { folder ->
+            FolderPickerDialog(
+                title = "Move folder",
+                folders = uiState.folders,
+                excludeFolderId = folder.id,
+                onDismiss = { viewModel.dismissMoveFolderPicker() },
+                onFolderSelected = { targetId ->
+                    viewModel.moveFolder(folder, targetId)
+                }
+            )
+        }
+    }
+
+    // Tag dialogs
+    uiState.editingTag?.let { tag ->
+        RenameTagDialog(
+            currentTag = tag,
+            onDismiss = { viewModel.dismissEditTag() },
+            onRename = { newTag -> viewModel.renameTag(tag, newTag) }
+        )
+    }
+
+    tagToDelete?.let { tag ->
+        AlertDialog(
+            onDismissRequest = onDismissTagDelete,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete Tag") },
+            text = { Text("Are you sure you want to delete the tag \"$tag\"? It will be removed from all bookmarks.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteTag(tag)
+                        onDismissTagDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissTagDelete) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Bookmark detail sheet
+    uiState.selectedBookmark?.let { bookmark ->
+        BookmarkDetailSheet(
+            bookmark = bookmark,
+            availableTags = uiState.tags,
+            allFolders = uiState.folders,
+            onDismiss = { viewModel.selectBookmark(null) },
+            onSave = { title, description, tags, url ->
+                viewModel.updateBookmark(bookmark, title, description, tags, url)
+            },
+            onOpenUrl = {
+                viewModel.clickBookmark(bookmark)
+                onBookmarkClick(bookmark)
+            },
+            onDelete = {
+                viewModel.deleteBookmark(bookmark.id)
+                viewModel.selectBookmark(null)
+            }
+        )
+    }
+
+    // Bulk operation dialogs
+    if (showBulkDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = onDismissBulkDelete,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete ${uiState.selectedBookmarks.size} bookmarks?") },
+            text = { Text("This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteSelectedBookmarks()
+                        onDismissBulkDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissBulkDelete) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showBulkMoveDialog) {
+        FolderPickerDialog(
+            title = "Move ${uiState.selectedBookmarks.size} bookmarks",
+            folders = uiState.folders,
+            onDismiss = onDismissBulkMove,
+            onFolderSelected = { folderId ->
+                viewModel.moveSelectedToFolder(folderId)
+                onDismissBulkMove()
+            }
+        )
+    }
+
+    if (showBulkTagDialog) {
+        BulkTagDialog(
+            availableTags = uiState.tags,
+            onDismiss = onDismissBulkTag,
+            onApply = { tags ->
+                viewModel.addTagsToSelected(tags)
+                onDismissBulkTag()
+            }
+        )
+    }
+}
+
+@Composable
+private fun BulkTagDialog(
+    availableTags: List<String>,
+    onDismiss: () -> Unit,
+    onApply: (List<String>) -> Unit
+) {
+    var tagsText by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Tags") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = tagsText,
+                    onValueChange = { tagsText = it },
+                    label = { Text("Tags (comma separated)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                if (availableTags.isNotEmpty()) {
+                    Text(
+                        "Suggestions:",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(availableTags.take(10)) { tag ->
+                            AssistChip(
+                                onClick = {
+                                    tagsText = if (tagsText.isBlank()) tag
+                                    else "$tagsText, $tag"
+                                },
+                                label = { Text(tag, fontSize = 12.sp) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    if (tags.isNotEmpty()) onApply(tags)
+                },
+                enabled = tagsText.isNotBlank()
+            ) {
+                Text("Apply")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}

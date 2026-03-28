@@ -6,7 +6,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksListScreen
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksScreen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.viewmodel.koinViewModel
@@ -28,7 +28,7 @@ fun NavGraphBuilder.bookmarksNavGraph(
             val viewModel = koinViewModel<BookmarksViewModel>()
             val uriHandler = LocalUriHandler.current
 
-            BookmarksListScreen(
+            BookmarksScreen(
                 viewModel = viewModel,
                 onBookmarkClick = { bookmark ->
                     bookmark.url?.let { url ->

@@ -1,0 +1,34 @@
+package com.desarrollodroide.nextcloudapps.data.database.entities
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+@Entity(
+    tableName = "bookmarks",
+    indices = [
+        Index("accountId"),
+        Index("lastmodified")
+    ]
+)
+data class BookmarkEntity @OptIn(ExperimentalTime::class) constructor(
+    @PrimaryKey val id: Int,
+    val url: String,
+    val target: String? = null,
+    val title: String,
+    val description: String = "",
+    val added: Long,
+    val lastmodified: Long? = null,
+    val clickcount: Int = 0,
+    val available: Boolean = true,
+    val archivedFile: Int? = null,
+    val userId: String? = null,
+    val tags: String = "",
+    val folders: String = "",
+    val htmlContent: String? = null,
+    val textContent: String? = null,
+    val accountId: String,
+    val cachedAt: Long = Clock.System.now().toEpochMilliseconds()
+)

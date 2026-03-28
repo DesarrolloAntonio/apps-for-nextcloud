@@ -1,0 +1,318 @@
+import SwiftUI
+import ComposeApp
+
+// MARK: - ViewModel Wrapper
+
+/// Thin wrapper that observes Kotlin BookmarksViewModel state and exposes it to SwiftUI.
+/// Follows the same pattern as NewsViewModelWrapper.
+@MainActor
+class BookmarksViewModelWrapper: ObservableObject {
+    /// The UI state from Kotlin ViewModel - single source of truth
+    @Published private(set) var uiState: BookmarksUiState
+    @Published var searchQuery: String = ""
+    @Published var error: String?
+
+    private let viewModel: BookmarksViewModel
+    private var uiStateCancellable: Cancellable?
+
+    // MARK: - Computed Properties
+
+    var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
+    var folders: [Folder] { Array(uiState.folders) }
+    var tags: [String] { Array(uiState.tags) }
+    var selectedTags: Set<String> { (uiState.selectedTags as? Set<String>) ?? Set() }
+    var isLoading: Bool { uiState.isLoading }
+    var isGridView: Bool { uiState.viewMode == .grid }
+    var selectedFolder: Folder? { uiState.selectedFolder }
+    var folderStack: [Folder] { Array(uiState.folderStack) }
+    var currentFolderChildren: [Folder] { Array(uiState.currentFolderChildren) }
+    var totalBookmarkCount: Int { Int(uiState.totalBookmarkCount) }
+    var tagCounts: [String: Int] {
+        guard let kotlinMap = uiState.tagCounts as? [String: KotlinInt] else { return [:] }
+        return kotlinMap.mapValues { $0.intValue }
+    }
+    var isBulkMode: Bool { uiState.isBulkMode }
+    var selectedBookmarks: Set<Int32> { (uiState.selectedBookmarks as? Set<Int32>) ?? Set() }
+    var selectedBookmark: Bookmark? { uiState.selectedBookmark }
+    var snackbarMessage: String? { uiState.snackbarMessage }
+
+    // Tag dialogs
+    var editingTag: String? { uiState.editingTag }
+
+    var activeFilter: BookmarkFilterOption {
+        switch uiState.activeFilter {
+        case .all: return .all
+        case .recent: return .recent
+        case .frequentlyClicked: return .frequentlyClicked
+        case .sharedWithYou: return .sharedWithYou
+        case .duplicated: return .duplicated
+        case .brokenLinks: return .brokenLinks
+        default: return .all
+        }
+    }
+
+    var sortBy: BookmarkSortOption {
+        switch uiState.sortBy {
+        case .lastModified: return .lastModified
+        case .title: return .title
+        case .url: return .url
+        case .clickCount: return .clickCount
+        case .added: return .added
+        default: return .lastModified
+        }
+    }
+
+    /// Screen title based on active filter or folder
+    var screenTitle: String {
+        if let folder = selectedFolder {
+            return folder.title
+        }
+        switch activeFilter {
+        case .all: return "Bookmarks"
+        case .recent: return "Recent"
+        case .frequentlyClicked: return "Frequently Clicked"
+        case .sharedWithYou: return "Shared with You"
+        case .duplicated: return "Duplicated"
+        case .brokenLinks: return "Broken Links"
+        }
+    }
+
+    // MARK: - Init
+
+    init() {
+        self.uiState = BookmarksUiState(
+            bookmarks: [],
+            folders: [],
+            tags: [],
+            selectedFolder: nil,
+            folderStack: [],
+            currentFolderChildren: [],
+            selectedTags: Set(),
+            searchQuery: "",
+            isLoading: true,
+            error: nil,
+            activeFilter: .all,
+            sortBy: .lastModified,
+            viewMode: .list,
+            snackbarMessage: nil,
+            showCreateFolderDialog: false,
+            editingFolder: nil,
+            folderToDelete: nil,
+            showMoveFolderPicker: false,
+            movingFolder: nil,
+            totalBookmarkCount: 0,
+            tagCounts: [:],
+            editingTag: nil,
+            showCreateTagDialog: false,
+            selectedBookmark: nil,
+            selectedBookmarks: Set(),
+            isBulkMode: false
+        )
+        self.viewModel = KoinHelper.shared.getBookmarksViewModel()
+        observeState()
+    }
+
+    private func observeState() {
+        let wrapper = KoinIOSHelperKt.koinHelper.observeBookmarksUiState()
+        uiStateCancellable = wrapper.watch { [weak self] state in
+            Task { @MainActor in
+                self?.uiState = state
+                if let errorMessage = state.error {
+                    self?.error = errorMessage
+                }
+            }
+        }
+    }
+
+    // MARK: - Bookmark Actions
+
+    func refresh() async {
+        viewModel.refreshBookmarks()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+    }
+
+    func updateSearchQuery(_ query: String) {
+        viewModel.updateSearchQuery(query: query)
+    }
+
+    func toggleTag(_ tag: String) {
+        viewModel.toggleTag(tag: tag)
+    }
+
+    func toggleViewMode() {
+        let newMode: BookmarkViewMode = isGridView ? .list : .grid
+        viewModel.changeViewMode(viewMode: newMode)
+    }
+
+    func changeSortBy(_ sortOption: BookmarkSortOption) {
+        let kotlinSortBy: BookmarkSortBy
+        switch sortOption {
+        case .lastModified: kotlinSortBy = .lastModified
+        case .title: kotlinSortBy = .title
+        case .url: kotlinSortBy = .url
+        case .clickCount: kotlinSortBy = .clickCount
+        case .added: kotlinSortBy = .added
+        }
+        viewModel.changeSortBy(sortBy: kotlinSortBy)
+    }
+
+    func selectFilter(_ filter: BookmarkFilterOption) {
+        let kotlinFilter: BookmarkFilter
+        switch filter {
+        case .all: kotlinFilter = .all
+        case .recent: kotlinFilter = .recent
+        case .frequentlyClicked: kotlinFilter = .frequentlyClicked
+        case .sharedWithYou: kotlinFilter = .sharedWithYou
+        case .duplicated: kotlinFilter = .duplicated
+        case .brokenLinks: kotlinFilter = .brokenLinks
+        }
+        viewModel.selectFilter(filter: kotlinFilter)
+    }
+
+    func createBookmark(url: String, title: String, description: String, tags: [String]) {
+        viewModel.createBookmark(url: url, title: title, description: description, tags: tags)
+    }
+
+    func updateBookmark(bookmark: Bookmark, title: String, description: String, tags: [String], url: String) {
+        viewModel.updateBookmark(bookmark: bookmark, title: title, description: description, tags: tags, url: url, folders: nil)
+    }
+
+    func deleteBookmark(bookmarkId: Int32) {
+        viewModel.deleteBookmark(bookmarkId: bookmarkId)
+    }
+
+    func clickBookmark(_ bookmark: Bookmark) {
+        viewModel.clickBookmark(bookmark: bookmark)
+    }
+
+    func selectBookmark(_ bookmark: Bookmark?) {
+        viewModel.selectBookmark(bookmark: bookmark)
+    }
+
+    // MARK: - Folder Navigation
+
+    func navigateToFolder(_ folder: Folder) {
+        viewModel.navigateToFolder(folder: folder)
+    }
+
+    func navigateUp() -> Bool {
+        return viewModel.navigateUp()
+    }
+
+    func navigateToRoot() {
+        viewModel.navigateToRoot()
+    }
+
+    // MARK: - Folder Management
+
+    func showCreateFolderDialog() {
+        viewModel.showCreateFolderDialog()
+    }
+
+    func dismissCreateFolderDialog() {
+        viewModel.dismissCreateFolderDialog()
+    }
+
+    func createFolder(title: String) {
+        let parentId = selectedFolder?.id ?? Int32(-1)
+        viewModel.createFolder(title: title, parentFolder: KotlinInt(int: parentId))
+    }
+
+    func showEditFolder(_ folder: Folder) {
+        viewModel.showEditFolder(folder: folder)
+    }
+
+    func dismissEditFolder() {
+        viewModel.dismissEditFolder()
+    }
+
+    func renameFolder(_ folder: Folder, newTitle: String) {
+        viewModel.renameFolder(folder: folder, newTitle: newTitle)
+    }
+
+    func showDeleteFolder(_ folder: Folder) {
+        viewModel.showDeleteFolder(folder: folder)
+    }
+
+    func dismissDeleteFolder() {
+        viewModel.dismissDeleteFolder()
+    }
+
+    func deleteFolder(_ folder: Folder) {
+        viewModel.deleteFolder(folder: folder)
+    }
+
+    func showMoveFolderPicker(_ folder: Folder) {
+        viewModel.showMoveFolderPicker(folder: folder)
+    }
+
+    func dismissMoveFolderPicker() {
+        viewModel.dismissMoveFolderPicker()
+    }
+
+    func moveFolder(_ folder: Folder, targetFolderId: Int32) {
+        viewModel.moveFolder(folder: folder, targetFolderId: targetFolderId)
+    }
+
+    func moveBookmarkToFolder(_ bookmark: Bookmark, targetFolderId: Int32) {
+        viewModel.moveBookmarkToFolder(bookmark: bookmark, targetFolderId: targetFolderId)
+    }
+
+    // MARK: - Tag Management
+
+    func showEditTag(_ tag: String) {
+        viewModel.showEditTag(tag: tag)
+    }
+
+    func dismissEditTag() {
+        viewModel.dismissEditTag()
+    }
+
+    func renameTag(oldTag: String, newTag: String) {
+        viewModel.renameTag(oldTag: oldTag, newTag: newTag)
+    }
+
+    func deleteTag(_ tag: String) {
+        viewModel.deleteTag(tag: tag)
+    }
+
+    // MARK: - Bulk Operations
+
+    func toggleBulkMode() {
+        viewModel.toggleBulkMode()
+    }
+
+    func toggleBookmarkSelection(_ bookmarkId: Int32) {
+        viewModel.toggleBookmarkSelection(bookmarkId: bookmarkId)
+    }
+
+    func selectAllBookmarks() {
+        viewModel.selectAllBookmarks()
+    }
+
+    func clearSelection() {
+        viewModel.clearSelection()
+    }
+
+    func deleteSelectedBookmarks() {
+        viewModel.deleteSelectedBookmarks()
+    }
+
+    func moveSelectedToFolder(_ targetFolderId: Int32) {
+        viewModel.moveSelectedToFolder(targetFolderId: targetFolderId)
+    }
+
+    func addTagsToSelected(_ tags: [String]) {
+        viewModel.addTagsToSelected(tags: tags)
+    }
+
+    // MARK: - Snackbar
+
+    func clearSnackbar() {
+        viewModel.clearSnackbar()
+    }
+
+    deinit {
+        uiStateCancellable?.cancel()
+    }
+}

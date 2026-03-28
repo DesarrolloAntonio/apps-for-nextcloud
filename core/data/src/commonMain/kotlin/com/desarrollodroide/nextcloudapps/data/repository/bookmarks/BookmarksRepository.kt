@@ -227,4 +227,8 @@ interface BookmarksRepository {
         url: String,
         title: String? = null
     ): Result<Bookmark>
+
+    // Offline cache operations
+    suspend fun performInitialSync(account: NextcloudAccount): Result<Unit>
+    suspend fun clearLocalCache()
 }

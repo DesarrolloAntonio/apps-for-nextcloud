@@ -80,9 +80,10 @@ fun NewsArticlesPaneContent(
     var localFilter by remember { mutableStateOf(NewsFilter.ALL) }
     val hasFeedOrFolder = selectedFeed != null || selectedFolder != null
 
-    // Reset local filter when feed/folder context changes
+    // Reset local filter and scroll to top when feed/folder context changes
     LaunchedEffect(selectedFeed?.id, selectedFolder?.id) {
         localFilter = NewsFilter.ALL
+        articlesListState.scrollToItem(0)
     }
 
     // Active filter: local when viewing a feed/folder, global otherwise
