@@ -16,9 +16,10 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 fun EditBookmarkDialog(
     bookmark: Bookmark,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, tags: List<String>) -> Unit
+    onSave: (title: String, url: String, description: String, tags: List<String>) -> Unit
 ) {
     var title by remember { mutableStateOf(bookmark.title) }
+    var url by remember { mutableStateOf(bookmark.url) }
     var description by remember { mutableStateOf(bookmark.description) }
     var tagsText by remember { mutableStateOf(bookmark.tags.joinToString(", ")) }
     
@@ -39,13 +40,13 @@ fun EditBookmarkDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // URL (read-only)
+                // URL (editable)
                 OutlinedTextField(
-                    value = bookmark.url,
-                    onValueChange = { },
+                    value = url,
+                    onValueChange = { url = it },
                     label = { Text("URL") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = false,
+                    enabled = true,
                     singleLine = true
                 )
                 
@@ -102,7 +103,7 @@ fun EditBookmarkDialog(
             TextButton(
                 onClick = {
                     val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    onSave(title, description, tags)
+                    onSave(title, url, description, tags)
                 }
             ) {
                 Text("Save")

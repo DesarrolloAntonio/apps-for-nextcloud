@@ -1,20 +1,20 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,61 +22,76 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BookmarkCard(
     bookmark: Bookmark,
     onClick: () -> Unit,
     onActionClick: (BookmarkAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    isBulkMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = if (bookmark.archivedFile != null) 
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-            else 
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                bookmark.archivedFile != null ->
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                else -> MaterialTheme.colorScheme.surface
+            }
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (bookmark.archivedFile != null) 1.dp else 2.dp
+            defaultElevation = 0.dp
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                // Favicon or first letter
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // TODO: Load actual favicon
-                    Text(
-                        text = getDomainFirstLetter(bookmark.url),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                // Checkbox in bulk mode or favicon
+                if (isBulkMode) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { onClick() },
+                        modifier = Modifier.size(40.dp)
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = getDomainFirstLetter(bookmark.url),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                    }
                 }
-                
+
                 Spacer(modifier = Modifier.width(12.dp))
-                
-                // Title and URL
+
+                // Title, URL and info
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
@@ -88,19 +103,72 @@ fun BookmarkCard(
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    
+
                     Spacer(modifier = Modifier.height(4.dp))
-                    
-                    Text(
-                        text = getDomainFromUrl(bookmark.url),
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    
+
+                    // Domain + inline indicators
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = getDomainFromUrl(bookmark.url),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+
+                        if (bookmark.clickcount > 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TouchApp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                                Text(
+                                    text = "${bookmark.clickcount}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+
+                        if (!bookmark.available) {
+                            Icon(
+                                imageVector = Icons.Default.LinkOff,
+                                contentDescription = "Unavailable",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        if (bookmark.archivedFile != null) {
+                            Icon(
+                                imageVector = Icons.Default.Archive,
+                                contentDescription = "Archived",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
+
+                        if (bookmark.folders.size > 1) {
+                            Icon(
+                                imageVector = Icons.Default.FolderCopy,
+                                contentDescription = "In ${bookmark.folders.size} folders",
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+
                     if (bookmark.description.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = bookmark.description,
                             fontSize = 14.sp,
@@ -110,116 +178,116 @@ fun BookmarkCard(
                         )
                     }
                 }
-                
-                // Menu button
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Open in browser") },
-                            onClick = {
-                                onActionClick(BookmarkAction.OpenInBrowser(bookmark))
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                            }
-                        )
-                        
-                        DropdownMenuItem(
-                            text = { Text("Edit") },
-                            onClick = {
-                                onActionClick(BookmarkAction.Edit(bookmark))
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Edit, contentDescription = null)
-                            }
-                        )
-                        
-                        DropdownMenuItem(
-                            text = { Text("Copy URL") },
-                            onClick = {
-                                onActionClick(BookmarkAction.CopyUrl(bookmark))
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            }
-                        )
-                        
-                        DropdownMenuItem(
-                            text = { Text("Share") },
-                            onClick = {
-                                onActionClick(BookmarkAction.Share(bookmark))
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Share, contentDescription = null)
-                            }
-                        )
-                        
-                        HorizontalDivider()
-                        
-                        if (bookmark.archivedFile != null) {
+
+                // Menu button (hidden in bulk mode)
+                if (!isBulkMode) {
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("Unarchive") },
+                                text = { Text("Details") },
                                 onClick = {
-                                    onActionClick(BookmarkAction.Unarchive(bookmark))
+                                    onActionClick(BookmarkAction.Details(bookmark))
                                     showMenu = false
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Unarchive, contentDescription = null)
+                                    Icon(Icons.Default.Info, contentDescription = null)
                                 }
                             )
-                        } else {
+
                             DropdownMenuItem(
-                                text = { Text("Archive") },
+                                text = { Text("Open in browser") },
                                 onClick = {
-                                    onActionClick(BookmarkAction.Archive(bookmark))
+                                    onActionClick(BookmarkAction.OpenInBrowser(bookmark))
                                     showMenu = false
                                 },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Archive, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Edit") },
+                                onClick = {
+                                    onActionClick(BookmarkAction.Edit(bookmark))
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Copy URL") },
+                                onClick = {
+                                    onActionClick(BookmarkAction.CopyUrl(bookmark))
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Share") },
+                                onClick = {
+                                    onActionClick(BookmarkAction.Share(bookmark))
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Share, contentDescription = null)
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Move to folder") },
+                                onClick = {
+                                    onActionClick(BookmarkAction.MoveToFolder(bookmark))
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
+                                }
+                            )
+
+                            HorizontalDivider()
+
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Delete",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    onActionClick(BookmarkAction.Delete(bookmark))
+                                    showMenu = false
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
                             )
                         }
-                        
-                        DropdownMenuItem(
-                            text = { 
-                                Text(
-                                    "Delete",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            onClick = {
-                                onActionClick(BookmarkAction.Delete(bookmark))
-                                showMenu = false
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        )
                     }
                 }
             }
-            
+
             // Tags
             if (bookmark.tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -230,7 +298,7 @@ fun BookmarkCard(
                     bookmark.tags.take(3).forEach { tag ->
                         AssistChip(
                             onClick = { },
-                            label = { 
+                            label = {
                                 Text(
                                     text = tag,
                                     fontSize = 12.sp
@@ -247,7 +315,7 @@ fun BookmarkCard(
                     if (bookmark.tags.size > 3) {
                         AssistChip(
                             onClick = { },
-                            label = { 
+                            label = {
                                 Text(
                                     text = "+${bookmark.tags.size - 3}",
                                     fontSize = 12.sp
@@ -263,57 +331,7 @@ fun BookmarkCard(
                     }
                 }
             }
-            
-            // Bottom info
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Click count
-                if (bookmark.clickcount > 0) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.TouchApp,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "${bookmark.clickcount}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                    }
-                }
-                
-                // Status indicators
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!bookmark.available) {
-                        Icon(
-                            imageVector = Icons.Default.LinkOff,
-                            contentDescription = "Unavailable",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                    
-                    if (bookmark.archivedFile != null) {
-                        Icon(
-                            imageVector = Icons.Default.Archive,
-                            contentDescription = "Archived",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                    }
-                }
-            }
+
         }
     }
 }

@@ -170,11 +170,81 @@ class NewsSyncManager(
                 logger.d { "Delta pull: no updated items" }
             }
 
+            // 4. Reconcile counts: if local counts exceed server counts,
+            // mark oldest excess items as read/unstarred. This fixes stale counts when
+            // the delta pull doesn't cover all state changes.
+            reconcileUnreadCounts(accountId, feedEntities)
+            reconcileStarredCount(accountId, feedsResponse.starredCount)
+
             logger.d { "Pull complete: ${folderEntities.size} folders, ${feedEntities.size} feeds" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Pull failed" }
             Result.failure(e)
+        }
+    }
+
+    // ==================== Reconciliation ====================
+
+    /**
+     * Reconcile local unread counts with server-reported values.
+     * For each feed where local unread (SYNCED only) exceeds the server count,
+     * mark the oldest excess items as read. Items with pending sync are excluded
+     * so we don't overwrite the user's local actions.
+     *
+     * Uses a two-step approach (fetch IDs then batch update) to avoid
+     * LIMIT-in-subquery which can behave inconsistently across SQLite versions.
+     */
+    private suspend fun reconcileUnreadCounts(
+        accountId: String,
+        feedEntities: List<com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity>
+    ) {
+        val localCounts = newsItemDao.getUnreadCountByFeed(accountId)
+            .associate { it.feedId to it.cnt }
+        val serverCounts = feedEntities.associate { it.id to it.unreadCount }
+
+
+        var reconciled = 0
+        for ((feedId, serverCount) in serverCounts) {
+            val localCount = localCounts[feedId] ?: 0
+            if (localCount > serverCount) {
+                // Get all unread SYNCED item IDs sorted oldest first
+                val allUnreadIds = newsItemDao.getUnreadSyncedItemIds(accountId, feedId)
+                // Drop the newest serverCount items → mark the rest as read
+                val excessCount = allUnreadIds.size - serverCount
+                if (excessCount > 0) {
+                    val idsToMarkRead = allUnreadIds.take(excessCount)
+                    // Batch in chunks of 500 to avoid SQLite variable limit
+                    idsToMarkRead.chunked(500).forEach { chunk ->
+                        newsItemDao.markItemsAsRead(chunk)
+                    }
+                    reconciled += idsToMarkRead.size
+                    logger.d { "Reconciled feed $feedId: local=$localCount → server=$serverCount (marked ${idsToMarkRead.size} as read)" }
+                }
+            }
+        }
+        if (reconciled > 0) {
+            logger.d { "Reconciliation complete: marked $reconciled items as read across feeds" }
+        }
+    }
+
+    /**
+     * Reconcile total starred count with the server-reported value.
+     * Uses a two-step approach to avoid LIMIT-in-subquery issues.
+     */
+    private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
+        val localCount = newsItemDao.getSyncedStarredCount(accountId)
+        if (localCount > serverStarredCount) {
+            // Get all starred SYNCED item IDs sorted oldest first
+            val allStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)
+            val excessCount = allStarredIds.size - serverStarredCount
+            if (excessCount > 0) {
+                val idsToUnstar = allStarredIds.take(excessCount)
+                idsToUnstar.chunked(500).forEach { chunk ->
+                    newsItemDao.unstarItems(chunk)
+                }
+                logger.d { "Reconciled starred: local=$localCount → server=$serverStarredCount (unmarked ${idsToUnstar.size})" }
+            }
         }
     }
 

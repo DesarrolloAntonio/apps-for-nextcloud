@@ -22,6 +22,9 @@ struct HomeView: View {
         } else if horizontalSizeClass == .regular && selectedApp == .news {
             // iPad: Present NewsRootView directly with custom back action
             NewsRootView(onDismiss: { selectedApp = nil })
+        } else if horizontalSizeClass == .regular && selectedApp == .bookmarks {
+            // iPad: Present BookmarksSplitView directly with custom back action
+            BookmarksSplitView(onDismiss: { selectedApp = nil })
         } else {
             NavigationStack {
                 ZStack {
@@ -49,6 +52,11 @@ struct HomeView: View {
                                 // Deck - Available
                                 AppCard(app: .deck) {
                                     selectedApp = .deck
+                                }
+
+                                // Bookmarks - Available
+                                AppCard(app: .bookmarks) {
+                                    selectedApp = .bookmarks
                                 }
 
                                 // News - Available
@@ -136,8 +144,7 @@ struct HomeView: View {
             // Use NewsRootView for News app
             NewsRootView()
         case .bookmarks:
-            // TODO: BookmarksView()
-            Text("Bookmarks coming soon")
+            BookmarksRootView()
         default:
             Text("\(app.displayName) coming soon")
         }

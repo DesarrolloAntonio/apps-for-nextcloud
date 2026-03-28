@@ -7,6 +7,14 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
 import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Projection for unread count per feed, used by reconciliation queries.
+ */
+data class FeedUnreadCount(
+    val feedId: Long,
+    val cnt: Int
+)
+
 @Dao
 interface NewsItemDao {
 
@@ -93,6 +101,60 @@ interface NewsItemDao {
 
     @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND feedId = :feedId AND unread = 1")
     fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int>
+
+    // === Reconciliation ===
+
+    /**
+     * Get the count of locally unread items per feed (excluding items with pending sync).
+     * Used to reconcile local counts with server-reported unreadCount.
+     */
+    @Query("""
+        SELECT feedId, COUNT(*) AS cnt
+        FROM news_items
+        WHERE accountId = :accountId AND unread = 1 AND syncStatus = 'SYNCED'
+        GROUP BY feedId
+    """)
+    suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount>
+
+    /**
+     * Get IDs of unread SYNCED items for a feed, ordered oldest first.
+     * Used by SyncManager to compute which items to mark as read during reconciliation.
+     */
+    @Query("""
+        SELECT id FROM news_items
+        WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND syncStatus = 'SYNCED'
+        ORDER BY pubDate ASC
+    """)
+    suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long>
+
+    /**
+     * Mark specific items as read (used by reconciliation).
+     */
+    @Query("UPDATE news_items SET unread = 0 WHERE id IN (:itemIds)")
+    suspend fun markItemsAsRead(itemIds: List<Long>)
+
+    /**
+     * Get total count of locally starred SYNCED items.
+     */
+    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1 AND syncStatus = 'SYNCED'")
+    suspend fun getSyncedStarredCount(accountId: String): Int
+
+    /**
+     * Get IDs of starred SYNCED items, ordered oldest first.
+     * Used by SyncManager to compute which items to unstar during reconciliation.
+     */
+    @Query("""
+        SELECT id FROM news_items
+        WHERE accountId = :accountId AND starred = 1 AND syncStatus = 'SYNCED'
+        ORDER BY pubDate ASC
+    """)
+    suspend fun getStarredSyncedItemIds(accountId: String): List<Long>
+
+    /**
+     * Unstar specific items (used by reconciliation).
+     */
+    @Query("UPDATE news_items SET starred = 0 WHERE id IN (:itemIds)")
+    suspend fun unstarItems(itemIds: List<Long>)
 
     // === Cleanup ===
 

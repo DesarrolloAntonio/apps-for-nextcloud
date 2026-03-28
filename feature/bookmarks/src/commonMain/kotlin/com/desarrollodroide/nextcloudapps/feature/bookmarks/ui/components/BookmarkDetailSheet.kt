@@ -1,0 +1,306 @@
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun BookmarkDetailSheet(
+    bookmark: Bookmark,
+    availableTags: List<String>,
+    allFolders: List<Folder> = emptyList(),
+    onDismiss: () -> Unit,
+    onSave: (title: String, description: String, tags: List<String>, url: String) -> Unit,
+    onOpenUrl: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var isEditing by remember { mutableStateOf(false) }
+    var title by remember(bookmark.id) { mutableStateOf(bookmark.title) }
+    var description by remember(bookmark.id) { mutableStateOf(bookmark.description) }
+    var url by remember(bookmark.id) { mutableStateOf(bookmark.url) }
+    var tagsText by remember(bookmark.id) { mutableStateOf(bookmark.tags.joinToString(", ")) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header with edit toggle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Bookmark Details",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Row {
+                    IconButton(onClick = { isEditing = !isEditing }) {
+                        Icon(
+                            imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Edit,
+                            contentDescription = if (isEditing) "Cancel edit" else "Edit"
+                        )
+                    }
+                    IconButton(onClick = onOpenUrl) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = "Open in browser"
+                        )
+                    }
+                }
+            }
+
+            if (isEditing) {
+                // Editable fields
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("URL") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Notes") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 6
+                )
+
+                OutlinedTextField(
+                    value = tagsText,
+                    onValueChange = { tagsText = it },
+                    label = { Text("Tags (comma separated)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                // Tag suggestions
+                if (availableTags.isNotEmpty()) {
+                    val currentTags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                    val suggestions = availableTags.filter { it !in currentTags }.take(8)
+                    if (suggestions.isNotEmpty()) {
+                        Text(
+                            text = "Available tags:",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            suggestions.forEach { tag ->
+                                AssistChip(
+                                    onClick = {
+                                        tagsText = if (tagsText.isBlank()) tag
+                                        else "$tagsText, $tag"
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "+ $tag",
+                                            fontSize = 12.sp
+                                        )
+                                    },
+                                    modifier = Modifier.height(28.dp),
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                    border = null
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Save button
+                Button(
+                    onClick = {
+                        val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        onSave(title, description, tags, url)
+                        isEditing = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save Changes")
+                }
+            } else {
+                // Read-only view
+                // Title
+                Text(
+                    text = bookmark.title.ifEmpty { bookmark.url },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
+
+                // URL
+                Text(
+                    text = bookmark.url,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                // Description
+                if (bookmark.description.isNotEmpty()) {
+                    Text(
+                        text = bookmark.description,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                    )
+                }
+
+                // Tags
+                if (bookmark.tags.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        bookmark.tags.forEach { tag ->
+                            AssistChip(
+                                onClick = { },
+                                label = { Text(tag, fontSize = 12.sp) },
+                                modifier = Modifier.height(28.dp),
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                    labelColor = MaterialTheme.colorScheme.primary
+                                ),
+                                border = null
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                // Info section
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DetailInfoRow("Click count", "${bookmark.clickcount}")
+                    DetailInfoRow("Added", formatTimestamp(bookmark.added))
+                    bookmark.lastmodified?.let {
+                        DetailInfoRow("Last modified", formatTimestamp(it))
+                    }
+                    if (!bookmark.available) {
+                        DetailInfoRow("Status", "Unavailable", isError = true)
+                    }
+                    if (bookmark.archivedFile != null) {
+                        DetailInfoRow("Archived", "Yes")
+                    }
+                    if (bookmark.folders.isNotEmpty()) {
+                        val folderNames = bookmark.folders.mapNotNull { folderId ->
+                            allFolders.findFolderById(folderId)?.title
+                        }.ifEmpty { listOf("${bookmark.folders.size} folder(s)") }
+                        DetailInfoRow("In folders", folderNames.joinToString(", "))
+                    }
+                }
+
+                // Delete button
+                OutlinedButton(
+                    onClick = onDelete,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Delete Bookmark")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailInfoRow(
+    label: String,
+    value: String,
+    isError: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (isError) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+private fun formatTimestamp(timestamp: Long): String {
+    return try {
+        // Simple date formatting from Unix timestamp
+        val totalMinutes = timestamp / 60
+        val totalHours = totalMinutes / 60
+        val totalDays = totalHours / 24
+
+        // Approximate date calculation
+        val year = 1970 + (totalDays / 365).toInt()
+        val remainingDays = totalDays % 365
+        val month = (remainingDays / 30 + 1).toInt().coerceIn(1, 12)
+        val day = (remainingDays % 30 + 1).toInt().coerceIn(1, 31)
+        val hour = (totalHours % 24).toInt()
+        val minute = (totalMinutes % 60).toInt()
+
+        "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')} " +
+                "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+    } catch (e: Exception) {
+        "Unknown"
+    }
+}
+
+/**
+ * Recursively searches for a folder by ID in a hierarchical folder list.
+ */
+private fun List<Folder>.findFolderById(id: Int): Folder? {
+    for (folder in this) {
+        if (folder.id == id) return folder
+        folder.children?.findFolderById(id)?.let { return it }
+    }
+    return null
+}

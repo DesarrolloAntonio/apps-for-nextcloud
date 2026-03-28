@@ -1,0 +1,663 @@
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+
+/**
+ * Sidebar pane for the bookmarks adaptive layout.
+ * Follows the same visual pattern as NewsFeedsPaneContent.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookmarksSidebarPaneContent(
+    folders: List<Folder>,
+    tags: List<String>,
+    selectedFolder: Folder?,
+    activeFilter: BookmarkFilter,
+    selectedTags: Set<String>,
+    isExpanded: Boolean,
+    onFolderSelected: (Folder) -> Unit,
+    onFilterSelected: (BookmarkFilter) -> Unit,
+    onTagToggled: (String) -> Unit,
+    onNavigateToRoot: () -> Unit,
+    onCreateFolder: () -> Unit,
+    onEditFolder: (Folder) -> Unit,
+    onDeleteFolder: (Folder) -> Unit,
+    onMoveFolder: (Folder) -> Unit,
+    onRenameTag: (String) -> Unit,
+    onDeleteTag: (String) -> Unit,
+    onBackClick: (() -> Unit)? = null,
+    tagCounts: Map<String, Int> = emptyMap(),
+    totalBookmarkCount: Int = 0
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        GradientBackground()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Bookmarks",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    },
+                    navigationIcon = {
+                        if (onBackClick != null) {
+                            FilledIconButton(
+                                onClick = onBackClick,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Back"
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        // Create folder button
+                        FilledIconButton(
+                            onClick = onCreateFolder,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CreateNewFolder,
+                                contentDescription = "Create folder"
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    )
+                )
+            }
+        ) { paddingValues ->
+            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Quick Access section
+                    item {
+                        Text(
+                            text = "Quick Access",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.Bookmark,
+                            title = "All bookmarks",
+                            isSelected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
+                            onClick = onNavigateToRoot,
+                            count = if (totalBookmarkCount > 0) totalBookmarkCount else null
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.AccessTime,
+                            title = "Recent",
+                            isSelected = activeFilter == BookmarkFilter.RECENT,
+                            onClick = { onFilterSelected(BookmarkFilter.RECENT) }
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.AutoMirrored.Filled.TrendingUp,
+                            title = "Frequently clicked",
+                            isSelected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
+                            onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) }
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.Share,
+                            title = "Shared with you",
+                            isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
+                            onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) }
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.ContentCopy,
+                            title = "Duplicated",
+                            isSelected = activeFilter == BookmarkFilter.DUPLICATED,
+                            onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) }
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.LinkOff,
+                            title = "Broken links",
+                            isSelected = activeFilter == BookmarkFilter.BROKEN_LINKS,
+                            onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) }
+                        )
+                    }
+
+                    // Folders section
+                    if (folders.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Folders",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+
+                        items(folders, key = { "folder_${it.id}" }) { folder ->
+                            SidebarFolderTreeItem(
+                                folder = folder,
+                                isSelected = selectedFolder?.id == folder.id,
+                                level = 0,
+                                onClick = { onFolderSelected(folder) },
+                                onEdit = { onEditFolder(folder) },
+                                onDelete = { onDeleteFolder(folder) },
+                                onMove = { onMoveFolder(folder) },
+                                onChildSelected = onFolderSelected,
+                                onChildEdit = onEditFolder,
+                                onChildDelete = onDeleteFolder,
+                                onChildMove = onMoveFolder,
+                                selectedFolderId = selectedFolder?.id
+                            )
+                        }
+                    }
+
+                    // Tags section
+                    if (tags.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Tags",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+
+                        item {
+                            var tagSearch by remember { mutableStateOf("") }
+
+                            if (tags.size > 5) {
+                                OutlinedTextField(
+                                    value = tagSearch,
+                                    onValueChange = { tagSearch = it },
+                                    placeholder = {
+                                        Text(
+                                            "Search tags...",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 4.dp),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (tagSearch.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = { tagSearch = "" },
+                                                modifier = Modifier.size(20.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Clear,
+                                                    contentDescription = "Clear",
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            val filteredTags = if (tagSearch.isBlank()) tags
+                                else tags.filter { it.contains(tagSearch, ignoreCase = true) }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                filteredTags.forEach { tag ->
+                                    SidebarTagItem(
+                                        tag = tag,
+                                        isSelected = selectedTags.contains(tag),
+                                        count = tagCounts[tag],
+                                        onClick = { onTagToggled(tag) },
+                                        onRename = { onRenameTag(tag) },
+                                        onDelete = { onDeleteTag(tag) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
+
+                // Fade overlay at top for visual separation from TopAppBar
+                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+            }
+        }
+    }
+}
+
+/**
+ * Filter item following News QuickFilterItem pattern.
+ * Uses Surface with shapes.medium and primaryContainer for selection.
+ */
+@Composable
+private fun SidebarFilterItem(
+    icon: ImageVector,
+    title: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    count: Int? = null
+) {
+    Surface(
+        onClick = onClick,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.weight(1f)
+            )
+
+            if (count != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    }
+                ) {
+                    Text(
+                        text = count.toString(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Folder tree item following News folder pattern with expand/collapse.
+ */
+@Composable
+private fun SidebarFolderTreeItem(
+    folder: Folder,
+    isSelected: Boolean,
+    level: Int,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onMove: () -> Unit,
+    onChildSelected: (Folder) -> Unit,
+    onChildEdit: (Folder) -> Unit,
+    onChildDelete: (Folder) -> Unit,
+    onChildMove: (Folder) -> Unit,
+    selectedFolderId: Int?
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    val hasChildren = !folder.children.isNullOrEmpty()
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = (level * 16).dp),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (hasChildren) {
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandMore
+                        else Icons.Default.ChevronRight,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (isSelected)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+
+            Icon(
+                imageVector = if (expanded && hasChildren) Icons.Default.FolderOpen
+                else Icons.Default.Folder,
+                contentDescription = null,
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = folder.title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (isSelected)
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Rename") },
+                        onClick = {
+                            onEdit()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Edit, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Move") },
+                        onClick = {
+                            onMove()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Delete",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            onDelete()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    // Render children when expanded
+    AnimatedVisibility(visible = expanded && hasChildren) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            folder.children?.forEach { child ->
+                SidebarFolderTreeItem(
+                    folder = child,
+                    isSelected = selectedFolderId == child.id,
+                    level = level + 1,
+                    onClick = { onChildSelected(child) },
+                    onEdit = { onChildEdit(child) },
+                    onDelete = { onChildDelete(child) },
+                    onMove = { onChildMove(child) },
+                    onChildSelected = onChildSelected,
+                    onChildEdit = onChildEdit,
+                    onChildDelete = onChildDelete,
+                    onChildMove = onChildMove,
+                    selectedFolderId = selectedFolderId
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Tag item following the same Surface pattern as filters and folders.
+ */
+@Composable
+private fun SidebarTagItem(
+    tag: String,
+    isSelected: Boolean,
+    count: Int? = null,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Surface(
+        onClick = onClick,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Label,
+                contentDescription = null,
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = tag,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+
+            if (count != null && count > 0) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
+
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (isSelected)
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Rename") },
+                        onClick = {
+                            onRename()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Edit, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Delete",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            onDelete()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,326 @@
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
+
+import android.os.Parcel
+import android.os.Parcelable
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import kotlinx.coroutines.launch
+
+/**
+ * Represents the content shown in the detail pane.
+ * Must be Parcelable to work with NavigableListDetailPaneScaffold's state saving.
+ */
+sealed class BookmarksDetailPaneContent : Parcelable {
+
+    data class BookmarksList(
+        val folderId: Int? = null,
+        val filter: String = "ALL"
+    ) : BookmarksDetailPaneContent() {
+        override fun writeToParcel(parcel: Parcel, flags: Int) {
+            parcel.writeInt(0) // Type indicator
+            parcel.writeInt(folderId ?: -1)
+            parcel.writeString(filter)
+        }
+
+        override fun describeContents(): Int = 0
+    }
+
+    companion object {
+        @JvmField
+        val CREATOR: Parcelable.Creator<BookmarksDetailPaneContent> =
+            object : Parcelable.Creator<BookmarksDetailPaneContent> {
+                override fun createFromParcel(parcel: Parcel): BookmarksDetailPaneContent {
+                    return when (parcel.readInt()) {
+                        0 -> {
+                            val folderId = parcel.readInt().let { if (it == -1) null else it }
+                            val filter = parcel.readString() ?: "ALL"
+                            BookmarksList(folderId, filter)
+                        }
+                        else -> throw IllegalArgumentException("Unknown BookmarksDetailPaneContent type")
+                    }
+                }
+
+                override fun newArray(size: Int): Array<BookmarksDetailPaneContent?> = arrayOfNulls(size)
+            }
+    }
+}
+
+/**
+ * Adaptive screen for Bookmarks that provides a list-detail layout on tablets.
+ * - Left pane: Sidebar with filters, folders, and tags
+ * - Right pane: Bookmarks list/grid with search and tag chips
+ *
+ * On phones/compact screens, Material 3 Adaptive automatically handles
+ * full-screen navigation showing only the bookmarks list (same as current behavior).
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun BookmarksAdaptiveScreen(
+    viewModel: BookmarksViewModel,
+    onBookmarkClick: (Bookmark) -> Unit,
+    onBackClick: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
+
+    val windowAdaptiveInfo = currentWindowAdaptiveInfo()
+
+    val navigator = rememberListDetailPaneScaffoldNavigator<BookmarksDetailPaneContent>(
+        scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
+    )
+    val scope = rememberCoroutineScope()
+
+    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
+        WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+    )
+
+    // Load data on first composition
+    LaunchedEffect(Unit) {
+        viewModel.refreshBookmarks()
+    }
+
+    // Auto-navigate to detail pane on tablets when data is loaded
+    LaunchedEffect(isExpanded, uiState.isLoading) {
+        if (isExpanded && navigator.currentDestination?.contentKey == null && !uiState.isLoading) {
+            navigator.navigateTo(
+                ListDetailPaneScaffoldRole.Detail,
+                BookmarksDetailPaneContent.BookmarksList()
+            )
+        }
+    }
+
+    // Dialog state (shared between panes)
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var editingBookmark by remember { mutableStateOf<Bookmark?>(null) }
+    var bookmarkToDelete by remember { mutableStateOf<Bookmark?>(null) }
+    var bookmarkToMove by remember { mutableStateOf<Bookmark?>(null) }
+    var showBulkTagDialog by remember { mutableStateOf(false) }
+    var showBulkMoveDialog by remember { mutableStateOf(false) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var tagToDelete by remember { mutableStateOf<String?>(null) }
+
+    NavigableListDetailPaneScaffold(
+        navigator = navigator,
+        defaultBackBehavior = BackNavigationBehavior.PopLatest,
+        listPane = {
+            AnimatedPane {
+                BookmarksSidebarPaneContent(
+                    folders = uiState.folders,
+                    tags = uiState.tags,
+                    selectedFolder = uiState.selectedFolder,
+                    activeFilter = uiState.activeFilter,
+                    selectedTags = uiState.selectedTags,
+                    isExpanded = isExpanded,
+                    tagCounts = uiState.tagCounts,
+                    totalBookmarkCount = uiState.totalBookmarkCount,
+                    onFolderSelected = { folder ->
+                        viewModel.navigateToFolder(folder)
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Detail,
+                                BookmarksDetailPaneContent.BookmarksList(
+                                    folderId = folder.id,
+                                    filter = "ALL"
+                                )
+                            )
+                        }
+                    },
+                    onFilterSelected = { filter ->
+                        viewModel.selectFilter(filter)
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Detail,
+                                BookmarksDetailPaneContent.BookmarksList(
+                                    filter = filter.name
+                                )
+                            )
+                        }
+                    },
+                    onTagToggled = { tag ->
+                        viewModel.toggleTag(tag)
+                        // Navigate to content pane when tapping a tag in sidebar (like folder taps)
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Detail,
+                                BookmarksDetailPaneContent.BookmarksList(
+                                    filter = "ALL"
+                                )
+                            )
+                        }
+                    },
+                    onNavigateToRoot = {
+                        viewModel.navigateToRoot()
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Detail,
+                                BookmarksDetailPaneContent.BookmarksList()
+                            )
+                        }
+                    },
+                    onCreateFolder = { viewModel.showCreateFolderDialog() },
+                    onEditFolder = { viewModel.showEditFolder(it) },
+                    onDeleteFolder = { viewModel.showDeleteFolder(it) },
+                    onMoveFolder = { viewModel.showMoveFolderPicker(it) },
+                    onRenameTag = { viewModel.showEditTag(it) },
+                    onDeleteTag = { tagToDelete = it },
+                    onBackClick = if (!isExpanded) {
+                        // On phone: ← in sidebar navigates to the bookmarks list (detail pane)
+                        // rather than exiting Bookmarks entirely
+                        {
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    BookmarksDetailPaneContent.BookmarksList()
+                                )
+                            }
+                            Unit
+                        }
+                    } else {
+                        // On tablet: sidebar is always visible, no back button needed
+                        null
+                    }
+                )
+            }
+        },
+        detailPane = {
+            AnimatedPane {
+                when (navigator.currentDestination?.contentKey) {
+                    is BookmarksDetailPaneContent.BookmarksList -> {
+                        BookmarksContentPaneContent(
+                            bookmarks = uiState.bookmarks,
+                            folders = uiState.folders,
+                            currentFolderChildren = uiState.currentFolderChildren,
+                            tags = uiState.tags,
+                            selectedFolder = uiState.selectedFolder,
+                            selectedTags = uiState.selectedTags,
+                            folderStack = uiState.folderStack,
+                            activeFilter = uiState.activeFilter,
+                            searchQuery = uiState.searchQuery,
+                            sortBy = uiState.sortBy,
+                            viewMode = uiState.viewMode,
+                            isLoading = uiState.isLoading,
+                            error = uiState.error,
+                            isBulkMode = uiState.isBulkMode,
+                            selectedBookmarks = uiState.selectedBookmarks,
+                            isExpanded = isExpanded,
+                            onSearchQueryChange = { viewModel.updateSearchQuery(it) },
+                            onSortByChange = { viewModel.changeSortBy(it) },
+                            onViewModeChange = { viewModel.changeViewMode(it) },
+                            onBookmarkClick = { bookmark ->
+                                if (uiState.isBulkMode) {
+                                    viewModel.toggleBookmarkSelection(bookmark.id)
+                                } else {
+                                    viewModel.clickBookmark(bookmark)
+                                    onBookmarkClick(bookmark)
+                                }
+                            },
+                            onBookmarkLongClick = { viewModel.toggleBookmarkSelection(it) },
+                            onFolderClick = { viewModel.navigateToFolder(it) },
+                            onNavigateUp = { viewModel.navigateUp() },
+                            onRefresh = { viewModel.refreshBookmarks() },
+                            onCreateBookmark = { showCreateDialog = true },
+                            onTagToggled = { viewModel.toggleTag(it) },
+                            onSelectAll = { viewModel.selectAllBookmarks() },
+                            onClearSelection = { viewModel.clearSelection() },
+                            onBulkDelete = { showBulkDeleteConfirm = true },
+                            onBulkMove = { showBulkMoveDialog = true },
+                            onBulkTag = { showBulkTagDialog = true },
+                            onBackClick = if (isExpanded) null else {
+                                {
+                                    // Reset ViewModel state so filter/folder is cleared
+                                    // in sync with the navigator going back to the sidebar
+                                    viewModel.navigateToRoot()
+                                    scope.launch { navigator.navigateBack() }
+                                }
+                            },
+                            onActionClick = { action ->
+                                handleAction(
+                                    action = action,
+                                    viewModel = viewModel,
+                                    clipboardManager = clipboardManager,
+                                    onEdit = { editingBookmark = it },
+                                    onDelete = { bookmarkToDelete = it },
+                                    onMove = { bookmarkToMove = it },
+                                    onOpenUrl = onBookmarkClick,
+                                    onShowDetail = { viewModel.selectBookmark(it) }
+                                )
+                            }
+                        )
+                    }
+                    null -> {
+                        if (isExpanded) {
+                            EmptyBookmarksDetailPane()
+                        }
+                    }
+                }
+            }
+        }
+    )
+
+    // region Dialogs
+    BookmarksDialogs(
+        uiState = uiState,
+        viewModel = viewModel,
+        showCreateDialog = showCreateDialog,
+        onDismissCreate = { showCreateDialog = false },
+        editingBookmark = editingBookmark,
+        onDismissEdit = { editingBookmark = null },
+        bookmarkToDelete = bookmarkToDelete,
+        onDismissDelete = { bookmarkToDelete = null },
+        bookmarkToMove = bookmarkToMove,
+        onDismissMove = { bookmarkToMove = null },
+        tagToDelete = tagToDelete,
+        onDismissTagDelete = { tagToDelete = null },
+        showBulkDeleteConfirm = showBulkDeleteConfirm,
+        onDismissBulkDelete = { showBulkDeleteConfirm = false },
+        showBulkMoveDialog = showBulkMoveDialog,
+        onDismissBulkMove = { showBulkMoveDialog = false },
+        showBulkTagDialog = showBulkTagDialog,
+        onDismissBulkTag = { showBulkTagDialog = false },
+        onBookmarkClick = onBookmarkClick
+    )
+    // endregion
+}
+
+private fun handleAction(
+    action: BookmarkAction,
+    viewModel: BookmarksViewModel,
+    clipboardManager: androidx.compose.ui.platform.ClipboardManager,
+    onEdit: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit,
+    onMove: (Bookmark) -> Unit,
+    onOpenUrl: (Bookmark) -> Unit,
+    onShowDetail: (Bookmark) -> Unit
+) {
+    when (action) {
+        is BookmarkAction.Edit -> onEdit(action.bookmark)
+        is BookmarkAction.Delete -> onDelete(action.bookmark)
+        is BookmarkAction.CopyUrl -> {
+            clipboardManager.setText(AnnotatedString(action.bookmark.url))
+            viewModel.clearSnackbar()
+        }
+        is BookmarkAction.Share -> {
+            clipboardManager.setText(AnnotatedString(action.bookmark.url))
+        }
+        is BookmarkAction.Archive -> { }
+        is BookmarkAction.Unarchive -> { }
+        is BookmarkAction.OpenInBrowser -> onOpenUrl(action.bookmark)
+        is BookmarkAction.MoveToFolder -> onMove(action.bookmark)
+        is BookmarkAction.Details -> onShowDetail(action.bookmark)
+    }
+}

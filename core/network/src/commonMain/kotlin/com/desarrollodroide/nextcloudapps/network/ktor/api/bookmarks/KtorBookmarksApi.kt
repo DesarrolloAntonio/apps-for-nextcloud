@@ -52,11 +52,14 @@ internal class KtorBookmarksApi(
             parameter("page", page)
             parameter("limit", limit)
             parameter("sortby", sortBy)
+            // clickcount requires explicit descending order to show most-clicked first
+            if (sortBy == "clickcount") parameter("order", "desc")
             search.forEach { parameter("search[]", it) }
             if (search.isNotEmpty()) parameter("conjunction", conjunction)
             unavailable?.let { parameter("unavailable", it) }
             archived?.let { parameter("archived", it) }
             untagged?.let { parameter("untagged", it) }
+            // Nextcloud API expects boolean string true/false for duplicated filter
             duplicated?.let { parameter("duplicated", it) }
         }
         
