@@ -125,6 +125,16 @@ enum class NextcloudApp(
         category = AppCategory.MEDIA
     ),
     
+    MAPS(
+        displayName = "Maps",
+        description = "Favorite places",
+        icon = Icons.Outlined.Map,
+        selectedIcon = Icons.Filled.Map,
+        route = "maps",
+        isAvailable = true,
+        category = AppCategory.TOOLS
+    ),
+
     NEWS(
         displayName = "News",
         description = "RSS feed reader",

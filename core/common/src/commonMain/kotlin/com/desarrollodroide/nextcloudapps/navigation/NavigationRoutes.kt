@@ -39,6 +39,11 @@ object NavigationRoutes {
         fun createEditRoute(bookmarkId: Long) = "bookmarks_edit/$bookmarkId"
     }
 
+    object Maps {
+        const val graph = "maps_graph"
+        const val list = "maps_list"
+    }
+
     object News {
         const val graph = "news_graph"
         const val feeds = "news_feeds"
