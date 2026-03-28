@@ -9,7 +9,8 @@ val nextcloudDomainModule = module {
     includes(
         deckDomainModule,
         bookmarksDomainModule,
-        newsDomainModule
+        newsDomainModule,
+        mapsDomainModule
     )
     
     factory {

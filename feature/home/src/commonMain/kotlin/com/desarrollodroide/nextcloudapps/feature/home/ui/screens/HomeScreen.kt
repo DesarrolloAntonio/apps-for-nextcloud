@@ -138,6 +138,14 @@ fun HomeScreen(
                         )
                     }
 
+                    // Maps - Available app
+                    item {
+                        AppCard(
+                            app = NextcloudApp.MAPS,
+                            onClick = { onAppClick(NextcloudApp.MAPS) }
+                        )
+                    }
+
                     // News - Available app
                     item {
                         AppCard(

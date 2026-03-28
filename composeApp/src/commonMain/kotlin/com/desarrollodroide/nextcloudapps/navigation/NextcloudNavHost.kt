@@ -15,6 +15,8 @@ import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.homeNavGrap
 import com.desarrollodroide.nextcloudapps.feature.deck.navigation.deckNavGraph
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation.BookmarksNavigator
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation.bookmarksNavGraph
+import com.desarrollodroide.nextcloudapps.feature.maps.navigation.MapsNavigator
+import com.desarrollodroide.nextcloudapps.feature.maps.navigation.mapsNavGraph
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
@@ -62,6 +64,10 @@ fun NextcloudNavHost(
 
         override fun goToNews() {
             navController.navigate(NavigationRoutes.News.graph)
+        }
+
+        override fun goToMaps() {
+            navController.navigate(NavigationRoutes.Maps.graph)
         }
 
         override fun goToSettings() {
@@ -115,6 +121,12 @@ fun NextcloudNavHost(
         }
     }
 
+    val mapsNavigator = object : MapsNavigator {
+        override fun navigateUp() {
+            navController.navigateUp()
+        }
+    }
+
     val newsNavigator = object : NewsNavigator {
         override fun navigateUp() {
             navController.navigateUp()
@@ -140,6 +152,10 @@ fun NextcloudNavHost(
 
         bookmarksNavGraph(
             navigator = bookmarksNavigator
+        )
+
+        mapsNavGraph(
+            navigator = mapsNavigator
         )
 
         newsNavGraph(
