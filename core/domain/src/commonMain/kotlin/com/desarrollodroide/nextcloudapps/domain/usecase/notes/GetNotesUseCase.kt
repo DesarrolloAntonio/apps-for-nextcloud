@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.notes
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import kotlinx.coroutines.flow.Flow
 
 class GetNotesUseCase(
     private val notesRepository: NotesRepository
@@ -31,6 +32,10 @@ class GetNotesUseCase(
         noteId: Int
     ): Result<Note> {
         return notesRepository.getNote(account, noteId)
+    }
+
+    fun observeNotes(account: NextcloudAccount): Flow<List<Note>> {
+        return notesRepository.observeNotes(account)
     }
 
     suspend fun getCategories(

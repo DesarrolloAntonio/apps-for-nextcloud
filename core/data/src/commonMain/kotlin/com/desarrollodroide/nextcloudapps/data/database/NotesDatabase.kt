@@ -1,0 +1,23 @@
+package com.desarrollodroide.nextcloudapps.data.database
+
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+
+@Database(
+    entities = [NoteEntity::class],
+    version = 1,
+    exportSchema = true
+)
+@ConstructedBy(NotesDatabaseConstructor::class)
+abstract class NotesDatabase : RoomDatabase() {
+    abstract fun noteDao(): NoteDao
+}
+
+@Suppress("KotlinNoActualForExpect")
+expect object NotesDatabaseConstructor : RoomDatabaseConstructor<NotesDatabase> {
+    override fun initialize(): NotesDatabase
+}

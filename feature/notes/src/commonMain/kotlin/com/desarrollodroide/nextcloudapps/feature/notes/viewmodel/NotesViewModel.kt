@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,11 +38,37 @@ class NotesViewModel(
     private fun loadCurrentAccount() {
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
-            currentAccount?.let {
+            currentAccount?.let { account ->
+                // Show cached data immediately (Room as SOT)
+                loadCachedData(account)
+                // Then sync from network in background
                 loadNotes()
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found") }
             }
+        }
+    }
+
+    private suspend fun loadCachedData(account: NextcloudAccount) {
+        try {
+            val cachedNotes = getNotesUseCase.observeNotes(account)
+                .firstOrNull() ?: emptyList()
+
+            if (cachedNotes.isNotEmpty()) {
+                logger.d { "Loaded ${cachedNotes.size} cached notes" }
+                val categories = cachedNotes.map { it.category }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .sorted()
+                _uiState.update {
+                    it.copy(
+                        notes = cachedNotes,
+                        categories = categories
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to load cached data" }
         }
     }
 
@@ -75,11 +102,17 @@ class NotesViewModel(
                     )
                 }
             }.onFailure { error ->
-                logger.e(error) { "Failed to load notes" }
+                // Graceful degradation: if cached data exists, show it silently
+                val hasCachedData = _uiState.value.notes.isNotEmpty()
+                if (hasCachedData) {
+                    logger.d { "Network failed, showing cached notes" }
+                } else {
+                    logger.e(error) { "Failed to load notes" }
+                }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = error.message ?: "Failed to load notes"
+                        error = if (hasCachedData) null else (error.message ?: "Failed to load notes")
                     )
                 }
             }
