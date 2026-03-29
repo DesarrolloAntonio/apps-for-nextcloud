@@ -110,7 +110,7 @@ fun FavoriteCard(
                 }
 
                 Text(
-                    text = "%.4f, %.4f".format(favorite.lat, favorite.lng),
+                    text = "${favorite.lat.toString().take(7)}, ${favorite.lng.toString().take(7)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
