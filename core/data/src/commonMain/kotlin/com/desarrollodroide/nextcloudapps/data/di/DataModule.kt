@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.common.di.commonModule
 import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
+import com.desarrollodroide.nextcloudapps.data.database.di.notesDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
@@ -62,7 +63,8 @@ val dataModule = module {
         notesNetworkModule,
         databaseModule,
         newsDatabaseModule,
-        bookmarksDatabaseModule
+        bookmarksDatabaseModule,
+        notesDatabaseModule
     )
 
     single<Settings> {
@@ -160,7 +162,8 @@ val dataModule = module {
 
     single<NotesRepository> {
         NotesRepositoryImpl(
-            notesApi = get()
+            notesApi = get(),
+            noteDao = get()
         )
     }
 

@@ -3,8 +3,15 @@ package com.desarrollodroide.nextcloudapps.data.repository.notes
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
+import kotlinx.coroutines.flow.Flow
 
 interface NotesRepository {
+
+    // Offline / cache
+    fun observeNotes(account: NextcloudAccount): Flow<List<Note>>
+    suspend fun getCachedNotes(account: NextcloudAccount): Result<List<Note>>
+    suspend fun performInitialSync(account: NextcloudAccount): Result<Unit>
+    suspend fun clearLocalCache()
 
     suspend fun getNotes(
         account: NextcloudAccount,
