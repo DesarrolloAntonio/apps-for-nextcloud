@@ -42,6 +42,9 @@ import com.desarrollodroide.nextcloudapps.network.di.maps.mapsNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.news.newsNetworkModule
 import com.desarrollodroide.nextcloudapps.data.repository.maps.MapsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.maps.MapsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
+import com.desarrollodroide.nextcloudapps.network.di.notes.notesNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
 import org.koin.core.qualifier.named
@@ -56,6 +59,7 @@ val dataModule = module {
         bookmarksNetworkModule,
         mapsNetworkModule,
         newsNetworkModule,
+        notesNetworkModule,
         databaseModule,
         newsDatabaseModule,
         bookmarksDatabaseModule
@@ -151,6 +155,12 @@ val dataModule = module {
     single<MapsRepository> {
         MapsRepositoryImpl(
             mapsApi = get()
+        )
+    }
+
+    single<NotesRepository> {
+        NotesRepositoryImpl(
+            notesApi = get()
         )
     }
 

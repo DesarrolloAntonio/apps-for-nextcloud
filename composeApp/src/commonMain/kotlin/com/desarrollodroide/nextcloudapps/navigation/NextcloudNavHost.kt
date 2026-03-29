@@ -19,6 +19,8 @@ import com.desarrollodroide.nextcloudapps.feature.maps.navigation.MapsNavigator
 import com.desarrollodroide.nextcloudapps.feature.maps.navigation.mapsNavGraph
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
+import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesNavigator
+import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import org.koin.compose.koinInject
 
@@ -68,6 +70,10 @@ fun NextcloudNavHost(
 
         override fun goToMaps() {
             navController.navigate(NavigationRoutes.Maps.graph)
+        }
+
+        override fun goToNotes() {
+            navController.navigate(NavigationRoutes.Notes.graph)
         }
 
         override fun goToSettings() {
@@ -133,6 +139,12 @@ fun NextcloudNavHost(
         }
     }
 
+    val notesNavigator = object : NotesNavigator {
+        override fun navigateUp() {
+            navController.navigateUp()
+        }
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -160,6 +172,10 @@ fun NextcloudNavHost(
 
         newsNavGraph(
             navigator = newsNavigator
+        )
+
+        notesNavGraph(
+            navigator = notesNavigator
         )
     }
 }
