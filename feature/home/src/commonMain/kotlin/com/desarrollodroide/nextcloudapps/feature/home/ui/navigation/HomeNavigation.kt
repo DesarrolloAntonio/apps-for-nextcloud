@@ -15,6 +15,7 @@ interface HomeNavigator {
     fun goToBookmarks()
     fun goToMaps()
     fun goToNews()
+    fun goToNotes()
     fun goToSettings()
     fun goToLogin()
     fun goBack()
@@ -35,6 +36,7 @@ fun NavGraphBuilder.homeNavGraph(
                         NextcloudApp.BOOKMARKS -> navigator.goToBookmarks()
                         NextcloudApp.MAPS -> navigator.goToMaps()
                         NextcloudApp.NEWS -> navigator.goToNews()
+                        NextcloudApp.NOTES -> navigator.goToNotes()
                         else -> {
                             // TODO: Handle other apps
                         }

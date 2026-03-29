@@ -154,6 +154,14 @@ fun HomeScreen(
                         )
                     }
 
+                    // Notes - Available app
+                    item {
+                        AppCard(
+                            app = NextcloudApp.NOTES,
+                            onClick = { onAppClick(NextcloudApp.NOTES) }
+                        )
+                    }
+
                     // Coming soon card
                     item {
                         ComingSoonCard()

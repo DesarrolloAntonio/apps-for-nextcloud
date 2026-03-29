@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.di.deckFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.settings.di.settingsModule
 import com.desarrollodroide.nextcloudapps.feature.maps.di.mapsFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.news.di.newsFeatureModule
+import com.desarrollodroide.nextcloudapps.feature.notes.di.notesFeatureModule
 import io.ktor.client.HttpClient
 import org.koin.dsl.module
 
@@ -33,6 +34,7 @@ val appModule = module {
         bookmarksFeatureModule,
         mapsFeatureModule,
         newsFeatureModule,
+        notesFeatureModule,
         settingsModule
     )
 

@@ -52,4 +52,9 @@ object NavigationRoutes {
 
         fun createArticleDetailRoute(itemId: Long) = "news_article/$itemId"
     }
+
+    object Notes {
+        const val graph = "notes_graph"
+        const val list = "notes_list"
+    }
 }

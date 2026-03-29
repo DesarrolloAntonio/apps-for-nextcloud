@@ -41,7 +41,7 @@ enum class NextcloudApp(
         icon = Icons.Outlined.StickyNote2,
         selectedIcon = Icons.Filled.StickyNote2,
         route = "notes",
-        isComingSoon = true,
+        isAvailable = true,
         category = AppCategory.PRODUCTIVITY
     ),
     
