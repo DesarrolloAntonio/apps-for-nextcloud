@@ -185,9 +185,13 @@ fun NewsArticlesPaneContent(
                                 }
                             }
                             if (selectedFeed != null && onFeedChange != null) {
-                                IconButton(
+                                FilledIconButton(
                                     onClick = { previousFeed?.let { onFeedChange(it) } },
-                                    enabled = previousFeed != null
+                                    enabled = previousFeed != null,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
@@ -199,9 +203,13 @@ fun NewsArticlesPaneContent(
                     },
                     actions = {
                         if (selectedFeed != null && onFeedChange != null) {
-                            IconButton(
+                            FilledIconButton(
                                 onClick = { nextFeed?.let { onFeedChange(it) } },
-                                enabled = nextFeed != null
+                                enabled = nextFeed != null,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,

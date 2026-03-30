@@ -171,15 +171,20 @@ class BookmarksViewModel(
                 limit = 500
             ).onSuccess { allBookmarks ->
                 val tagCountsMap = mutableMapOf<String, Int>()
+                val folderCountsMap = mutableMapOf<Int, Int>()
                 allBookmarks.forEach { bookmark ->
                     bookmark.tags.forEach { tag ->
                         tagCountsMap[tag] = (tagCountsMap[tag] ?: 0) + 1
+                    }
+                    bookmark.folders.forEach { folderId ->
+                        folderCountsMap[folderId] = (folderCountsMap[folderId] ?: 0) + 1
                     }
                 }
                 _uiState.update {
                     it.copy(
                         totalBookmarkCount = allBookmarks.size,
-                        tagCounts = tagCountsMap
+                        tagCounts = tagCountsMap,
+                        folderCounts = folderCountsMap
                     )
                 }
             }

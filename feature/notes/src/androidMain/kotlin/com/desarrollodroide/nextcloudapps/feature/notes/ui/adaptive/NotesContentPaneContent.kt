@@ -1,26 +1,46 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesContent
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesReason
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteCard
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteGridCard
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableNoteCard
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
 /**
  * Content pane for the notes adaptive layout.
- * Shows the notes list with search bar and filtering.
+ * Follows the same visual pattern as BookmarksContentPaneContent.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,8 +53,12 @@ fun NotesContentPaneContent(
     isLoading: Boolean,
     error: String?,
     categories: List<String>,
+    sortBy: NoteSortBy,
+    viewMode: NoteViewMode,
     isExpanded: Boolean,
     onSearchQueryChange: (String) -> Unit,
+    onSortByChange: (NoteSortBy) -> Unit,
+    onViewModeChange: (NoteViewMode) -> Unit,
     onNoteClick: (Note) -> Unit,
     onFavoriteClick: (Note) -> Unit,
     onDeleteClick: (Note) -> Unit,
@@ -43,126 +67,305 @@ fun NotesContentPaneContent(
     onRefresh: () -> Unit,
     onBackClick: (() -> Unit)? = null
 ) {
-    var showSearch by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showFab by remember { mutableStateOf(true) }
+    var previousScrollOffset by remember { mutableStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    if (showSearch) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = { Text("Search notes...") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor =
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                                unfocusedBorderColor =
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+    LaunchedEffect(isLoading) {
+        if (!isLoading) {
+            isRefreshing = false
+        }
+    }
+
+    val screenTitle = when {
+        showFavoritesOnly -> "Favorites"
+        selectedCategory != null -> selectedCategory
+        else -> "Notes"
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        GradientBackground()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = screenTitle,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
                             )
-                        )
-                    } else {
-                        Text(
-                            buildString {
-                                append("Notes")
-                                if (selectedCategory != null) {
-                                    append(" - $selectedCategory")
-                                }
-                                if (showFavoritesOnly) {
-                                    append(" - Favorites")
+                        },
+                        navigationIcon = {
+                            if (onBackClick != null) {
+                                IconButton(onClick = onBackClick) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
                                 }
                             }
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        if (showSearch) {
-                            onSearchQueryChange("")
-                        }
-                        showSearch = !showSearch
-                    }) {
-                        Icon(
-                            imageVector = if (showSearch) Icons.Default.Close
-                            else Icons.Default.Search,
-                            contentDescription = if (showSearch) "Close search" else "Search"
-                        )
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onNewNote) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "New note"
-                )
-            }
-        }
-    ) { paddingValues ->
-        val pullToRefreshState = rememberPullToRefreshState()
+                        },
+                        actions = {
+                            // View mode toggle
+                            FilledIconButton(
+                                onClick = {
+                                    onViewModeChange(
+                                        if (viewMode == NoteViewMode.GRID)
+                                            NoteViewMode.LIST
+                                        else
+                                            NoteViewMode.GRID
+                                    )
+                                },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (viewMode == NoteViewMode.GRID)
+                                        Icons.AutoMirrored.Filled.ViewList
+                                    else
+                                        Icons.Default.GridView,
+                                    contentDescription = "Toggle view"
+                                )
+                            }
 
-        PullToRefreshBox(
-            isRefreshing = isLoading,
-            onRefresh = onRefresh,
-            state = pullToRefreshState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            when {
-                error != null && notes.isEmpty() -> {
-                    ErrorContent(
-                        error = error,
-                        onRetry = onRefresh
+                            // Sort button
+                            FilledIconButton(
+                                onClick = { showSortMenu = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "Sort"
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false }
+                            ) {
+                                NoteSortBy.entries.forEach { sort ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                when (sort) {
+                                                    NoteSortBy.LAST_MODIFIED -> "Last Modified"
+                                                    NoteSortBy.TITLE_ASC -> "Title (A-Z)"
+                                                    NoteSortBy.TITLE_DESC -> "Title (Z-A)"
+                                                }
+                                            )
+                                        },
+                                        onClick = {
+                                            onSortByChange(sort)
+                                            showSortMenu = false
+                                        },
+                                        leadingIcon = {
+                                            if (sortBy == sort) {
+                                                Icon(
+                                                    Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent
+                        )
                     )
-                }
-                notes.isEmpty() && !isLoading -> {
-                    val reason = when {
-                        searchQuery.isNotBlank() -> EmptyNotesReason.NO_SEARCH_RESULTS
-                        showFavoritesOnly -> EmptyNotesReason.NO_FAVORITES
-                        selectedCategory != null -> EmptyNotesReason.NO_CATEGORY_NOTES
-                        else -> EmptyNotesReason.NO_NOTES
-                    }
-                    EmptyNotesContent(
-                        reason = reason,
-                        categoryName = selectedCategory ?: "",
-                        onCreateNote = onNewNote
-                    )
-                }
-                else -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 8.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            items = notes,
-                            key = { it.id }
-                        ) { note ->
-                            NoteCard(
-                                note = note,
-                                isSelected = selectedNote?.id == note.id,
-                                onClick = { onNoteClick(note) },
-                                onFavoriteClick = { onFavoriteClick(note) },
-                                onEditClick = { onNoteClick(note) },
-                                onDeleteClick = { onDeleteClick(note) },
-                                onCategoryClick = { onCategoryClick(note) }
+
+                    // Search bar
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 8.dp),
+                        placeholder = {
+                            Text(
+                                text = "Search notes...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "Search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { onSearchQueryChange("") }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Clear,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        shape = RoundedCornerShape(28.dp),
+                        singleLine = true
+                    )
+                }
+            },
+            floatingActionButton = {
+                AnimatedVisibility(
+                    visible = showFab && !isLoading && error == null,
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
+                ) {
+                    FloatingActionButton(
+                        onClick = onNewNote,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New note"
+                        )
+                    }
+                }
+            }
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                when {
+                    isLoading && notes.isEmpty() -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    error != null && notes.isEmpty() -> {
+                        ErrorContent(
+                            error = error,
+                            onRetry = onRefresh
+                        )
+                    }
+
+                    notes.isEmpty() && !isLoading -> {
+                        val reason = when {
+                            searchQuery.isNotBlank() -> EmptyNotesReason.NO_SEARCH_RESULTS
+                            showFavoritesOnly -> EmptyNotesReason.NO_FAVORITES
+                            selectedCategory != null -> EmptyNotesReason.NO_CATEGORY_NOTES
+                            else -> EmptyNotesReason.NO_NOTES
+                        }
+                        EmptyNotesContent(
+                            reason = reason,
+                            categoryName = selectedCategory ?: "",
+                            onCreateNote = onNewNote
+                        )
+                    }
+
+                    else -> {
+                        val pullToRefreshState = rememberPullToRefreshState()
+
+                        PullToRefreshBox(
+                            isRefreshing = isRefreshing,
+                            onRefresh = {
+                                isRefreshing = true
+                                onRefresh()
+                            },
+                            state = pullToRefreshState,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            if (viewMode == NoteViewMode.GRID) {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 160.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 16.dp,
+                                        bottom = 80.dp
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(
+                                        items = notes,
+                                        key = { it.id }
+                                    ) { note ->
+                                        NoteGridCard(
+                                            note = note,
+                                            onClick = { onNoteClick(note) },
+                                            onFavoriteClick = { onFavoriteClick(note) }
+                                        )
+                                    }
+                                }
+                            } else {
+                                val listState = rememberLazyListState()
+
+                                LaunchedEffect(listState.firstVisibleItemScrollOffset) {
+                                    val currentOffset = listState.firstVisibleItemScrollOffset
+                                    if (kotlin.math.abs(currentOffset - previousScrollOffset) > 10) {
+                                        showFab = currentOffset < previousScrollOffset ||
+                                            listState.firstVisibleItemIndex == 0
+                                        previousScrollOffset = currentOffset
+                                    }
+                                }
+
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 16.dp,
+                                        bottom = 80.dp
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(
+                                        items = notes,
+                                        key = { it.id }
+                                    ) { note ->
+                                        SwipeableNoteCard(
+                                            note = note,
+                                            onClick = { onNoteClick(note) },
+                                            onFavoriteClick = { onFavoriteClick(note) },
+                                            onEditClick = { onNoteClick(note) },
+                                            onDeleteClick = { onDeleteClick(note) },
+                                            onCategoryClick = { onCategoryClick(note) }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.notes
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
@@ -23,6 +24,10 @@ internal class KtorNotesApi(
 
     private val logger = Logger.withTag("KtorNotesApi")
 
+    /** Last ETag received from GET /notes for conditional requests */
+    override var lastNotesEtag: String? = null
+        private set
+
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/notes/api/v1"
     }
@@ -32,7 +37,8 @@ internal class KtorNotesApi(
         exclude: String,
         pruneBefore: Long?,
         chunkSize: Int?,
-        chunkCursor: String?
+        chunkCursor: String?,
+        ifNoneMatch: String?
     ): List<NoteDTO> {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes"
@@ -45,10 +51,25 @@ internal class KtorNotesApi(
             pruneBefore?.let { parameter("pruneBefore", it) }
             chunkSize?.let { parameter("chunkSize", it) }
             chunkCursor?.let { parameter("chunkCursor", it) }
+            ifNoneMatch?.let {
+                logger.d { "📤 Sending If-None-Match: $it" }
+                header(HttpHeaders.IfNoneMatch, it)
+            }
+        }
+
+        if (response.status.value == 304) {
+            logger.d { "📦 Notes not modified (304)" }
+            throw NotModifiedException("Notes not modified")
         }
 
         if (!response.status.isSuccess()) {
             throw HttpException(response.status.value, "Failed to fetch notes: ${response.status}")
+        }
+
+        // Store ETag from response for next conditional request
+        response.headers["ETag"]?.trim()?.let { etag ->
+            logger.d { "💾 Received notes ETag: $etag" }
+            lastNotesEtag = etag
         }
 
         return json.decodeFromString(response.bodyAsText())
@@ -143,8 +164,18 @@ internal class KtorNotesApi(
             nextcloudHeaders(session)
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to delete note $id: ${response.status}")
+        when {
+            response.status.isSuccess() -> { /* deleted successfully */ }
+            response.status.value == 404 -> {
+                // Note already deleted on server — treat as success (same as reference app)
+                logger.d { "Note $id not found on server (already deleted), removing locally" }
+            }
+            response.status.value == 500 -> {
+                // Server-side error (e.g. Notes file permissions issue) — log warning and
+                // delete locally anyway so the UI stays consistent
+                logger.w { "Server returned 500 deleting note $id, removing locally anyway" }
+            }
+            else -> throw HttpException(response.status.value, "Failed to delete note $id: ${response.status}")
         }
     }
 

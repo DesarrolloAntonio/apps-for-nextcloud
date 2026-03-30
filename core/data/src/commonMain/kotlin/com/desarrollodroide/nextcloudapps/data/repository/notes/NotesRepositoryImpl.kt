@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -67,10 +68,12 @@ class NotesRepositoryImpl(
         category: String?
     ): Result<List<Note>> {
         return try {
-            val notes = notesApi.getNotes(category = category)
-                .map { it.toDomain() }
+            val notes = notesApi.getNotes(
+                category = category,
+                ifNoneMatch = notesApi.lastNotesEtag
+            ).map { it.toDomain() }
 
-            // Cache all notes (no server-only filters for notes)
+            // Cache all notes
             try {
                 val id = accountId(account)
                 noteDao.upsertNotes(notes.map { it.toEntity(id) })
@@ -79,6 +82,11 @@ class NotesRepositoryImpl(
             }
 
             Result.success(notes)
+        } catch (e: NotModifiedException) {
+            // 304 - data unchanged, return cached data
+            logger.d { "Notes not modified, using cache" }
+            val cached = noteDao.getAllNotes(accountId(account)).map { it.toDomain() }
+            Result.success(cached)
         } catch (e: Exception) {
             logger.w(e) { "Failed to fetch notes" }
             Result.failure(e)

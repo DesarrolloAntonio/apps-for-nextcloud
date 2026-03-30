@@ -26,6 +26,7 @@ data class BookmarksUiState(
     val movingFolder: Folder? = null,
     // Counts
     val totalBookmarkCount: Int = 0,
+    val folderCounts: Map<Int, Int> = emptyMap(),
     // Tag management
     val tagCounts: Map<String, Int> = emptyMap(),
     val editingTag: String? = null,

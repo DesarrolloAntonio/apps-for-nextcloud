@@ -184,7 +184,7 @@ fun BookmarksContentPaneContent(
                             },
                             actions = {
                                 // View mode toggle
-                                IconButton(
+                                FilledIconButton(
                                     onClick = {
                                         onViewModeChange(
                                             if (viewMode == BookmarkViewMode.GRID)
@@ -192,24 +192,32 @@ fun BookmarksContentPaneContent(
                                             else
                                                 BookmarkViewMode.GRID
                                         )
-                                    }
+                                    },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = if (viewMode == BookmarkViewMode.GRID)
                                             Icons.AutoMirrored.Filled.ViewList
                                         else
                                             Icons.Default.GridView,
-                                        contentDescription = "Toggle view",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        contentDescription = "Toggle view"
                                     )
                                 }
 
                                 // Sort button
-                                IconButton(onClick = { showSortMenu = true }) {
+                                FilledIconButton(
+                                    onClick = { showSortMenu = true },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = "Sort",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        contentDescription = "Sort"
                                     )
                                 }
 
