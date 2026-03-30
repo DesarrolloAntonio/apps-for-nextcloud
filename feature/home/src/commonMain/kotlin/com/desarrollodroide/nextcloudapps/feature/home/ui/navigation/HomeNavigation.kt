@@ -13,7 +13,6 @@ import org.koin.compose.viewmodel.koinViewModel
 interface HomeNavigator {
     fun goToDeck()
     fun goToBookmarks()
-    fun goToMaps()
     fun goToNews()
     fun goToNotes()
     fun goToSettings()
@@ -34,7 +33,6 @@ fun NavGraphBuilder.homeNavGraph(
                     when (app) {
                         NextcloudApp.DECK -> navigator.goToDeck()
                         NextcloudApp.BOOKMARKS -> navigator.goToBookmarks()
-                        NextcloudApp.MAPS -> navigator.goToMaps()
                         NextcloudApp.NEWS -> navigator.goToNews()
                         NextcloudApp.NOTES -> navigator.goToNotes()
                         else -> {

@@ -6,6 +6,8 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -13,7 +15,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,6 +31,7 @@ class NotesViewModel(
 
     private var currentAccount: NextcloudAccount? = null
     private var loadNotesJob: Job? = null
+    private var observeJob: Job? = null
 
     init {
         loadCurrentAccount()
@@ -39,71 +41,51 @@ class NotesViewModel(
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
-                // Show cached data immediately (Room as SOT)
-                loadCachedData(account)
-                // Then sync from network in background
-                loadNotes()
+                // 1. Start observing Room (SOT) - reactive updates
+                observeNotesFromRoom(account)
+                // 2. Sync from network in background
+                syncFromNetwork()
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found") }
             }
         }
     }
 
-    private suspend fun loadCachedData(account: NextcloudAccount) {
-        try {
-            val cachedNotes = getNotesUseCase.observeNotes(account)
-                .firstOrNull() ?: emptyList()
-
-            if (cachedNotes.isNotEmpty()) {
-                logger.d { "Loaded ${cachedNotes.size} cached notes" }
+    private fun observeNotesFromRoom(account: NextcloudAccount) {
+        observeJob?.cancel()
+        observeJob = viewModelScope.launch {
+            getNotesUseCase.observeNotes(account).collect { cachedNotes ->
+                logger.d { "Room emitted ${cachedNotes.size} notes" }
                 val categories = cachedNotes.map { it.category }
                     .filter { it.isNotBlank() }
                     .distinct()
                     .sorted()
                 _uiState.update {
                     it.copy(
-                        notes = cachedNotes,
+                        allNotes = cachedNotes,
                         categories = categories
                     )
                 }
+                applyFilters()
             }
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to load cached data" }
         }
     }
 
     fun loadNotes() {
+        syncFromNetwork()
+    }
+
+    private fun syncFromNetwork() {
         val account = currentAccount ?: return
         loadNotesJob?.cancel()
         loadNotesJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            getNotesUseCase(
-                account = account,
-                category = _uiState.value.selectedCategory,
-                searchQuery = _uiState.value.searchQuery.ifBlank { null }
-            ).onSuccess { notes ->
-                val filtered = if (_uiState.value.showFavoritesOnly) {
-                    notes.filter { it.favorite }
-                } else {
-                    notes
-                }
-                val sorted = filtered.sortedByDescending { it.modified }
-                val categories = notes.map { it.category }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .sorted()
 
-                _uiState.update {
-                    it.copy(
-                        notes = sorted,
-                        categories = categories,
-                        isLoading = false,
-                        error = null
-                    )
-                }
+            getNotesUseCase(account = account).onSuccess {
+                // Room observer will pick up the cached data automatically
+                _uiState.update { it.copy(isLoading = false) }
             }.onFailure { error ->
-                // Graceful degradation: if cached data exists, show it silently
-                val hasCachedData = _uiState.value.notes.isNotEmpty()
+                val hasCachedData = _uiState.value.allNotes.isNotEmpty()
                 if (hasCachedData) {
                     logger.d { "Network failed, showing cached notes" }
                 } else {
@@ -112,11 +94,48 @@ class NotesViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = if (hasCachedData) null else (error.message ?: "Failed to load notes")
+                        error = if (hasCachedData) null
+                            else (error.message ?: "Failed to load notes")
                     )
                 }
             }
         }
+    }
+
+    private fun applyFilters() {
+        val state = _uiState.value
+        var filtered = state.allNotes
+
+        if (state.selectedCategory != null) {
+            filtered = filtered.filter { it.category == state.selectedCategory }
+        }
+        if (state.showFavoritesOnly) {
+            filtered = filtered.filter { it.favorite }
+        }
+        if (state.searchQuery.isNotBlank()) {
+            val query = state.searchQuery.lowercase()
+            filtered = filtered.filter { note ->
+                note.title.lowercase().contains(query) ||
+                    note.content.lowercase().contains(query) ||
+                    note.category.lowercase().contains(query)
+            }
+        }
+
+        val sorted = when (state.sortBy) {
+            NoteSortBy.LAST_MODIFIED -> filtered.sortedByDescending { it.modified }
+            NoteSortBy.TITLE_ASC -> filtered.sortedBy { it.title.lowercase() }
+            NoteSortBy.TITLE_DESC -> filtered.sortedByDescending { it.title.lowercase() }
+        }
+        _uiState.update { it.copy(notes = sorted) }
+    }
+
+    fun updateSortBy(sortBy: NoteSortBy) {
+        _uiState.update { it.copy(sortBy = sortBy) }
+        applyFilters()
+    }
+
+    fun updateViewMode(viewMode: NoteViewMode) {
+        _uiState.update { it.copy(viewMode = viewMode) }
     }
 
     fun selectNote(note: Note?) {
@@ -127,25 +146,27 @@ class NotesViewModel(
         _uiState.update {
             it.copy(
                 selectedCategory = category,
+                showFavoritesOnly = false,
                 selectedNote = null
             )
         }
-        loadNotes()
+        applyFilters()
     }
 
     fun toggleFavoritesFilter() {
         _uiState.update {
             it.copy(
                 showFavoritesOnly = !it.showFavoritesOnly,
+                selectedCategory = null,
                 selectedNote = null
             )
         }
-        loadNotes()
+        applyFilters()
     }
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        loadNotes()
+        applyFilters()
     }
 
     fun startEditing(note: Note) {
@@ -227,6 +248,7 @@ class NotesViewModel(
                         editTitle = "",
                         editContent = "",
                         editCategory = "",
+                        isLoading = false,
                         snackbarMessage = if (state.selectedNote != null) {
                             "Note updated"
                         } else {
@@ -234,7 +256,7 @@ class NotesViewModel(
                         }
                     )
                 }
-                loadNotes()
+                // Room observer will pick up the change automatically
             }.onFailure { error ->
                 logger.e(error) { "Failed to save note" }
                 _uiState.update {
@@ -253,14 +275,19 @@ class NotesViewModel(
             _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
             manageNotesUseCase.deleteNote(account, noteId)
                 .onSuccess {
+                    // Cancel any pending sync to prevent a stale GET response from
+                    // re-inserting the deleted note via upsertNotes()
+                    loadNotesJob?.cancel()
                     _uiState.update {
                         it.copy(
+                            allNotes = it.allNotes.filter { note -> note.id != noteId },
                             selectedNote = null,
                             isEditing = false,
+                            isLoading = false,
                             snackbarMessage = "Note deleted"
                         )
                     }
-                    loadNotes()
+                    applyFilters()
                 }
                 .onFailure { error ->
                     logger.e(error) { "Failed to delete note" }
@@ -282,7 +309,7 @@ class NotesViewModel(
                     if (_uiState.value.selectedNote?.id == note.id) {
                         _uiState.update { it.copy(selectedNote = updatedNote) }
                     }
-                    loadNotes()
+                    // Room observer will pick up the change automatically
                 }
                 .onFailure { error ->
                     logger.e(error) { "Failed to toggle favorite" }

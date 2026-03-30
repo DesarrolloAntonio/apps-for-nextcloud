@@ -18,6 +18,7 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
+            implementation(libs.multiplatform.markdown.renderer.m3)
         }
 
         commonTest.dependencies {

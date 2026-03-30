@@ -107,7 +107,7 @@ fun NotesListScreen(
                     categories = uiState.categories,
                     selectedCategory = uiState.selectedCategory,
                     showFavoritesOnly = uiState.showFavoritesOnly,
-                    notes = uiState.notes,
+                    notes = uiState.allNotes,
                     onAllNotesClick = {
                         viewModel.selectCategory(null)
                         scope.launch {

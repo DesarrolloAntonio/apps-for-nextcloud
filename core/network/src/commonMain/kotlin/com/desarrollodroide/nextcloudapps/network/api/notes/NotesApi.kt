@@ -5,12 +5,16 @@ import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSett
 
 interface NotesApi {
 
+    /** Last ETag received from GET /notes response header */
+    val lastNotesEtag: String?
+
     suspend fun getNotes(
         category: String? = null,
         exclude: String = "",
         pruneBefore: Long? = null,
         chunkSize: Int? = null,
-        chunkCursor: String? = null
+        chunkCursor: String? = null,
+        ifNoneMatch: String? = null
     ): List<NoteDTO>
 
     suspend fun getNote(id: Int, exclude: String = ""): NoteDTO

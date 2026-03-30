@@ -100,11 +100,6 @@ fun NotesAdaptiveScreen(
         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
     )
 
-    // Load data on first composition
-    LaunchedEffect(Unit) {
-        viewModel.loadNotes()
-    }
-
     // Auto-navigate to detail pane on tablets when data is loaded
     LaunchedEffect(isExpanded, uiState.isLoading) {
         if (isExpanded &&
@@ -130,7 +125,7 @@ fun NotesAdaptiveScreen(
                     categories = uiState.categories,
                     selectedCategory = uiState.selectedCategory,
                     showFavoritesOnly = uiState.showFavoritesOnly,
-                    notes = uiState.notes,
+                    notes = uiState.allNotes,
                     isExpanded = isExpanded,
                     onAllNotesClick = {
                         viewModel.selectCategory(null)
@@ -159,19 +154,7 @@ fun NotesAdaptiveScreen(
                             )
                         }
                     },
-                    onBackClick = if (!isExpanded) {
-                        {
-                            scope.launch {
-                                navigator.navigateTo(
-                                    ListDetailPaneScaffoldRole.Detail,
-                                    NotesDetailPaneContent.NotesList()
-                                )
-                            }
-                            Unit
-                        }
-                    } else {
-                        null
-                    }
+                    onBackClick = onBackClick
                 )
             }
         },
@@ -208,8 +191,12 @@ fun NotesAdaptiveScreen(
                                 isLoading = uiState.isLoading,
                                 error = uiState.error,
                                 categories = uiState.categories,
+                                sortBy = uiState.sortBy,
+                                viewMode = uiState.viewMode,
                                 isExpanded = isExpanded,
                                 onSearchQueryChange = viewModel::updateSearchQuery,
+                                onSortByChange = viewModel::updateSortBy,
+                                onViewModeChange = viewModel::updateViewMode,
                                 onNoteClick = { note ->
                                     viewModel.startEditing(note)
                                 },

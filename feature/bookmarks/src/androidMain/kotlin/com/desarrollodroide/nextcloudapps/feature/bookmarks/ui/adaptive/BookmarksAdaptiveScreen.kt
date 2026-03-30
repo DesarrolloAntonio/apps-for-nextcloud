@@ -127,49 +127,59 @@ fun BookmarksAdaptiveScreen(
                     selectedTags = uiState.selectedTags,
                     isExpanded = isExpanded,
                     tagCounts = uiState.tagCounts,
+                    folderCounts = uiState.folderCounts,
                     totalBookmarkCount = uiState.totalBookmarkCount,
                     onFolderSelected = { folder ->
                         viewModel.navigateToFolder(folder)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                BookmarksDetailPaneContent.BookmarksList(
-                                    folderId = folder.id,
-                                    filter = "ALL"
+                        // Only navigate if not already showing the detail pane — avoids
+                        // adding a new backstack entry every time the user taps a folder.
+                        if (navigator.currentDestination?.contentKey == null) {
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    BookmarksDetailPaneContent.BookmarksList(
+                                        folderId = folder.id,
+                                        filter = "ALL"
+                                    )
                                 )
-                            )
+                            }
                         }
                     },
                     onFilterSelected = { filter ->
                         viewModel.selectFilter(filter)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                BookmarksDetailPaneContent.BookmarksList(
-                                    filter = filter.name
+                        if (navigator.currentDestination?.contentKey == null) {
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    BookmarksDetailPaneContent.BookmarksList(
+                                        filter = filter.name
+                                    )
                                 )
-                            )
+                            }
                         }
                     },
                     onTagToggled = { tag ->
                         viewModel.toggleTag(tag)
-                        // Navigate to content pane when tapping a tag in sidebar (like folder taps)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                BookmarksDetailPaneContent.BookmarksList(
-                                    filter = "ALL"
+                        if (navigator.currentDestination?.contentKey == null) {
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    BookmarksDetailPaneContent.BookmarksList(
+                                        filter = "ALL"
+                                    )
                                 )
-                            )
+                            }
                         }
                     },
                     onNavigateToRoot = {
                         viewModel.navigateToRoot()
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                BookmarksDetailPaneContent.BookmarksList()
-                            )
+                        if (navigator.currentDestination?.contentKey == null) {
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    BookmarksDetailPaneContent.BookmarksList()
+                                )
+                            }
                         }
                     },
                     onCreateFolder = { viewModel.showCreateFolderDialog() },
@@ -178,22 +188,7 @@ fun BookmarksAdaptiveScreen(
                     onMoveFolder = { viewModel.showMoveFolderPicker(it) },
                     onRenameTag = { viewModel.showEditTag(it) },
                     onDeleteTag = { tagToDelete = it },
-                    onBackClick = if (!isExpanded) {
-                        // On phone: ← in sidebar navigates to the bookmarks list (detail pane)
-                        // rather than exiting Bookmarks entirely
-                        {
-                            scope.launch {
-                                navigator.navigateTo(
-                                    ListDetailPaneScaffoldRole.Detail,
-                                    BookmarksDetailPaneContent.BookmarksList()
-                                )
-                            }
-                            Unit
-                        }
-                    } else {
-                        // On tablet: sidebar is always visible, no back button needed
-                        null
-                    }
+                    onBackClick = onBackClick
                 )
             }
         },

@@ -51,6 +51,7 @@ fun BookmarksSidebarPaneContent(
     onDeleteTag: (String) -> Unit,
     onBackClick: (() -> Unit)? = null,
     tagCounts: Map<String, Int> = emptyMap(),
+    folderCounts: Map<Int, Int> = emptyMap(),
     totalBookmarkCount: Int = 0
 ) {
     Surface(
@@ -210,7 +211,8 @@ fun BookmarksSidebarPaneContent(
                                 onChildEdit = onEditFolder,
                                 onChildDelete = onDeleteFolder,
                                 onChildMove = onMoveFolder,
-                                selectedFolderId = selectedFolder?.id
+                                selectedFolderId = selectedFolder?.id,
+                                folderCounts = folderCounts
                             )
                         }
                     }
@@ -231,42 +233,46 @@ fun BookmarksSidebarPaneContent(
                             var tagSearch by remember { mutableStateOf("") }
 
                             if (tags.size > 5) {
-                                OutlinedTextField(
+                                TextField(
                                     value = tagSearch,
                                     onValueChange = { tagSearch = it },
                                     placeholder = {
                                         Text(
                                             "Search tags...",
-                                            style = MaterialTheme.typography.bodySmall
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                         )
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 4.dp),
                                     singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodySmall,
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                         )
                                     },
                                     trailingIcon = {
                                         if (tagSearch.isNotEmpty()) {
                                             IconButton(
-                                                onClick = { tagSearch = "" },
-                                                modifier = Modifier.size(20.dp)
+                                                onClick = { tagSearch = "" }
                                             ) {
                                                 Icon(
                                                     Icons.Default.Clear,
                                                     contentDescription = "Clear",
-                                                    modifier = Modifier.size(14.dp)
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
                                         }
-                                    }
+                                    },
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent
+                                    ),
+                                    shape = RoundedCornerShape(28.dp)
                                 )
                             }
 
@@ -391,7 +397,8 @@ private fun SidebarFolderTreeItem(
     onChildEdit: (Folder) -> Unit,
     onChildDelete: (Folder) -> Unit,
     onChildMove: (Folder) -> Unit,
-    selectedFolderId: Int?
+    selectedFolderId: Int?,
+    folderCounts: Map<Int, Int> = emptyMap()
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -457,6 +464,30 @@ private fun SidebarFolderTreeItem(
                     MaterialTheme.colorScheme.onSurface
                 }
             )
+
+            val count = folderCounts[folder.id]
+            if (count != null && count > 0) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    }
+                ) {
+                    Text(
+                        text = count.toString(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
 
             Box {
                 IconButton(
@@ -539,7 +570,8 @@ private fun SidebarFolderTreeItem(
                     onChildEdit = onChildEdit,
                     onChildDelete = onChildDelete,
                     onChildMove = onChildMove,
-                    selectedFolderId = selectedFolderId
+                    selectedFolderId = selectedFolderId,
+                    folderCounts = folderCounts
                 )
             }
         }
@@ -599,12 +631,26 @@ private fun SidebarTagItem(
             )
 
             if (count != null && count > 0) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(end = 4.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                    }
+                ) {
+                    Text(
+                        text = count.toString(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
             }
 
             Box {
