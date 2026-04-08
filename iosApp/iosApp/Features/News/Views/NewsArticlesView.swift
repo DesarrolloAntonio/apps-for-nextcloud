@@ -222,50 +222,22 @@ struct NewsArticlesView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Left arrow — navigate to previous feed with unread
-            if feed != nil && onFeedChange != nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        if let prev = previousFeed { onFeedChange?(prev) }
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(10)
-                            .contentShape(Circle())
-                    }
-                    .disabled(previousFeed == nil)
-                }
-            }
-
-            // Centered title + unread count
+            // Left-aligned title with unread count
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
                     Text(title)
                         .font(.headline)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
+                        .lineLimit(1)
                     if currentUnreadCount > 0 {
                         Text("\(currentUnreadCount) unread")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             ToolbarItemGroup(placement: .topBarTrailing) {
-                // Right arrow — navigate to next feed with unread
-                if feed != nil && onFeedChange != nil {
-                    Button {
-                        if let next = nextFeed { onFeedChange?(next) }
-                    } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(10)
-                            .contentShape(Circle())
-                    }
-                    .disabled(nextFeed == nil)
-                }
-
                 // Sync pending changes button
                 if viewModel.pendingSyncCount > 0 {
                     Button {
@@ -278,6 +250,29 @@ struct NewsArticlesView: View {
                         }
                     }
                     .disabled(viewModel.isSyncing)
+                }
+
+                // Feed navigation arrows
+                if feed != nil && onFeedChange != nil {
+                    Button {
+                        if let prev = previousFeed { onFeedChange?(prev) }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .contentShape(Circle())
+                    }
+                    .disabled(previousFeed == nil)
+
+                    Button {
+                        if let next = nextFeed { onFeedChange?(next) }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .contentShape(Circle())
+                    }
+                    .disabled(nextFeed == nil)
                 }
             }
         }
@@ -954,7 +949,7 @@ struct ArticleRowView: View {
     @ViewBuilder
     private var thumbnailView: some View {
         if let url = thumbnailURL {
-            AsyncImage(url: url, transaction: Transaction(animation: nil)) { phase in
+            CachedAsyncImage(url: url) { phase in
                 switch phase {
                 case .empty:
                     RoundedRectangle(cornerRadius: 8)

@@ -101,12 +101,20 @@ class BookmarksViewModelWrapper: ObservableObject {
             showMoveFolderPicker: false,
             movingFolder: nil,
             totalBookmarkCount: 0,
+            folderCounts: [:],
             tagCounts: [:],
             editingTag: nil,
             showCreateTagDialog: false,
             selectedBookmark: nil,
             selectedBookmarks: Set(),
-            isBulkMode: false
+            isBulkMode: false,
+            folderToShowDetails: nil,
+            selectedFolders: Set(),
+            isFolderSelectionMode: false,
+            sharingFolder: nil,
+            folderShares: [],
+            folderPublicLink: nil,
+            isLoadingShares: false
         )
         self.viewModel = KoinHelper.shared.getBookmarksViewModel()
         observeState()

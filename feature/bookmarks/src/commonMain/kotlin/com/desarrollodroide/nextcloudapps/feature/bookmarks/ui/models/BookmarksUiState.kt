@@ -35,7 +35,17 @@ data class BookmarksUiState(
     val selectedBookmark: Bookmark? = null,
     // Bulk operations
     val selectedBookmarks: Set<Int> = emptySet(),
-    val isBulkMode: Boolean = false
+    val isBulkMode: Boolean = false,
+    // Folder details
+    val folderToShowDetails: Folder? = null,
+    // Folder selection (bulk)
+    val selectedFolders: Set<Int> = emptySet(),
+    val isFolderSelectionMode: Boolean = false,
+    // Folder sharing
+    val sharingFolder: Folder? = null,
+    val folderShares: List<com.desarrollodroide.nextcloudapps.model.bookmarks.Share> = emptyList(),
+    val folderPublicLink: String? = null,
+    val isLoadingShares: Boolean = false
 )
 
 enum class BookmarkSortBy {

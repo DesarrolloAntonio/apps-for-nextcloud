@@ -147,11 +147,9 @@ fun NewsArticlesPaneContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CenterAlignedTopAppBar(
+                TopAppBar(
                     title = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
+                        Column {
                             Text(
                                 text = title,
                                 fontWeight = FontWeight.Bold,
@@ -169,54 +167,22 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     navigationIcon = {
-                        Row {
-                            if (onBackClick != null) {
-                                FilledIconButton(
-                                    onClick = onBackClick,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back"
-                                    )
-                                }
-                            }
-                            if (selectedFeed != null && onFeedChange != null) {
-                                FilledIconButton(
-                                    onClick = { previousFeed?.let { onFeedChange(it) } },
-                                    enabled = previousFeed != null,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                        contentDescription = "Previous feed"
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    actions = {
-                        if (selectedFeed != null && onFeedChange != null) {
+                        if (onBackClick != null) {
                             FilledIconButton(
-                                onClick = { nextFeed?.let { onFeedChange(it) } },
-                                enabled = nextFeed != null,
+                                onClick = onBackClick,
                                 colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = "Next feed"
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Back"
                                 )
                             }
                         }
+                    },
+                    actions = {
                         // Sync pending changes button (only visible when needed)
                         if (pendingSyncCount > 0) {
                             FilledIconButton(
@@ -238,6 +204,35 @@ fun NewsArticlesPaneContent(
                                         contentDescription = "Sync pending changes"
                                     )
                                 }
+                            }
+                        }
+                        // Feed navigation arrows
+                        if (selectedFeed != null && onFeedChange != null) {
+                            FilledIconButton(
+                                onClick = { previousFeed?.let { onFeedChange(it) } },
+                                enabled = previousFeed != null,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                    contentDescription = "Previous feed"
+                                )
+                            }
+                            FilledIconButton(
+                                onClick = { nextFeed?.let { onFeedChange(it) } },
+                                enabled = nextFeed != null,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = "Next feed"
+                                )
                             }
                         }
                     },

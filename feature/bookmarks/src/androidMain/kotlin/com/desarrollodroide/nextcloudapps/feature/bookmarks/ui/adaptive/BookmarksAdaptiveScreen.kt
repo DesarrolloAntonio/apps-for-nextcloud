@@ -1,7 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
+import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -77,6 +79,7 @@ fun BookmarksAdaptiveScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
 
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
 
@@ -113,6 +116,7 @@ fun BookmarksAdaptiveScreen(
     var showBulkMoveDialog by remember { mutableStateOf(false) }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var tagToDelete by remember { mutableStateOf<String?>(null) }
+    var showBulkFolderMoveDialog by remember { mutableStateOf(false) }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
@@ -186,6 +190,14 @@ fun BookmarksAdaptiveScreen(
                     onEditFolder = { viewModel.showEditFolder(it) },
                     onDeleteFolder = { viewModel.showDeleteFolder(it) },
                     onMoveFolder = { viewModel.showMoveFolderPicker(it) },
+                    onFolderDetails = { viewModel.showFolderDetails(it) },
+                    onSelectFolder = { viewModel.toggleFolderSelection(it.id) },
+                    onShareFolder = { viewModel.showShareFolder(it) },
+                    selectedFolders = uiState.selectedFolders,
+                    isFolderSelectionMode = uiState.isFolderSelectionMode,
+                    onClearFolderSelection = { viewModel.clearFolderSelection() },
+                    onDeleteSelectedFolders = { viewModel.deleteSelectedFolders() },
+                    onMoveSelectedFolders = { showBulkFolderMoveDialog = true },
                     onRenameTag = { viewModel.showEditTag(it) },
                     onDeleteTag = { tagToDelete = it },
                     onBackClick = onBackClick
@@ -248,6 +260,7 @@ fun BookmarksAdaptiveScreen(
                                     action = action,
                                     viewModel = viewModel,
                                     clipboardManager = clipboardManager,
+                                    context = context,
                                     onEdit = { editingBookmark = it },
                                     onDelete = { bookmarkToDelete = it },
                                     onMove = { bookmarkToMove = it },
@@ -287,6 +300,8 @@ fun BookmarksAdaptiveScreen(
         onDismissBulkMove = { showBulkMoveDialog = false },
         showBulkTagDialog = showBulkTagDialog,
         onDismissBulkTag = { showBulkTagDialog = false },
+        showBulkFolderMoveDialog = showBulkFolderMoveDialog,
+        onDismissBulkFolderMove = { showBulkFolderMoveDialog = false },
         onBookmarkClick = onBookmarkClick
     )
     // endregion
@@ -296,6 +311,7 @@ private fun handleAction(
     action: BookmarkAction,
     viewModel: BookmarksViewModel,
     clipboardManager: androidx.compose.ui.platform.ClipboardManager,
+    context: android.content.Context,
     onEdit: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,
     onMove: (Bookmark) -> Unit,
@@ -307,10 +323,14 @@ private fun handleAction(
         is BookmarkAction.Delete -> onDelete(action.bookmark)
         is BookmarkAction.CopyUrl -> {
             clipboardManager.setText(AnnotatedString(action.bookmark.url))
-            viewModel.clearSnackbar()
         }
         is BookmarkAction.Share -> {
-            clipboardManager.setText(AnnotatedString(action.bookmark.url))
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_TEXT, action.bookmark.url)
+                putExtra(Intent.EXTRA_SUBJECT, action.bookmark.title)
+                type = "text/plain"
+            }
+            context.startActivity(Intent.createChooser(sendIntent, null))
         }
         is BookmarkAction.Archive -> { }
         is BookmarkAction.Unarchive -> { }

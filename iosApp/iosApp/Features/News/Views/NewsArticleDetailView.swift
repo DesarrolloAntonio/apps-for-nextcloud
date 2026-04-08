@@ -61,7 +61,7 @@ struct NewsArticleDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 // Featured image
                 if let url = featuredImageURL {
-                    AsyncImage(url: url) { phase in
+                    CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .empty:
                             Rectangle()
