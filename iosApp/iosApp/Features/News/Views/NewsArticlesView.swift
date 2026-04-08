@@ -508,6 +508,7 @@ struct NewsArticlesView: View {
                     .frame(height: 0)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     .id(topID)
 
                 ForEach(displayedItems, id: \.id) { article in
@@ -551,6 +552,7 @@ struct NewsArticlesView: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 0)
             .onAppear {
                 print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
                 // Delay to skip initial layout events
@@ -734,21 +736,15 @@ struct ArticleRowView: View {
         }
     }
 
-    /// Image dimensions based on size setting from Kotlin settings
-    /// iPhone uses larger square for "Large Square"; iPad matches Android dimensions
+    /// Image dimensions matching Android: COMPACT 56×56, LARGE 140×90, SQUARE 90×90
     private var imageFrame: (width: CGFloat, height: CGFloat) {
-        let isPhone = UIDevice.current.userInterfaceIdiom == .phone
-
         switch settings.imageSize {
         case .compact:
-            return (56, 56)   // Small thumbnail for compact layout (same on both)
+            return (56, 56)
         case .large:
-            // Large falls back to Large Square on iPhone (Large Rectangular is hidden from picker)
-            // iPad: 200x140 for rectangular (wider aspect ratio)
-            return isPhone ? (90, 90) : (200, 140)
+            return (140, 90)
         case .square:
-            // Large Square: bigger on iPhone (90x90), iPad uses 140x140
-            return isPhone ? (90, 90) : (140, 140)
+            return (90, 90)
         default:
             return (56, 56)
         }
@@ -778,203 +774,219 @@ struct ArticleRowView: View {
     /// Standard layout for Large and Square image sizes (single row with image and content side by side)
     private var standardLayout: some View {
         HStack(alignment: .center, spacing: 12) {
-            // Image on left
-            if currentImagePosition == .left {
-                thumbnailView
-            }
-
-            // Unread indicator
+            // Unread indicator (when image is on right or no image)
             if article.unread && currentImagePosition != .left {
                 Circle()
                     .fill(Color.accentColor)
                     .frame(width: 8, height: 8)
             }
 
+            // Image on left with star badge
+            if currentImagePosition == .left {
+                thumbnailWithStarBadge(alignment: .topLeading)
+            }
+
             // Text content
-            textContent
+            VStack(alignment: .leading, spacing: 2) {
+                // Unread indicator + Feed title (for left image position)
+                HStack(spacing: 8) {
+                    if article.unread && currentImagePosition == .left {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 8, height: 8)
+                    }
+                    if let feedTitle = feedTitle {
+                        Text(feedTitle)
+                            .font(.caption2)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
+                }
 
-            Spacer()
+                // Article title
+                Text(article.title ?? "Untitled")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fontWeight(article.unread ? .semibold : .regular)
 
-            // Image on right (default)
+                // Body preview (2 lines like Android)
+                if let body = article.body {
+                    let preview = String(stripHTML(body).prefix(100))
+                    if !preview.isEmpty {
+                        Text(preview)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+
+                // Author · Date
+                HStack(spacing: 0) {
+                    if let author = article.author, !author.isEmpty {
+                        Text(author)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text(" · ")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let pubDate = article.pubDate?.int64Value {
+                        Text(formatDate(pubDate))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            // Image on right with star badge (default)
             if currentImagePosition == .right {
-                thumbnailView
+                thumbnailWithStarBadge(alignment: .topTrailing)
+            }
+
+            // Star indicator when no thumbnail
+            if thumbnailURL == nil && article.starred {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(Color(red: 1.0, green: 0.7, blue: 0.0))
+                    .font(.caption)
             }
         }
     }
 
     /// Compact layout: two rows - first row has image+title/meta, second row has preview
     private var compactLayout: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             // First row: thumbnail + title + meta info
             HStack(alignment: .center, spacing: 12) {
-                // Image on left
-                if currentImagePosition == .left {
-                    thumbnailView
-                }
-
-                // Unread indicator for right position
+                // Unread indicator (when image is on right)
                 if article.unread && currentImagePosition != .left {
                     Circle()
                         .fill(Color.accentColor)
                         .frame(width: 8, height: 8)
                 }
 
-                // Title and meta info
-                VStack(alignment: .leading, spacing: 4) {
-                    // Feed title
-                    if let feedTitle = feedTitle {
-                        Text(feedTitle)
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
-                            .lineLimit(1)
-                    }
+                // Image on left with star badge
+                if currentImagePosition == .left {
+                    thumbnailWithStarBadge(alignment: .topLeading)
+                }
 
-                    // Title with unread indicator for left position
+                // Title and meta info
+                VStack(alignment: .leading, spacing: 2) {
+                    // Unread indicator + Feed title (for left image position)
                     HStack(spacing: 8) {
                         if article.unread && currentImagePosition == .left {
                             Circle()
                                 .fill(Color.accentColor)
                                 .frame(width: 8, height: 8)
                         }
-
-                        Text(article.title ?? "Untitled")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(3)
-                            .fontWeight(article.unread ? .semibold : .regular)
+                        if let feedTitle = feedTitle {
+                            Text(feedTitle)
+                                .font(.caption2)
+                                .foregroundStyle(Color.accentColor)
+                                .lineLimit(1)
+                        }
                     }
 
-                    // Author, date and star indicator
-                    HStack(spacing: 6) {
-                        if article.starred {
-                            Image(systemName: "star.fill")
-                                .foregroundStyle(.yellow)
-                                .font(.caption)
-                        }
+                    // Article title
+                    Text(article.title ?? "Untitled")
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .fontWeight(article.unread ? .semibold : .regular)
 
+                    // Author · Date
+                    HStack(spacing: 0) {
                         if let author = article.author, !author.isEmpty {
                             Text(author)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            Text(" · ")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-
                         if let pubDate = article.pubDate?.int64Value {
                             Text(formatDate(pubDate))
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
-                // Image on right (default)
+                // Image on right with star badge (default)
                 if currentImagePosition == .right {
-                    thumbnailView
+                    thumbnailWithStarBadge(alignment: .topTrailing)
                 }
             }
 
-            // Second row: body preview (limited to 150 chars like Android)
+            // Second row: body preview (full width, 150 chars, 2 lines)
             if let body = article.body {
-                let strippedBody = stripHTML(body)
-                let previewText = String(strippedBody.prefix(150))
-                Text(previewText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                let preview = String(stripHTML(body).prefix(150))
+                if !preview.isEmpty {
+                    Text(preview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
         }
     }
 
     // MARK: - Subviews
 
-    /// Text content for standard (Large/Square) layout - includes body preview
-    private var textContent: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Feed title
-            if let feedTitle = feedTitle {
-                Text(feedTitle)
-                    .font(.caption)
-                    .foregroundStyle(Color.accentColor)
-                    .lineLimit(1)
-            }
-
-            // Unread indicator for left image position
-            HStack(spacing: 8) {
-                if article.unread && currentImagePosition == .left {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 8, height: 8)
-                }
-
-                // Title
-                Text(article.title ?? "Untitled")
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .fontWeight(article.unread ? .semibold : .regular)
-            }
-
-            // Author, date and star indicator
-            HStack(spacing: 6) {
-                if article.starred {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
-                        .font(.caption)
-                }
-
-                if let author = article.author, !author.isEmpty {
-                    Text(author)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                if let pubDate = article.pubDate?.int64Value {
-                    Text(formatDate(pubDate))
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-
-            // Preview of body (3 lines for Large/Square since they have more height)
-            if let body = article.body {
-                Text(stripHTML(body))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
-        }
-    }
-
+    /// Thumbnail with star badge overlay (matches Android ThumbnailWithStarBadge)
     @ViewBuilder
-    private var thumbnailView: some View {
+    private func thumbnailWithStarBadge(alignment: Alignment) -> some View {
         if let url = thumbnailURL {
-            CachedAsyncImage(url: url) { phase in
-                switch phase {
-                case .empty:
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.2))
+            ZStack(alignment: alignment) {
+                CachedAsyncImage(url: url) { phase in
+                    switch phase {
+                    case .empty:
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.gray.opacity(0.2))
+                            .overlay {
+                                ProgressView()
+                                    .scaleEffect(0.7)
+                            }
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    case .failure:
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color.gray.opacity(0.1))
+                            .overlay {
+                                Image(systemName: "photo")
+                                    .foregroundStyle(.tertiary)
+                            }
+                    @unknown default:
+                        EmptyView()
+                    }
+                }
+                .frame(width: imageFrame.width, height: imageFrame.height)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                // Star badge overlay
+                if article.starred {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 20, height: 20)
                         .overlay {
-                            ProgressView()
-                                .scaleEffect(0.7)
+                            Image(systemName: "star.fill")
+                                .foregroundStyle(Color(red: 1.0, green: 0.7, blue: 0.0))
+                                .font(.system(size: 10))
                         }
-                case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                case .failure:
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.gray.opacity(0.1))
-                        .overlay {
-                            Image(systemName: "photo")
-                                .foregroundStyle(.tertiary)
-                        }
-                @unknown default:
-                    EmptyView()
+                        .offset(
+                            x: alignment == .topTrailing ? 4 : -4,
+                            y: -4
+                        )
                 }
             }
-            .frame(width: imageFrame.width, height: imageFrame.height)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 
