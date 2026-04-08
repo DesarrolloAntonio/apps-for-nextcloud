@@ -43,6 +43,8 @@ fun BookmarksDialogs(
     onDismissBulkMove: () -> Unit,
     showBulkTagDialog: Boolean,
     onDismissBulkTag: () -> Unit,
+    showBulkFolderMoveDialog: Boolean = false,
+    onDismissBulkFolderMove: () -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
     if (showCreateDialog) {
@@ -169,6 +171,35 @@ fun BookmarksDialogs(
         )
     }
 
+    // Folder details dialog
+    uiState.folderToShowDetails?.let { folder ->
+        FolderDetailsDialog(
+            folder = folder,
+            bookmarkCount = uiState.folderCounts[folder.id] ?: 0,
+            onDismiss = { viewModel.dismissFolderDetails() }
+        )
+    }
+
+    // Share folder dialog
+    uiState.sharingFolder?.let { folder ->
+        ShareFolderDialog(
+            folderTitle = folder.title,
+            shares = uiState.folderShares,
+            publicLink = uiState.folderPublicLink,
+            isLoading = uiState.isLoadingShares,
+            onDismiss = { viewModel.dismissShareFolder() },
+            onShareWithUser = { username, canWrite, canShare ->
+                viewModel.shareWithUser(username, canWrite, canShare)
+            },
+            onUpdatePermissions = { shareId, canWrite, canShare ->
+                viewModel.updateSharePermissions(shareId, canWrite, canShare)
+            },
+            onDeleteShare = { viewModel.deleteShare(it) },
+            onTogglePublicLink = { viewModel.togglePublicLink() },
+            onCopyPublicLink = { /* clipboard handled by caller if needed */ }
+        )
+    }
+
     // Bookmark detail sheet
     uiState.selectedBookmark?.let { bookmark ->
         BookmarkDetailSheet(
@@ -232,6 +263,18 @@ fun BookmarksDialogs(
             onFolderSelected = { folderId ->
                 viewModel.moveSelectedToFolder(folderId)
                 onDismissBulkMove()
+            }
+        )
+    }
+
+    if (showBulkFolderMoveDialog) {
+        FolderPickerDialog(
+            title = "Move ${uiState.selectedFolders.size} folders",
+            folders = uiState.folders,
+            onDismiss = onDismissBulkFolderMove,
+            onFolderSelected = { folderId ->
+                viewModel.moveSelectedFolders(folderId)
+                onDismissBulkFolderMove()
             }
         )
     }

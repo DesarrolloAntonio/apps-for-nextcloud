@@ -26,6 +26,7 @@ class BookmarksViewModel(
     private val manageBookmarksUseCase: ManageBookmarksUseCase,
     private val manageFoldersUseCase: ManageFoldersUseCase,
     private val manageTagsUseCase: ManageTagsUseCase,
+    private val manageSharesUseCase: ManageSharesUseCase,
     private val sessionUseCase: SessionUseCase
 ) : ViewModel() {
 
@@ -383,6 +384,163 @@ class BookmarksViewModel(
 
     fun dismissMoveFolderPicker() {
         _uiState.update { it.copy(showMoveFolderPicker = false, movingFolder = null) }
+    }
+
+    // Folder details
+    fun showFolderDetails(folder: Folder) {
+        _uiState.update { it.copy(folderToShowDetails = folder) }
+    }
+
+    fun dismissFolderDetails() {
+        _uiState.update { it.copy(folderToShowDetails = null) }
+    }
+
+    // Folder selection (bulk)
+    fun toggleFolderSelection(folderId: Int) {
+        _uiState.update { state ->
+            val newSelection = if (state.selectedFolders.contains(folderId)) {
+                state.selectedFolders - folderId
+            } else {
+                state.selectedFolders + folderId
+            }
+            state.copy(
+                selectedFolders = newSelection,
+                isFolderSelectionMode = newSelection.isNotEmpty()
+            )
+        }
+    }
+
+    fun clearFolderSelection() {
+        _uiState.update { it.copy(selectedFolders = emptySet(), isFolderSelectionMode = false) }
+    }
+
+    fun deleteSelectedFolders() {
+        val account = currentAccount ?: return
+        val selected = _uiState.value.selectedFolders.toList()
+        viewModelScope.launch {
+            var successCount = 0
+            selected.forEach { folderId ->
+                manageFoldersUseCase.deleteFolder(account, folderId)
+                    .onSuccess { successCount++ }
+            }
+            clearFolderSelection()
+            loadFolders()
+            loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
+            showSnackbar("$successCount folders deleted")
+        }
+    }
+
+    fun moveSelectedFolders(targetFolderId: Int) {
+        val account = currentAccount ?: return
+        val selected = _uiState.value.selectedFolders.toList()
+        viewModelScope.launch {
+            var successCount = 0
+            selected.forEach { folderId ->
+                manageFoldersUseCase.moveFolder(account, folderId, targetFolderId)
+                    .onSuccess { successCount++ }
+            }
+            clearFolderSelection()
+            loadFolders()
+            loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
+            showSnackbar("$successCount folders moved")
+        }
+    }
+
+    // Folder sharing
+    fun showShareFolder(folder: Folder) {
+        _uiState.update { it.copy(sharingFolder = folder, isLoadingShares = true) }
+        loadFolderShares(folder.id)
+        loadPublicLink(folder.id)
+    }
+
+    fun dismissShareFolder() {
+        _uiState.update {
+            it.copy(
+                sharingFolder = null,
+                folderShares = emptyList(),
+                folderPublicLink = null,
+                isLoadingShares = false
+            )
+        }
+    }
+
+    private fun loadFolderShares(folderId: Int) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            manageSharesUseCase.getFolderShares(account, folderId)
+                .onSuccess { shares ->
+                    _uiState.update { it.copy(folderShares = shares, isLoadingShares = false) }
+                }
+                .onFailure {
+                    _uiState.update { it.copy(isLoadingShares = false) }
+                }
+        }
+    }
+
+    private fun loadPublicLink(folderId: Int) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            manageSharesUseCase.getPublicLink(account, folderId)
+                .onSuccess { url -> _uiState.update { it.copy(folderPublicLink = url) } }
+                .onFailure { _uiState.update { it.copy(folderPublicLink = null) } }
+        }
+    }
+
+    fun shareWithUser(username: String, canWrite: Boolean = false, canShare: Boolean = false) {
+        val account = currentAccount ?: return
+        val folderId = _uiState.value.sharingFolder?.id ?: return
+        viewModelScope.launch {
+            manageSharesUseCase.shareWithUser(account, folderId, username, canWrite, canShare)
+                .onSuccess { loadFolderShares(folderId); showSnackbar("Shared with $username") }
+                .onFailure { e -> showSnackbar(e.message ?: "Failed to share") }
+        }
+    }
+
+    fun updateSharePermissions(shareId: Int, canWrite: Boolean, canShare: Boolean) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            manageSharesUseCase.updateSharePermissions(account, shareId, canWrite, canShare)
+                .onSuccess { share ->
+                    _uiState.update { state ->
+                        state.copy(folderShares = state.folderShares.map {
+                            if (it.id == shareId) share else it
+                        })
+                    }
+                }
+                .onFailure { e -> showSnackbar(e.message ?: "Failed to update permissions") }
+        }
+    }
+
+    fun deleteShare(shareId: Int) {
+        val account = currentAccount ?: return
+        val folderId = _uiState.value.sharingFolder?.id ?: return
+        viewModelScope.launch {
+            manageSharesUseCase.deleteShare(account, shareId)
+                .onSuccess { loadFolderShares(folderId); showSnackbar("Share removed") }
+                .onFailure { e -> showSnackbar(e.message ?: "Failed to remove share") }
+        }
+    }
+
+    fun togglePublicLink() {
+        val account = currentAccount ?: return
+        val folderId = _uiState.value.sharingFolder?.id ?: return
+        viewModelScope.launch {
+            if (_uiState.value.folderPublicLink != null) {
+                manageSharesUseCase.deletePublicLink(account, folderId)
+                    .onSuccess {
+                        _uiState.update { it.copy(folderPublicLink = null) }
+                        showSnackbar("Public link removed")
+                    }
+                    .onFailure { e -> showSnackbar(e.message ?: "Failed") }
+            } else {
+                manageSharesUseCase.createPublicLink(account, folderId)
+                    .onSuccess { url ->
+                        _uiState.update { it.copy(folderPublicLink = url) }
+                        showSnackbar("Public link created")
+                    }
+                    .onFailure { e -> showSnackbar(e.message ?: "Failed") }
+            }
+        }
     }
 
     // endregion

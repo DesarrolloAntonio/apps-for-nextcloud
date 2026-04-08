@@ -809,7 +809,6 @@ private fun handleAction(
         is BookmarkAction.Delete -> onDelete(action.bookmark)
         is BookmarkAction.CopyUrl -> {
             clipboardManager.setText(AnnotatedString(action.bookmark.url))
-            viewModel.clearSnackbar()
         }
         is BookmarkAction.Share -> {
             // Share is handled via platform-specific intents

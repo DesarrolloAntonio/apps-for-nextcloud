@@ -47,6 +47,14 @@ fun BookmarksSidebarPaneContent(
     onEditFolder: (Folder) -> Unit,
     onDeleteFolder: (Folder) -> Unit,
     onMoveFolder: (Folder) -> Unit,
+    onFolderDetails: (Folder) -> Unit = {},
+    onSelectFolder: (Folder) -> Unit = {},
+    onShareFolder: (Folder) -> Unit = {},
+    selectedFolders: Set<Int> = emptySet(),
+    isFolderSelectionMode: Boolean = false,
+    onClearFolderSelection: () -> Unit = {},
+    onDeleteSelectedFolders: () -> Unit = {},
+    onMoveSelectedFolders: () -> Unit = {},
     onRenameTag: (String) -> Unit,
     onDeleteTag: (String) -> Unit,
     onBackClick: (() -> Unit)? = null,
@@ -190,12 +198,55 @@ fun BookmarksSidebarPaneContent(
                     if (folders.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Folders",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
+                            if (isFolderSelectionMode) {
+                                // Selection toolbar
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = MaterialTheme.shapes.medium
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${selectedFolders.size} selected",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        IconButton(onClick = onMoveSelectedFolders) {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.DriveFileMove,
+                                                contentDescription = "Move",
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                        IconButton(onClick = onDeleteSelectedFolders) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        IconButton(onClick = onClearFolderSelection) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Cancel",
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "Folders",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
                         }
 
                         items(folders, key = { "folder_${it.id}" }) { folder ->
@@ -203,16 +254,30 @@ fun BookmarksSidebarPaneContent(
                                 folder = folder,
                                 isSelected = selectedFolder?.id == folder.id,
                                 level = 0,
-                                onClick = { onFolderSelected(folder) },
+                                onClick = {
+                                    if (isFolderSelectionMode) onSelectFolder(folder)
+                                    else onFolderSelected(folder)
+                                },
                                 onEdit = { onEditFolder(folder) },
                                 onDelete = { onDeleteFolder(folder) },
                                 onMove = { onMoveFolder(folder) },
-                                onChildSelected = onFolderSelected,
+                                onDetails = { onFolderDetails(folder) },
+                                onSelect = { onSelectFolder(folder) },
+                                onShare = { onShareFolder(folder) },
+                                onChildSelected = { child ->
+                                    if (isFolderSelectionMode) onSelectFolder(child)
+                                    else onFolderSelected(child)
+                                },
                                 onChildEdit = onEditFolder,
                                 onChildDelete = onDeleteFolder,
                                 onChildMove = onMoveFolder,
+                                onChildDetails = onFolderDetails,
+                                onChildSelect = onSelectFolder,
+                                onChildShare = onShareFolder,
                                 selectedFolderId = selectedFolder?.id,
-                                folderCounts = folderCounts
+                                folderCounts = folderCounts,
+                                selectedFolders = selectedFolders,
+                                isFolderSelectionMode = isFolderSelectionMode
                             )
                         }
                     }
@@ -393,26 +458,36 @@ private fun SidebarFolderTreeItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onMove: () -> Unit,
+    onDetails: () -> Unit = {},
+    onSelect: () -> Unit = {},
+    onShare: () -> Unit = {},
     onChildSelected: (Folder) -> Unit,
     onChildEdit: (Folder) -> Unit,
     onChildDelete: (Folder) -> Unit,
     onChildMove: (Folder) -> Unit,
+    onChildDetails: (Folder) -> Unit = {},
+    onChildSelect: (Folder) -> Unit = {},
+    onChildShare: (Folder) -> Unit = {},
     selectedFolderId: Int?,
-    folderCounts: Map<Int, Int> = emptyMap()
+    folderCounts: Map<Int, Int> = emptyMap(),
+    selectedFolders: Set<Int> = emptySet(),
+    isFolderSelectionMode: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val hasChildren = !folder.children.isNullOrEmpty()
+
+    val isFolderSelected = selectedFolders.contains(folder.id)
 
     Surface(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = (level * 16).dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
+        color = when {
+            isFolderSelected -> MaterialTheme.colorScheme.secondaryContainer
+            isSelected -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surface
         },
         shape = MaterialTheme.shapes.medium
     ) {
@@ -422,6 +497,15 @@ private fun SidebarFolderTreeItem(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isFolderSelectionMode) {
+                Checkbox(
+                    checked = isFolderSelected,
+                    onCheckedChange = { onSelect() },
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+
             if (hasChildren) {
                 IconButton(
                     onClick = { expanded = !expanded },
@@ -510,6 +594,37 @@ private fun SidebarFolderTreeItem(
                     onDismissRequest = { showMenu = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text("Details") },
+                        onClick = {
+                            onDetails()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Info, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Select") },
+                        onClick = {
+                            onSelect()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.CheckBox, contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Share") },
+                        onClick = {
+                            onShare()
+                            showMenu = false
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
                         text = { Text("Rename") },
                         onClick = {
                             onEdit()
@@ -556,22 +671,36 @@ private fun SidebarFolderTreeItem(
 
     // Render children when expanded
     AnimatedVisibility(visible = expanded && hasChildren) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             folder.children?.forEach { child ->
                 SidebarFolderTreeItem(
                     folder = child,
                     isSelected = selectedFolderId == child.id,
                     level = level + 1,
-                    onClick = { onChildSelected(child) },
+                    onClick = {
+                        if (isFolderSelectionMode) onChildSelect(child)
+                        else onChildSelected(child)
+                    },
                     onEdit = { onChildEdit(child) },
                     onDelete = { onChildDelete(child) },
                     onMove = { onChildMove(child) },
+                    onDetails = { onChildDetails(child) },
+                    onSelect = { onChildSelect(child) },
+                    onShare = { onChildShare(child) },
                     onChildSelected = onChildSelected,
                     onChildEdit = onChildEdit,
                     onChildDelete = onChildDelete,
                     onChildMove = onChildMove,
+                    onChildDetails = onChildDetails,
+                    onChildSelect = onChildSelect,
+                    onChildShare = onChildShare,
                     selectedFolderId = selectedFolderId,
-                    folderCounts = folderCounts
+                    folderCounts = folderCounts,
+                    selectedFolders = selectedFolders,
+                    isFolderSelectionMode = isFolderSelectionMode
                 )
             }
         }
