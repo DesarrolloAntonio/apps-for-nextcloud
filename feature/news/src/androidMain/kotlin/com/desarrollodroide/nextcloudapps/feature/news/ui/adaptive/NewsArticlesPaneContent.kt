@@ -25,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListConten
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
+import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -75,24 +76,22 @@ fun NewsArticlesPaneContent(
     onFeedChange: ((NewsFeed) -> Unit)? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
+    val scrollScope = rememberCoroutineScope()
 
     // --- Local filter state for within-feed/folder filtering ---
-    var localFilter by remember { mutableStateOf(NewsFilter.ALL) }
+    // Keyed on feed/folder so it auto-resets when switching context.
     val hasFeedOrFolder = selectedFeed != null || selectedFolder != null
-
-    // Reset local filter and scroll to top when feed/folder context changes
-    LaunchedEffect(selectedFeed?.id, selectedFolder?.id) {
-        localFilter = NewsFilter.ALL
-        articlesListState.scrollToItem(0)
+    var localFilter by remember(selectedFeed?.id, selectedFolder?.id) {
+        mutableStateOf(NewsFilter.ALL)
     }
 
     // Active filter: local when viewing a feed/folder, global otherwise
     val activeFilter = if (hasFeedOrFolder) localFilter else currentFilter
 
-    // Scroll to top when filter changes
-    LaunchedEffect(activeFilter) {
-        articlesListState.scrollToItem(0)
-    }
+    // NOTE: Scroll-to-top on feed/folder/global-filter change is handled in the stable
+    // parent NewsAdaptiveScreen via snapshotFlow on uiState. Here we only scroll on
+    // explicit user actions (filter pill clicks, sort change) since those change
+    // LOCAL state that the parent can't observe.
 
     // Calculate previous/next feeds for arrow navigation
     // Only feeds with unread articles, sorted matching sidebar visual order:
@@ -257,14 +256,19 @@ fun NewsArticlesPaneContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Filter pills
+                        // Filter pills — scroll to top on local filter change
+                        // (global filter changes are handled by the parent's snapshotFlow)
                         FilterPill(
                             label = "All",
                             icon = Icons.Outlined.Inbox,
                             selected = activeFilter == NewsFilter.ALL,
                             onClick = {
-                                if (hasFeedOrFolder) localFilter = NewsFilter.ALL
-                                else onFilterChange(NewsFilter.ALL)
+                                if (hasFeedOrFolder) {
+                                    localFilter = NewsFilter.ALL
+                                    scrollScope.launch { articlesListState.scrollToItem(0) }
+                                } else {
+                                    onFilterChange(NewsFilter.ALL)
+                                }
                             }
                         )
                         FilterPill(
@@ -273,8 +277,12 @@ fun NewsArticlesPaneContent(
                             selected = activeFilter == NewsFilter.UNREAD,
                             count = unreadCount,
                             onClick = {
-                                if (hasFeedOrFolder) localFilter = NewsFilter.UNREAD
-                                else onFilterChange(NewsFilter.UNREAD)
+                                if (hasFeedOrFolder) {
+                                    localFilter = NewsFilter.UNREAD
+                                    scrollScope.launch { articlesListState.scrollToItem(0) }
+                                } else {
+                                    onFilterChange(NewsFilter.UNREAD)
+                                }
                             }
                         )
                         FilterPill(
@@ -283,8 +291,12 @@ fun NewsArticlesPaneContent(
                             selected = activeFilter == NewsFilter.STARRED,
                             count = starredCount,
                             onClick = {
-                                if (hasFeedOrFolder) localFilter = NewsFilter.STARRED
-                                else onFilterChange(NewsFilter.STARRED)
+                                if (hasFeedOrFolder) {
+                                    localFilter = NewsFilter.STARRED
+                                    scrollScope.launch { articlesListState.scrollToItem(0) }
+                                } else {
+                                    onFilterChange(NewsFilter.STARRED)
+                                }
                             }
                         )
 
@@ -312,6 +324,7 @@ fun NewsArticlesPaneContent(
                                         onClick = {
                                             onSortChange(option)
                                             showSortMenu = false
+                                            scrollScope.launch { articlesListState.scrollToItem(0) }
                                         },
                                         leadingIcon = {
                                             if (currentSortOption == option) {
