@@ -375,9 +375,13 @@ struct NewsArticlesView: View {
             displayedItems = computeDisplayedItems()
         }
         .onAppear {
-            if let feed = feed {
+            // Only select if not already selected — this fires on every appear,
+            // including when returning from a pushed article detail. Calling selectFeed
+            // unconditionally would clear items in the ViewModel and destroy the List,
+            // losing scroll position.
+            if let feed = feed, viewModel.selectedFeed?.id != feed.id {
                 viewModel.selectFeed(feed)
-            } else if let folder = folder {
+            } else if let folder = folder, viewModel.selectedFolder?.id != folder.id {
                 viewModel.selectFolder(folder)
             }
         }
@@ -803,12 +807,12 @@ struct ArticleRowView: View {
                     }
                 }
 
-                // Article title
+                // Article title — bolder + full primary for unread, dimmed for read
                 Text(article.title ?? "Untitled")
                     .font(.subheadline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(article.unread ? .primary : .secondary)
                     .lineLimit(2)
-                    .fontWeight(article.unread ? .semibold : .regular)
+                    .fontWeight(article.unread ? .bold : .regular)
 
                 // Body preview (2 lines like Android)
                 if let body = article.body {
@@ -890,12 +894,12 @@ struct ArticleRowView: View {
                         }
                     }
 
-                    // Article title
+                    // Article title — bolder + full primary for unread, dimmed for read
                     Text(article.title ?? "Untitled")
                         .font(.subheadline)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(article.unread ? .primary : .secondary)
                         .lineLimit(2)
-                        .fontWeight(article.unread ? .semibold : .regular)
+                        .fontWeight(article.unread ? .bold : .regular)
 
                     // Author · Date
                     HStack(spacing: 0) {

@@ -22,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -135,6 +136,21 @@ fun NewsAdaptiveScreen(
 
     // Articles list scroll state — hoisted here so it survives detail pane content changes
     val articlesListState = rememberLazyListState()
+
+    // Scroll articles list to top when the feed/folder/global filter actually changes.
+    // Placed in this stable parent (which never exits composition) so snapshotFlow correctly
+    // observes uiState State<T> changes. Inside NewsArticlesPaneContent this wouldn't work:
+    // that composable is destroyed and recreated when navigating to/from article detail,
+    // and parameters (not State<T>) aren't observed by snapshotFlow.
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            Triple(uiState.selectedFeed?.id, uiState.selectedFolder?.id, uiState.currentFilter)
+        }
+            .drop(1) // Skip the initial emission
+            .collect {
+                articlesListState.scrollToItem(0)
+            }
+    }
 
     // Feeds list scroll state — for auto-scrolling sidebar on feed change
     val feedsListState = rememberLazyListState()
