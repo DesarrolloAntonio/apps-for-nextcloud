@@ -794,12 +794,11 @@ struct ArticleRowView: View {
                 }
 
                 // Unread indicator + Article title
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .center, spacing: 6) {
                     if article.unread {
                         Circle()
                             .fill(Color.accentColor)
                             .frame(width: 8, height: 8)
-                            .padding(.top, 4)
                     }
                     Text(article.title ?? "Untitled")
                         .font(.subheadline)
@@ -875,12 +874,11 @@ struct ArticleRowView: View {
                     }
 
                     // Unread indicator + Article title
-                    HStack(alignment: .top, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         if article.unread {
                             Circle()
                                 .fill(Color.accentColor)
                                 .frame(width: 8, height: 8)
-                                .padding(.top, 4)
                         }
                         Text(article.title ?? "Untitled")
                             .font(.subheadline)
