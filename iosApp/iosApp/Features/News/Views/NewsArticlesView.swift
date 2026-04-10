@@ -778,13 +778,6 @@ struct ArticleRowView: View {
     /// Standard layout for Large and Square image sizes (single row with image and content side by side)
     private var standardLayout: some View {
         HStack(alignment: .center, spacing: 12) {
-            // Unread indicator (when image is on right or no image)
-            if article.unread && currentImagePosition != .left {
-                Circle()
-                    .fill(Color.accentColor)
-                    .frame(width: 8, height: 8)
-            }
-
             // Image on left with star badge
             if currentImagePosition == .left {
                 thumbnailWithStarBadge(alignment: .topLeading)
@@ -792,27 +785,28 @@ struct ArticleRowView: View {
 
             // Text content
             VStack(alignment: .leading, spacing: 2) {
-                // Unread indicator + Feed title (for left image position)
-                HStack(spacing: 8) {
-                    if article.unread && currentImagePosition == .left {
+                // Feed title
+                if let feedTitle = feedTitle {
+                    Text(feedTitle)
+                        .font(.caption2)
+                        .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
+                }
+
+                // Unread indicator + Article title
+                HStack(alignment: .top, spacing: 6) {
+                    if article.unread {
                         Circle()
                             .fill(Color.accentColor)
                             .frame(width: 8, height: 8)
+                            .padding(.top, 4)
                     }
-                    if let feedTitle = feedTitle {
-                        Text(feedTitle)
-                            .font(.caption2)
-                            .foregroundStyle(Color.accentColor)
-                            .lineLimit(1)
-                    }
+                    Text(article.title ?? "Untitled")
+                        .font(.subheadline)
+                        .foregroundStyle(article.unread ? .primary : .secondary)
+                        .lineLimit(2)
+                        .fontWeight(article.unread ? .bold : .regular)
                 }
-
-                // Article title — bolder + full primary for unread, dimmed for read
-                Text(article.title ?? "Untitled")
-                    .font(.subheadline)
-                    .foregroundStyle(article.unread ? .primary : .secondary)
-                    .lineLimit(2)
-                    .fontWeight(article.unread ? .bold : .regular)
 
                 // Body preview (2 lines like Android)
                 if let body = article.body {
@@ -865,13 +859,6 @@ struct ArticleRowView: View {
         VStack(alignment: .leading, spacing: 8) {
             // First row: thumbnail + title + meta info
             HStack(alignment: .center, spacing: 12) {
-                // Unread indicator (when image is on right)
-                if article.unread && currentImagePosition != .left {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 8, height: 8)
-                }
-
                 // Image on left with star badge
                 if currentImagePosition == .left {
                     thumbnailWithStarBadge(alignment: .topLeading)
@@ -879,27 +866,28 @@ struct ArticleRowView: View {
 
                 // Title and meta info
                 VStack(alignment: .leading, spacing: 2) {
-                    // Unread indicator + Feed title (for left image position)
-                    HStack(spacing: 8) {
-                        if article.unread && currentImagePosition == .left {
+                    // Feed title
+                    if let feedTitle = feedTitle {
+                        Text(feedTitle)
+                            .font(.caption2)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
+
+                    // Unread indicator + Article title
+                    HStack(alignment: .top, spacing: 6) {
+                        if article.unread {
                             Circle()
                                 .fill(Color.accentColor)
                                 .frame(width: 8, height: 8)
+                                .padding(.top, 4)
                         }
-                        if let feedTitle = feedTitle {
-                            Text(feedTitle)
-                                .font(.caption2)
-                                .foregroundStyle(Color.accentColor)
-                                .lineLimit(1)
-                        }
+                        Text(article.title ?? "Untitled")
+                            .font(.subheadline)
+                            .foregroundStyle(article.unread ? .primary : .secondary)
+                            .lineLimit(2)
+                            .fontWeight(article.unread ? .bold : .regular)
                     }
-
-                    // Article title — bolder + full primary for unread, dimmed for read
-                    Text(article.title ?? "Untitled")
-                        .font(.subheadline)
-                        .foregroundStyle(article.unread ? .primary : .secondary)
-                        .lineLimit(2)
-                        .fontWeight(article.unread ? .bold : .regular)
 
                     // Author · Date
                     HStack(spacing: 0) {
