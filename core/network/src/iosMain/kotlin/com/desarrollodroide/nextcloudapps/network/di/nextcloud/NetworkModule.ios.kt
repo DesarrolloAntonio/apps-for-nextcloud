@@ -1,14 +1,8 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
-import co.touchlab.kermit.Logger as KermitLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.KtorNSURLSessionDelegate
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.logging.LogLevel
-import io.ktor.client.plugins.logging.Logger
-import io.ktor.client.plugins.logging.Logging
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import platform.Foundation.NSURLSession
 
@@ -41,6 +35,10 @@ object URLSessionProvider {
  * a URLSession configured with URLProtocol for offline simulation.
  *
  * When not set, Ktor creates its own internal URLSession (normal production behavior).
+ *
+ * All plugin configuration (ContentNegotiation, Logging, HttpTimeout,
+ * HttpRequestRetry) lives in commonMain's [configureCommonPlugins] to keep
+ * Android/iOS behavior identical.
  */
 actual fun createPlatformHttpClient(json: Json): HttpClient {
     return HttpClient(Darwin) {
@@ -55,32 +53,6 @@ actual fun createPlatformHttpClient(json: Json): HttpClient {
             // If no custom session, Darwin engine creates its own (default behavior)
         }
 
-        install(ContentNegotiation) {
-            json(json)
-        }
-
-        install(Logging) {
-            val kermitLogger = KermitLogger.withTag("HttpClient")
-            logger = object : Logger {
-                override fun log(message: String) {
-                    // Redact sensitive headers to avoid exposing credentials
-                    val sanitized = message
-                        .replace(Regex("Authorization: [^\\n]+"), "Authorization: [REDACTED]")
-                        .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
-                        .replace(Regex("password=[^&\\s]+"), "password=[REDACTED]")
-                        .replace(Regex("\"password\"\\s*:\\s*\"[^\"]+\""), "\"password\": \"[REDACTED]\"")
-
-                    // Use Kermit logger instead of println
-                    if (sanitized.length > 3000) {
-                        sanitized.chunked(3000).forEach { chunk ->
-                            kermitLogger.v { chunk }
-                        }
-                    } else {
-                        kermitLogger.v { sanitized }
-                    }
-                }
-            }
-            level = LogLevel.HEADERS
-        }
+        configureCommonPlugins(json)
     }
 }

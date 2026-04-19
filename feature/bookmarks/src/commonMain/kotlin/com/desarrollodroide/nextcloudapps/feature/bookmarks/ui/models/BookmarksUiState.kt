@@ -15,6 +15,20 @@ data class BookmarksUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val activeFilter: BookmarkFilter = BookmarkFilter.ALL,
+    /**
+     * Filter active when the user entered the current folder from the sidebar/home.
+     * Used to restore the original filter when navigating back out of a folder
+     * whose entry point was a non-ALL filter (e.g. "Shared with you" → Downloads → back
+     * should return to "Shared with you", not to "All bookmarks").
+     * Null when we are not inside any folder.
+     */
+    val folderEntryFilter: BookmarkFilter? = null,
+    /**
+     * Monotonic counter used as a one-shot event to ask the list UI to scroll back to
+     * the first position. Incremented by the ViewModel after actions that insert an item
+     * at the top (e.g. create bookmark). The UI observes changes and scrolls accordingly.
+     */
+    val scrollToTopEvent: Int = 0,
     val sortBy: BookmarkSortBy = BookmarkSortBy.LAST_MODIFIED,
     val viewMode: BookmarkViewMode = BookmarkViewMode.LIST,
     val snackbarMessage: String? = null,
@@ -67,7 +81,8 @@ enum class BookmarkFilter {
     FREQUENTLY_CLICKED,
     SHARED_WITH_YOU,
     DUPLICATED,
-    BROKEN_LINKS
+    BROKEN_LINKS,
+    TRASH
 }
 
 sealed class BookmarkAction {
@@ -80,4 +95,8 @@ sealed class BookmarkAction {
     data class CopyUrl(val bookmark: Bookmark) : BookmarkAction()
     data class OpenInBrowser(val bookmark: Bookmark) : BookmarkAction()
     data class MoveToFolder(val bookmark: Bookmark) : BookmarkAction()
+    /** Only shown when the bookmark is already in trash. */
+    data class Restore(val bookmark: Bookmark) : BookmarkAction()
+    /** Only shown when the bookmark is already in trash. Irreversible. */
+    data class DeletePermanently(val bookmark: Bookmark) : BookmarkAction()
 }

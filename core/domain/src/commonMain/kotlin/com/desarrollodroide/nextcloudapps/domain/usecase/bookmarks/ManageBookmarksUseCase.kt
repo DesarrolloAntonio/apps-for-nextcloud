@@ -89,6 +89,20 @@ class ManageBookmarksUseCase(
     ): Result<Unit> {
         return bookmarksRepository.deleteBookmark(account, bookmarkId)
     }
+
+    /** Restore a bookmark from trash back to the folder it belonged to. */
+    suspend fun restoreBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> = bookmarksRepository.restoreBookmark(account, folderId, bookmarkId)
+
+    /** Permanently delete a bookmark that is already in trash. Cannot be undone. */
+    suspend fun permanentlyDeleteBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> = bookmarksRepository.permanentlyDeleteBookmark(account, folderId, bookmarkId)
     
     suspend fun quickCreateBookmark(
         account: NextcloudAccount,

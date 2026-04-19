@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,16 @@ class BookmarksViewModel(
 
     private var currentAccount: NextcloudAccount? = null
     private var loadBookmarksJob: Job? = null
+    private var loadFolderChildrenJob: Job? = null
+
+    /**
+     * Debounces the post-trash refresh burst. Each trash action (restore,
+     * permanently-delete) used to fire 2–3 independent `loadX()` calls in a
+     * row; rapid-tapping Restore on several items turned into a network
+     * storm. Cancelling and rescheduling a single Job coalesces consecutive
+     * actions into one refresh ~[TRASH_REFRESH_DEBOUNCE_MS] after the last tap.
+     */
+    private var trashRefreshJob: Job? = null
 
     init {
         loadCurrentAccount()
@@ -117,7 +128,9 @@ class BookmarksViewModel(
                     search = searchQuery
                 )
                 BookmarkFilter.SHARED_WITH_YOU -> {
-                    // TODO: Implement shared bookmarks query via folder shares API
+                    // Shared with you shows the shared folders as cards (handled by
+                    // loadSharedFolders()); bookmarks list stays empty — a user opens
+                    // one of those folders to see the bookmarks inside.
                     Result.success(emptyList())
                 }
                 BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(
@@ -128,6 +141,7 @@ class BookmarksViewModel(
                     account = account,
                     limit = 100
                 )
+                BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
             }
 
             result.fold(
@@ -223,12 +237,20 @@ class BookmarksViewModel(
             } else {
                 emptyList()
             }
+            // When we enter the first folder of a navigation session, remember the filter
+            // we came from so that backing out can restore it (e.g. "Shared with you").
+            val entryFilter = state.folderEntryFilter ?: state.activeFilter
             state.copy(
                 selectedFolder = folder,
                 folderStack = newStack,
                 activeFilter = BookmarkFilter.ALL,
+                folderEntryFilter = entryFilter,
                 selectedTags = emptySet(),
-                searchQuery = ""
+                searchQuery = "",
+                // Clear previous folder's contents so the user isn't shown
+                // the wrong bookmarks/subfolders while the new fetch is in flight.
+                bookmarks = emptyList(),
+                currentFolderChildren = emptyList()
             )
         }
         loadBookmarks()
@@ -240,15 +262,45 @@ class BookmarksViewModel(
         if (state.selectedFolder == null) return false
 
         val stack = state.folderStack
-        val parentFolder = stack.lastOrNull()
+        // If there is no parent on the stack, we're at the top of the folder stack
+        // (the user came from the sidebar/home).
+        if (stack.isEmpty()) {
+            // If we entered from a non-ALL filter (e.g. "Shared with you"), restore it
+            // so the user sees the filter they came from instead of exiting to home.
+            val entryFilter = state.folderEntryFilter
+            if (entryFilter != null && entryFilter != BookmarkFilter.ALL) {
+                _uiState.update {
+                    it.copy(
+                        selectedFolder = null,
+                        folderStack = emptyList(),
+                        folderEntryFilter = null,
+                        activeFilter = entryFilter,
+                        bookmarks = emptyList(),
+                        currentFolderChildren = emptyList()
+                    )
+                }
+                loadBookmarks()
+                if (entryFilter == BookmarkFilter.SHARED_WITH_YOU) {
+                    loadSharedFolders()
+                }
+                return true
+            }
+            // Entry was ALL (or no entry filter tracked) → pop out to the sidebar.
+            return false
+        }
+
+        val parentFolder = stack.last()
         _uiState.update {
             it.copy(
                 selectedFolder = parentFolder,
-                folderStack = if (stack.isNotEmpty()) stack.dropLast(1) else emptyList()
+                folderStack = stack.dropLast(1),
+                // Clear contents while the parent's data loads.
+                bookmarks = emptyList(),
+                currentFolderChildren = emptyList()
             )
         }
         loadBookmarks()
-        loadFolderChildren(parentFolder?.id ?: -1)
+        loadFolderChildren(parentFolder.id)
         return true
     }
 
@@ -257,6 +309,7 @@ class BookmarksViewModel(
             it.copy(
                 selectedFolder = null,
                 folderStack = emptyList(),
+                folderEntryFilter = null,
                 activeFilter = BookmarkFilter.ALL
             )
         }
@@ -264,9 +317,60 @@ class BookmarksViewModel(
         loadFolderChildren(-1)
     }
 
+    /** Loads the folders shared with the current user into `currentFolderChildren`. */
+    private fun loadSharedFolders() {
+        val account = currentAccount ?: return
+        loadFolderChildrenJob?.cancel()
+        loadFolderChildrenJob = viewModelScope.launch {
+            getBookmarksUseCase.getSharedWithMeFolders(account).fold(
+                onSuccess = { folders ->
+                    _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
+                },
+                onFailure = { error ->
+                    logger.w(error) { "Failed to load shared folders" }
+                    _uiState.update { it.copy(currentFolderChildren = emptyList()) }
+                }
+            )
+        }
+    }
+
+    /** Loads folders currently in trash into `currentFolderChildren`. */
+    private fun loadDeletedFolders() {
+        val account = currentAccount ?: return
+        loadFolderChildrenJob?.cancel()
+        loadFolderChildrenJob = viewModelScope.launch {
+            getBookmarksUseCase.getDeletedFolders(account).fold(
+                onSuccess = { folders ->
+                    _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
+                },
+                onFailure = { error ->
+                    logger.w(error) { "Failed to load deleted folders" }
+                    _uiState.update { it.copy(currentFolderChildren = emptyList()) }
+                }
+            )
+        }
+    }
+
+    /**
+     * Deduplicates a folder list by `id`, keeping first occurrence order.
+     *
+     * Defensive: Nextcloud's `/folder/deleted` endpoint sometimes returns the
+     * same folder twice when a deleted folder also appears as a child of
+     * another deleted folder (the server flattens the tree). If we hand those
+     * duplicates to `LazyColumn` it throws `IllegalArgumentException: Key
+     * "folder_N" was already used`. Apply this filter at the state-write edge
+     * so every consumer (grid, list, tablet sidebar) sees a clean list.
+     */
+    private fun List<Folder>.distinctById(): List<Folder> =
+        distinctBy { it.id }
+
     private fun loadFolderChildren(folderId: Int) {
         val account = currentAccount ?: return
-        viewModelScope.launch {
+        // Cancel any in-flight folder-children fetch so a slower previous response
+        // cannot overwrite newer state (fixes race where entering a folder and
+        // pressing back quickly leaves currentFolderChildren = []).
+        loadFolderChildrenJob?.cancel()
+        loadFolderChildrenJob = viewModelScope.launch {
             manageFoldersUseCase.getFolderHierarchy(account, root = folderId, layers = 1).fold(
                 onSuccess = { children ->
                     _uiState.update { it.copy(currentFolderChildren = children) }
@@ -653,16 +757,19 @@ class BookmarksViewModel(
                 folders = _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
             ).fold(
                 onSuccess = {
+                    // Reload the list first and *wait* for the new bookmarks to land in
+                    // state; otherwise the scroll-to-top event fires against the stale
+                    // list and has no visible effect once the new items arrive.
                     loadBookmarks()
+                    loadBookmarksJob?.join()
                     showSnackbar("Bookmark created")
+                    _uiState.update { it.copy(scrollToTopEvent = it.scrollToTopEvent + 1) }
                 },
                 onFailure = { exception ->
-                    _uiState.update {
-                        it.copy(
-                            error = "Failed to create bookmark: ${exception.message}",
-                            isLoading = false
-                        )
-                    }
+                    _uiState.update { it.copy(isLoading = false) }
+                    // Prefer a snackbar over the full-screen error banner here — the
+                    // list stays visible and the user can retry without losing context.
+                    showSnackbar("Failed to create bookmark: ${exception.message ?: "unknown error"}")
                 }
             )
         }
@@ -731,7 +838,7 @@ class BookmarksViewModel(
                         )
                     }
                     loadBookmarks()
-                    showSnackbar("Bookmark deleted")
+                    showSnackbar("Moved to trash")
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -757,6 +864,159 @@ class BookmarksViewModel(
                     showSnackbar("Failed to move bookmark: ${e.message}")
                 }
             )
+        }
+    }
+
+    // Trash operations ---------------------------------------------------
+
+    /**
+     * Coalesces the post-trash refresh.
+     *
+     * Cancels any previously-scheduled refresh, waits [TRASH_REFRESH_DEBOUNCE_MS],
+     * then reloads the affected lists. If the user taps Restore / Delete-Permanently
+     * several times in rapid succession, only the last call's refresh actually runs,
+     * collapsing what used to be 2–3 network calls per tap into a single burst.
+     *
+     * @param refreshFolders true when the action mutates the folder tree (restore or
+     *        permanent-delete of a folder). Root bookmark ops can skip it.
+     */
+    private fun scheduleTrashRefresh(refreshFolders: Boolean = false) {
+        trashRefreshJob?.cancel()
+        trashRefreshJob = viewModelScope.launch {
+            delay(TRASH_REFRESH_DEBOUNCE_MS)
+            loadBookmarks()
+            loadDeletedFolders()
+            loadBookmarkCounts()
+            if (refreshFolders) loadFolders()
+        }
+    }
+
+    /** Restore a bookmark from trash back to the folder it was in. */
+    fun restoreBookmark(bookmark: Bookmark) {
+        val account = currentAccount ?: return
+        // Nextcloud's /folder/{folderId}/bookmarks/{bookmarkId}/undelete needs the parent
+        // folder id the bookmark belonged to. Bookmarks payloads expose `folders` with
+        // that info (use -1/root as fallback).
+        val folderId = bookmark.folders.firstOrNull() ?: -1
+        viewModelScope.launch {
+            manageBookmarksUseCase.restoreBookmark(account, folderId, bookmark.id).fold(
+                onSuccess = {
+                    scheduleTrashRefresh()
+                    showSnackbar("Bookmark restored")
+                },
+                onFailure = { e -> showSnackbar("Failed to restore bookmark: ${e.message}") }
+            )
+        }
+    }
+
+    /** Restore a folder from trash back to its original parent. */
+    fun restoreTrashedFolder(folder: Folder) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            manageFoldersUseCase.restoreFolder(account, folder.id).fold(
+                onSuccess = {
+                    scheduleTrashRefresh(refreshFolders = true)
+                    showSnackbar("Folder restored")
+                },
+                onFailure = { e -> showSnackbar("Failed to restore folder: ${e.message}") }
+            )
+        }
+    }
+
+    /**
+     * Permanently delete a bookmark already in trash — cannot be undone.
+     *
+     * Nextcloud's `DELETE /folder/{folderId}/bookmarks/{bookmarkId}?hardDelete=true`
+     * requires a parent-folder context. For bookmarks that belonged to multiple
+     * folders before soft-delete, picking the first one (`folders.firstOrNull()`)
+     * was non-deterministic: depending on which folder we guessed the server could
+     * return 404. Iterate every known parent plus root (-1) as a fallback and
+     * succeed as soon as any one call does.
+     */
+    fun permanentlyDeleteBookmark(bookmark: Bookmark) {
+        val account = currentAccount ?: return
+        val folderIds = (bookmark.folders + listOf(-1)).distinct()
+        viewModelScope.launch {
+            val lastError = tryHardDeleteBookmark(account, bookmark.id, folderIds)
+            if (lastError == null) {
+                scheduleTrashRefresh()
+                showSnackbar("Bookmark permanently deleted")
+            } else {
+                showSnackbar("Failed to delete bookmark: ${lastError.message}")
+            }
+        }
+    }
+
+    /**
+     * Attempts [manageBookmarksUseCase.permanentlyDeleteBookmark] against each
+     * candidate `folderId` in order. Returns `null` on the first success, or the
+     * last failure's exception if every attempt fails.
+     *
+     * Only one parent needs to accept the delete for the bookmark to be purged.
+     */
+    private suspend fun tryHardDeleteBookmark(
+        account: NextcloudAccount,
+        bookmarkId: Int,
+        folderIds: List<Int>
+    ): Throwable? {
+        var lastError: Throwable? = null
+        for (folderId in folderIds) {
+            manageBookmarksUseCase.permanentlyDeleteBookmark(account, folderId, bookmarkId)
+                .onSuccess { return null }
+                .onFailure { lastError = it }
+        }
+        return lastError ?: IllegalStateException("No folder candidates to delete from")
+    }
+
+    /** Permanently delete a folder already in trash — cannot be undone. */
+    fun permanentlyDeleteFolder(folder: Folder) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            manageFoldersUseCase.permanentlyDeleteFolder(account, folder.id).fold(
+                onSuccess = {
+                    scheduleTrashRefresh(refreshFolders = true)
+                    showSnackbar("Folder permanently deleted")
+                },
+                onFailure = { e -> showSnackbar("Failed to delete folder: ${e.message}") }
+            )
+        }
+    }
+
+    /**
+     * Empty the trash: permanently deletes every bookmark and folder currently in trash.
+     * Destructive and irreversible.
+     *
+     * This one doesn't go through [scheduleTrashRefresh] — we already waited for every
+     * per-item delete to complete, so the refresh should happen immediately, not after
+     * a debounce delay.
+     */
+    fun emptyTrash() {
+        val account = currentAccount ?: return
+        // Cancel any pending debounced refresh — the explicit refresh below supersedes it.
+        trashRefreshJob?.cancel()
+        viewModelScope.launch {
+            val bookmarksToDelete = _uiState.value.bookmarks.toList()
+            val foldersToDelete = _uiState.value.currentFolderChildren.toList()
+            var failed = 0
+            for (bm in bookmarksToDelete) {
+                // Same multi-parent handling as [permanentlyDeleteBookmark]: try every
+                // known folder plus root until one accepts the delete.
+                val folderIds = (bm.folders + listOf(-1)).distinct()
+                if (tryHardDeleteBookmark(account, bm.id, folderIds) != null) failed++
+            }
+            for (fd in foldersToDelete) {
+                manageFoldersUseCase.permanentlyDeleteFolder(account, fd.id)
+                    .onFailure { failed++ }
+            }
+            loadBookmarks()
+            loadDeletedFolders()
+            loadBookmarkCounts()
+            if (foldersToDelete.isNotEmpty()) loadFolders()
+            if (failed == 0) {
+                showSnackbar("Trash emptied")
+            } else {
+                showSnackbar("Trash emptied with $failed error(s)")
+            }
         }
     }
 
@@ -786,7 +1046,9 @@ class BookmarksViewModel(
             } else {
                 state.selectedTags + tag
             }
-            state.copy(selectedTags = newTags)
+            // Clear current list so the user sees a loading state instead of the
+            // previous tag/filter's stale bookmarks until the new query returns.
+            state.copy(selectedTags = newTags, bookmarks = emptyList())
         }
         loadBookmarks()
     }
@@ -797,11 +1059,23 @@ class BookmarksViewModel(
                 activeFilter = filter,
                 selectedFolder = if (filter != BookmarkFilter.ALL) null else it.selectedFolder,
                 folderStack = if (filter != BookmarkFilter.ALL) emptyList() else it.folderStack,
+                folderEntryFilter = null,
                 selectedTags = emptySet(),
-                searchQuery = ""
+                searchQuery = "",
+                // Clear lists to avoid showing the previous filter's items mid-transition.
+                bookmarks = emptyList(),
+                currentFolderChildren = emptyList()
             )
         }
         loadBookmarks()
+        // For filters other than ALL the sidebar/quick-access entries don't show folders,
+        // except SHARED_WITH_YOU (folders shared with me) and TRASH (deleted folders) which
+        // show folders as part of the primary content.
+        when (filter) {
+            BookmarkFilter.SHARED_WITH_YOU -> loadSharedFolders()
+            BookmarkFilter.TRASH -> loadDeletedFolders()
+            else -> Unit
+        }
     }
 
     fun changeSortBy(sortBy: BookmarkSortBy) {
@@ -940,6 +1214,17 @@ class BookmarksViewModel(
     }
 
     // endregion
+
+    companion object {
+        /**
+         * How long [scheduleTrashRefresh] waits before reloading after a trash
+         * action. Short enough that the UI feels responsive (user sees the item
+         * disappear from the list almost immediately because the underlying API
+         * call already succeeded), long enough that rapid-tapping Restore /
+         * Delete-Permanently on multiple items collapses into a single refresh.
+         */
+        private const val TRASH_REFRESH_DEBOUNCE_MS = 300L
+    }
 }
 
 private val BookmarkSortBy.apiValue: String

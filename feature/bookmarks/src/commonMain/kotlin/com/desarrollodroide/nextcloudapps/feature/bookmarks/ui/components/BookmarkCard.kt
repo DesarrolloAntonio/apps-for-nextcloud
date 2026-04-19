@@ -31,7 +31,10 @@ fun BookmarkCard(
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isBulkMode: Boolean = false,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    /** When true, the card belongs to the trash screen and its menu only exposes
+     *  Restore / Delete permanently. */
+    inTrash: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -58,7 +61,10 @@ fun BookmarkCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                // End padding is smaller than start so the trailing ⋯ menu button (which
+                // carries its own ~12dp touch-target padding) sits closer to the card
+                // edge instead of looking adrift. Other text/content keep the 16dp inset.
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -196,93 +202,128 @@ fun BookmarkCard(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Details") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.Details(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Info, contentDescription = null)
-                                }
-                            )
+                            if (inTrash) {
+                                DropdownMenuItem(
+                                    text = { Text("Restore") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.Restore(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Restore, contentDescription = null)
+                                    }
+                                )
 
-                            DropdownMenuItem(
-                                text = { Text("Open in browser") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.OpenInBrowser(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                                }
-                            )
+                                HorizontalDivider()
 
-                            DropdownMenuItem(
-                                text = { Text("Edit") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.Edit(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
-                                }
-                            )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Delete permanently",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.DeletePermanently(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.DeleteForever,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text("Details") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.Details(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Info, contentDescription = null)
+                                    }
+                                )
 
-                            DropdownMenuItem(
-                                text = { Text("Copy URL") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.CopyUrl(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null)
-                                }
-                            )
+                                DropdownMenuItem(
+                                    text = { Text("Open in browser") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.OpenInBrowser(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+                                    }
+                                )
 
-                            DropdownMenuItem(
-                                text = { Text("Share") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.Share(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Share, contentDescription = null)
-                                }
-                            )
+                                DropdownMenuItem(
+                                    text = { Text("Edit") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.Edit(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Edit, contentDescription = null)
+                                    }
+                                )
 
-                            DropdownMenuItem(
-                                text = { Text("Move to folder") },
-                                onClick = {
-                                    onActionClick(BookmarkAction.MoveToFolder(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
-                                }
-                            )
+                                DropdownMenuItem(
+                                    text = { Text("Copy URL") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.CopyUrl(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                    }
+                                )
 
-                            HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Share") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.Share(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Share, contentDescription = null)
+                                    }
+                                )
 
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Delete",
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                },
-                                onClick = {
-                                    onActionClick(BookmarkAction.Delete(bookmark))
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            )
+                                DropdownMenuItem(
+                                    text = { Text("Move to folder") },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.MoveToFolder(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
+                                    }
+                                )
+
+                                HorizontalDivider()
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Delete",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        onActionClick(BookmarkAction.Delete(bookmark))
+                                        showMenu = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }

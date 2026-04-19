@@ -372,7 +372,7 @@ class CardDetailE2ETest : BaseE2ETest() {
 
     /**
      * Test 5: Card with assigned user shows user info.
-     * Open "Active Assigned" → "testuser" visible.
+     * Open "Active Assigned" → the configured test username should be visible.
      */
     @Test
     fun cardDetail_showsAssignedUser() {
@@ -383,7 +383,7 @@ class CardDetailE2ETest : BaseE2ETest() {
 
         assertTrue(
             "Assigned user should be visible",
-            findTextContainsWithScroll("testuser")
+            findTextContainsWithScroll(E2ETestConfig.username)
         )
 
         closeCardDetail()

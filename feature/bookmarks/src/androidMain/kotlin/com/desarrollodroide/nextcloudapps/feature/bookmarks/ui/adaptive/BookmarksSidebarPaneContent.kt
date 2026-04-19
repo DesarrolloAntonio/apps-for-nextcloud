@@ -194,6 +194,15 @@ fun BookmarksSidebarPaneContent(
                         )
                     }
 
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.Delete,
+                            title = "Trash",
+                            isSelected = activeFilter == BookmarkFilter.TRASH,
+                            onClick = { onFilterSelected(BookmarkFilter.TRASH) }
+                        )
+                    }
+
                     // Folders section
                     if (folders.isNotEmpty()) {
                         item {

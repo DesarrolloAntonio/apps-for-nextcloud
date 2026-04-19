@@ -232,19 +232,16 @@ fun BookmarksDialogs(
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete ${uiState.selectedBookmarks.size} bookmarks?") },
-            text = { Text("This action cannot be undone.") },
+            title = { Text("Move ${uiState.selectedBookmarks.size} bookmarks to trash?") },
+            text = { Text("Selected bookmarks will be moved to the trash. You can restore them from there.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteSelectedBookmarks()
                         onDismissBulkDelete()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
+                    }
                 ) {
-                    Text("Delete")
+                    Text("Move to trash")
                 }
             },
             dismissButton = {

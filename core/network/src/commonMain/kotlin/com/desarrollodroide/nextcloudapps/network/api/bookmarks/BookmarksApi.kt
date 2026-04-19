@@ -92,6 +92,39 @@ interface BookmarksApi {
         folderId: Int,
         htmlContent: String
     ): FolderContentsResponseDTO
+
+    /**
+     * Returns the IDs of folders that other users have shared with the current user.
+     * Endpoint: GET /folder/shared
+     */
+    suspend fun getSharedFolders(): SharedFoldersResponseDTO
+
+    // Trash / soft-delete operations ----------------------------------------
+
+    /** GET /bookmark/deleted — bookmarks in the user's trash. */
+    suspend fun getDeletedBookmarks(): BookmarkResponseDTO
+
+    /** GET /folder/deleted — folders in the user's trash. */
+    suspend fun getDeletedFolders(): FolderResponseDTO
+
+    /**
+     * POST /folder/{folderId}/bookmarks/{bookmarkId}/undelete — restore a bookmark from trash.
+     * `folderId` is the id of the (soft-deleted) folder the bookmark belonged to when
+     * it was deleted. For bookmarks deleted while in the user's root, use -1.
+     */
+    suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO
+
+    /** POST /folder/{folderId}/undelete — restore a folder from trash. */
+    suspend fun undeleteFolder(folderId: Int): FolderResponseDTO
+
+    /**
+     * DELETE /folder/{folderId}/bookmarks/{bookmarkId}?hardDelete=true — permanent delete
+     * of a trashed bookmark. Must be called from its parent folder context.
+     */
+    suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO
+
+    /** DELETE /folder/{folderId}?hardDelete=true — permanent delete of a trashed folder. */
+    suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO
     
     // Tag operations
     suspend fun getTags(): List<String>

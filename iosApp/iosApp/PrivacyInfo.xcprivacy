@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+        Privacy Manifest for NextcloudApps (iOS).
+
+        Apple requires apps to declare (since May 2024):
+          1. Whether the app tracks users (NSPrivacyTracking).
+          2. Domains used for tracking (NSPrivacyTrackingDomains).
+          3. Categories of data collected from the user
+             (NSPrivacyCollectedDataTypes).
+          4. Uses of "required reason" APIs such as UserDefaults,
+             FileTimestamp, SystemBootTime and DiskSpace
+             (NSPrivacyAccessedAPITypes).
+
+        This manifest reflects the state as of 2026-04-18. Update it whenever
+        the app starts collecting additional data or uses new required-reason
+        APIs — Apple rejects builds whose runtime behavior diverges from the
+        declared manifest.
+
+        Reason codes are documented at:
+        https://developer.apple.com/documentation/bundleresources/privacy_manifest_files
+    -->
+
+    <key>NSPrivacyTracking</key>
+    <false/>
+
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array>
+        <!--
+            The app stores a Nextcloud account (server URL, username, app
+            password) in the Keychain so the user can re-authenticate across
+            launches. These credentials are never transmitted to Anthropic,
+            Apple or any third party — only to the user-provided Nextcloud
+            server instance. Apple still requires them to be declared as
+            collected data, even when the collection stays on-device and is
+            strictly for app functionality.
+        -->
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeCredentials</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+    </array>
+
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <!--
+            UserDefaults: used by @AppStorage (selectedAccentColor,
+            selectedThemeMode) and by multiplatform-settings for app
+            preferences that are not credential-sensitive. Credentials live
+            in the Keychain via IOSSecureSettings — NOT in UserDefaults.
+
+            Reason CA92.1: "Declare this reason to access user defaults to
+            read or write information that is only accessible to the app
+            itself." https://developer.apple.com/documentation/bundleresources/privacy_manifest_files/describing_use_of_required_reason_api#4278401
+        -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>CA92.1</string>
+            </array>
+        </dict>
+
+        <!--
+            File timestamp APIs: touched implicitly by URLCache /
+            NSURLSession disk cache and by any attachment download flow
+            that inspects file modification dates. Declare defensively.
+
+            Reason C617.1: "Declare this reason to access the timestamps,
+            size, or other metadata of files inside the app container, app
+            group container, or the app's CloudKit container."
+        -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>C617.1</string>
+            </array>
+        </dict>
+
+        <!--
+            System boot time: most SDKs call mach_absolute_time /
+            CACurrentMediaTime indirectly; declaring the API keeps App Store
+            Connect from flagging the build.
+
+            Reason 35F9.1: "Declare this reason to access the system boot
+            time in order to measure the amount of time that has elapsed
+            between events that occurred within the app or to perform
+            calculations to enable timers."
+        -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>35F9.1</string>
+            </array>
+        </dict>
+
+        <!--
+            Disk space: consulted when caching bookmark favicons / news
+            thumbnails / deck attachments to avoid filling the user's disk.
+
+            Reason E174.1: "Declare this reason to check whether there is
+            sufficient disk space to write files, or to check whether the
+            disk space is low so that the app can delete files when the
+            disk space is low in order to make space available."
+        -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>E174.1</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
