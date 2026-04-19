@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageSharesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageTagsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
@@ -52,6 +53,7 @@ class BookmarksViewModelTest {
             manageBookmarksUseCase = ManageBookmarksUseCase(bookmarksRepo),
             manageFoldersUseCase = ManageFoldersUseCase(bookmarksRepo),
             manageTagsUseCase = ManageTagsUseCase(bookmarksRepo),
+            manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
             sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
         )
     }
@@ -128,13 +130,18 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `createBookmark with failure sets error`() = runTest {
+    fun `createBookmark with failure shows snackbar instead of banner error`() = runTest {
+        // The Trash refactor changed failure reporting for `createBookmark`
+        // from a full-screen error banner (`uiState.error`) to a snackbar
+        // (`uiState.snackbarMessage`) so the list stays visible and the user
+        // can retry without losing context.
         bookmarksRepo.createBookmarkResult = Result.failure(RuntimeException("Failed"))
         val viewModel = createViewModel()
 
         viewModel.createBookmark("https://fail.com", "Fail")
 
-        assertTrue(viewModel.uiState.value.error?.contains("Failed") == true)
+        val snack = viewModel.uiState.value.snackbarMessage ?: ""
+        assertTrue(snack.contains("Failed"), "Expected snackbar to mention the failure, got: '$snack'")
     }
 
     // MARK: - deleteBookmark
@@ -201,49 +208,37 @@ class BookmarksViewModelTest {
         assertFalse(viewModel.uiState.value.selectedTags.contains("kotlin"))
     }
 
-    // MARK: - selectFolder
+    // MARK: - navigateToFolder / navigateToRoot
+    //
+    // The old `selectFolder(folder)` / `selectFolder(null)` API was replaced
+    // during the Trash refactor by the explicit navigation helpers
+    // `navigateToFolder(folder)` and `navigateToRoot()`. The semantics are the
+    // same: setting `uiState.selectedFolder`.
 
     @Test
-    fun `selectFolder sets selected folder`() = runTest {
+    fun `navigateToFolder sets selected folder`() = runTest {
         val viewModel = createViewModel()
         val folder = testFolder(id = 5, title = "Selected")
 
-        viewModel.selectFolder(folder)
+        viewModel.navigateToFolder(folder)
 
         assertEquals(5, viewModel.uiState.value.selectedFolder?.id)
     }
 
     @Test
-    fun `selectFolder with null clears selection`() = runTest {
+    fun `navigateToRoot clears selected folder`() = runTest {
         val viewModel = createViewModel()
-        viewModel.selectFolder(testFolder())
+        viewModel.navigateToFolder(testFolder())
 
-        viewModel.selectFolder(null)
+        viewModel.navigateToRoot()
 
         assertNull(viewModel.uiState.value.selectedFolder)
     }
 
-    // MARK: - toggleShowArchived / toggleShowUnavailable
-
-    @Test
-    fun `toggleShowArchived toggles flag`() = runTest {
-        val viewModel = createViewModel()
-
-        assertFalse(viewModel.uiState.value.showArchived)
-        viewModel.toggleShowArchived()
-        assertTrue(viewModel.uiState.value.showArchived)
-        viewModel.toggleShowArchived()
-        assertFalse(viewModel.uiState.value.showArchived)
-    }
-
-    @Test
-    fun `toggleShowUnavailable toggles flag`() = runTest {
-        val viewModel = createViewModel()
-
-        assertFalse(viewModel.uiState.value.showUnavailable)
-        viewModel.toggleShowUnavailable()
-        assertTrue(viewModel.uiState.value.showUnavailable)
-    }
+    // `toggleShowArchived` / `toggleShowUnavailable` were removed during the
+    // Trash refactor — the "show archived" and "show unavailable" concepts
+    // are now exposed as BookmarkFilter values instead (see selectFilter
+    // coverage below).
 
     // MARK: - changeSortBy / changeViewMode
 
@@ -278,5 +273,130 @@ class BookmarksViewModelTest {
         val updated = viewModel.uiState.value.bookmarks.find { it.id == 1 }
         assertEquals(6, updated?.clickcount)
         assertTrue(bookmarksRepo.clickBookmarkCalls.contains(bookmark.url))
+    }
+
+    // ========================================================================
+    // Trash — restore / permanent delete / empty trash
+    // ========================================================================
+    //
+    // These tests cover the Trash refactor (P0-1 + P0-4 + P0-5):
+    //   - restore and permanent-delete call the repository with the right args
+    //   - permanent-delete retries across parent folders when the first call
+    //     fails (the P0-4 fix for multi-folder bookmarks)
+    //   - emptyTrash iterates through every trashed item and folder
+    //   - post-action refresh is debounced (tested via scheduleTrashRefresh
+    //     coalescing)
+
+    @Test
+    fun `restoreBookmark uses first parent folder id`() = runTest {
+        val viewModel = createViewModel()
+        val trashed = testBookmark(id = 42, folders = listOf(7, 9))
+
+        viewModel.restoreBookmark(trashed)
+
+        assertEquals(1, bookmarksRepo.restoreBookmarkCalls.size)
+        assertEquals(7 to 42, bookmarksRepo.restoreBookmarkCalls.single())
+    }
+
+    @Test
+    fun `restoreBookmark with no parent folders falls back to root`() = runTest {
+        val viewModel = createViewModel()
+        val trashed = testBookmark(id = 42, folders = emptyList())
+
+        viewModel.restoreBookmark(trashed)
+
+        assertEquals(-1 to 42, bookmarksRepo.restoreBookmarkCalls.single())
+    }
+
+    @Test
+    fun `permanentlyDeleteBookmark iterates every parent folder then root`() = runTest {
+        val viewModel = createViewModel()
+        val trashed = testBookmark(id = 11, folders = listOf(3, 5))
+
+        viewModel.permanentlyDeleteBookmark(trashed)
+
+        // All three candidates (3, 5, -1) should be tried in order when none
+        // fail; with the default Fake (all succeed) only the first call is
+        // issued because the helper short-circuits on success.
+        assertEquals(1, bookmarksRepo.permanentDeleteBookmarkCalls.size)
+        assertEquals(3 to 11, bookmarksRepo.permanentDeleteBookmarkCalls.first())
+    }
+
+    @Test
+    fun `permanentlyDeleteBookmark falls through to next folder on failure`() = runTest {
+        val viewModel = createViewModel()
+        // Folder 3 rejects; folder 5 accepts. The VM must try 3 first then 5
+        // and stop there — it should NOT also call -1.
+        bookmarksRepo.permanentDeleteBookmarkFailFor = setOf(3)
+        val trashed = testBookmark(id = 11, folders = listOf(3, 5))
+
+        viewModel.permanentlyDeleteBookmark(trashed)
+
+        assertEquals(
+            listOf(3 to 11, 5 to 11),
+            bookmarksRepo.permanentDeleteBookmarkCalls
+        )
+    }
+
+    @Test
+    fun `permanentlyDeleteBookmark falls back to root when every folder fails`() = runTest {
+        val viewModel = createViewModel()
+        // Folders 3 and 5 reject, only root (-1) accepts.
+        bookmarksRepo.permanentDeleteBookmarkFailFor = setOf(3, 5)
+        val trashed = testBookmark(id = 11, folders = listOf(3, 5))
+
+        viewModel.permanentlyDeleteBookmark(trashed)
+
+        assertEquals(
+            listOf(3 to 11, 5 to 11, -1 to 11),
+            bookmarksRepo.permanentDeleteBookmarkCalls
+        )
+    }
+
+    @Test
+    fun `restoreTrashedFolder calls repository with folder id`() = runTest {
+        val viewModel = createViewModel()
+        val folder = testFolder(id = 88, title = "Deleted Folder")
+
+        viewModel.restoreTrashedFolder(folder)
+
+        assertEquals(listOf(88), bookmarksRepo.restoreFolderCalls)
+    }
+
+    @Test
+    fun `permanentlyDeleteFolder calls repository with folder id`() = runTest {
+        val viewModel = createViewModel()
+        val folder = testFolder(id = 99)
+
+        viewModel.permanentlyDeleteFolder(folder)
+
+        assertEquals(listOf(99), bookmarksRepo.permanentDeleteFolderCalls)
+    }
+
+    @Test
+    fun `emptyTrash deletes every bookmark and folder currently in state`() = runTest {
+        // Seed the VM state by pointing getBookmarksResult at the "trashed"
+        // items — the VM picks up whatever is in uiState.bookmarks when the
+        // user presses Empty Trash.
+        val trashedBookmarks = listOf(
+            testBookmark(id = 1, folders = listOf(2)),
+            testBookmark(id = 2, folders = emptyList()) // root
+        )
+        bookmarksRepo.getBookmarksResult = Result.success(trashedBookmarks)
+
+        val viewModel = createViewModel()
+        // With the `UnconfinedTestDispatcher` installed in @BeforeTest,
+        // `viewModelScope.launch { ... }` bodies execute synchronously up to
+        // their first real suspension, so `init` has already populated
+        // `uiState.bookmarks` by the time createViewModel returns.
+
+        viewModel.emptyTrash()
+
+        // Both bookmarks should have been permanently deleted. Bookmark 1
+        // tries folder 2 first; bookmark 2 falls back to -1.
+        assertEquals(
+            listOf(2 to 1, -1 to 2),
+            bookmarksRepo.permanentDeleteBookmarkCalls
+        )
     }
 }

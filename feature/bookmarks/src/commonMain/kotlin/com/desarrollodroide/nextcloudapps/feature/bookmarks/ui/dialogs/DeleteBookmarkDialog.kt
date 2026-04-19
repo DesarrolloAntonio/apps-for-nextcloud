@@ -20,18 +20,13 @@ fun DeleteBookmarkDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        title = { Text("Delete Bookmark") },
+        title = { Text("Move to trash") },
         text = {
-            Text("Are you sure you want to delete \"$bookmarkTitle\"? This action cannot be undone.")
+            Text("\"$bookmarkTitle\" will be moved to the trash. You can restore it from there.")
         },
         confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                Text("Delete")
+            TextButton(onClick = onConfirm) {
+                Text("Move to trash")
             }
         },
         dismissButton = {

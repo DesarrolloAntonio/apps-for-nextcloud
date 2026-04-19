@@ -267,7 +267,10 @@ fun BookmarksAdaptiveScreen(
                                     onOpenUrl = onBookmarkClick,
                                     onShowDetail = { viewModel.selectBookmark(it) }
                                 )
-                            }
+                            },
+                            onRestoreFolder = { viewModel.restoreTrashedFolder(it) },
+                            onEmptyTrash = { viewModel.emptyTrash() },
+                            scrollToTopEvent = uiState.scrollToTopEvent
                         )
                     }
                     null -> {
@@ -337,5 +340,7 @@ private fun handleAction(
         is BookmarkAction.OpenInBrowser -> onOpenUrl(action.bookmark)
         is BookmarkAction.MoveToFolder -> onMove(action.bookmark)
         is BookmarkAction.Details -> onShowDetail(action.bookmark)
+        is BookmarkAction.Restore -> viewModel.restoreBookmark(action.bookmark)
+        is BookmarkAction.DeletePermanently -> viewModel.permanentlyDeleteBookmark(action.bookmark)
     }
 }

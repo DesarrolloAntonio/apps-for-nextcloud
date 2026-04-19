@@ -418,7 +418,7 @@ class FilterE2ETest : BaseE2ETest() {
     @Test
     fun filter_byUser_showsOnlyAssignedCards() {
         openFilterPanel()
-        toggleUserFilter("cityvillecuenta1")
+        toggleUserFilter(E2ETestConfig.username)
         applyFilters()
 
         assertVisibleCards(ASSIGNED_CARDS)
@@ -483,7 +483,7 @@ class FilterE2ETest : BaseE2ETest() {
     fun filter_statusActiveAndUser_showsActiveAssignedCards() {
         openFilterPanel()
         selectStatusFilter("Active")
-        toggleUserFilter("cityvillecuenta1")
+        toggleUserFilter(E2ETestConfig.username)
         applyFilters()
 
         val expected = listOf(ACTIVE_ASSIGNED, ACTIVE_BUG_ASSIGNED)

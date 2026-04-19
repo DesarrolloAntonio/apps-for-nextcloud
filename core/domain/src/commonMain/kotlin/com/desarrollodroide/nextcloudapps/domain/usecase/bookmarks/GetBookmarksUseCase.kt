@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.coroutines.flow.Flow
 
 class GetBookmarksUseCase(
@@ -94,4 +95,19 @@ class GetBookmarksUseCase(
             limit = limit
         )
     }
+
+    /** Folders shared with the current user by other accounts. */
+    suspend fun getSharedWithMeFolders(
+        account: NextcloudAccount
+    ): Result<List<Folder>> {
+        return bookmarksRepository.getSharedWithMeFolders(account = account)
+    }
+
+    /** Bookmarks currently in the user's trash (soft-deleted). */
+    suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> =
+        bookmarksRepository.getDeletedBookmarks(account)
+
+    /** Folders currently in the user's trash (soft-deleted). */
+    suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> =
+        bookmarksRepository.getDeletedFolders(account)
 }

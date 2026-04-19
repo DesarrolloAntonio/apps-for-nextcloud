@@ -132,8 +132,25 @@ class BookmarksRepositoryImpl(
         bookmarkId: Int
     ): Result<Unit> {
         return try {
-            bookmarksApi.deleteBookmark(bookmarkId)
-            // Remove from local cache
+            // IMPORTANT: `DELETE /bookmark/{id}` is a HARD delete on the server
+            // (it nukes the row entirely). To send the bookmark to trash we must
+            // detach it from every parent folder via
+            // `DELETE /folder/{folderId}/bookmarks/{bookmarkId}` (without hardDelete),
+            // which the server treats as a soft-delete.
+            val folderIds = runCatching {
+                bookmarksApi.getBookmark(bookmarkId).item?.folders
+            }.getOrNull()?.takeIf { it.isNotEmpty() } ?: listOf(-1)
+
+            for (folderId in folderIds) {
+                try {
+                    bookmarksApi.removeBookmarkFromFolder(folderId, bookmarkId)
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to detach bookmark $bookmarkId from folder $folderId" }
+                }
+            }
+
+            // Remove from local cache so it disappears from the UI immediately;
+            // the Room table is used as source of truth for observable flows.
             try {
                 val accountId = "${account.username}@${account.serverUrl}"
                 bookmarkDao.deleteBookmark(bookmarkId, accountId)
@@ -632,5 +649,105 @@ class BookmarksRepositoryImpl(
         bookmarkDao.deleteAll()
         bookmarkFolderDao.deleteAll()
         bookmarkTagDao.deleteAll()
+    }
+
+    override suspend fun getSharedWithMeFolders(
+        account: NextcloudAccount
+    ): Result<List<Folder>> {
+        return try {
+            val sharedFoldersResponse = bookmarksApi.getSharedFolders()
+            val folderIds = sharedFoldersResponse.data.map { it.id }
+            if (folderIds.isEmpty()) {
+                return Result.success(emptyList())
+            }
+
+            val folders = mutableListOf<Folder>()
+            for (folderId in folderIds) {
+                try {
+                    val response = bookmarksApi.getFolder(folderId)
+                    response.item?.toDomain()?.let { folders += it }
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to fetch shared folder $folderId" }
+                }
+            }
+            Result.success(folders)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Trash ---------------------------------------------------------------
+
+    override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
+        return try {
+            val response = bookmarksApi.getDeletedBookmarks()
+            Result.success(response.data?.map { it.toDomain() } ?: emptyList())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> {
+        return try {
+            val response = bookmarksApi.getDeletedFolders()
+            Result.success(response.data?.map { it.toDomain() } ?: emptyList())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun restoreBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> {
+        return try {
+            bookmarksApi.undeleteBookmark(folderId, bookmarkId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun restoreFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> {
+        return try {
+            bookmarksApi.undeleteFolder(folderId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun permanentlyDeleteBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> {
+        return try {
+            bookmarksApi.hardDeleteBookmarkInFolder(folderId, bookmarkId)
+            // Also remove from local cache in case it was still there.
+            try {
+                val accountId = "${account.username}@${account.serverUrl}"
+                bookmarkDao.deleteBookmark(bookmarkId, accountId)
+            } catch (_: Exception) { /* cache cleanup is best-effort */ }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun permanentlyDeleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> {
+        return try {
+            bookmarksApi.hardDeleteFolder(folderId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }

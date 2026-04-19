@@ -86,9 +86,21 @@ class ManageFoldersUseCase(
         if (folderId == -1) {
             return Result.failure(IllegalArgumentException("Cannot delete root folder"))
         }
-        
+
         return bookmarksRepository.deleteFolder(account, folderId)
     }
+
+    /** Restore a folder from trash back to its original parent. */
+    suspend fun restoreFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> = bookmarksRepository.restoreFolder(account, folderId)
+
+    /** Permanently delete a folder that is already in trash. Cannot be undone. */
+    suspend fun permanentlyDeleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> = bookmarksRepository.permanentlyDeleteFolder(account, folderId)
     
     suspend fun getFolderContents(
         account: NextcloudAccount,

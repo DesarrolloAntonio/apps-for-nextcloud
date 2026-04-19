@@ -569,7 +569,107 @@ internal class KtorBookmarksApi(
         // and the web interface already provides a good user experience for this
         throw NotImplementedError("Bookmark import is recommended to be done through the Nextcloud web interface")
     }
-    
+
+    override suspend fun getSharedFolders(): SharedFoldersResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/shared"
+        logger.d { "🌐 API Request - GET $requestUrl" }
+
+        val response = httpClient.get(requestUrl) {
+            nextcloudHeaders(session)
+        }
+
+        if (!response.status.isSuccess()) {
+            throw HttpException(
+                response.status.value,
+                "Failed to fetch shared folders: ${response.status}"
+            )
+        }
+
+        val responseText = response.bodyAsText()
+        return json.decodeFromString(responseText)
+    }
+
+    // Trash / soft-delete operations ----------------------------------------
+
+    override suspend fun getDeletedBookmarks(): BookmarkResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/deleted"
+        logger.d { "🌐 API Request - GET $requestUrl" }
+
+        val response = httpClient.get(requestUrl) { nextcloudHeaders(session) }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to fetch deleted bookmarks: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    override suspend fun getDeletedFolders(): FolderResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/deleted"
+        logger.d { "🌐 API Request - GET $requestUrl" }
+
+        val response = httpClient.get(requestUrl) { nextcloudHeaders(session) }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to fetch deleted folders: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    override suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId/undelete"
+        logger.d { "🌐 API Request - POST $requestUrl" }
+
+        val response = httpClient.post(requestUrl) { nextcloudHeaders(session) }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to undelete bookmark: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    override suspend fun undeleteFolder(folderId: Int): FolderResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/undelete"
+        logger.d { "🌐 API Request - POST $requestUrl" }
+
+        val response = httpClient.post(requestUrl) { nextcloudHeaders(session) }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to undelete folder: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    override suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"
+        logger.d { "🌐 API Request - DELETE $requestUrl?hardDelete=true" }
+
+        val response = httpClient.delete(requestUrl) {
+            nextcloudHeaders(session)
+            parameter("hardDelete", "true")
+        }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to hard-delete bookmark: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
+    override suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId"
+        logger.d { "🌐 API Request - DELETE $requestUrl?hardDelete=true" }
+
+        val response = httpClient.delete(requestUrl) {
+            nextcloudHeaders(session)
+            parameter("hardDelete", "true")
+        }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to hard-delete folder: ${response.status}")
+        }
+        return json.decodeFromString(response.bodyAsText())
+    }
+
     // Tag operations
     override suspend fun getTags(): List<String> {
         val session = sessionProvider()

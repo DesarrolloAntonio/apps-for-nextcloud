@@ -42,16 +42,19 @@ fun CreateBookmarkDialog(
             ) {
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { 
+                    onValueChange = {
                         url = it
                         urlError = false
                     },
                     label = { Text("URL *") },
-                    placeholder = { Text("https://example.com") },
+                    placeholder = { Text("example.com") },
                     isError = urlError,
-                    supportingText = if (urlError) {
-                        { Text("Please enter a valid URL") }
-                    } else null,
+                    supportingText = when {
+                        urlError -> { { Text("Please enter a valid URL") } }
+                        url.isNotBlank() && !url.startsWith("http://") && !url.startsWith("https://") ->
+                            { { Text("https:// will be added automatically") } }
+                        else -> null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -108,13 +111,22 @@ fun CreateBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (url.isBlank() || !isValidUrl(url)) {
+                    val trimmed = url.trim()
+                    // Auto-prepend https:// when the user omits the scheme — avoids the
+                    // server rejecting "example.com" with a 400 that used to crash the
+                    // create flow silently.
+                    val normalized = when {
+                        trimmed.isBlank() -> ""
+                        trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+                        else -> "https://$trimmed"
+                    }
+                    if (normalized.isBlank() || !isValidUrl(normalized)) {
                         urlError = true
                     } else {
                         val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                         onCreate(
-                            url,
-                            title.ifEmpty { url },
+                            normalized,
+                            title.ifEmpty { normalized },
                             description,
                             tags
                         )

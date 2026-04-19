@@ -26,6 +26,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,12 +86,19 @@ fun BookmarksContentPaneContent(
     onBulkMove: () -> Unit,
     onBulkTag: () -> Unit,
     onBackClick: (() -> Unit)?,
-    onActionClick: (BookmarkAction) -> Unit
+    onActionClick: (BookmarkAction) -> Unit,
+    /** Invoked when a folder card is tapped while on the TRASH filter. */
+    onRestoreFolder: (Folder) -> Unit = {},
+    /** Invoked when the user confirms emptying the trash. */
+    onEmptyTrash: () -> Unit = {},
+    /** Monotonic counter; when it changes, the list scrolls to the first item. */
+    scrollToTopEvent: Int = 0
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var showEmptyTrashConfirm by remember { mutableStateOf(false) }
 
     // When inside a folder, show only tags from bookmarks in that folder
     val displayTags = remember(bookmarks, selectedFolder, tags) {
@@ -114,6 +125,7 @@ fun BookmarksContentPaneContent(
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Shared with You"
         activeFilter == BookmarkFilter.DUPLICATED -> "Duplicated"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "Broken Links"
+        activeFilter == BookmarkFilter.TRASH -> "Trash"
         selectedFolder != null -> selectedFolder.title
         else -> "Bookmarks"
     }
@@ -183,7 +195,40 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             actions = {
-                                // View mode toggle
+                                // Empty trash button — only visible inside the trash filter
+                                // when there's at least one item to delete.
+                                if (activeFilter == BookmarkFilter.TRASH &&
+                                    (bookmarks.isNotEmpty() || currentFolderChildren.isNotEmpty())
+                                ) {
+                                    FilledIconButton(
+                                        onClick = { showEmptyTrashConfirm = true },
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                        ),
+                                        // Explicit contentDescription on the button so TalkBack
+                                        // announces "Empty trash, button" even when the inner
+                                        // Icon's description doesn't merge (e.g. if wrapped
+                                        // in a clearAndSetSemantics ancestor).
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Empty trash permanently"
+                                            role = Role.Button
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteSweep,
+                                            contentDescription = null
+                                        )
+                                    }
+                                }
+                                // View mode toggle — description reflects the action (what the
+                                // tap will DO), not the current state, which is standard a11y
+                                // practice for toggle buttons.
+                                val viewToggleDescription = if (viewMode == BookmarkViewMode.GRID) {
+                                    "Switch to list view"
+                                } else {
+                                    "Switch to grid view"
+                                }
                                 FilledIconButton(
                                     onClick = {
                                         onViewModeChange(
@@ -196,28 +241,36 @@ fun BookmarksContentPaneContent(
                                     colors = IconButtonDefaults.filledIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    ),
+                                    modifier = Modifier.semantics {
+                                        contentDescription = viewToggleDescription
+                                        role = Role.Button
+                                    }
                                 ) {
                                     Icon(
                                         imageVector = if (viewMode == BookmarkViewMode.GRID)
                                             Icons.AutoMirrored.Filled.ViewList
                                         else
                                             Icons.Default.GridView,
-                                        contentDescription = "Toggle view"
+                                        contentDescription = null
                                     )
                                 }
 
-                                // Sort button
+                                // Sort button (opens a dropdown)
                                 FilledIconButton(
                                     onClick = { showSortMenu = true },
                                     colors = IconButtonDefaults.filledIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    ),
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Sort options"
+                                        role = Role.Button
+                                    }
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = "Sort"
+                                        contentDescription = null
                                     )
                                 }
 
@@ -380,7 +433,11 @@ fun BookmarksContentPaneContent(
                         )
                     }
 
-                    bookmarks.isEmpty() && !isLoading -> {
+                    // Show the empty state only when BOTH bookmarks and folder cards are empty.
+                    // `Shared with you` intentionally leaves `bookmarks` empty and fills
+                    // `currentFolderChildren` with the shared folders — in that case we want
+                    // the folder cards to render, not the empty state.
+                    bookmarks.isEmpty() && currentFolderChildren.isEmpty() && !isLoading -> {
                         EmptyBookmarksContent(
                             onCreateBookmark = onCreateBookmark,
                             activeFilter = activeFilter,
@@ -400,6 +457,20 @@ fun BookmarksContentPaneContent(
                             state = pullToRefreshState,
                             modifier = Modifier.fillMaxSize()
                         ) {
+                            // Folder cards should only appear when we're genuinely browsing
+                            // the folder tree (no tag/search filter applied), or on filters
+                            // where folders ARE the primary content:
+                            //  - SHARED_WITH_YOU → folders other users shared with me
+                            //  - TRASH → deleted folders awaiting restore/permanent delete
+                            // On tablet the sidebar already shows folders, so the detail pane omits them.
+                            val showFolders = !isExpanded &&
+                                currentFolderChildren.isNotEmpty() && (
+                                    (activeFilter == BookmarkFilter.ALL &&
+                                        selectedTags.isEmpty() &&
+                                        searchQuery.isEmpty()) ||
+                                    activeFilter == BookmarkFilter.SHARED_WITH_YOU ||
+                                    activeFilter == BookmarkFilter.TRASH
+                                )
                             if (viewMode == BookmarkViewMode.GRID) {
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = 160.dp),
@@ -413,15 +484,19 @@ fun BookmarksContentPaneContent(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    // Only show folder cards on phones (not on tablet where sidebar has them)
-                                    if (!isExpanded) {
+                                    if (showFolders) {
                                         items(
                                             items = currentFolderChildren,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
                                                 folder = folder,
-                                                onClick = { onFolderClick(folder) }
+                                                // Inside trash the folder can't be browsed, tap restores it.
+                                                onClick = if (activeFilter == BookmarkFilter.TRASH) {
+                                                    { onRestoreFolder(folder) }
+                                                } else {
+                                                    { onFolderClick(folder) }
+                                                }
                                             )
                                         }
                                     }
@@ -436,12 +511,24 @@ fun BookmarksContentPaneContent(
                                             isBulkMode = isBulkMode,
                                             onClick = { onBookmarkClick(bookmark) },
                                             onLongClick = { onBookmarkLongClick(bookmark.id) },
-                                            onActionClick = { onActionClick(it) }
+                                            onActionClick = { onActionClick(it) },
+                                            inTrash = activeFilter == BookmarkFilter.TRASH
                                         )
                                     }
                                 }
                             } else {
-                                val listState = rememberLazyListState()
+                                // Reset scroll whenever the "context" changes (filter / folder / tag / search),
+                                // otherwise the previous offset lands on a random spot of the new list.
+                                val scrollKey = listOf(
+                                    activeFilter,
+                                    selectedFolder?.id ?: -1,
+                                    selectedTags,
+                                    searchQuery
+                                )
+                                val listState = androidx.compose.runtime.saveable.rememberSaveable(
+                                    scrollKey,
+                                    saver = androidx.compose.foundation.lazy.LazyListState.Saver
+                                ) { androidx.compose.foundation.lazy.LazyListState() }
 
                                 LaunchedEffect(listState.firstVisibleItemScrollOffset) {
                                     val currentOffset = listState.firstVisibleItemScrollOffset
@@ -449,6 +536,15 @@ fun BookmarksContentPaneContent(
                                         showFab = currentOffset < previousScrollOffset ||
                                                 listState.firstVisibleItemIndex == 0
                                         previousScrollOffset = currentOffset
+                                    }
+                                }
+
+                                // React to the VM's one-shot scroll-to-top event so a
+                                // newly created bookmark (sorted first by default) is
+                                // visible instead of hidden below the fold.
+                                LaunchedEffect(scrollToTopEvent) {
+                                    if (scrollToTopEvent > 0) {
+                                        listState.animateScrollToItem(0)
                                     }
                                 }
 
@@ -463,18 +559,19 @@ fun BookmarksContentPaneContent(
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    // Only show folder cards on phones (not on tablet where sidebar has them)
-                                    if (!isExpanded &&
-                                        currentFolderChildren.isNotEmpty() &&
-                                        activeFilter == BookmarkFilter.ALL
-                                    ) {
+                                    if (showFolders) {
                                         items(
                                             items = currentFolderChildren,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
                                                 folder = folder,
-                                                onClick = { onFolderClick(folder) }
+                                                // Inside trash the folder can't be browsed, tap restores it.
+                                                onClick = if (activeFilter == BookmarkFilter.TRASH) {
+                                                    { onRestoreFolder(folder) }
+                                                } else {
+                                                    { onFolderClick(folder) }
+                                                }
                                             )
                                         }
                                     }
@@ -489,7 +586,8 @@ fun BookmarksContentPaneContent(
                                             isBulkMode = isBulkMode,
                                             onClick = { onBookmarkClick(bookmark) },
                                             onLongClick = { onBookmarkLongClick(bookmark.id) },
-                                            onActionClick = { onActionClick(it) }
+                                            onActionClick = { onActionClick(it) },
+                                            inTrash = activeFilter == BookmarkFilter.TRASH
                                         )
                                     }
                                 }
@@ -499,5 +597,26 @@ fun BookmarksContentPaneContent(
                 }
             }
         }
+    }
+
+    if (showEmptyTrashConfirm) {
+        AlertDialog(
+            onDismissRequest = { showEmptyTrashConfirm = false },
+            title = { Text("Empty trash?") },
+            text = {
+                Text("This will permanently delete all items currently in the trash. This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showEmptyTrashConfirm = false
+                        onEmptyTrash()
+                    }
+                ) { Text("Empty trash", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmptyTrashConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 }

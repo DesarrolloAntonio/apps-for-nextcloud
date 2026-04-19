@@ -91,7 +91,7 @@ fun NewsItemCard(
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                 }
 
                 // Thumbnail on the LEFT with star badge
@@ -117,7 +117,7 @@ fun NewsItemCard(
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                         }
 
                         feedTitle?.let { title ->
@@ -271,7 +271,7 @@ private fun CompactLayoutCard(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
             }
 
             // Thumbnail on the LEFT
@@ -298,7 +298,7 @@ private fun CompactLayoutCard(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                     }
 
                     feedTitle?.let { title ->

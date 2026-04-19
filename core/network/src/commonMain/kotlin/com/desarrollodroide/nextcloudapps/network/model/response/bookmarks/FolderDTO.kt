@@ -7,8 +7,14 @@ import kotlinx.serialization.Serializable
 data class FolderDTO(
     val id: Int,
     val title: String,
+    // Nullable with a default: trashed folders (`GET /folder/deleted`) come
+    // back WITHOUT a `parent_folder` field because the server detached them
+    // from their parent during soft-delete. Keeping this required would
+    // throw MissingFieldException as soon as the user taps the Trash filter
+    // — see the P0-11 runtime bug log. Downstream mappers should treat a
+    // missing/null parent as root (-1).
     @SerialName("parent_folder")
-    val parentFolder: Int,
+    val parentFolder: Int? = null,
     val userId: String? = null,
     val userDisplayName: String? = null,
     val children: List<FolderDTO>? = null
@@ -85,4 +91,15 @@ data class PublicTokenResponseDTO(
 data class FolderHashResponseDTO(
     val status: String,
     val data: String
+)
+
+@Serializable
+data class SharedFolderIdDTO(
+    val id: Int
+)
+
+@Serializable
+data class SharedFoldersResponseDTO(
+    val status: String,
+    val data: List<SharedFolderIdDTO> = emptyList()
 )

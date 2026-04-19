@@ -17,6 +17,15 @@ final class AuthManager: ObservableObject {
     private var loginStateCancellable: Cancellable?
     private var settingsStateCancellable: Cancellable?
     private var checkTask: Task<Void, Never>?
+    private var diagnosticsTask: Task<Void, Never>?
+
+    /// Safety watchdog — if the LoginUiState StateFlow never resolves within
+    /// this window, assume something went wrong in the Kotlin bridge and
+    /// surface a logged-out state instead of leaving the user on a blank
+    /// loading screen forever. Chosen to be well above the expected
+    /// keychain-read + session-validate budget (<1 s on real devices, <3 s
+    /// on cold-start simulators).
+    private let loadingSafetyNetSeconds: UInt64 = 10
 
     init() {
         checkAuthState()
@@ -31,7 +40,9 @@ final class AuthManager: ObservableObject {
             // Observe LoginViewModel's UI state
             let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
 
-            // Check current state immediately
+            // Check current state immediately — if Kotlin already finished the
+            // session check (e.g. VM was warm from a previous session), we
+            // skip the loading phase entirely.
             if let currentState = uiStateWrapper.currentValue() {
                 if currentState is LoginUiState.Success {
                     self.state = .loggedIn
@@ -43,25 +54,42 @@ final class AuthManager: ObservableObject {
                 }
             }
 
-            // Subscribe to login state changes
+            // Subscribe to login state changes. LoginViewModel is guaranteed
+            // to emit either Success or Empty/Error once it finishes reading
+            // the saved session from the Keychain and optionally validating
+            // it against the server, so this subscription is the source of
+            // truth. We no longer time out aggressively — showing the
+            // LoadingView for a second on a slow device is strictly better
+            // UX than flashing the Login screen and then bouncing to Home.
             loginStateCancellable = uiStateWrapper.watch { [weak self] newState in
                 Task { @MainActor in
                     guard let self = self else { return }
 
                     if newState is LoginUiState.Success {
                         self.state = .loggedIn
+                        self.diagnosticsTask?.cancel()
                     } else if newState is LoginUiState.Empty || newState is LoginUiState.Error {
                         self.state = .loggedOut
+                        self.diagnosticsTask?.cancel()
                     }
+                    // Any other state (Loading, CheckingServer, …) keeps us
+                    // in `.loading`; RootView shows LoadingView meanwhile.
                 }
             }
 
-            // Wait for ViewModel to finish checking saved session
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-
-            // Fallback: if still loading after timeout, assume no session
-            if self.state == .loading {
-                self.state = .loggedOut
+            // Watchdog: if after ~10 s we're still in `.loading`, something in
+            // the Kotlin→Swift bridge has failed (the ViewModel should
+            // always resolve). Log + default to logged-out so the user can
+            // at least try to sign in manually.
+            diagnosticsTask?.cancel()
+            let timeoutSeconds = self.loadingSafetyNetSeconds
+            diagnosticsTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: timeoutSeconds * 1_000_000_000)
+                guard let self = self else { return }
+                if self.state == .loading {
+                    print("⚠️ [AuthManager] LoginUiState did not resolve within \(timeoutSeconds)s — defaulting to loggedOut. This indicates a bug in the Kotlin session-check path.")
+                    self.state = .loggedOut
+                }
             }
         }
     }
@@ -90,6 +118,7 @@ final class AuthManager: ObservableObject {
 
     deinit {
         checkTask?.cancel()
+        diagnosticsTask?.cancel()
         loginStateCancellable?.cancel()
         settingsStateCancellable?.cancel()
     }

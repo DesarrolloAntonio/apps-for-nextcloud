@@ -5,9 +5,10 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksV
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 
 /**
- * iOS implementation of BookmarksScreen.
- * Uses the traditional BookmarksListScreen with full-screen navigation.
- * iOS adaptive layouts should be handled by SwiftUI native code if needed.
+ * iOS stub — the Bookmarks UI on iOS is implemented in SwiftUI
+ * (`iosApp/Features/Bookmarks/Views/`), not Compose. This `actual` exists only to
+ * satisfy the `expect fun BookmarksScreen` declaration so the shared framework
+ * compiles for the iOS target; it is never invoked at runtime.
  */
 @Composable
 actual fun BookmarksScreen(
@@ -15,9 +16,5 @@ actual fun BookmarksScreen(
     onBookmarkClick: (Bookmark) -> Unit,
     onBackClick: () -> Unit
 ) {
-    BookmarksListScreen(
-        viewModel = viewModel,
-        onBookmarkClick = onBookmarkClick,
-        onBackClick = onBackClick
-    )
+    // Intentionally empty — see KDoc above.
 }

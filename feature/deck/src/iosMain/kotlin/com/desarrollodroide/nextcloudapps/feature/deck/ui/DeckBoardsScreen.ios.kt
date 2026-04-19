@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui
 
 import androidx.compose.runtime.Composable
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardListScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 
 /**
- * iOS implementation of DeckBoardsScreen.
- * Uses the traditional BoardListScreen with full-screen navigation.
- * iOS adaptive layouts should be handled by SwiftUI native code if needed.
+ * iOS stub — the Deck Boards UI on iOS is implemented in SwiftUI
+ * (`iosApp/Features/Deck/Views/`), not Compose. This `actual` exists only to
+ * satisfy the `expect fun DeckBoardsScreen` declaration so the shared framework
+ * compiles for the iOS target; it is never invoked at runtime.
  */
 @Composable
 actual fun DeckBoardsScreen(
@@ -18,11 +18,5 @@ actual fun DeckBoardsScreen(
     onUpcomingCardsClick: () -> Unit,
     onNavigateToCardDetails: (boardId: Int, cardId: Int) -> Unit
 ) {
-    BoardListScreen(
-        viewModel = viewModel,
-        onBoardClick = onBoardClick,
-        onBackClick = onBackClick,
-        onBoardDetailsClick = onBoardDetailsClick,
-        onUpcomingCardsClick = onUpcomingCardsClick
-    )
+    // Intentionally empty — see KDoc above.
 }

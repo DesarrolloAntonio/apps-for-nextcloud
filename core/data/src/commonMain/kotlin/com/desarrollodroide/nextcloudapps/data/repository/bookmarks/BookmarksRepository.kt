@@ -231,4 +231,46 @@ interface BookmarksRepository {
     // Offline cache operations
     suspend fun performInitialSync(account: NextcloudAccount): Result<Unit>
     suspend fun clearLocalCache()
+
+    /**
+     * Returns the folders that other users have shared with the current user.
+     * Calls `GET /folder/shared` to get the folder IDs and then resolves each via `GET /folder/{id}`.
+     */
+    suspend fun getSharedWithMeFolders(
+        account: NextcloudAccount
+    ): Result<List<Folder>>
+
+    // Trash ---------------------------------------------------------------
+
+    /** List soft-deleted bookmarks currently in the user's trash. */
+    suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>>
+
+    /** List soft-deleted folders currently in the user's trash. */
+    suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>>
+
+    /** Restore a soft-deleted bookmark to the folder it belonged to. */
+    suspend fun restoreBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit>
+
+    /** Restore a soft-deleted folder to its original parent. */
+    suspend fun restoreFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit>
+
+    /** Permanently delete a bookmark that is already in trash. */
+    suspend fun permanentlyDeleteBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit>
+
+    /** Permanently delete a folder that is already in trash. */
+    suspend fun permanentlyDeleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit>
 }

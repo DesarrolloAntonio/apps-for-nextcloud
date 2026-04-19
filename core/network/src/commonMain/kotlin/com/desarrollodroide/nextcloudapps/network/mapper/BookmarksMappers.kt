@@ -88,7 +88,11 @@ fun BookmarkResponse.toDTO(): BookmarkResponseDTO = BookmarkResponseDTO(
 fun FolderDTO.toDomain(): Folder = Folder(
     id = id,
     title = title,
-    parentFolder = parentFolder,
+    // Coalesce missing/null `parent_folder` to -1 (root). This happens for
+    // trashed folders (`GET /folder/deleted`), which come back with the
+    // field absent because the server detached them from their parent
+    // during soft-delete.
+    parentFolder = parentFolder ?: -1,
     userId = userId,
     userDisplayName = userDisplayName,
     children = children?.map { it.toDomain() }

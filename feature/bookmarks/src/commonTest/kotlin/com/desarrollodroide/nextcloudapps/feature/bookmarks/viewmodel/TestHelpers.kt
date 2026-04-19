@@ -37,7 +37,8 @@ fun testBookmark(
     clickcount: Int = 0,
     available: Boolean = true,
     archivedFile: Int? = null,
-    tags: List<String> = emptyList()
+    tags: List<String> = emptyList(),
+    folders: List<Int> = emptyList()
 ) = Bookmark(
     id = id,
     url = url,
@@ -47,7 +48,8 @@ fun testBookmark(
     clickcount = clickcount,
     available = available,
     archivedFile = archivedFile,
-    tags = tags
+    tags = tags,
+    folders = folders
 )
 
 fun testFolder(
@@ -75,11 +77,51 @@ class FakeBookmarksRepository : BookmarksRepository {
     var getFolderHierarchyResult: Result<List<Folder>> = Result.success(emptyList())
     var getTagsResult: Result<List<String>> = Result.success(emptyList())
 
+    // --- Trash / Shared-with-you (added in the Trash refactor) ---
+
+    /** Result returned by [getSharedWithMeFolders]. Defaults to empty list. */
+    var sharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+
+    /** Result returned by [getDeletedBookmarks]. Defaults to empty list. */
+    var deletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
+
+    /** Result returned by [getDeletedFolders]. Defaults to empty list. */
+    var deletedFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+
+    /**
+     * If non-null, [permanentlyDeleteBookmark] fails with this exception for
+     * the given folderId. Used to test the multi-folder fallback behavior:
+     * set `permanentDeleteBookmarkFailFor = setOf(5, 7)` so the VM needs to
+     * try folder id -1 (or another) before succeeding.
+     */
+    var permanentDeleteBookmarkFailFor: Set<Int> = emptySet()
+
+    /** Global failure override for [permanentlyDeleteBookmark]. */
+    var permanentDeleteBookmarkResult: Result<Unit> = Result.success(Unit)
+
+    var restoreBookmarkResult: Result<Unit> = Result.success(Unit)
+    var restoreFolderResult: Result<Unit> = Result.success(Unit)
+    var permanentDeleteFolderResult: Result<Unit> = Result.success(Unit)
+
     val getBookmarksCalls = mutableListOf<String>() // track sortBy param
     val createBookmarkCalls = mutableListOf<String>() // track url
     val deleteBookmarkCalls = mutableListOf<Int>()
     val clickBookmarkCalls = mutableListOf<String>()
     val updateBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateBookmarkRequest>>()
+
+    /** Every (folderId, bookmarkId) pair passed to [permanentlyDeleteBookmark]. */
+    val permanentDeleteBookmarkCalls = mutableListOf<Pair<Int, Int>>()
+
+    /** Every (folderId, bookmarkId) pair passed to [restoreBookmark]. */
+    val restoreBookmarkCalls = mutableListOf<Pair<Int, Int>>()
+
+    val restoreFolderCalls = mutableListOf<Int>()
+    val permanentDeleteFolderCalls = mutableListOf<Int>()
+    var getSharedWithMeFoldersCalls = 0
+    var getDeletedBookmarksCalls = 0
+    var getDeletedFoldersCalls = 0
+    var performInitialSyncCalls = 0
+    var clearLocalCacheCalls = 0
 
     override suspend fun getBookmarks(
         account: NextcloudAccount, tags: List<String>, folder: Int,
@@ -154,6 +196,66 @@ class FakeBookmarksRepository : BookmarksRepository {
     override fun observeTags(account: NextcloudAccount) = flowOf(emptyList<String>())
     override suspend fun searchBookmarks(account: NextcloudAccount, query: String, tags: List<String>, folder: Int) = Result.success(emptyList<Bookmark>())
     override suspend fun quickCreateBookmark(account: NextcloudAccount, url: String, title: String?) = Result.success(testBookmark())
+
+    // --- Offline sync / Trash / Shared-with-you ---
+
+    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+        performInitialSyncCalls++
+        return Result.success(Unit)
+    }
+
+    override suspend fun clearLocalCache() {
+        clearLocalCacheCalls++
+    }
+
+    override suspend fun getSharedWithMeFolders(account: NextcloudAccount): Result<List<Folder>> {
+        getSharedWithMeFoldersCalls++
+        return sharedWithMeFoldersResult
+    }
+
+    override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
+        getDeletedBookmarksCalls++
+        return deletedBookmarksResult
+    }
+
+    override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> {
+        getDeletedFoldersCalls++
+        return deletedFoldersResult
+    }
+
+    override suspend fun restoreBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> {
+        restoreBookmarkCalls.add(folderId to bookmarkId)
+        return restoreBookmarkResult
+    }
+
+    override suspend fun restoreFolder(account: NextcloudAccount, folderId: Int): Result<Unit> {
+        restoreFolderCalls.add(folderId)
+        return restoreFolderResult
+    }
+
+    override suspend fun permanentlyDeleteBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int
+    ): Result<Unit> {
+        permanentDeleteBookmarkCalls.add(folderId to bookmarkId)
+        if (folderId in permanentDeleteBookmarkFailFor) {
+            return Result.failure(IllegalStateException("Folder $folderId rejected the delete"))
+        }
+        return permanentDeleteBookmarkResult
+    }
+
+    override suspend fun permanentlyDeleteFolder(
+        account: NextcloudAccount,
+        folderId: Int
+    ): Result<Unit> {
+        permanentDeleteFolderCalls.add(folderId)
+        return permanentDeleteFolderResult
+    }
 }
 
 // =============================================================================
