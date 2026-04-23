@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.deck.*
 import com.desarrollodroide.nextcloudapps.model.news.*
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -137,6 +138,10 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) =
         testAccount()
     override suspend fun verifyServer(serverUrl: String) = true
+    override suspend fun validateServer(serverUrl: String): ServerValidationResult =
+        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
+    override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult =
+        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null
     override suspend fun clearSavedCredentials() {}

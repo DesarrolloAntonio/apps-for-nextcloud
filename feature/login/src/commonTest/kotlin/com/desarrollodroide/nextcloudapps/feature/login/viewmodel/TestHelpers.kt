@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardReposi
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +62,16 @@ class FakeAuthRepository : AuthRepository {
     var currentSession: NextcloudAccount? = null
     var validateSessionResult: Boolean = true
     var savedCredentials: SavedCredentials? = null
+    var validateServerResult: ServerValidationResult = ServerValidationResult.Valid(
+        version = "33.0.0",
+        versionString = "33.0.0",
+        productName = "Nextcloud",
+    )
+    var probeLoginEndpointResult: ServerValidationResult = ServerValidationResult.Valid(
+        version = "33.0.0",
+        versionString = "33.0.0",
+        productName = "Nextcloud",
+    )
 
     val loginDirectCalls = mutableListOf<Triple<String, String, String>>()
     val startLoginFlowCalls = mutableListOf<String>()
@@ -71,6 +82,8 @@ class FakeAuthRepository : AuthRepository {
     val saveCredentialsCalls = mutableListOf<SavedCredentials>()
     val clearSavedCredentialsCalls = mutableListOf<Unit>()
     val verifyServerCalls = mutableListOf<String>()
+    val validateServerCalls = mutableListOf<String>()
+    val probeLoginEndpointCalls = mutableListOf<String>()
 
     override suspend fun loginDirect(serverUrl: String, username: String, password: String): AuthResult {
         loginDirectCalls.add(Triple(serverUrl, username, password))
@@ -94,6 +107,16 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun verifyServer(serverUrl: String): Boolean {
         verifyServerCalls.add(serverUrl)
         return verifyServerResult
+    }
+
+    override suspend fun validateServer(serverUrl: String): ServerValidationResult {
+        validateServerCalls.add(serverUrl)
+        return validateServerResult
+    }
+
+    override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult {
+        probeLoginEndpointCalls.add(pollEndpointUrl)
+        return probeLoginEndpointResult
     }
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
