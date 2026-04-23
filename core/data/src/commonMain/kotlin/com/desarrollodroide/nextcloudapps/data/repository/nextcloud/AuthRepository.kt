@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
@@ -32,7 +33,22 @@ interface AuthRepository {
     ): NextcloudAccount
     
     suspend fun verifyServer(serverUrl: String): Boolean
-    
+
+    /**
+     * Structured pre-OAuth server validation. Prefer this over [verifyServer]
+     * for the login UI so it can render tailored error messages per
+     * [ServerValidationResult] case.
+     */
+    suspend fun validateServer(serverUrl: String): ServerValidationResult
+
+    /**
+     * Post-`/login/v2` reachability probe on the poll endpoint returned by
+     * the server. Guards against the `overwrite.cli.url` misconfiguration
+     * (see `docs/SERVER_SETUP_TROUBLESHOOTING.md`) — otherwise the app can
+     * hang silently polling a hostname it cannot resolve.
+     */
+    suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult
+
     suspend fun getCurrentSession(): NextcloudAccount?
     
     suspend fun saveSession(account: NextcloudAccount)

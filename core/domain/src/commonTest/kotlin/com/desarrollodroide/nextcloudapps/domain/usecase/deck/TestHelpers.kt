@@ -447,6 +447,18 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) = testAccount()
     override suspend fun verifyServer(serverUrl: String) = false
+    override suspend fun validateServer(
+        serverUrl: String,
+    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Unknown(cause = "test-fake")
+    override suspend fun probeLoginEndpoint(
+        pollEndpointUrl: String,
+    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+            version = "",
+            versionString = "",
+            productName = "",
+        )
     override suspend fun saveSession(account: NextcloudAccount) {}
     override suspend fun clearSession() { currentSession = null }
     override suspend fun clearPersistedSession() {}

@@ -371,4 +371,80 @@ class FakeBookmarksRepository : BookmarksRepository {
         quickCreateBookmarkCalls.add(Triple(account, url, title))
         return quickCreateBookmarkResult
     }
+
+    // --- Trash + sharing endpoints (introduced by Bookmarks P0 refactor) ---
+
+    var performInitialSyncResult: Result<Unit> = Result.success(Unit)
+    var getSharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+    var getDeletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
+    var getDeletedFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+    var restoreBookmarkResult: Result<Unit> = Result.success(Unit)
+    var restoreFolderResult: Result<Unit> = Result.success(Unit)
+    var permanentlyDeleteBookmarkResult: Result<Unit> = Result.success(Unit)
+    var permanentlyDeleteFolderResult: Result<Unit> = Result.success(Unit)
+
+    val performInitialSyncCalls = mutableListOf<NextcloudAccount>()
+    val clearLocalCacheCalls = mutableListOf<Unit>()
+    val getSharedWithMeFoldersCalls = mutableListOf<NextcloudAccount>()
+    val getDeletedBookmarksCalls = mutableListOf<NextcloudAccount>()
+    val getDeletedFoldersCalls = mutableListOf<NextcloudAccount>()
+    val restoreBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
+    val restoreFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
+    val permanentlyDeleteBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
+    val permanentlyDeleteFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
+
+    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
+        performInitialSyncCalls.add(account)
+        return performInitialSyncResult
+    }
+
+    override suspend fun clearLocalCache() {
+        clearLocalCacheCalls.add(Unit)
+    }
+
+    override suspend fun getSharedWithMeFolders(account: NextcloudAccount): Result<List<Folder>> {
+        getSharedWithMeFoldersCalls.add(account)
+        return getSharedWithMeFoldersResult
+    }
+
+    override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
+        getDeletedBookmarksCalls.add(account)
+        return getDeletedBookmarksResult
+    }
+
+    override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> {
+        getDeletedFoldersCalls.add(account)
+        return getDeletedFoldersResult
+    }
+
+    override suspend fun restoreBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int,
+    ): Result<Unit> {
+        restoreBookmarkCalls.add(Triple(account, folderId, bookmarkId))
+        return restoreBookmarkResult
+    }
+
+    override suspend fun restoreFolder(account: NextcloudAccount, folderId: Int): Result<Unit> {
+        restoreFolderCalls.add(account to folderId)
+        return restoreFolderResult
+    }
+
+    override suspend fun permanentlyDeleteBookmark(
+        account: NextcloudAccount,
+        folderId: Int,
+        bookmarkId: Int,
+    ): Result<Unit> {
+        permanentlyDeleteBookmarkCalls.add(Triple(account, folderId, bookmarkId))
+        return permanentlyDeleteBookmarkResult
+    }
+
+    override suspend fun permanentlyDeleteFolder(
+        account: NextcloudAccount,
+        folderId: Int,
+    ): Result<Unit> {
+        permanentlyDeleteFolderCalls.add(account to folderId)
+        return permanentlyDeleteFolderResult
+    }
 }

@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.User
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,27 +154,51 @@ class LoginViewModel(
 
         viewModelScope.launch {
             try {
-                val isValidServer = loginUseCase.verifyServer(serverUrl)
-                if (!isValidServer) {
-                    _uiState.update { LoginUiState.Error("Cannot connect to server. Please check the URL.") }
+                // Pre-OAuth structured validation. Fails fast with a tailored
+                // message instead of dropping the user into a broken OAuth flow.
+                val validation = loginUseCase.validateServer(serverUrl)
+                if (validation !is ServerValidationResult.Valid) {
+                    val message = validation.toUserMessage()
+                    logger.w { "Server validation failed: $validation -> \"$message\"" }
+                    _uiState.update { LoginUiState.Error(message) }
                     return@launch
                 }
-                
+                logger.d {
+                    "Server OK: ${validation.productName} ${validation.versionString}"
+                }
+
                 val result = loginUseCase.startLoginFlow(serverUrl)
-                
+
                 when (result) {
                     is AuthResult.Requires2FA -> {
                         logger.d { "Login Flow started successfully" }
                         logger.d { "Poll endpoint: ${result.pollData.endpoint}" }
-                        
-                        _uiState.update { 
+
+                        // Guard against the `overwrite.cli.url` trap documented
+                        // in docs/SERVER_SETUP_TROUBLESHOOTING.md: probe the poll
+                        // endpoint the server just gave us before entering the
+                        // polling loop. If it's unreachable we'd otherwise hang
+                        // silently for minutes showing the webview.
+                        val pollUrl = result.pollData.endpoint
+                        val pollReachable = loginUseCase.probeLoginEndpoint(pollUrl)
+                        if (pollReachable !is ServerValidationResult.Valid) {
+                            logger.w {
+                                "Poll endpoint unreachable: $pollUrl, result=$pollReachable"
+                            }
+                            _uiState.update {
+                                LoginUiState.Error(pollReachable.toPollEndpointMessage(pollUrl))
+                            }
+                            return@launch
+                        }
+
+                        _uiState.update {
                             LoginUiState.WaitingForBrowserLogin(
                                 loginUrl = result.loginFlowUrl,
                                 pollEndpoint = result.pollData.endpoint,
                                 token = result.pollData.token
                             )
                         }
-                        
+
                         startPolling(
                             pollEndpoint = result.pollData.endpoint,
                             token = result.pollData.token,
@@ -192,6 +217,62 @@ class LoginViewModel(
                 _uiState.update { LoginUiState.Error(e.message ?: "Unknown error occurred") }
             }
         }
+    }
+
+    /**
+     * Translates each [ServerValidationResult] case into a short,
+     * actionable message for the Snackbar on the login screen.
+     *
+     * TODO(Follow-up B): extract into a shared `NetworkErrorClassifier` so
+     * the same logic can classify errors beyond the login flow, and route
+     * strings through Compose Resources for localisation.
+     */
+    private fun ServerValidationResult.toUserMessage(): String = when (this) {
+        is ServerValidationResult.Valid ->
+            "Connected to Nextcloud $versionString."
+        ServerValidationResult.InvalidUrl ->
+            "Please enter a valid server URL."
+        ServerValidationResult.UnknownHost ->
+            "We can't find that server address. Check the URL or your network."
+        ServerValidationResult.ConnectionTimeout ->
+            "The server isn't responding. Is it online and reachable from this network?"
+        ServerValidationResult.RequestTimeout ->
+            "The server is taking too long to respond. Try again in a moment."
+        is ServerValidationResult.TlsFailure ->
+            "Secure connection failed. The server's certificate may be self-signed or expired."
+        ServerValidationResult.NotNextcloud ->
+            "That address doesn't look like a Nextcloud server."
+        ServerValidationResult.NotInstalled ->
+            "Nextcloud is reachable but not fully installed yet. Finish the web installer first."
+        ServerValidationResult.MaintenanceMode ->
+            "The server is in maintenance mode. Try again later."
+        is ServerValidationResult.ServerError ->
+            "The server returned an error ($statusCode). Try again in a moment."
+        is ServerValidationResult.ClientError ->
+            "The server rejected the request ($statusCode). Check the URL or ask your admin."
+        is ServerValidationResult.Unknown ->
+            "Couldn't verify the server. ${cause.orEmpty()}".trim()
+    }
+
+    /**
+     * Tailored message for the post-`/login/v2` endpoint probe. The server
+     * is reachable (we just got a 200 back from it) but it told us to poll a
+     * URL we can't reach — almost always an `overwrite.cli.url` issue.
+     */
+    private fun ServerValidationResult.toPollEndpointMessage(pollUrl: String): String {
+        val reason = when (this) {
+            ServerValidationResult.UnknownHost ->
+                "the app can't resolve the address \"$pollUrl\""
+            ServerValidationResult.ConnectionTimeout ->
+                "the app can't connect to \"$pollUrl\""
+            ServerValidationResult.RequestTimeout ->
+                "\"$pollUrl\" is not responding in time"
+            is ServerValidationResult.TlsFailure ->
+                "the TLS handshake to \"$pollUrl\" failed"
+            else -> "\"$pollUrl\" is not reachable"
+        }
+        return "Login succeeded in the browser, but $reason. " +
+            "Ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
     }
 
     fun performManualLogin() {
