@@ -208,7 +208,12 @@ class LoginViewModelTest {
     @Test
     fun `startLoginFlow with invalid server shows error`() = runTest {
         authRepo.currentSession = null
-        authRepo.verifyServerResult = false
+        // `startLoginFlow` now pre-validates via `validateServer` (see
+        // Follow-up A); the old boolean `verifyServerResult` no longer
+        // gates the flow. Use a concrete failure case from the structured
+        // validator so the Error branch runs.
+        authRepo.validateServerResult =
+            com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.UnknownHost
         val viewModel = createViewModel()
         viewModel.updateServerUrl("https://not-nextcloud.com")
 
