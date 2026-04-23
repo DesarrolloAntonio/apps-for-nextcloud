@@ -149,7 +149,21 @@ android {
             resValue("string", "app_name", "NextcloudApps (Dev)")
         }
         getByName("release") {
-            isMinifyEnabled = false
+            // R8 (P0-3): shrink, obfuscate and optimize. Requires the
+            // project-level proguard-rules.pro (sibling of this file) to keep
+            // the reflection-driven paths of Kotlin serialization, Ktor,
+            // Koin, Room, Tink, and Compose.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // No production signing config yet — reuse the debug keystore so
+            // the release APK is installable on the dev emulator for runtime
+            // verification. Replace with a proper release signingConfig
+            // before publishing to the Play Store.
+            signingConfig = signingConfigs.getByName("debug")
             resValue("string", "app_name", "NextcloudApps")
         }
     }
