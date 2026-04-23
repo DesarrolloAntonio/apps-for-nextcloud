@@ -29,7 +29,11 @@ kotlin {
 }
 
 buildConfig {
-    packageName = "com.desarrollodroide.nextcloudapps"
+    // Keep this scoped to the module (not the root app package). Sharing
+    // `com.desarrollodroide.nextcloudapps` with composeApp's own
+    // auto-generated android BuildConfig produces a duplicate-class error
+    // at R8 time.
+    packageName = "com.desarrollodroide.nextcloudapps.network"
     useKotlinOutput { internalVisibility = true }
     buildConfigField(
         "String",
