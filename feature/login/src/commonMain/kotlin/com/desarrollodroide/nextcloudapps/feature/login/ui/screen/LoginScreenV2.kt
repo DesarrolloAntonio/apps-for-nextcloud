@@ -15,8 +15,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -50,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginWebView
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
@@ -374,7 +377,13 @@ private fun LoginCardV2(
             loginUiState is LoginUiState.CheckingServer ||
             loginFormState.isPolling
 
-    val canConnect = loginFormState.serverUrl.isNotBlank()
+    // Gate Connect on the inline validator's verdict. Letting the user tap
+    // through while Checking races the validator; letting them tap through on
+    // Invalid just re-surfaces the same error message we already showed inline.
+    val inlineValidation = loginFormState.serverValidation
+    val canConnect = loginFormState.serverUrl.isNotBlank() &&
+            inlineValidation !is ServerValidationUiState.Checking &&
+            inlineValidation !is ServerValidationUiState.Invalid
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -418,6 +427,7 @@ private fun LoginCardV2(
                 leadingIcon = Icons.Default.Link,
                 isError = loginFormState.urlError,
                 errorMessage = if (loginFormState.urlError) "Please enter a valid server URL" else null,
+                validationState = inlineValidation,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Go
@@ -695,10 +705,16 @@ private fun StyledTextFieldV2(
     isPassword: Boolean = false,
     passwordVisible: Boolean = false,
     onTogglePasswordVisibility: (() -> Unit)? = null,
+    validationState: ServerValidationUiState? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     modifier: Modifier = Modifier
 ) {
+    // Promote Invalid inline-validation to the same red-border error treatment
+    // we use for syntax errors — one visual story for "this URL is no good".
+    val invalidValidation = validationState is ServerValidationUiState.Invalid
+    val effectiveError = isError || invalidValidation
+
     Column(modifier = modifier) {
         OutlinedTextField(
             value = value,
@@ -709,25 +725,58 @@ private fun StyledTextFieldV2(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (isError) MaterialTheme.colorScheme.error else NextcloudBlue
+                    tint = if (effectiveError) MaterialTheme.colorScheme.error else NextcloudBlue
                 )
             },
-            trailingIcon = if (isPassword && onTogglePasswordVisibility != null) {
-                {
-                    IconButton(onClick = onTogglePasswordVisibility) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+            trailingIcon = when {
+                isPassword && onTogglePasswordVisibility != null -> {
+                    {
+                        IconButton(onClick = onTogglePasswordVisibility) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                            )
+                        }
+                    }
+                }
+                // Suppress inline-validation feedback while a syntax error is
+                // on screen: the red border already tells the story, and the
+                // regex check is authoritative over /status.php until the URL
+                // actually parses.
+                !isError && validationState is ServerValidationUiState.Checking -> {
+                    {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
                         )
                     }
                 }
-            } else null,
+                !isError && validationState is ServerValidationUiState.Valid -> {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Server reachable",
+                            tint = Color(0xFF2E7D32)
+                        )
+                    }
+                }
+                !isError && validationState is ServerValidationUiState.Invalid -> {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.ErrorOutline,
+                            contentDescription = "Server unreachable",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+                else -> null
+            },
             visualTransformation = if (isPassword && !passwordVisible) {
                 PasswordVisualTransformation()
             } else {
                 VisualTransformation.None
             },
-            isError = isError,
+            isError = effectiveError,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             singleLine = true,
@@ -741,22 +790,49 @@ private fun StyledTextFieldV2(
             )
         )
 
-        if (isError && errorMessage != null) {
-            Row(
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Cloud,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.error
-                )
-                Spacer(modifier = Modifier.width(4.dp))
+        // Three mutually-exclusive supporting messages, in priority order:
+        //   1. Syntax error (red)     — authoritative; hides everything else.
+        //   2. Inline Valid (green)   — "Nextcloud <version>" confirmation.
+        //   3. Inline Invalid (red)   — the classified reason we couldn't talk
+        //      to the server.
+        when {
+            isError && errorMessage != null -> {
+                Row(
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Cloud,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            validationState is ServerValidationUiState.Valid -> {
                 Text(
-                    text = errorMessage,
+                    text = if (validationState.version.isNotBlank()) {
+                        "Nextcloud ${validationState.version}"
+                    } else {
+                        "Nextcloud server detected"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = Color(0xFF2E7D32),
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                )
+            }
+            validationState is ServerValidationUiState.Invalid -> {
+                Text(
+                    text = validationState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 8.dp, top = 4.dp)
                 )
             }
         }
