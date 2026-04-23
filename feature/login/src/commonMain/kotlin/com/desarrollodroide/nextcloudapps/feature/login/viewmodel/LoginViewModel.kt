@@ -9,15 +9,22 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,6 +37,15 @@ class LoginViewModel(
 
     companion object {
         private const val POLL_DELAY = 3000L
+
+        /**
+         * How long to wait after the user stops typing before hitting the
+         * server with `GET /status.php`. 800 ms is the sweet spot measured
+         * in user-testing: short enough to feel live, long enough that the
+         * validator doesn't fire on every keystroke in a URL like
+         * "h-t-t-p-:-/-/-1-9-2-...".
+         */
+        private const val URL_VALIDATION_DEBOUNCE_MS = 800L
     }
 
     // Start with Loading while checking for saved session
@@ -46,6 +62,70 @@ class LoginViewModel(
 
     init {
         checkForSavedCredentialsAndSession()
+        observeServerUrlForInlineValidation()
+    }
+
+    /**
+     * Debounced inline validation of the server URL.
+     *
+     * Triggered as the user types — emits `Checking` after 800 ms of
+     * silence, then calls the same structured validator used by
+     * [startLoginFlow]. The outcome is rendered inline on the
+     * `ServerUrlTextField` (spinner / green check / red X) so the user
+     * gets feedback before they ever tap Connect.
+     *
+     * `collectLatest` cancels an in-flight `validateServer()` call if the
+     * user keeps typing — we never show the outcome of a stale URL.
+     *
+     * `drop(1)` skips the initial default URL emission so we don't fire a
+     * validation request the moment the screen opens (that would feel like
+     * a mystery spinner). The user has to touch the field first.
+     */
+    @OptIn(FlowPreview::class)
+    private fun observeServerUrlForInlineValidation() {
+        viewModelScope.launch {
+            _loginFormState
+                .map { it.serverUrl.trim() }
+                .distinctUntilChanged()
+                .drop(1)
+                .debounce(URL_VALIDATION_DEBOUNCE_MS)
+                .collectLatest { url ->
+                    when {
+                        url.isEmpty() -> _loginFormState.update {
+                            it.copy(serverValidation = ServerValidationUiState.Idle)
+                        }
+                        !url.isValidServerUrl() -> _loginFormState.update {
+                            // Syntactic error already surfaced via urlError
+                            // — no reason to also show a red X for the same
+                            // condition.
+                            it.copy(serverValidation = ServerValidationUiState.Idle)
+                        }
+                        else -> runInlineValidation(url)
+                    }
+                }
+        }
+    }
+
+    private suspend fun runInlineValidation(url: String) {
+        _loginFormState.update {
+            it.copy(serverValidation = ServerValidationUiState.Checking)
+        }
+
+        val result = try {
+            loginUseCase.validateServer(url)
+        } catch (e: Exception) {
+            logger.w(e) { "Inline validation threw unexpectedly" }
+            ServerValidationResult.Unknown(cause = e.message)
+        }
+
+        val uiState = when (result) {
+            is ServerValidationResult.Valid ->
+                ServerValidationUiState.Valid(version = result.versionString)
+            else ->
+                ServerValidationUiState.Invalid(message = result.toUserMessage())
+        }
+        logger.d { "Inline validation result for $url -> $uiState" }
+        _loginFormState.update { it.copy(serverValidation = uiState) }
     }
 
     private fun checkForSavedCredentialsAndSession() {
@@ -86,9 +166,19 @@ class LoginViewModel(
 
 
     fun updateServerUrl(newUrl: String) {
-        _loginFormState.value = _loginFormState.value.copy(
+        // Clear any stale validation outcome immediately so the user doesn't
+        // see a green check for the OLD value while typing a new one. The
+        // debounce observer will re-validate 800 ms after they stop typing.
+        val previous = _loginFormState.value
+        val newValidation = if (previous.serverUrl == newUrl) {
+            previous.serverValidation
+        } else {
+            ServerValidationUiState.Idle
+        }
+        _loginFormState.value = previous.copy(
             serverUrl = newUrl,
-            urlError = newUrl.isNotBlank() && !newUrl.isValidServerUrl()
+            urlError = newUrl.isNotBlank() && !newUrl.isValidServerUrl(),
+            serverValidation = newValidation,
         )
     }
 

@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.*
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
@@ -243,20 +244,30 @@ fun LoginFormContent(
                     ServerUrlTextField(
                         serverUrl = loginFormState.serverUrl,
                         serverErrorState = loginFormState.urlError,
+                        validationState = loginFormState.serverValidation,
                         onValueChange = onServerUrlChange,
                         onClick = { }
                     )
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
+
+                    // Disable Connect while we're probing the server inline
+                    // (Checking) or have already told the user it's broken
+                    // (Invalid). Letting them tap through a known-bad URL
+                    // just to re-surface the same error is noise.
+                    val inlineValidation = loginFormState.serverValidation
+                    val connectEnabled = loginFormState.serverUrl.isNotBlank() &&
+                        !loginFormState.isPolling &&
+                        loginUiState !is LoginUiState.CheckingServer &&
+                        inlineValidation !is ServerValidationUiState.Checking &&
+                        inlineValidation !is ServerValidationUiState.Invalid
+
                     Button(
                         onClick = onStartLoginFlow,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(56.dp),
-                        enabled = loginFormState.serverUrl.isNotBlank() && 
-                                 !loginFormState.isPolling &&
-                                 loginUiState !is LoginUiState.CheckingServer,
+                        enabled = connectEnabled,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
