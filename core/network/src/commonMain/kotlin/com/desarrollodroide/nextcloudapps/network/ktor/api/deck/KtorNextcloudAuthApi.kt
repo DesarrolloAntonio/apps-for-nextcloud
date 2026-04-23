@@ -4,18 +4,14 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.AppPasswordResponse
 import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.network.api.NetworkError
+import com.desarrollodroide.nextcloudapps.network.api.NetworkErrorClassifier
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerStatus
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ClientRequestException
-import io.ktor.client.plugins.HttpRequestTimeoutException
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.plugins.ServerResponseException
-import io.ktor.client.network.sockets.ConnectTimeoutException
-import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.head
@@ -266,66 +262,30 @@ internal class KtorNextcloudAuthApi(
      * Maps Ktor/network exceptions to the corresponding
      * [ServerValidationResult] case.
      *
-     * We identify TLS and DNS failures by class name substring to avoid
-     * pulling platform-specific dependencies into commonMain — the
-     * concrete exception types vary between Darwin / OkHttp / JVM engines.
+     * Delegates the transport-level classification to the shared
+     * [NetworkErrorClassifier] and lifts the result into the login-specific
+     * sealed type. `Unknown` cases are logged at error level here so we
+     * notice unclassified patterns in production, not just in the login flow.
      */
     private fun classifyException(e: Throwable, url: String): ServerValidationResult {
-        val className = e::class.simpleName.orEmpty()
-        val message = e.message.orEmpty()
-
-        return when {
-            e is HttpRequestTimeoutException -> ServerValidationResult.RequestTimeout
-            e is ConnectTimeoutException -> ServerValidationResult.ConnectionTimeout
-            e is SocketTimeoutException -> ServerValidationResult.RequestTimeout
-
-            // DNS failures bubble up as UnknownHostException on OkHttp and as
-            // an NSURLError on Darwin whose message mentions "hostname".
-            className.contains("UnknownHost") ||
-                message.contains("No address associated with hostname", true) ||
-                message.contains("hostname could not be found", true) ->
-                ServerValidationResult.UnknownHost
-
-            // TLS failures: SSLHandshakeException, SSLPeerUnverifiedException,
-            // CertificateException on OkHttp; NSURLErrorSecureConnection on
-            // Darwin.
-            className.contains("SSL") ||
-                className.contains("Certificate") ||
-                className.contains("Handshake") ||
-                message.contains("certificate", true) ||
-                message.contains("SSL", true) ||
-                message.contains("TLS", true) ->
-                ServerValidationResult.TlsFailure(reason = shortReason(e))
-
-            // Several engines report TCP-level failures as plain IOException
-            // / ConnectException without a specific subclass. Message strings
-            // vary:
-            //   * OkHttp (Android): "Failed to connect to /192.168.1.50:9999"
-            //   * JVM / JDK:        "Connection refused", "Connection reset"
-            //   * Darwin:           "Network is unreachable", "The network …"
-            className.contains("ConnectException") ||
-                message.contains("Failed to connect", true) ||
-                message.contains("Connection refused", true) ||
-                message.contains("Connection reset", true) ||
-                message.contains("Network is unreachable", true) ->
-                ServerValidationResult.ConnectionTimeout
-
-            e is ClientRequestException ->
-                ServerValidationResult.ClientError(e.response.status.value)
-            e is ServerResponseException ->
-                ServerValidationResult.ServerError(e.response.status.value)
-            e is ResponseException ->
-                ServerValidationResult.Unknown(cause = shortReason(e))
-
-            else -> {
-                logger.e(e) { "Unclassified error hitting $url" }
-                ServerValidationResult.Unknown(cause = shortReason(e))
-            }
+        val networkError = NetworkErrorClassifier.classify(e)
+        if (networkError is NetworkError.Unknown) {
+            logger.e(e) { "Unclassified error hitting $url" }
+        }
+        return when (networkError) {
+            NetworkError.UnknownHost -> ServerValidationResult.UnknownHost
+            NetworkError.ConnectionTimeout -> ServerValidationResult.ConnectionTimeout
+            NetworkError.RequestTimeout -> ServerValidationResult.RequestTimeout
+            is NetworkError.TlsFailure ->
+                ServerValidationResult.TlsFailure(reason = networkError.reason)
+            is NetworkError.ServerError ->
+                ServerValidationResult.ServerError(statusCode = networkError.statusCode)
+            is NetworkError.ClientError ->
+                ServerValidationResult.ClientError(statusCode = networkError.statusCode)
+            is NetworkError.Unknown ->
+                ServerValidationResult.Unknown(cause = networkError.cause)
         }
     }
-
-    private fun shortReason(e: Throwable): String =
-        e.message?.take(200) ?: e::class.simpleName ?: "unknown"
     
     override suspend fun getUserInfo(
         serverUrl: String,
