@@ -92,6 +92,8 @@ class BookmarksViewModelWrapper: ObservableObject {
             isLoading: true,
             error: nil,
             activeFilter: .all,
+            folderEntryFilter: nil,
+            scrollToTopEvent: 0,
             sortBy: .lastModified,
             viewMode: .list,
             snackbarMessage: nil,
