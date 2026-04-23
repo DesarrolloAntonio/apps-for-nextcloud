@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,7 +145,7 @@ class AuthRepositoryImpl(
         }
     }
     
-    override suspend fun verifyServer(serverUrl: String): Boolean = 
+    override suspend fun verifyServer(serverUrl: String): Boolean =
         withContext(ioDispatcher) {
             try {
                 authApi.verifyServer(serverUrl)
@@ -153,7 +154,20 @@ class AuthRepositoryImpl(
                 false
             }
         }
-    
+
+    override suspend fun validateServer(serverUrl: String): ServerValidationResult =
+        withContext(ioDispatcher) {
+            // The API layer already catches and classifies every exception
+            // into a [ServerValidationResult] — nothing to wrap here.
+            authApi.validateServer(serverUrl)
+        }
+
+    override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult =
+        withContext(ioDispatcher) {
+            authApi.probeLoginEndpoint(pollEndpointUrl)
+        }
+
+
     override suspend fun getCurrentSession(): NextcloudAccount? = withContext(ioDispatcher) {
         if (!networkSession.hasSession()) {
             val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)

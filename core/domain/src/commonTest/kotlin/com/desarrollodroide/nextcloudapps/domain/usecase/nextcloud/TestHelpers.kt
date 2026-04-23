@@ -89,6 +89,36 @@ class FakeAuthRepository : AuthRepository {
         return verifyServerResult
     }
 
+    var validateServerResult: com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+            version = "33.0.2.2",
+            versionString = "33.0.2",
+            productName = "Nextcloud",
+        )
+    val validateServerCalls = mutableListOf<String>()
+
+    override suspend fun validateServer(
+        serverUrl: String,
+    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult {
+        validateServerCalls.add(serverUrl)
+        return validateServerResult
+    }
+
+    var probeLoginEndpointResult: com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+            version = "",
+            versionString = "",
+            productName = "",
+        )
+    val probeLoginEndpointCalls = mutableListOf<String>()
+
+    override suspend fun probeLoginEndpoint(
+        pollEndpointUrl: String,
+    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult {
+        probeLoginEndpointCalls.add(pollEndpointUrl)
+        return probeLoginEndpointResult
+    }
+
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
 
     override suspend fun saveSession(account: NextcloudAccount) {

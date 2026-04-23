@@ -59,9 +59,30 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
         retryOnServerErrors(maxRetries = MAX_RETRIES)
         retryOnExceptionIf(maxRetries = MAX_RETRIES) { _, cause ->
             // Don't retry on cancellation or client-side programming errors.
-            cause !is kotlinx.coroutines.CancellationException &&
-                cause !is IllegalArgumentException &&
-                cause !is IllegalStateException
+            if (cause is kotlinx.coroutines.CancellationException) return@retryOnExceptionIf false
+            if (cause is IllegalArgumentException) return@retryOnExceptionIf false
+            if (cause is IllegalStateException) return@retryOnExceptionIf false
+
+            // Don't retry deterministic, non-transient failures — they won't
+            // resolve by waiting and just delay the user-facing error. DNS
+            // lookups and TLS handshakes are checked by class-name substring
+            // to avoid pulling platform-specific Darwin/JVM types into
+            // commonMain (identical pattern to `classifyException` in
+            // `KtorNextcloudAuthApi`).
+            val name = cause::class.simpleName.orEmpty()
+            val msg = cause.message.orEmpty()
+            val isDnsFailure = name.contains("UnknownHost") ||
+                msg.contains("No address associated with hostname", true) ||
+                msg.contains("hostname could not be found", true)
+            val isTlsFailure = name.contains("SSL") ||
+                name.contains("Certificate") ||
+                name.contains("Handshake")
+            // "Failed to connect" / "Connection refused" usually means the
+            // service isn't listening on that port — retrying won't help.
+            val isConnectionRefused = name.contains("ConnectException") ||
+                msg.contains("Failed to connect", true) ||
+                msg.contains("Connection refused", true)
+            !(isDnsFailure || isTlsFailure || isConnectionRefused)
         }
         exponentialDelay()
     }

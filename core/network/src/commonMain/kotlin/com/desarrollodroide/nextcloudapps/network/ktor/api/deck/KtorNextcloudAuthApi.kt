@@ -6,10 +6,19 @@ import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerStatus
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.ServerResponseException
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
+import io.ktor.client.request.head
 import io.ktor.client.request.headers
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -18,9 +27,13 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.coroutines.cancellation.CancellationException as KotlinCancellationException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -163,21 +176,156 @@ internal class KtorNextcloudAuthApi(
     }
     
     override suspend fun verifyServer(serverUrl: String): Boolean {
+        // Preserved for backwards compatibility with call-sites that only
+        // need a boolean verdict. New code should use [validateServer] to
+        // get the structured [ServerValidationResult].
+        return validateServer(serverUrl) is ServerValidationResult.Valid
+    }
+
+    override suspend fun validateServer(serverUrl: String): ServerValidationResult {
+        val statusUrl = "$serverUrl/status.php"
+        logger.d { "Validating server at: $statusUrl" }
+
         return try {
-            val statusUrl = "$serverUrl/status.php"
             val response: HttpResponse = httpClient.get(statusUrl)
-            
-            if (response.status == HttpStatusCode.OK) {
-                val status = response.body<ServerStatus>()
-                status.installed && status.productname?.contains("Nextcloud", ignoreCase = true) == true
-            } else {
-                false
+
+            when {
+                response.status == HttpStatusCode.OK -> parseStatus(response)
+                response.status == HttpStatusCode.NotFound ->
+                    ServerValidationResult.NotNextcloud
+                response.status.value in 400..499 ->
+                    ServerValidationResult.ClientError(response.status.value)
+                response.status.value in 500..599 ->
+                    ServerValidationResult.ServerError(response.status.value)
+                else -> ServerValidationResult.Unknown(
+                    cause = "Unexpected status ${response.status}"
+                )
             }
-        } catch (e: Exception) {
-            logger.e(e) { "Error verifying server: $serverUrl" }
-            false
+        } catch (e: Throwable) {
+            // Propagate cancellation so coroutine scopes close cleanly.
+            if (e is CancellationException || e is KotlinCancellationException) throw e
+            classifyException(e, url = statusUrl)
         }
     }
+
+    override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult {
+        logger.d { "Probing login endpoint: $pollEndpointUrl" }
+
+        return try {
+            // Any HEAD/GET response — even a 4xx — proves the URL is reachable.
+            // We only care about network-layer failures here. A Nextcloud
+            // /login/v2/poll endpoint returns 405 or 404 to GET, both of
+            // which count as "reachable".
+            val response = httpClient.head(pollEndpointUrl)
+            if (response.status.isSuccess() || response.status.value in 400..499) {
+                ServerValidationResult.Valid(
+                    version = "",
+                    versionString = "",
+                    productName = "",
+                )
+            } else if (response.status.value in 500..599) {
+                ServerValidationResult.ServerError(response.status.value)
+            } else {
+                ServerValidationResult.Unknown(
+                    cause = "Unexpected probe status ${response.status}"
+                )
+            }
+        } catch (e: Throwable) {
+            if (e is CancellationException || e is KotlinCancellationException) throw e
+            classifyException(e, url = pollEndpointUrl)
+        }
+    }
+
+    private suspend fun parseStatus(response: HttpResponse): ServerValidationResult {
+        return try {
+            val status = response.body<ServerStatus>()
+            val product = status.productname.orEmpty()
+
+            if (!product.contains("Nextcloud", ignoreCase = true)) {
+                ServerValidationResult.NotNextcloud
+            } else if (!status.installed) {
+                ServerValidationResult.NotInstalled
+            } else if (status.maintenance) {
+                ServerValidationResult.MaintenanceMode
+            } else {
+                ServerValidationResult.Valid(
+                    version = status.version.orEmpty(),
+                    versionString = status.versionstring.orEmpty(),
+                    productName = product,
+                )
+            }
+        } catch (e: SerializationException) {
+            // status.php returned JSON but not in Nextcloud's shape, or
+            // returned HTML from a proxy/landing page.
+            logger.w(e) { "status.php payload is not a valid Nextcloud ServerStatus" }
+            ServerValidationResult.NotNextcloud
+        }
+    }
+
+    /**
+     * Maps Ktor/network exceptions to the corresponding
+     * [ServerValidationResult] case.
+     *
+     * We identify TLS and DNS failures by class name substring to avoid
+     * pulling platform-specific dependencies into commonMain — the
+     * concrete exception types vary between Darwin / OkHttp / JVM engines.
+     */
+    private fun classifyException(e: Throwable, url: String): ServerValidationResult {
+        val className = e::class.simpleName.orEmpty()
+        val message = e.message.orEmpty()
+
+        return when {
+            e is HttpRequestTimeoutException -> ServerValidationResult.RequestTimeout
+            e is ConnectTimeoutException -> ServerValidationResult.ConnectionTimeout
+            e is SocketTimeoutException -> ServerValidationResult.RequestTimeout
+
+            // DNS failures bubble up as UnknownHostException on OkHttp and as
+            // an NSURLError on Darwin whose message mentions "hostname".
+            className.contains("UnknownHost") ||
+                message.contains("No address associated with hostname", true) ||
+                message.contains("hostname could not be found", true) ->
+                ServerValidationResult.UnknownHost
+
+            // TLS failures: SSLHandshakeException, SSLPeerUnverifiedException,
+            // CertificateException on OkHttp; NSURLErrorSecureConnection on
+            // Darwin.
+            className.contains("SSL") ||
+                className.contains("Certificate") ||
+                className.contains("Handshake") ||
+                message.contains("certificate", true) ||
+                message.contains("SSL", true) ||
+                message.contains("TLS", true) ->
+                ServerValidationResult.TlsFailure(reason = shortReason(e))
+
+            // Several engines report TCP-level failures as plain IOException
+            // / ConnectException without a specific subclass. Message strings
+            // vary:
+            //   * OkHttp (Android): "Failed to connect to /192.168.1.50:9999"
+            //   * JVM / JDK:        "Connection refused", "Connection reset"
+            //   * Darwin:           "Network is unreachable", "The network …"
+            className.contains("ConnectException") ||
+                message.contains("Failed to connect", true) ||
+                message.contains("Connection refused", true) ||
+                message.contains("Connection reset", true) ||
+                message.contains("Network is unreachable", true) ->
+                ServerValidationResult.ConnectionTimeout
+
+            e is ClientRequestException ->
+                ServerValidationResult.ClientError(e.response.status.value)
+            e is ServerResponseException ->
+                ServerValidationResult.ServerError(e.response.status.value)
+            e is ResponseException ->
+                ServerValidationResult.Unknown(cause = shortReason(e))
+
+            else -> {
+                logger.e(e) { "Unclassified error hitting $url" }
+                ServerValidationResult.Unknown(cause = shortReason(e))
+            }
+        }
+    }
+
+    private fun shortReason(e: Throwable): String =
+        e.message?.take(200) ?: e::class.simpleName ?: "unknown"
     
     override suspend fun getUserInfo(
         serverUrl: String,

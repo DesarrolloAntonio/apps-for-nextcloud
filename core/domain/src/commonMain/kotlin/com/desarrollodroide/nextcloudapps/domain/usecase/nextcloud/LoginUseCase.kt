@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 
 class LoginUseCase(
     private val authRepository: AuthRepository
@@ -76,9 +77,34 @@ class LoginUseCase(
     
     suspend fun verifyServer(serverUrl: String): Boolean {
         if (serverUrl.isBlank()) return false
-        
+
         val normalizedUrl = serverUrl.normalizeServerUrl()
         return authRepository.verifyServer(normalizedUrl)
+    }
+
+    /**
+     * Structured server validation used by the login UI.
+     *
+     * Normalises the URL (adds `https://` if missing, strips trailing slash)
+     * and hits `/status.php`. See [ServerValidationResult] for the possible
+     * return cases.
+     */
+    suspend fun validateServer(serverUrl: String): ServerValidationResult {
+        if (serverUrl.isBlank()) return ServerValidationResult.InvalidUrl
+
+        val normalizedUrl = serverUrl.normalizeServerUrl()
+        return authRepository.validateServer(normalizedUrl)
+    }
+
+    /**
+     * Reachability probe for the OAuth poll endpoint returned by the server
+     * in `POST /login/v2`. Runs *before* the polling loop so the app fails
+     * fast with a specific error message when the server has configured an
+     * `overwrite.cli.url` pointing at a host this device cannot resolve.
+     */
+    suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult {
+        if (pollEndpointUrl.isBlank()) return ServerValidationResult.InvalidUrl
+        return authRepository.probeLoginEndpoint(pollEndpointUrl)
     }
     
     suspend fun saveSession(account: NextcloudAccount) {
