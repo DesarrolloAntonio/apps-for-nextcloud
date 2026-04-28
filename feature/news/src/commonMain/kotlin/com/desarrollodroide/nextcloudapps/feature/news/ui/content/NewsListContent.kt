@@ -46,7 +46,8 @@ fun NewsListContent(
     markReadOnScroll: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
-    bottomPadding: PaddingValues = PaddingValues(0.dp)
+    bottomPadding: PaddingValues = PaddingValues(0.dp),
+    topPadding: PaddingValues = PaddingValues(0.dp)
 ) {
 
     // Scroll-based mark as read handler
@@ -123,7 +124,7 @@ fun NewsListContent(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 16.dp,
+                        top = topPadding.calculateTopPadding() + 16.dp,
                         bottom = bottomPadding.calculateBottomPadding() + 16.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
