@@ -26,8 +26,12 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurBottomBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -135,6 +139,8 @@ fun NewsArticlesPaneContent(
         else -> "Articles"
     }
 
+    val backdropBlur = rememberBackdropBlurState()
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -146,8 +152,9 @@ fun NewsArticlesPaneContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
+                BackdropBlurTopBar(state = backdropBlur) {
+                    TopAppBar(
+                        title = {
                         Column {
                             Text(
                                 text = title,
@@ -237,18 +244,30 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f),
-                        scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.01f)
+                        containerColor = if (backdropBlur.isSupported) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.01f)
+                        },
+                        scrolledContainerColor = if (backdropBlur.isSupported) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.01f)
+                        }
                     )
                 )
+                }
             },
             bottomBar = {
+                BackdropBlurBottomBar(state = backdropBlur) {
                 // Polished filter bar with custom pill buttons
                 Column {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
+                    if (!backdropBlur.isSupported) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -354,13 +373,21 @@ fun NewsArticlesPaneContent(
                         }
                     }
                 }
+                }
             }
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
+            val bottomInset = paddingValues.calculateBottomPadding()
             Box(
-                modifier = Modifier.padding(
-                    top = paddingValues.calculateTopPadding(),
-                    bottom = paddingValues.calculateBottomPadding()
-                )
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        // When blur is on, content scrolls under both bars (no padding here)
+                        // and the LazyColumn's contentPadding handles the offset for items.
+                        top = if (backdropBlur.isSupported) 0.dp else topInset,
+                        bottom = if (backdropBlur.isSupported) 0.dp else bottomInset
+                    )
+                    .backdropBlurSource(backdropBlur)
             ) {
                 NewsListContent(
                     items = displayedItems,
@@ -378,10 +405,22 @@ fun NewsArticlesPaneContent(
                     onScrollMarkAsRead = onScrollMarkAsRead,
                     markReadOnScroll = settings.markReadOnScroll,
                     listState = articlesListState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    topPadding = if (backdropBlur.isSupported) {
+                        PaddingValues(top = topInset)
+                    } else {
+                        PaddingValues(0.dp)
+                    },
+                    bottomPadding = if (backdropBlur.isSupported) {
+                        PaddingValues(bottom = bottomInset)
+                    } else {
+                        PaddingValues(0.dp)
+                    }
                 )
-                // Fade overlay at top for visual separation from TopAppBar
-                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                // Fade overlay only when no backdrop blur (blur already provides separation)
+                if (!backdropBlur.isSupported) {
+                    TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                }
             }
         }
     }
