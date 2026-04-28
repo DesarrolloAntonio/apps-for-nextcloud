@@ -428,24 +428,12 @@ fun NewsAdaptiveScreen(
                                     if (hasPrevious) {
                                         val prevItem = uiState.items[currentIndex - 1]
                                         viewModel.onAction(NewsUiAction.SelectItem(prevItem))
-                                        scope.launch {
-                                            navigator.navigateTo(
-                                                ListDetailPaneScaffoldRole.Detail,
-                                                NewsDetailPaneContent.ArticleDetail(prevItem.id)
-                                            )
-                                        }
                                     }
                                 },
                                 onNextItem = {
                                     if (hasNext) {
                                         val nextItem = uiState.items[currentIndex + 1]
                                         viewModel.onAction(NewsUiAction.SelectItem(nextItem))
-                                        scope.launch {
-                                            navigator.navigateTo(
-                                                ListDetailPaneScaffoldRole.Detail,
-                                                NewsDetailPaneContent.ArticleDetail(nextItem.id)
-                                            )
-                                        }
                                     }
                                 }
                             )

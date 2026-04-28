@@ -8,9 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
@@ -41,49 +41,33 @@ fun NewsDetailContent(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Feed title and author info in one line like the reference app
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                feedTitle?.let { title ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+            // Feed title + author on one line (truncated if long)
+            val author = item.author?.takeIf { it.isNotBlank() }
+            val feedAuthorText = when {
+                feedTitle != null && author != null -> "$feedTitle ($author)"
+                feedTitle != null -> feedTitle
+                author != null -> author
+                else -> null
+            }
+            feedAuthorText?.let { text ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-                item.author?.takeIf { it.isNotBlank() }?.let { author ->
-                    if (feedTitle != null) {
-                        Text(
-                            text = " (${author})",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            text = author,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                item.pubDate?.let { timestamp ->
-                    Text(
-                        text = " · ",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = DateUtils.formatFullTimestamp(timestamp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            // Date on its own line below
+            item.pubDate?.let { timestamp ->
+                Text(
+                    text = DateUtils.formatFullTimestamp(timestamp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
