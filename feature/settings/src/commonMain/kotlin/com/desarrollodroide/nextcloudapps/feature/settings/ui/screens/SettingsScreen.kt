@@ -37,7 +37,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -70,8 +72,7 @@ import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeDialog
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.brandTopWash
 
 @Composable
 fun SettingsScreen(
@@ -165,43 +166,44 @@ fun SettingsContent(
     onBackPress: () -> Unit
 ) {
     val isLightTheme = !state.isDarkMode
-    
-    Box(
+
+    Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Background gradient
-        GradientBackground()
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = { 
-                        Text(
-                            text = "Settings",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        ) 
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBackPress) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
+            // Same brand wash as the launcher Home so Settings reads as a
+            // continuation of the same surface, not a separate page.
+            .brandTopWash(),
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Settings",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                },
+                navigationIcon = {
+                    FilledIconButton(
+                        onClick = onBackPress,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
                 )
-            }
-        ) { paddingValues ->
+            )
+        }
+    ) { paddingValues ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -266,7 +268,6 @@ fun SettingsContent(
             }
         }
     }
-}
 
 @Composable
 fun SettingsSection(

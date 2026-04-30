@@ -263,6 +263,17 @@ expect fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme?
 @Composable
 expect fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme?
 
+/**
+ * Nextcloud's official brand blue. Used as the default seed when the user
+ * hasn't set a custom one and dynamic colour isn't active — guarantees that
+ * the M3 colour roles (primary, primaryContainer, etc.) resolve to a stable,
+ * saturated palette across sessions, instead of inheriting the dark, low-
+ * saturation teal of the static `lightScheme`/`darkScheme`. Chosen because
+ * it matches iOS's `nextcloudBlue` and produces visible `primaryContainer`
+ * tints that brand washes can sit on top of.
+ */
+private const val DEFAULT_SEED_COLOR: Int = 0xFF0082C9.toInt()
+
 @Composable
 fun AppTheme(
     content: @Composable () -> Unit
@@ -281,18 +292,19 @@ fun AppTheme(
 
     // Determine the color scheme to use
     val currentSeedColor = seedColor
-    val colorScheme = when {
+    val fallbackScheme: ColorScheme =
+        getColorSchemeFromSeed(DEFAULT_SEED_COLOR, isDarkTheme)
+            ?: if (isDarkTheme) darkScheme else lightScheme
+    val colorScheme: ColorScheme = when {
         // Priority 1: Dynamic colors from wallpaper (Android 12+ only)
-        useDynamicColors && isDynamicColorSupported -> {
-            getDynamicColorScheme(isDarkTheme) ?: if (isDarkTheme) darkScheme else lightScheme
-        }
+        useDynamicColors && isDynamicColorSupported ->
+            getDynamicColorScheme(isDarkTheme) ?: fallbackScheme
         // Priority 2: Custom seed color
-        currentSeedColor != null -> {
-            getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: if (isDarkTheme) darkScheme else lightScheme
-        }
-        // Priority 3: Default theme
-        isDarkTheme -> darkScheme
-        else -> lightScheme
+        currentSeedColor != null ->
+            getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: fallbackScheme
+        // Priority 3: Default — Nextcloud Blue seed instead of the static
+        // teal scheme, so the brand colour is reproducible across sessions.
+        else -> fallbackScheme
     }
 
     MaterialTheme(
