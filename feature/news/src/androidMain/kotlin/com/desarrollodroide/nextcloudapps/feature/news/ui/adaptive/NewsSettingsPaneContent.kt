@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,7 +24,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 
 /**
  * Content for the settings pane in the adaptive layout.
@@ -37,18 +40,20 @@ fun NewsSettingsPaneContent(
 ) {
     val scrollState = rememberScrollState()
     val uriHandler = LocalUriHandler.current
+    val backdropBlur = rememberBackdropBlurState()
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // Background gradient
-        GradientBackground()
+        // No background wash here — Settings stays on a flat surface like the
+        // News list panes, the Haze top bar gives all the visual layering.
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
                         Text(
@@ -78,14 +83,24 @@ fun NewsSettingsPaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
             }
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
+            val bottomInset = paddingValues.calculateBottomPadding()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(
+                        top = if (backdropBlur.isSupported) 0.dp else topInset,
+                        bottom = if (backdropBlur.isSupported) 0.dp else bottomInset
+                    )
+                    .backdropBlurSource(backdropBlur)
                     .verticalScroll(scrollState)
             ) {
+                if (backdropBlur.isSupported) {
+                    Spacer(modifier = Modifier.height(topInset))
+                }
                 // Display Section
                 SettingsSection(
                     title = "Display",
@@ -245,7 +260,11 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(
+                    modifier = Modifier.height(
+                        if (backdropBlur.isSupported) 32.dp + bottomInset else 32.dp
+                    )
+                )
             }
         }
     }
@@ -258,12 +277,16 @@ private fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
     ) {
+        // Header — outside the card so the title acts as a label for the
+        // group below (same pattern as iOS Settings / M3 list groups).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -272,21 +295,29 @@ private fun SettingsSection(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
 
-        content()
-
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
+        // Group container — wraps every item of the section into a single
+        // rounded card so the section reads as one block. Items inside
+        // share padding, no manual dividers needed.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                content()
+            }
+        }
     }
 }
 

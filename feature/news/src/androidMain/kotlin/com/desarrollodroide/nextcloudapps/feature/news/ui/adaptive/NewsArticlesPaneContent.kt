@@ -1,18 +1,18 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,9 +26,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import kotlinx.coroutines.launch
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurBottomBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
@@ -45,7 +43,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsItem
  *   This prevents clearing the feed selection when toggling Unread/Starred.
  * - When viewing a global quick filter (Unread/Starred from sidebar): uses ViewModel filter.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NewsArticlesPaneContent(
     items: List<NewsItem>,
@@ -145,8 +143,9 @@ fun NewsArticlesPaneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // Background gradient
-        GradientBackground()
+        // Brand wash now lives inside the Scaffold body (and inside the Haze
+        // source) so the blurred bars actually pick it up. Legacy
+        // `GradientBackground()` removed to avoid double-tinting.
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -259,122 +258,128 @@ fun NewsArticlesPaneContent(
                 }
             },
             bottomBar = {
-                BackdropBlurBottomBar(state = backdropBlur) {
-                // Polished filter bar with custom pill buttons
-                Column {
-                    if (!backdropBlur.isSupported) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Filter pills — scroll to top on local filter change
-                        // (global filter changes are handled by the parent's snapshotFlow)
-                        FilterPill(
-                            label = "All",
-                            icon = Icons.Outlined.Inbox,
-                            selected = activeFilter == NewsFilter.ALL,
-                            onClick = {
-                                if (hasFeedOrFolder) {
-                                    localFilter = NewsFilter.ALL
-                                    scrollScope.launch { articlesListState.scrollToItem(0) }
-                                } else {
-                                    onFilterChange(NewsFilter.ALL)
-                                }
-                            }
-                        )
-                        FilterPill(
-                            label = "Unread",
-                            icon = Icons.Outlined.MarkEmailUnread,
-                            selected = activeFilter == NewsFilter.UNREAD,
-                            count = unreadCount,
-                            onClick = {
-                                if (hasFeedOrFolder) {
-                                    localFilter = NewsFilter.UNREAD
-                                    scrollScope.launch { articlesListState.scrollToItem(0) }
-                                } else {
-                                    onFilterChange(NewsFilter.UNREAD)
-                                }
-                            }
-                        )
-                        FilterPill(
-                            label = "Starred",
-                            icon = Icons.Outlined.StarOutline,
-                            selected = activeFilter == NewsFilter.STARRED,
-                            count = starredCount,
-                            onClick = {
-                                if (hasFeedOrFolder) {
-                                    localFilter = NewsFilter.STARRED
-                                    scrollScope.launch { articlesListState.scrollToItem(0) }
-                                } else {
-                                    onFilterChange(NewsFilter.STARRED)
-                                }
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.weight(1f))
-
-                        // Sort button with dropdown
-                        Box {
-                            FilledTonalIconButton(
-                                onClick = { showSortMenu = true },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SwapVert,
-                                    contentDescription = "Sort",
-                                    modifier = Modifier.size(20.dp)
+                // No BackdropBlur here on purpose: the
+                // `HorizontalFloatingToolbar` ships its own pill container,
+                // so adding a frosted bar behind it would double-paint
+                // and dim the toolbar's own colour.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                        // M3 Expressive HorizontalFloatingToolbar with three
+                        // mutually-exclusive ToggleButtons (filters) followed
+                        // by two IconButton actions. The trick to fit them all:
+                        // only the SELECTED filter shows its label, the others
+                        // are icon-only. Pattern lifted from the CaffeineHealth
+                        // sample — `AnimatedVisibility(visible = selected)`
+                        // expands horizontally for the active label.
+                        HorizontalFloatingToolbar(expanded = true) {
+                            data class FilterEntry(
+                                val filter: NewsFilter,
+                                val icon: ImageVector,
+                                val label: String
+                            )
+                            val entries = listOf(
+                                FilterEntry(NewsFilter.ALL, Icons.Outlined.Inbox, "All"),
+                                FilterEntry(
+                                    NewsFilter.UNREAD,
+                                    Icons.Outlined.MarkEmailUnread,
+                                    if (unreadCount > 0) "Unread ${formatCount(unreadCount)}" else "Unread"
+                                ),
+                                FilterEntry(
+                                    NewsFilter.STARRED,
+                                    Icons.Outlined.StarOutline,
+                                    if (starredCount > 0) "Starred ${formatCount(starredCount)}" else "Starred"
                                 )
-                            }
-                            DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false }
-                            ) {
-                                NewsSortOption.entries.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(option.displayName) },
-                                        onClick = {
-                                            onSortChange(option)
-                                            showSortMenu = false
+                            )
+                            entries.forEach { entry ->
+                                val selected = activeFilter == entry.filter
+                                ToggleButton(
+                                    checked = selected,
+                                    onCheckedChange = { isChecked ->
+                                        if (!isChecked) return@ToggleButton
+                                        if (hasFeedOrFolder) {
+                                            localFilter = entry.filter
                                             scrollScope.launch { articlesListState.scrollToItem(0) }
-                                        },
-                                        leadingIcon = {
-                                            if (currentSortOption == option) {
-                                                Icon(
-                                                    Icons.Outlined.Check,
-                                                    contentDescription = null
-                                                )
-                                            }
+                                        } else {
+                                            onFilterChange(entry.filter)
                                         }
+                                    },
+                                    shapes = ToggleButtonDefaults.shapes(
+                                        shape = CircleShape,
+                                        pressedShape = CircleShape,
+                                        checkedShape = CircleShape
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = entry.icon,
+                                        contentDescription = entry.label
+                                    )
+                                    AnimatedVisibility(
+                                        visible = selected,
+                                        enter = expandHorizontally(
+                                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                                        ),
+                                        exit = shrinkHorizontally(
+                                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                                        )
+                                    ) {
+                                        Text(
+                                            text = entry.label,
+                                            modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Box {
+                                IconButton(onClick = { showSortMenu = true }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SwapVert,
+                                        contentDescription = "Sort"
                                     )
                                 }
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false }
+                                ) {
+                                    NewsSortOption.entries.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option.displayName) },
+                                            onClick = {
+                                                onSortChange(option)
+                                                showSortMenu = false
+                                                scrollScope.launch { articlesListState.scrollToItem(0) }
+                                            },
+                                            leadingIcon = {
+                                                if (currentSortOption == option) {
+                                                    Icon(
+                                                        Icons.Outlined.Check,
+                                                        contentDescription = null
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
                             }
-                        }
-
-                        // Mark all as read button
-                        FilledTonalIconButton(
-                            onClick = onMarkAllRead,
-                            enabled = displayedItems.isNotEmpty(),
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DoneAll,
-                                contentDescription = "Mark all as read",
-                                modifier = Modifier.size(20.dp)
-                            )
+                            IconButton(
+                                onClick = onMarkAllRead,
+                                enabled = displayedItems.isNotEmpty()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DoneAll,
+                                    contentDescription = "Mark all as read"
+                                )
+                            }
                         }
                     }
                 }
-                }
-            }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
             val bottomInset = paddingValues.calculateBottomPadding()
@@ -405,6 +410,11 @@ fun NewsArticlesPaneContent(
                     onScrollMarkAsRead = onScrollMarkAsRead,
                     markReadOnScroll = settings.markReadOnScroll,
                     listState = articlesListState,
+                    // Hide the per-item feed name when the user is already
+                    // looking at a single feed (avoids repeating the same
+                    // string on every card). Show it on global views and
+                    // when searching, where items mix from multiple feeds.
+                    showFeedTitle = selectedFeed == null || searchQuery.isNotBlank(),
                     modifier = Modifier.fillMaxSize(),
                     topPadding = if (backdropBlur.isSupported) {
                         PaddingValues(top = topInset)
@@ -421,73 +431,6 @@ fun NewsArticlesPaneContent(
                 if (!backdropBlur.isSupported) {
                     TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
                 }
-            }
-        }
-    }
-}
-
-// ── Custom pill-shaped filter button ─────────────────────────────────────────
-
-/**
- * A pill-shaped filter toggle inspired by Twine's PostTypePill.
- * Uses animated color transitions for a polished feel.
- */
-@Composable
-private fun FilterPill(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    count: Int? = null
-) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (selected)
-            MaterialTheme.colorScheme.primaryContainer
-        else
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "pillBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected)
-            MaterialTheme.colorScheme.onPrimaryContainer
-        else
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "pillContent"
-    )
-
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(34.dp),
-        shape = RoundedCornerShape(50),
-        color = backgroundColor,
-        contentColor = contentColor
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-            )
-            // Show badge count for Unread/Starred
-            if (count != null && count > 0) {
-                Text(
-                    text = formatCount(count),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Normal,
-                    color = contentColor.copy(alpha = 0.65f)
-                )
             }
         }
     }

@@ -25,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.news.NewsItemType
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +55,10 @@ class NewsViewModel(
 
     /** Active Flow observation jobs — cancelled and re-launched when context changes */
     private var observeItemsJob: Job? = null
+
+    /** Debounces search-query reloads so we don't tear down and rebuild the
+     *  items Flow on every keystroke. */
+    private var searchDebounceJob: Job? = null
 
     /** Tracks whether the initial load from init{} is still in progress.
      *  Prevents onScreenResumed from triggering a duplicate reload while init is running. */
@@ -384,14 +389,22 @@ class NewsViewModel(
     }
 
     private fun filterItems(items: List<NewsItem>): List<NewsItem> {
-        val searchQuery = _uiState.value.searchQuery.lowercase()
+        val searchQuery = _uiState.value.searchQuery
         return if (searchQuery.isBlank()) {
             items
         } else {
+            // NOTE: searching `body` was causing OutOfMemoryError. Article
+            // bodies can be huge HTML blobs (5-50 KB each). With thousands of
+            // items, lowercasing every body on every keystroke duplicates a
+            // few hundred MB of strings — game over. Title + author covers
+            // the common case; for body search we'll move to a DB-side
+            // LIKE/FTS query in the repository.
+            //
+            // Using `contains(..., ignoreCase = true)` avoids creating a
+            // lowercase copy per field per item.
             items.filter { item ->
-                item.title?.lowercase()?.contains(searchQuery) == true ||
-                        item.body?.lowercase()?.contains(searchQuery) == true ||
-                        item.author?.lowercase()?.contains(searchQuery) == true
+                item.title?.contains(searchQuery, ignoreCase = true) == true ||
+                        item.author?.contains(searchQuery, ignoreCase = true) == true
             }
         }
     }
@@ -531,9 +544,16 @@ class NewsViewModel(
     }
 
     private fun updateSearchQuery(query: String) {
+        // Update the UI state immediately so the text field stays responsive
+        // as the user types — only the heavy `observeItems` reload (which
+        // can switch the underlying Flow between filtered / all-items DB
+        // queries) is debounced.
         _uiState.update { it.copy(searchQuery = query) }
-        // Re-observe items when search changes — might switch between all/filtered Flow
-        observeItems()
+        searchDebounceJob?.cancel()
+        searchDebounceJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            observeItems()
+        }
     }
 
     private fun updateFilter(filter: NewsFilter) {
@@ -975,5 +995,12 @@ class NewsViewModel(
         super.onCleared()
         // Force commit any pending read state changes when ViewModel is cleared
         readStateDiffHolder.dispose()
+    }
+
+    private companion object {
+        /** Wait this long after the last keystroke before re-observing the
+         *  items Flow. 300 ms feels responsive while collapsing fast typing
+         *  into a single reload. */
+        const val SEARCH_DEBOUNCE_MS = 300L
     }
 }

@@ -28,7 +28,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsDetailContent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurBottomBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.coroutines.launch
 
@@ -55,6 +58,7 @@ fun ArticleDetailPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val backdropBlur = rememberBackdropBlurState()
 
     // Pull-to-dismiss state
     val dismissThresholdPx = with(density) { 150.dp.toPx() }
@@ -128,8 +132,9 @@ fun ArticleDetailPane(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradient
-        GradientBackground()
+        // No GradientBackground — the legacy primary-tinted gradient made the
+        // detail screen look "different" from the rest of News (which is now
+        // flat). Plain `background` keeps everything in one visual language.
 
         Scaffold(
             modifier = Modifier
@@ -145,35 +150,42 @@ fun ArticleDetailPane(
             topBar = {
                 // Minimalist top bar with just back button
                 if (onBackClick != null) {
-                    TopAppBar(
-                        title = { },
-                        navigationIcon = {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent
+                    BackdropBlurTopBar(state = backdropBlur) {
+                        TopAppBar(
+                            title = { },
+                            navigationIcon = {
+                                FilledIconButton(
+                                    onClick = onBackClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = Color.Transparent
+                            )
                         )
-                    )
+                    }
                 }
             },
             bottomBar = {
+                BackdropBlurBottomBar(state = backdropBlur) {
                 // Bottom toolbar like the reference app
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                    tonalElevation = 3.dp
+                    color = if (backdropBlur.isSupported) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                    },
+                    tonalElevation = if (backdropBlur.isSupported) 0.dp else 3.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -259,17 +271,31 @@ fun ArticleDetailPane(
                         }
                     }
                 }
+                }
             }
         ) { paddingValues ->
-            NewsDetailContent(
-                item = item,
-                feedTitle = feedTitle,
-                onOpenInBrowser = { url -> uriHandler.openUri(url) },
-                modifier = Modifier.padding(
-                    top = paddingValues.calculateTopPadding(),
-                    bottom = paddingValues.calculateBottomPadding()
+            val topInset = paddingValues.calculateTopPadding()
+            val bottomInset = paddingValues.calculateBottomPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        top = if (backdropBlur.isSupported) 0.dp else topInset,
+                        bottom = if (backdropBlur.isSupported) 0.dp else bottomInset
+                    )
+                    .backdropBlurSource(backdropBlur)
+            ) {
+                NewsDetailContent(
+                    item = item,
+                    feedTitle = feedTitle,
+                    onOpenInBrowser = { url -> uriHandler.openUri(url) },
+                    contentPadding = if (backdropBlur.isSupported) {
+                        PaddingValues(top = topInset, bottom = bottomInset)
+                    } else {
+                        PaddingValues(0.dp)
+                    }
                 )
-            )
+            }
         }
     }
 }
