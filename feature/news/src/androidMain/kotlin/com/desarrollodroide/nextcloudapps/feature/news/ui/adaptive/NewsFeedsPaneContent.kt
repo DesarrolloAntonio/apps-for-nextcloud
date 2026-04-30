@@ -96,21 +96,9 @@ fun NewsFeedsPaneContent(
                         }
                     },
                     actions = {
-                        // Settings button
-                        FilledIconButton(
-                            onClick = onSettingsClick,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Settings"
-                            )
-                        }
-
-                        // Add folder button
+                        // M3 ordering: most-frequent / primary actions first,
+                        // settings (least frequent) at the right edge.
+                        // Add folder
                         FilledIconButton(
                             onClick = { showAddFolderDialog = true },
                             colors = IconButtonDefaults.filledIconButtonColors(
@@ -124,7 +112,7 @@ fun NewsFeedsPaneContent(
                             )
                         }
 
-                        // Add feed button
+                        // Add feed (most frequent action in a news app)
                         FilledIconButton(
                             onClick = { showAddFeedDialog = true },
                             colors = IconButtonDefaults.filledIconButtonColors(
@@ -135,6 +123,20 @@ fun NewsFeedsPaneContent(
                             Icon(
                                 imageVector = Icons.Outlined.RssFeed,
                                 contentDescription = "Add feed"
+                            )
+                        }
+
+                        // Settings — last
+                        FilledIconButton(
+                            onClick = onSettingsClick,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = "Settings"
                             )
                         }
                     },

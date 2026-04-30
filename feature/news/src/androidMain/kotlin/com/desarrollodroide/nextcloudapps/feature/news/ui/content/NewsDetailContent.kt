@@ -26,7 +26,8 @@ fun NewsDetailContent(
     item: NewsItem,
     feedTitle: String?,
     onOpenInBrowser: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val scrollState = rememberScrollState()
 
@@ -35,6 +36,8 @@ fun NewsDetailContent(
             .fillMaxSize()
             .verticalScroll(scrollState)
     ) {
+        // Top spacer to push content below a transparent top bar (when applicable).
+        Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
         // Article header
         Column(
             modifier = Modifier
@@ -140,6 +143,8 @@ fun NewsDetailContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(
+            modifier = Modifier.height(32.dp + contentPadding.calculateBottomPadding())
+        )
     }
 }

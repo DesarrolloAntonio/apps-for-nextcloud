@@ -258,22 +258,11 @@ private fun CompactLayoutCard(
             .fillMaxWidth()
             .padding(12.dp)
     ) {
-        // First row: unread indicator + image + title + feed + date
+        // First row: image + (feedTitle / title with unread dot / metadata)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Unread indicator (only when image is on the right)
-            if (item.unread && imagePosition != ImagePosition.LEFT) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-
             // Thumbnail on the LEFT
             if (imagePosition == ImagePosition.LEFT) {
                 ThumbnailWithStarBadge(
@@ -289,50 +278,50 @@ private fun CompactLayoutCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                // Unread indicator + Feed title row (for left image position)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.unread && imagePosition == ImagePosition.LEFT) {
+                // Feed title row (no unread dot — moved next to article title)
+                feedTitle?.let { title ->
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+
+                // Article title with the unread dot inline on its left so the
+                // dot sits exactly where the eye lands, not as a stray pip in
+                // the corner of the card.
+                Row(verticalAlignment = Alignment.Top) {
+                    if (item.unread) {
                         Box(
                             modifier = Modifier
+                                .padding(top = 6.dp)
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
-
-                    feedTitle?.let { title ->
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = item.title ?: "No title",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-
-                if (feedTitle != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-
-                // Article title
-                Text(
-                    text = item.title ?: "No title",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
 
                 Spacer(modifier = Modifier.height(4.dp))
 

@@ -45,6 +45,11 @@ fun NewsListContent(
     onScrollMarkAsRead: (List<Long>) -> Unit = {},
     markReadOnScroll: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
+    // Whether to render the feed title on each item card. Hide it when the
+    // user has already drilled into a single feed (the title is repeated and
+    // adds noise); show it on global views and search where items can come
+    // from any feed.
+    showFeedTitle: Boolean = true,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     topPadding: PaddingValues = PaddingValues(0.dp)
@@ -135,7 +140,7 @@ fun NewsListContent(
                     ) { item ->
                         SwipeableNewsItemCard(
                             item = item,
-                            feedTitle = feedsMap[item.feedId]?.title,
+                            feedTitle = if (showFeedTitle) feedsMap[item.feedId]?.title else null,
                             isSelected = selectedItem?.id == item.id,
                             showThumbnails = settings.showThumbnails,
                             dimReadArticles = settings.dimReadArticles,

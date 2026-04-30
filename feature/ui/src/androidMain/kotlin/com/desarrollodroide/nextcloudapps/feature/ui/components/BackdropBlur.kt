@@ -138,13 +138,20 @@ private fun BackdropBlurBar(
                 1f to Color.Transparent
             )
         }
-        // Progressive blur: full-strength on the anchored edge, fading to zero
-        // on the content-facing edge. This gives a soft "bleed" of the blur
-        // intensity itself (not just the tint) toward the content.
+        // Progressive blur: full-strength where the bar's content actually
+        // sits, fading toward the content-facing edge. Both bars peak the
+        // blur where the user's eye lands on the chrome (icons/title at the
+        // top, chips at the top of the bottom bar) so frosted glass reads
+        // equally on both. The opposite end (anchored to status / nav bar)
+        // doesn't need full blur — there's nothing interesting behind it.
         val progressive = if (fadeFromBottom) {
+            // Mirror of the top bar: full blur where the chrome content sits
+            // (top of the bottom bar = chips) and a soft decay toward the
+            // anchored edge. Same gradient direction as the top bar so the
+            // two bars feel consistently frosted.
             HazeProgressive.verticalGradient(
-                startIntensity = 0f,
-                endIntensity = 1f
+                startIntensity = 1f,  // chips area
+                endIntensity = 0.5f   // toward the system nav — half-blur is enough
             )
         } else {
             HazeProgressive.verticalGradient(
