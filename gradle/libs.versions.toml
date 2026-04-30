@@ -1,6 +1,6 @@
 [versions]
 agp = "8.12.3"
-android-compileSdk = "35"
+android-compileSdk = "36"
 android-minSdk = "24"
 android-targetSdk = "35"
 androidx-activityCompose = "1.10.1"
@@ -15,11 +15,18 @@ androidx-test-runner = "1.6.2"
 androidx-test-orchestrator = "1.5.1"
 androidx-uiautomator = "2.3.0"
 coil = "3.3.0"
-compose-plugin = "1.9.3"
+compose-plugin = "1.10.3"
+# JetBrains Compose Material 3 versions independently from the rest of the
+# Compose Multiplatform plugin. CMP 1.10.3 still bundles material3 1.9.0,
+# which doesn't include the M3 Expressive APIs (MaterialShapes/cookies,
+# MaterialExpressiveTheme, motion scheme). We override to the latest
+# 1.11-alpha which exposes them. Drop the override once CMP ships a stable
+# bundled material3 with Expressive.
+compose-material3-expressive = "1.11.0-alpha07"
 emoji2-emojipicker = "1.5.0"
 filekit = "0.10.0"
 junit = "4.13.2"
-kotlin = "2.2.10"
+kotlin = "2.2.20"
 mockk = "1.14.5"
 turbine = "1.2.1"
 kotlinx-coroutines-test = "1.10.2"
@@ -49,12 +56,14 @@ compose-reorderable = "1.0.0"
 compose-material3-adaptive = "1.2.0"
 multiplatform-markdown-renderer = "0.31.0"
 room = "2.8.0"
-ksp = "2.2.10-2.0.2"
+ksp = "2.2.20-2.0.4"
 sqlite = "2.6.0"
 skie = "0.10.1"
+haze = "1.7.2"
 
 [libraries]
 androidx-emoji2-bundled = { module = "androidx.emoji2:emoji2-bundled", version.ref = "emoji2-emojipicker" }
+compose-material3-expressive = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-expressive" }
 androidx-emoji2-emojipicker = { module = "androidx.emoji2:emoji2-emojipicker", version.ref = "emoji2-emojipicker" }
 androidx-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
@@ -125,6 +134,10 @@ compose-reorderable = { module = "com.desarrollodroide.reorderable:reorderable",
 compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "compose-material3-adaptive" }
 compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout", version.ref = "compose-material3-adaptive" }
 compose-material3-adaptive-navigation = { module = "androidx.compose.material3.adaptive:adaptive-navigation", version.ref = "compose-material3-adaptive" }
+
+# Haze — backdrop blur / liquid glass for Compose Multiplatform
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+haze-materials = { group = "dev.chrisbanes.haze", name = "haze-materials", version.ref = "haze" }
 
 multiplatform-markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "multiplatform-markdown-renderer" }
 multiplatform-markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "multiplatform-markdown-renderer" }

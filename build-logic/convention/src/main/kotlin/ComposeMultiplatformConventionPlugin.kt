@@ -21,7 +21,12 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
                     dependencies {
                         implementation(composeDeps.runtime)
                         implementation(composeDeps.foundation)
-                        implementation(composeDeps.material3)
+                        // CMP 1.10.3 bundles material3:1.9.0, which lacks the
+                        // M3 Expressive APIs. Override to the 1.11-alpha that
+                        // exposes MaterialShapes / MaterialExpressiveTheme /
+                        // motion scheme. Drop this once CMP bundles a stable
+                        // material3 with Expressive.
+                        implementation(libs.findLibrary("compose-material3-expressive").get())
                         implementation(composeDeps.materialIconsExtended)
                         implementation(composeDeps.material)
                         implementation(composeDeps.ui)

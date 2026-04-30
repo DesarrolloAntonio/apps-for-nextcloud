@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -16,12 +18,18 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +53,7 @@ fun NewsFeedItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     searchResultCount: Int? = null,
+    position: ListGroupPosition = ListGroupPosition.Single,
     modifier: Modifier = Modifier
 ) {
     // When searching, use search result count; otherwise use unread count
@@ -52,67 +61,74 @@ fun NewsFeedItem(
     val isSearching = searchResultCount != null
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        color = if (isSelected) {
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        // Connected group shape so the feeds inside a folder read as one
+        // sub-block. Slightly tighter corners than the folder cards (max
+        // 20dp vs 28dp) so they still look subordinate.
+        shape = connectedListItemShape(position, fullCorner = 20.dp),
+        color = if (isSelected)
             MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        shape = RoundedCornerShape(8.dp)
+        else
+            // Lighter than the folder card (surfaceContainer) so feeds read
+            // as a recessed sub-list inside the parent.
+            MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FeedFavicon(
-                faviconLink = feed.faviconLink,
-                isSelected = isSelected,
-                size = 20
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = feed.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (displayCount > 0) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            if (displayCount > 0) {
-                Spacer(modifier = Modifier.width(8.dp))
+        ListItem(
+            leadingContent = {
                 Surface(
-                    shape = CircleShape,
-                    color = if (isSearching) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
+                    modifier = Modifier.size(36.dp),
+                    shape = MaterialShapes.Cookie4Sided.toShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest
                 ) {
-                    Text(
-                        text = if (displayCount > 999) "999+" else displayCount.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSearching) {
-                            MaterialTheme.colorScheme.onTertiary
-                        } else {
-                            MaterialTheme.colorScheme.onPrimary
-                        },
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        FeedFavicon(
+                            faviconLink = feed.faviconLink,
+                            isSelected = isSelected,
+                            size = 18
+                        )
+                    }
                 }
-            }
-        }
+            },
+            headlineContent = {
+                Text(
+                    text = feed.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (displayCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            trailingContent = if (displayCount > 0) {
+                {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isSearching)
+                            MaterialTheme.colorScheme.tertiary
+                        else
+                            MaterialTheme.colorScheme.primary
+                    ) {
+                        Text(
+                            text = if (displayCount > 999) "999+" else displayCount.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSearching)
+                                MaterialTheme.colorScheme.onTertiary
+                            else
+                                MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            } else null,
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = if (isSelected)
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                else
+                    MaterialTheme.colorScheme.onSurface
+            )
+        )
     }
 }
 
@@ -137,6 +153,7 @@ fun NewsFolderItem(
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
     searchResultCountByFeed: Map<Long, Int> = emptyMap(),
+    position: ListGroupPosition = ListGroupPosition.Single,
     modifier: Modifier = Modifier
 ) {
     val isSearching = searchResultCountByFeed.isNotEmpty()
@@ -157,70 +174,56 @@ fun NewsFolderItem(
     )
 
     Column(modifier = modifier) {
-        // Main folder card - following BoardCard style
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onFolderClick),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isSelected)
-                    MaterialTheme.colorScheme.primaryContainer
-                else
-                    MaterialTheme.colorScheme.surfaceContainerLowest
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 0.dp
-            )
+        // Main folder card — M3 Expressive ListItem pattern:
+        //  - Surface wrapper provides shape + container colour
+        //  - ListItem provides canonical heights/padding/typography colours
+        //  - Leading slot uses a MaterialShape "cookie" disk for the
+        //    organic, expressive feel from the M3 lists guidelines.
+        Surface(
+            onClick = onFolderClick,
+            modifier = Modifier.fillMaxWidth(),
+            // M3 Expressive "connected list" group shape: full corners on
+            // the outer edges of the group, tight corners where it meets
+            // siblings. Reads as a single block rather than independent
+            // cards. See `connectedListItemShape` doc.
+            shape = connectedListItemShape(position),
+            color = if (isSelected)
+                MaterialTheme.colorScheme.primaryContainer
+            else
+                MaterialTheme.colorScheme.surfaceContainer
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Folder icon with color background - same style as BoardCard
-                Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center
+            ListItem(
+                leadingContent = {
+                    // M3 Expressive mosaic: pick shape AND colour pair from
+                    // a deterministic palette based on folder id so the list
+                    // reads as a hand-crafted set, like the M3 list reference.
+                    val tile = rememberFolderTile(folder.id)
+                    Surface(
+                        modifier = Modifier.size(48.dp),
+                        shape = tile.shape,
+                        color = tile.container
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = tile.onContainer,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
-                }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                // Folder info
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                },
+                headlineContent = {
                     Text(
                         text = folder.name,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isSelected)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else
-                            MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Feeds count info
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                },
+                supportingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.RssFeed,
                             contentDescription = null,
@@ -230,48 +233,55 @@ fun NewsFolderItem(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "$feedCount ${if (feedCount == 1) "feed" else "feeds"}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Normal,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-
-                // Unread/Search results badge
-                if (totalUnread > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSearching) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
+                },
+                trailingContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = if (totalUnread > 999) "999+" else totalUnread.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSearching) {
-                                MaterialTheme.colorScheme.onTertiary
-                            } else {
-                                MaterialTheme.colorScheme.onPrimary
-                            },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        if (totalUnread > 0) {
+                            // Pill badge with primary fill — restored after
+                            // the migration to ListItem so the count keeps
+                            // its visual weight.
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isSearching)
+                                    MaterialTheme.colorScheme.tertiary
+                                else
+                                    MaterialTheme.colorScheme.primary
+                            ) {
+                                Text(
+                                    text = if (totalUnread > 999) "999+" else totalUnread.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSearching)
+                                        MaterialTheme.colorScheme.onTertiary
+                                    else
+                                        MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isExpanded) "Collapse" else "Expand",
+                            modifier = Modifier.rotate(chevronRotation),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-
-                // Animated chevron
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .rotate(chevronRotation)
+                },
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = if (isSelected)
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    else
+                        MaterialTheme.colorScheme.onSurface
                 )
-            }
+            )
         }
 
         // Show feeds in folder when expanded with animation
@@ -282,14 +292,21 @@ fun NewsFolderItem(
         ) {
             Column(
                 modifier = Modifier.padding(top = 8.dp, start = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                feedsInFolder.forEach { feed ->
+                feedsInFolder.forEachIndexed { index, feed ->
+                    val feedPosition = when {
+                        feedsInFolder.size == 1 -> ListGroupPosition.Single
+                        index == 0 -> ListGroupPosition.Top
+                        index == feedsInFolder.lastIndex -> ListGroupPosition.Bottom
+                        else -> ListGroupPosition.Middle
+                    }
                     NewsFeedItem(
                         feed = feed,
                         isSelected = selectedFeed?.id == feed.id,
                         onClick = { onFeedClick(feed) },
-                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null
+                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null,
+                        position = feedPosition
                     )
                 }
             }
@@ -342,5 +359,67 @@ private fun RssFeedIcon(
         contentDescription = null,
         tint = tint,
         modifier = Modifier.size(size.dp)
+    )
+}
+
+/**
+ * Position of a list item within a connected/grouped list. Drives the
+ * external corner-radius shape so the group reads as a single block:
+ *  - [Top]    : full corners on top, tight corners on bottom (touches next)
+ *  - [Middle] : tight corners all around (touches above and below)
+ *  - [Bottom] : tight corners on top (touches previous), full on bottom
+ *  - [Single] : full corners everywhere (no neighbours)
+ */
+enum class ListGroupPosition { Top, Middle, Bottom, Single }
+
+/**
+ * Shape for a list item participating in a connected group. Mirrors what
+ * `ButtonGroupDefaults` does for buttons (M3 doesn't have a native list-
+ * group shape helper yet — May 2025 release adds segmented styling but
+ * not exposed to public API for ListItem).
+ *
+ * @param fullCorner outer corner radius. 28dp for top-level folder cards,
+ *                   ~20dp for nested feed cards so they read as subordinate.
+ */
+fun connectedListItemShape(
+    position: ListGroupPosition,
+    fullCorner: Dp = 28.dp
+): Shape {
+    val tight = 4.dp
+    return when (position) {
+        ListGroupPosition.Top -> RoundedCornerShape(
+            topStart = fullCorner, topEnd = fullCorner,
+            bottomStart = tight, bottomEnd = tight
+        )
+        ListGroupPosition.Middle -> RoundedCornerShape(tight)
+        ListGroupPosition.Bottom -> RoundedCornerShape(
+            topStart = tight, topEnd = tight,
+            bottomStart = fullCorner, bottomEnd = fullCorner
+        )
+        ListGroupPosition.Single -> RoundedCornerShape(fullCorner)
+    }
+}
+
+/** Picked tile (shape + colour pair) for one folder avatar. */
+private data class FolderTile(
+    val shape: androidx.compose.ui.graphics.Shape,
+    val container: androidx.compose.ui.graphics.Color,
+    val onContainer: androidx.compose.ui.graphics.Color
+)
+
+/**
+ * Single, consistent tile (shape + colour) for every folder. The mosaic
+ * variant felt too playful — uniform avatars give the list a calmer,
+ * library-feel jerarquía. We keep the M3 Expressive `Cookie4Sided` shape
+ * (rounded-square with gentle 4-sided cookie curves) and `secondaryContainer`
+ * for a soft, brand-tinted disk that works across themes.
+ */
+@Composable
+private fun rememberFolderTile(folderId: Long): FolderTile {
+    val cs = MaterialTheme.colorScheme
+    return FolderTile(
+        shape = MaterialShapes.Cookie4Sided.toShape(),
+        container = cs.secondaryContainer,
+        onContainer = cs.onSecondaryContainer
     )
 }
