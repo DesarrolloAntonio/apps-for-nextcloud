@@ -28,7 +28,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncShe
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.ReorderStacksSheet
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
@@ -140,14 +142,12 @@ fun BoardWorkspacePaneContent(
             .distinctBy { it.uid }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Background gradient
-        GradientBackground()
+    val backdropBlur = rememberBackdropBlurState()
 
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -164,6 +164,7 @@ fun BoardWorkspacePaneContent(
                 )
             },
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
                         Text(
@@ -276,15 +277,23 @@ fun BoardWorkspacePaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
             }
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    // No top padding here on purpose: the inset is applied
+                    // INSIDE `BoardWorkspaceContent` (via its `topPadding`
+                    // param) so the Haze source still extends behind the
+                    // top bar to give it real content to blur.
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
             ) {
                 BoardWorkspaceContent(
                     board = board,
+                    topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
                     stacks = uiState.stacks,
                     authHeader = networkSession.getAuthHeader(),
                     serverUrl = sessionInfo.baseUrl,

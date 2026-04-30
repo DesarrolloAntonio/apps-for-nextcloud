@@ -1,15 +1,17 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -21,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -30,7 +33,9 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.UpcomingCardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -109,50 +114,72 @@ private fun UpcomingCardsListContent(
     val sessionInfo = remember { networkSession.getSessionInfo() }
     val coroutineScope = rememberCoroutineScope()
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    val backdropBlur = rememberBackdropBlurState()
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Upcoming cards",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back"
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = "Upcoming cards",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
                             )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                )
-            )
-
-            UpcomingCardsContent(
-                uiState = uiState,
-                authHeader = networkSession.getAuthHeader(),
-                serverUrl = sessionInfo.baseUrl,
-                onCardClick = { card ->
-                    coroutineScope.launch {
-                        val boardId = viewModel.getBoardIdForStack(card.stackId)
-                        onCardClick(boardId, card.id)
-                    }
-                },
-                onToggleSection = { category ->
-                    viewModel.toggleSection(category)
+                        },
+                        navigationIcon = {
+                            if (onBackClick != null) {
+                                FilledIconButton(
+                                    onClick = onBackClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Back"
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent
+                        )
+                    )
                 }
-            )
+            }
+        ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
+            ) {
+                UpcomingCardsContent(
+                    uiState = uiState,
+                    authHeader = networkSession.getAuthHeader(),
+                    serverUrl = sessionInfo.baseUrl,
+                    topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
+                    onCardClick = { card ->
+                        coroutineScope.launch {
+                            val boardId = viewModel.getBoardIdForStack(card.stackId)
+                            onCardClick(boardId, card.id)
+                        }
+                    },
+                    onToggleSection = { category ->
+                        viewModel.toggleSection(category)
+                    }
+                )
+            }
         }
     }
 }

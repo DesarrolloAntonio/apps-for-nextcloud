@@ -62,8 +62,14 @@ fun BoardWorkspaceContent(
     onArchiveAllCards: (Stack) -> Unit,
     onDeleteStack: (Stack) -> Unit,
     cardMenuActions: CardMenuActions,
-    onLoadStackImages: (Int) -> Unit
+    onLoadStackImages: (Int) -> Unit,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = topPadding)
+    ) {
     when {
         // Show loading only if we don't have board data yet
         isLoading && board == null -> {
@@ -139,5 +145,6 @@ fun BoardWorkspaceContent(
                 onLoadStackImages = onLoadStackImages
             )
         }
+    }
     }
 }

@@ -94,8 +94,11 @@ fun StackColumnCard(
     Surface(
         modifier = columnModifier,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        tonalElevation = if (isOverlay) 4.dp else 1.dp
+        // surfaceContainer instead of `surface @ 0.9f` so the stack column
+        // is clearly distinct from the canvas without depending on tonal
+        // elevation (which can render as nearly identical in M3 Expressive).
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = if (isOverlay) 4.dp else 0.dp
     ) {
         Column(
             modifier = Modifier
