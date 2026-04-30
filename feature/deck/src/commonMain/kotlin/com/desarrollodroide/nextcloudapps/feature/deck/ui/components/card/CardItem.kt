@@ -82,10 +82,13 @@ fun CardItem(
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.background
+            // surfaceContainerHigh stands above the section card
+            // (surfaceContainer) without using elevation, matching the
+            // flat M3 style used across the rest of the app.
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box {
             // Gradient overlay for visual depth

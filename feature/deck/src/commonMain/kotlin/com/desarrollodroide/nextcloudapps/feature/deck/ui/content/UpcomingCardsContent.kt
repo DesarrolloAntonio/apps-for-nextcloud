@@ -62,7 +62,8 @@ fun UpcomingCardsContent(
     authHeader: String,
     serverUrl: String,
     onCardClick: (Card) -> Unit,
-    onToggleSection: (DateUtils.UpcomingCategory) -> Unit
+    onToggleSection: (DateUtils.UpcomingCategory) -> Unit,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     if (uiState.isLoading) {
         Box(
@@ -86,16 +87,22 @@ fun UpcomingCardsContent(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topPadding + 16.dp,
+                    bottom = 16.dp
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Overdue section
+                // Overdue section — uses `error` token so the colour follows
+                // the theme (light/dark/dynamic) instead of being hardcoded.
                 if (uiState.overdueCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
                             title = "Overdue",
                             icon = Icons.Outlined.Warning,
-                            iconTint = Color(0xFFE53935),
+                            iconTint = MaterialTheme.colorScheme.error,
                             count = uiState.overdueCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.OVERDUE),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.OVERDUE) },
@@ -113,7 +120,7 @@ fun UpcomingCardsContent(
                         CollapsibleSection(
                             title = "Today",
                             icon = Icons.Outlined.Schedule,
-                            iconTint = Color(0xFFFF6F00),
+                            iconTint = MaterialTheme.colorScheme.primary,
                             count = uiState.todayCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.TODAY),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.TODAY) },
@@ -131,7 +138,7 @@ fun UpcomingCardsContent(
                         CollapsibleSection(
                             title = "Tomorrow",
                             icon = Icons.Outlined.CalendarToday,
-                            iconTint = Color(0xFFFFA000),
+                            iconTint = MaterialTheme.colorScheme.tertiary,
                             count = uiState.tomorrowCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.TOMORROW),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.TOMORROW) },
@@ -149,7 +156,7 @@ fun UpcomingCardsContent(
                         CollapsibleSection(
                             title = "Next 7 days",
                             icon = Icons.Outlined.Event,
-                            iconTint = Color(0xFF2196F3),
+                            iconTint = MaterialTheme.colorScheme.secondary,
                             count = uiState.next7DaysCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.NEXT_7_DAYS),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.NEXT_7_DAYS) },
@@ -167,7 +174,7 @@ fun UpcomingCardsContent(
                         CollapsibleSection(
                             title = "Later",
                             icon = Icons.Outlined.Event,
-                            iconTint = Color(0xFF9E9E9E),
+                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             count = uiState.laterCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.LATER),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.LATER) },
@@ -185,7 +192,7 @@ fun UpcomingCardsContent(
                         CollapsibleSection(
                             title = "No due date",
                             icon = Icons.Outlined.Event,
-                            iconTint = Color(0xFF757575),
+                            iconTint = MaterialTheme.colorScheme.outline,
                             count = uiState.noDueDateCards.size,
                             isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.NO_DUE_DATE),
                             onToggle = { onToggleSection(DateUtils.UpcomingCategory.NO_DUE_DATE) },
@@ -221,9 +228,9 @@ private fun CollapsibleSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
