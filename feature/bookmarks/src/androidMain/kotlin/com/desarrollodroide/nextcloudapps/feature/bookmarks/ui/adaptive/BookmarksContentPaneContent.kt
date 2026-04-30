@@ -44,7 +44,6 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
@@ -138,8 +137,6 @@ fun BookmarksContentPaneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

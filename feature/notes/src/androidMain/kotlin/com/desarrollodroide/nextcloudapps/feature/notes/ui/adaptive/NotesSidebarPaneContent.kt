@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -16,7 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
@@ -40,16 +45,17 @@ fun NotesSidebarPaneContent(
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
 
+    val backdropBlur = rememberBackdropBlurState()
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
                         Text(
@@ -79,18 +85,26 @@ fun NotesSidebarPaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
             }
         ) { paddingValues ->
-            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            val topInset = paddingValues.calculateTopPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
+            ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 16.dp,
+                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                         bottom = 16.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Tight spacing so connected-group cards visually touch.
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     // Quick Access section
                     item {
@@ -98,7 +112,7 @@ fun NotesSidebarPaneContent(
                             text = "Quick Access",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
                         )
                     }
 
@@ -109,7 +123,8 @@ fun NotesSidebarPaneContent(
                             title = "All Notes",
                             isSelected = selectedCategory == null && !showFavoritesOnly,
                             onClick = onAllNotesClick,
-                            count = if (totalCount > 0) totalCount else null
+                            count = if (totalCount > 0) totalCount else null,
+                            shape = connectedListItemShape(ListGroupPosition.Top)
                         )
                     }
 
@@ -121,7 +136,8 @@ fun NotesSidebarPaneContent(
                             title = "Favorites",
                             isSelected = showFavoritesOnly,
                             onClick = onFavoritesClick,
-                            count = if (favoritesCount > 0) favoritesCount else null
+                            count = if (favoritesCount > 0) favoritesCount else null,
+                            shape = connectedListItemShape(ListGroupPosition.Bottom)
                         )
                     }
 
@@ -133,18 +149,25 @@ fun NotesSidebarPaneContent(
                                 text = "Categories",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                             )
                         }
 
-                        items(categories, key = { "category_$it" }) { category ->
+                        itemsIndexed(categories, key = { _, c -> "category_$c" }) { index, category ->
+                            val position = when {
+                                categories.size == 1 -> ListGroupPosition.Single
+                                index == 0 -> ListGroupPosition.Top
+                                index == categories.lastIndex -> ListGroupPosition.Bottom
+                                else -> ListGroupPosition.Middle
+                            }
                             val categoryCount = notes.count { it.category == category }
                             SidebarFilterItem(
                                 icon = Icons.Default.Label,
                                 title = category,
                                 isSelected = selectedCategory == category && !showFavoritesOnly,
                                 onClick = { onCategoryClick(category) },
-                                count = if (categoryCount > 0) categoryCount else null
+                                count = if (categoryCount > 0) categoryCount else null,
+                                shape = connectedListItemShape(position)
                             )
                         }
                     }
@@ -171,16 +194,17 @@ private fun SidebarFilterItem(
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    count: Int? = null
+    count: Int? = null,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
     Surface(
         onClick = onClick,
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainer
         },
-        shape = MaterialTheme.shapes.medium
+        shape = shape
     ) {
         Row(
             modifier = Modifier
