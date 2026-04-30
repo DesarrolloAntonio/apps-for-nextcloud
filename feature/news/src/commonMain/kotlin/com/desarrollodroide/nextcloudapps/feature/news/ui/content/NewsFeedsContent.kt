@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.news.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter

@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.listGroupPosition
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -23,6 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardCard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
@@ -60,6 +70,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 fun BoardListContent(
     boards: List<Board>,
     searchQuery: String,
+    onSearchQueryChange: ((String) -> Unit)? = null,
     isLoading: Boolean,
     isRefreshing: Boolean,
     error: String?,
@@ -68,6 +79,7 @@ fun BoardListContent(
     selectedBoardId: Int? = null,
     isUpcomingSelected: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     bottomPadding: androidx.compose.ui.unit.Dp = 16.dp,
     onBoardClick: (Int) -> Unit,
     onBoardMenuAction: (Board, BoardMenuAction) -> Unit,
@@ -154,10 +166,24 @@ fun BoardListContent(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 16.dp,
+                        top = topPadding + 16.dp,
                         bottom = bottomPadding
                     )
                 ) {
+                    // Search bar — lives inside the LazyColumn so it scrolls
+                    // with the rest of the content (matches the News pane).
+                    if (onSearchQueryChange != null) {
+                        item {
+                            BoardListSearchBar(
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = onSearchQueryChange,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            )
+                        }
+                    }
+
                     // Upcoming cards card
                     item {
                         Card(
@@ -209,13 +235,20 @@ fun BoardListContent(
                         }
                     }
 
-                    // Active boards
-                    items(
+                    // Active boards — connected list group: outer corners
+                    // round at the top of the first card and the bottom of
+                    // the last; inner edges stay tight so the boards read
+                    // as one cohesive block instead of separate cards.
+                    itemsIndexed(
                         items = activeBoards,
-                        key = { it.id }
-                    ) { board ->
+                        key = { _, b -> b.id }
+                    ) { index, board ->
+                        val position = listGroupPosition(
+                            index = index,
+                            lastIndex = activeBoards.lastIndex
+                        )
                         Column(
-                            modifier = Modifier.padding(bottom = 12.dp)
+                            modifier = Modifier.padding(bottom = 2.dp)
                         ) {
                             BoardCard(
                                 board = board,
@@ -224,7 +257,8 @@ fun BoardListContent(
                                     onBoardMenuAction(board, action)
                                 },
                                 hasPendingSync = boardsWithPendingSync.contains(board.id),
-                                isSelected = selectedBoardId == board.id
+                                isSelected = selectedBoardId == board.id,
+                                shape = connectedListItemShape(position)
                             )
                         }
                     }
@@ -319,4 +353,60 @@ fun BoardListContent(
             }
         }
     }
+}
+
+/**
+ * Inline search bar for the boards list. Mirrors the one in News Feeds:
+ * pill shape, `surfaceContainer` background, no underline indicator.
+ * Lives inside the LazyColumn so it scrolls with the rest of the content.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BoardListSearchBar(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    TextField(
+        value = searchQuery,
+        onValueChange = onSearchQueryChange,
+        modifier = modifier,
+        placeholder = {
+            Text(
+                text = "Search boards...",
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+        },
+        leadingIcon = {
+            Icon(
+                Icons.Outlined.Search,
+                contentDescription = "Search",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+        },
+        trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = {
+                    onSearchQueryChange("")
+                    focusManager.clearFocus()
+                }) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = "Clear search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = MaterialTheme.colorScheme.primary
+        ),
+        shape = RoundedCornerShape(28.dp),
+        singleLine = true
+    )
 }

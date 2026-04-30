@@ -27,7 +27,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteBoardCon
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 
 /**
@@ -92,19 +94,18 @@ fun BoardListPaneContent(
         keyboardController?.hide()
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Background gradient
-        GradientBackground()
+    val backdropBlur = rememberBackdropBlurState()
 
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 Column {
                     TopAppBar(
                         title = {
@@ -175,76 +176,21 @@ fun BoardListPaneContent(
                             scrolledContainerColor = Color.Transparent
                         )
                     )
-
-                    // Search bar with controlled focus to prevent auto-focus on screen entry
-                    // searchCanFocus starts as false and becomes true after initial composition
-                    var searchCanFocus by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        // Small delay to allow initial composition without focus
-                        kotlinx.coroutines.delay(300)
-                        searchCanFocus = true
-                    }
-
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 12.dp)
-                            .focusProperties { canFocus = searchCanFocus },
-                        placeholder = {
-                            Text(
-                                text = "Search boards...",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Outlined.Search,
-                                contentDescription = "Search",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        },
-                        trailingIcon = {
-                            // Show clear button when there's text
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = {
-                                    onSearchQueryChange("")
-                                    focusManager.clearFocus()
-                                }) {
-                                    Icon(
-                                        Icons.Outlined.Close,
-                                        contentDescription = "Clear search",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.primary
-                        ),
-                        shape = RoundedCornerShape(28.dp),
-                        singleLine = true
-                    )
+                }
                 }
             },
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(
-                        top = paddingValues.calculateTopPadding(),
-                        bottom = 0.dp
-                    )
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
             ) {
                 BoardListContent(
                     boards = boards,
                     searchQuery = searchQuery,
+                    onSearchQueryChange = onSearchQueryChange,
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     error = error,
@@ -252,6 +198,7 @@ fun BoardListPaneContent(
                     boardsWithPendingSync = boardsWithPendingSync,
                     selectedBoardId = selectedBoardId,
                     isUpcomingSelected = isUpcomingSelected,
+                    topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
                     bottomPadding = 0.dp,
                     onBoardClick = onBoardClick,
                     onBoardMenuAction = { board, action ->
