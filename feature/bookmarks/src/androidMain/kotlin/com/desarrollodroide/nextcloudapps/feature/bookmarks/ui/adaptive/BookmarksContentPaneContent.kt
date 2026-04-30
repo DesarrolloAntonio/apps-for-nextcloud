@@ -42,8 +42,11 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAc
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 
@@ -99,6 +102,7 @@ fun BookmarksContentPaneContent(
     var previousScrollOffset by remember { mutableStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
+    val backdropBlur = rememberBackdropBlurState()
 
     // When inside a folder, show only tags from bookmarks in that folder
     val displayTags = remember(bookmarks, selectedFolder, tags) {
@@ -141,6 +145,7 @@ fun BookmarksContentPaneContent(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 Column {
                     if (isBulkMode) {
                         BulkEditingBar(
@@ -389,6 +394,7 @@ fun BookmarksContentPaneContent(
                         }
                     }
                 }
+                }
             },
             floatingActionButton = {
                 AnimatedVisibility(
@@ -409,10 +415,15 @@ fun BookmarksContentPaneContent(
                 }
             }
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(
+                        top = if (backdropBlur.isSupported) 0.dp else topInset,
+                        bottom = paddingValues.calculateBottomPadding()
+                    )
+                    .backdropBlurSource(backdropBlur)
             ) {
                 when {
                     isLoading && bookmarks.isEmpty() -> {
@@ -478,7 +489,7 @@ fun BookmarksContentPaneContent(
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = 16.dp,
+                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                                         bottom = 80.dp
                                     ),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -554,7 +565,7 @@ fun BookmarksContentPaneContent(
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = 16.dp,
+                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                                         bottom = 80.dp
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
