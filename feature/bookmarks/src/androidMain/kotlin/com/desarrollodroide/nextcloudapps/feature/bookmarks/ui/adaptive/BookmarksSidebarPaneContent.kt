@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
@@ -22,7 +23,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 
@@ -62,16 +67,17 @@ fun BookmarksSidebarPaneContent(
     folderCounts: Map<Int, Int> = emptyMap(),
     totalBookmarkCount: Int = 0
 ) {
+    val backdropBlur = rememberBackdropBlurState()
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
                         Text(
@@ -116,18 +122,26 @@ fun BookmarksSidebarPaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
             }
         ) { paddingValues ->
-            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            val topInset = paddingValues.calculateTopPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
+            ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 16.dp,
+                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                         bottom = 16.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Tight spacing so connected-group cards visually touch.
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     // Quick Access section
                     item {
@@ -135,7 +149,7 @@ fun BookmarksSidebarPaneContent(
                             text = "Quick Access",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
                         )
                     }
 
@@ -145,7 +159,8 @@ fun BookmarksSidebarPaneContent(
                             title = "All bookmarks",
                             isSelected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
                             onClick = onNavigateToRoot,
-                            count = if (totalBookmarkCount > 0) totalBookmarkCount else null
+                            count = if (totalBookmarkCount > 0) totalBookmarkCount else null,
+                            shape = connectedListItemShape(ListGroupPosition.Top)
                         )
                     }
 
@@ -154,7 +169,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.Default.AccessTime,
                             title = "Recent",
                             isSelected = activeFilter == BookmarkFilter.RECENT,
-                            onClick = { onFilterSelected(BookmarkFilter.RECENT) }
+                            onClick = { onFilterSelected(BookmarkFilter.RECENT) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
 
@@ -163,7 +179,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.AutoMirrored.Filled.TrendingUp,
                             title = "Frequently clicked",
                             isSelected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
-                            onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) }
+                            onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
 
@@ -172,7 +189,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.Default.Share,
                             title = "Shared with you",
                             isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
-                            onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) }
+                            onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
 
@@ -181,7 +199,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.Default.ContentCopy,
                             title = "Duplicated",
                             isSelected = activeFilter == BookmarkFilter.DUPLICATED,
-                            onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) }
+                            onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
 
@@ -190,7 +209,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.Default.LinkOff,
                             title = "Broken links",
                             isSelected = activeFilter == BookmarkFilter.BROKEN_LINKS,
-                            onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) }
+                            onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
 
@@ -199,7 +219,8 @@ fun BookmarksSidebarPaneContent(
                             icon = Icons.Default.Delete,
                             title = "Trash",
                             isSelected = activeFilter == BookmarkFilter.TRASH,
-                            onClick = { onFilterSelected(BookmarkFilter.TRASH) }
+                            onClick = { onFilterSelected(BookmarkFilter.TRASH) },
+                            shape = connectedListItemShape(ListGroupPosition.Bottom)
                         )
                     }
 
@@ -258,11 +279,18 @@ fun BookmarksSidebarPaneContent(
                             }
                         }
 
-                        items(folders, key = { "folder_${it.id}" }) { folder ->
+                        itemsIndexed(folders, key = { _, f -> "folder_${f.id}" }) { index, folder ->
+                            val position = when {
+                                folders.size == 1 -> ListGroupPosition.Single
+                                index == 0 -> ListGroupPosition.Top
+                                index == folders.lastIndex -> ListGroupPosition.Bottom
+                                else -> ListGroupPosition.Middle
+                            }
                             SidebarFolderTreeItem(
                                 folder = folder,
                                 isSelected = selectedFolder?.id == folder.id,
                                 level = 0,
+                                shape = connectedListItemShape(position),
                                 onClick = {
                                     if (isFolderSelectionMode) onSelectFolder(folder)
                                     else onFolderSelected(folder)
@@ -353,15 +381,22 @@ fun BookmarksSidebarPaneContent(
                             val filteredTags = if (tagSearch.isBlank()) tags
                                 else tags.filter { it.contains(tagSearch, ignoreCase = true) }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                filteredTags.forEach { tag ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                filteredTags.forEachIndexed { index, tag ->
+                                    val position = when {
+                                        filteredTags.size == 1 -> ListGroupPosition.Single
+                                        index == 0 -> ListGroupPosition.Top
+                                        index == filteredTags.lastIndex -> ListGroupPosition.Bottom
+                                        else -> ListGroupPosition.Middle
+                                    }
                                     SidebarTagItem(
                                         tag = tag,
                                         isSelected = selectedTags.contains(tag),
                                         count = tagCounts[tag],
                                         onClick = { onTagToggled(tag) },
                                         onRename = { onRenameTag(tag) },
-                                        onDelete = { onDeleteTag(tag) }
+                                        onDelete = { onDeleteTag(tag) },
+                                        shape = connectedListItemShape(position)
                                     )
                                 }
                             }
@@ -390,16 +425,17 @@ private fun SidebarFilterItem(
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    count: Int? = null
+    count: Int? = null,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
     Surface(
         onClick = onClick,
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainer
         },
-        shape = MaterialTheme.shapes.medium
+        shape = shape
     ) {
         Row(
             modifier = Modifier
@@ -480,7 +516,8 @@ private fun SidebarFolderTreeItem(
     selectedFolderId: Int?,
     folderCounts: Map<Int, Int> = emptyMap(),
     selectedFolders: Set<Int> = emptySet(),
-    isFolderSelectionMode: Boolean = false
+    isFolderSelectionMode: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -496,9 +533,9 @@ private fun SidebarFolderTreeItem(
         color = when {
             isFolderSelected -> MaterialTheme.colorScheme.secondaryContainer
             isSelected -> MaterialTheme.colorScheme.primaryContainer
-            else -> MaterialTheme.colorScheme.surface
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
-        shape = MaterialTheme.shapes.medium
+        shape = shape
     ) {
         Row(
             modifier = Modifier
@@ -726,7 +763,8 @@ private fun SidebarTagItem(
     count: Int? = null,
     onClick: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -735,9 +773,9 @@ private fun SidebarTagItem(
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainer
         },
-        shape = MaterialTheme.shapes.medium
+        shape = shape
     ) {
         Row(
             modifier = Modifier

@@ -35,7 +35,9 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableN
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
 /**
@@ -84,16 +86,17 @@ fun NotesContentPaneContent(
         else -> "Notes"
     }
 
+    val backdropBlur = rememberBackdropBlurState()
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 Column {
                     TopAppBar(
                         title = {
@@ -105,11 +108,16 @@ fun NotesContentPaneContent(
                         },
                         navigationIcon = {
                             if (onBackClick != null) {
-                                IconButton(onClick = onBackClick) {
+                                FilledIconButton(
+                                    onClick = onBackClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = MaterialTheme.colorScheme.onBackground
+                                        contentDescription = "Back"
                                     )
                                 }
                             }
@@ -225,14 +233,17 @@ fun NotesContentPaneContent(
                             }
                         },
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                            // Match News/Bookmarks/Deck: surfaceContainer
+                            // for a clearly distinct search bar.
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
                         ),
                         shape = RoundedCornerShape(28.dp),
                         singleLine = true
                     )
+                }
                 }
             },
             floatingActionButton = {
@@ -254,10 +265,16 @@ fun NotesContentPaneContent(
                 }
             }
         ) { paddingValues ->
+            val topInset = paddingValues.calculateTopPadding()
+            val bottomInset = paddingValues.calculateBottomPadding()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(
+                        top = if (backdropBlur.isSupported) 0.dp else topInset,
+                        bottom = bottomInset
+                    )
+                    .backdropBlurSource(backdropBlur)
             ) {
                 when {
                     isLoading && notes.isEmpty() -> {

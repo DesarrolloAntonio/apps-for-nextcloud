@@ -9,8 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-
 /**
  * Empty state shown in the detail pane when nothing is selected (tablet mode).
  */
@@ -21,8 +19,6 @@ fun EmptyDetailPane() {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        GradientBackground()
-
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
