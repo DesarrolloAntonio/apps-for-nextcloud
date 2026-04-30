@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -16,8 +15,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
+import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 
@@ -61,18 +62,17 @@ fun NewsFeedsPaneContent(
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
+    val backdropBlur = rememberBackdropBlurState()
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // Background gradient
-        GradientBackground()
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
+                BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
                         Text(
@@ -143,9 +143,16 @@ fun NewsFeedsPaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
             }
         ) { paddingValues ->
-            Box(modifier = Modifier.padding(top = paddingValues.calculateTopPadding())) {
+            val topInset = paddingValues.calculateTopPadding()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    .backdropBlurSource(backdropBlur)
+            ) {
                 NewsFeedsContent(
                     folders = folders,
                     feeds = feeds,
@@ -172,10 +179,17 @@ fun NewsFeedsPaneContent(
                     modifier = Modifier.fillMaxSize(),
                     initialSyncProgress = initialSyncProgress,
                     showRefreshIndicator = showRefreshIndicator,
-                    feedsListState = feedsListState
+                    feedsListState = feedsListState,
+                    topPadding = if (backdropBlur.isSupported) {
+                        PaddingValues(top = topInset)
+                    } else {
+                        PaddingValues(0.dp)
+                    }
                 )
-                // Fade overlay at top for visual separation from TopAppBar
-                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                // Fade overlay only when no backdrop blur (blur already provides separation)
+                if (!backdropBlur.isSupported) {
+                    TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                }
             }
         }
     }

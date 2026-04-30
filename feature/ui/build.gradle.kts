@@ -16,6 +16,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.ui.tooling)
+            api(libs.haze)
+            api(libs.haze.materials)
         }
     }
 }

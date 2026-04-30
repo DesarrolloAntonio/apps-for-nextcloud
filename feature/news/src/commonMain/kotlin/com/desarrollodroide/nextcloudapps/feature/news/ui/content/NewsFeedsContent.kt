@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,7 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
@@ -55,6 +58,7 @@ fun NewsFeedsContent(
     onToggleFolderExpand: (Long) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
+    topPadding: PaddingValues = PaddingValues(0.dp),
     initialSyncProgress: Int? = null,
     showRefreshIndicator: Boolean = true,
     feedsListState: LazyListState = rememberLazyListState()
@@ -97,6 +101,7 @@ fun NewsFeedsContent(
             onStarredClick = onStarredClick,
             onToggleFolderExpand = onToggleFolderExpand,
             bottomPadding = bottomPadding,
+            topPadding = topPadding,
             isRefreshing = isRefreshing,
             initialSyncProgress = initialSyncProgress,
             focusManager = focusManager,
@@ -131,6 +136,7 @@ private fun NewsFeedsInnerContent(
     isRefreshing: Boolean = false,
     onToggleFolderExpand: (Long) -> Unit,
     bottomPadding: PaddingValues,
+    topPadding: PaddingValues,
     initialSyncProgress: Int?,
     focusManager: androidx.compose.ui.focus.FocusManager,
     feedsListState: LazyListState = rememberLazyListState()
@@ -166,10 +172,13 @@ private fun NewsFeedsInnerContent(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 16.dp,
+            top = topPadding.calculateTopPadding() + 16.dp,
             bottom = bottomPadding.calculateBottomPadding() + 16.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Tight spacing so connected-group folder cards visually touch and
+        // read as one block. Section headers add their own top padding for
+        // separation between sections.
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
             // Search bar
             item {
@@ -207,8 +216,11 @@ private fun NewsFeedsInnerContent(
                         }
                     },
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        // surfaceContainer instead of surface so the bar is
+                        // visibly distinct from the canvas without using
+                        // elevation (which looks bad on Android M3 anyway).
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         cursorColor = MaterialTheme.colorScheme.primary
@@ -222,9 +234,10 @@ private fun NewsFeedsInnerContent(
             item {
                 Text(
                     text = "Quick Access",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 8.dp)
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 12.dp)
                 )
             }
 
@@ -253,16 +266,17 @@ private fun NewsFeedsInnerContent(
             // Folders section
             if (folders.isNotEmpty()) {
                 item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                     ) {
                         Text(
                             text = if (isLoading || isRefreshing) "Syncing feeds…" else "Folders",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         if (isLoading || isRefreshing) {
                             CircularProgressIndicator(
@@ -274,9 +288,18 @@ private fun NewsFeedsInnerContent(
                     }
                 }
 
-                items(folders, key = { "folder_${it.id}" }) { folder ->
+                itemsIndexed(folders, key = { _, f -> "folder_${f.id}" }) { index, folder ->
                     val feedsInFolder = feedsByFolder[folder.id] ?: emptyList()
                     val isExpanded = expandedFolders.contains(folder.id)
+                    // Connected-list group shape: outer corners stay round,
+                    // inner edges between siblings stay tight so the folders
+                    // read as one block (M3 Expressive list reference).
+                    val position = when {
+                        folders.size == 1 -> ListGroupPosition.Single
+                        index == 0 -> ListGroupPosition.Top
+                        index == folders.lastIndex -> ListGroupPosition.Bottom
+                        else -> ListGroupPosition.Middle
+                    }
 
                     NewsFolderItem(
                         folder = folder,
@@ -289,7 +312,8 @@ private fun NewsFeedsInnerContent(
                         },
                         onFeedClick = onFeedClick,
                         selectedFeed = selectedFeed,
-                        searchResultCountByFeed = searchResultCountByFeed
+                        searchResultCountByFeed = searchResultCountByFeed,
+                        position = position
                     )
                 }
             }
@@ -362,14 +386,14 @@ internal fun QuickFilterItem(
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainer
         },
-        shape = MaterialTheme.shapes.medium
+        shape = RoundedCornerShape(20.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -386,7 +410,8 @@ internal fun QuickFilterItem(
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (isSelected) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
@@ -396,8 +421,10 @@ internal fun QuickFilterItem(
             )
 
             if (count > 0) {
+                // Pill badge — full-rounded for an Expressive feel that
+                // matches the larger, rounder pill the row sits on.
                 Surface(
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(50),
                     color = if (isSearching) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
@@ -406,13 +433,14 @@ internal fun QuickFilterItem(
                 ) {
                     Text(
                         text = if (count > 999) "999+" else count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = if (isSearching) {
                             MaterialTheme.colorScheme.onTertiary
                         } else {
                             MaterialTheme.colorScheme.onPrimary
                         },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
