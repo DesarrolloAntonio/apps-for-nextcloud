@@ -28,8 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -360,44 +360,6 @@ private fun RssFeedIcon(
         tint = tint,
         modifier = Modifier.size(size.dp)
     )
-}
-
-/**
- * Position of a list item within a connected/grouped list. Drives the
- * external corner-radius shape so the group reads as a single block:
- *  - [Top]    : full corners on top, tight corners on bottom (touches next)
- *  - [Middle] : tight corners all around (touches above and below)
- *  - [Bottom] : tight corners on top (touches previous), full on bottom
- *  - [Single] : full corners everywhere (no neighbours)
- */
-enum class ListGroupPosition { Top, Middle, Bottom, Single }
-
-/**
- * Shape for a list item participating in a connected group. Mirrors what
- * `ButtonGroupDefaults` does for buttons (M3 doesn't have a native list-
- * group shape helper yet — May 2025 release adds segmented styling but
- * not exposed to public API for ListItem).
- *
- * @param fullCorner outer corner radius. 28dp for top-level folder cards,
- *                   ~20dp for nested feed cards so they read as subordinate.
- */
-fun connectedListItemShape(
-    position: ListGroupPosition,
-    fullCorner: Dp = 28.dp
-): Shape {
-    val tight = 4.dp
-    return when (position) {
-        ListGroupPosition.Top -> RoundedCornerShape(
-            topStart = fullCorner, topEnd = fullCorner,
-            bottomStart = tight, bottomEnd = tight
-        )
-        ListGroupPosition.Middle -> RoundedCornerShape(tight)
-        ListGroupPosition.Bottom -> RoundedCornerShape(
-            topStart = tight, topEnd = tight,
-            bottomStart = fullCorner, bottomEnd = fullCorner
-        )
-        ListGroupPosition.Single -> RoundedCornerShape(fullCorner)
-    }
 }
 
 /** Picked tile (shape + colour pair) for one folder avatar. */
