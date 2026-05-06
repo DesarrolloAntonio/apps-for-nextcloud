@@ -190,7 +190,7 @@ fun NewsArticlesPaneContent(
                     },
                     actions = {
                         // Sync pending changes button (only visible when needed)
-                        if (pendingSyncCount > 0) {
+                        if (pendingSyncCount > 0 || isSyncing) {
                             FilledIconButton(
                                 onClick = onSyncPendingChanges,
                                 enabled = !isSyncing,

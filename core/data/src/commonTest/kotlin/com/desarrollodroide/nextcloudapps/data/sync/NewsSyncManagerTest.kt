@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.database.dao.FeedUnreadCount
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
@@ -374,6 +375,12 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus) {}
     override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
+    override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
+    override suspend fun markItemsAsRead(itemIds: List<Long>) {}
+    override suspend fun getSyncedStarredCount(accountId: String): Int = 0
+    override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = emptyList()
+    override suspend fun unstarItems(itemIds: List<Long>) {}
     override suspend fun deleteAll() {}
     override suspend fun deleteAllForAccount(accountId: String) {}
 }

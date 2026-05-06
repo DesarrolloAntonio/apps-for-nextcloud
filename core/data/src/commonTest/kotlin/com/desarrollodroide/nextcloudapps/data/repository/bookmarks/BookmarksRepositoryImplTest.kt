@@ -1,10 +1,18 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -27,7 +35,12 @@ class BookmarksRepositoryImplTest {
     @BeforeTest
     fun setup() {
         fakeApi = FakeBookmarksApi()
-        repository = BookmarksRepositoryImpl(fakeApi)
+        repository = BookmarksRepositoryImpl(
+            bookmarksApi = fakeApi,
+            bookmarkDao = NoopBookmarkDao(),
+            bookmarkFolderDao = NoopBookmarkFolderDao(),
+            bookmarkTagDao = NoopBookmarkTagDao()
+        )
     }
 
     // ==================== Bookmark Tests ====================
@@ -445,4 +458,69 @@ class FakeBookmarksApi : BookmarksApi {
         calledMethods.add("deleteShare")
         shareResponse
     }
+
+    override suspend fun getSharedFolders(): SharedFoldersResponseDTO = checkFail {
+        calledMethods.add("getSharedFolders")
+        SharedFoldersResponseDTO(status = "success")
+    }
+
+    override suspend fun getDeletedBookmarks(): BookmarkResponseDTO = checkFail {
+        calledMethods.add("getDeletedBookmarks")
+        bookmarkResponse
+    }
+
+    override suspend fun getDeletedFolders(): FolderResponseDTO = checkFail {
+        calledMethods.add("getDeletedFolders")
+        folderResponse
+    }
+
+    override suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO = checkFail {
+        calledMethods.add("undeleteBookmark")
+        bookmarkResponse
+    }
+
+    override suspend fun undeleteFolder(folderId: Int): FolderResponseDTO = checkFail {
+        calledMethods.add("undeleteFolder")
+        folderResponse
+    }
+
+    override suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO = checkFail {
+        calledMethods.add("hardDeleteBookmarkInFolder")
+        bookmarkResponse
+    }
+
+    override suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO = checkFail {
+        calledMethods.add("hardDeleteFolder")
+        folderResponse
+    }
+}
+
+// ==================== No-op DAO Fakes ====================
+// Tests verify API mapping; persistence side-effects are out of scope.
+
+private class NoopBookmarkDao : BookmarkDao {
+    override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
+    override suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
+    override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? = null
+    override suspend fun getMaxLastModified(accountId: String): Long? = null
+    override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) = Unit
+    override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) = Unit
+    override suspend fun deleteAllForAccount(accountId: String) = Unit
+    override suspend fun deleteAll() = Unit
+}
+
+private class NoopBookmarkFolderDao : BookmarkFolderDao {
+    override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
+    override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
+    override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) = Unit
+    override suspend fun deleteAllForAccount(accountId: String) = Unit
+    override suspend fun deleteAll() = Unit
+}
+
+private class NoopBookmarkTagDao : BookmarkTagDao {
+    override fun observeTags(accountId: String): Flow<List<BookmarkTagEntity>> = flowOf(emptyList())
+    override suspend fun getTags(accountId: String): List<BookmarkTagEntity> = emptyList()
+    override suspend fun upsertTags(tags: List<BookmarkTagEntity>) = Unit
+    override suspend fun deleteAllForAccount(accountId: String) = Unit
+    override suspend fun deleteAll() = Unit
 }
