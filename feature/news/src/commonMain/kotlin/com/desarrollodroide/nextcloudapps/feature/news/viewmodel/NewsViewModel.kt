@@ -929,17 +929,22 @@ class NewsViewModel(
     private fun pushPendingSilently() {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            newsSyncManager.pushPendingChanges(account.id).fold(
-                onSuccess = { count ->
-                    if (count > 0) {
-                        logger.d { "Silent push synced $count items" }
-                        readStateDiffHolder.clearCommittedTracking()
+            _uiState.update { it.copy(isSyncing = true) }
+            try {
+                newsSyncManager.pushPendingChanges(account.id).fold(
+                    onSuccess = { count ->
+                        if (count > 0) {
+                            logger.d { "Silent push synced $count items" }
+                            readStateDiffHolder.clearCommittedTracking()
+                        }
+                    },
+                    onFailure = { exception ->
+                        logger.w(exception) { "Silent push failed, changes remain in Room" }
                     }
-                },
-                onFailure = { exception ->
-                    logger.w(exception) { "Silent push failed, changes remain in Room" }
-                }
-            )
+                )
+            } finally {
+                _uiState.update { it.copy(isSyncing = false) }
+            }
         }
     }
 

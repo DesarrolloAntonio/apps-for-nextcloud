@@ -239,7 +239,7 @@ struct NewsArticlesView: View {
 
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // Sync pending changes button
-                if viewModel.pendingSyncCount > 0 {
+                if viewModel.pendingSyncCount > 0 || viewModel.isSyncing {
                     Button {
                         viewModel.syncPendingChanges()
                     } label: {
