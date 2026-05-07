@@ -13,6 +13,10 @@ struct NewsFeedsView: View {
     @State private var showSettingsSheet = false
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
+    /// Tracks whether we already triggered the initial sync for this News session.
+    /// Resets in onDisappear (when navigating out of News), so a sync only fires
+    /// when entering News from elsewhere — not when returning from background.
+    @State private var didTriggerInitialSync = false
 
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
@@ -115,7 +119,14 @@ struct NewsFeedsView: View {
             Text(viewModel.error ?? "")
         }
         .onAppear {
-            viewModel.onScreenResumed()
+            // Only trigger sync on real entry to News, not on background→foreground.
+            if !didTriggerInitialSync {
+                didTriggerInitialSync = true
+                viewModel.onScreenResumed()
+            }
+        }
+        .onDisappear {
+            didTriggerInitialSync = false
         }
     }
 
