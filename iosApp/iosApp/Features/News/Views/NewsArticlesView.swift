@@ -99,6 +99,7 @@ struct NewsArticlesView: View {
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Binding var selectedArticle: NewsItem?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFilter: ArticleFilterOption = .all
     @State private var sortOption: ArticleSortOption = .newest
     @State private var showMarkAllReadAlert = false
@@ -114,6 +115,10 @@ struct NewsArticlesView: View {
     @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
     @State private var lastAppearedIndex: Int = 0  // Index of last item that appeared
     @State private var lastReadIndex: Int = 0  // Highest index already marked as read
+    /// Timestamp of the last real user-driven scroll event. onAppear/onDisappear
+    /// fire on lifecycle events too (background→foreground re-mounts cells),
+    /// so we require a recent scroll geometry change to accept disappears.
+    @State private var lastUserScrollAt: Date = .distantPast
 
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
@@ -323,6 +328,21 @@ struct NewsArticlesView: View {
                     try? await Task.sleep(for: .milliseconds(300))
                     isViewingDetail = false
                 }
+            }
+        }
+        .onChange(of: scenePhase) { oldPhase, newPhase in
+            // Coming back from background → simulate "just entered the page".
+            // Discards any onAppear/onDisappear cascade caused by SwiftUI rebuilding
+            // the List cells when the app resumes.
+            guard newPhase == .active && oldPhase != .active else { return }
+            isInitialLoad = true
+            markAsReadTimer?.invalidate()
+            lastAppearedIndex = 0
+            lastReadIndex = 0
+            lastUserScrollAt = .distantPast
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1500))
+                isInitialLoad = false
             }
         }
         .task(id: selectedFilter) {
@@ -557,7 +577,19 @@ struct NewsArticlesView: View {
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y
+            } action: { _, _ in
+                // Ignore geometry events during the post-resume blackout window —
+                // SwiftUI may restore the scroll offset on re-mount and we don't
+                // want that synthetic event to count as a real user scroll.
+                guard !isInitialLoad else { return }
+                lastUserScrollAt = Date()
+            }
             .onAppear {
+                // Reset scroll timestamp on (re)mount so any geometry-restore
+                // event from SwiftUI doesn't count as a recent user scroll.
+                lastUserScrollAt = .distantPast
                 print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
                 // Delay to skip initial layout events
                 Task { @MainActor in
@@ -635,6 +667,10 @@ struct NewsArticlesView: View {
         // Skip during initial load, filter changes, or while viewing article detail
         guard !isInitialLoad && !isViewingDetail else { return }
         guard viewModel.settings.markReadOnScroll else { return }
+        // Require a recent real scroll event — guards against onDisappear cascades
+        // triggered by lifecycle events (e.g. cells being rebuilt after background→foreground)
+        // when the user has not actually scrolled.
+        guard Date().timeIntervalSince(lastUserScrollAt) < 1.0 else { return }
         guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
 
         // FeedFlow condition: shouldUpdateReadIndex

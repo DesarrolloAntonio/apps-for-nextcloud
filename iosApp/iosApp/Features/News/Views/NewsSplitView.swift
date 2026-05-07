@@ -21,6 +21,11 @@ struct NewsSplitView: View {
     @State private var selectedFolder: NewsFolder?
     /// Feed ID to scroll to in sidebar — only set by arrow navigation
     @State private var scrollToFeedId: Int64?
+    /// Tracks whether we already triggered the initial sync for this News session.
+    /// Resets in onDisappear (when navigating out of News), so a sync only fires
+    /// when entering News from elsewhere — not when returning from background
+    /// (background→foreground does NOT trigger onDisappear, but DOES trigger onAppear).
+    @State private var didTriggerInitialSync = false
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
         viewModel.updateSearchQuery(localSearchText)
@@ -79,9 +84,16 @@ struct NewsSplitView: View {
             Text(viewModel.error ?? "")
         }
         .onAppear {
-            viewModel.onScreenResumed()
+            // Only trigger sync on real entry to News, not on background→foreground.
+            if !didTriggerInitialSync {
+                didTriggerInitialSync = true
+                viewModel.onScreenResumed()
+            }
             // Sync selection on re-entry (ViewModel is singleton, may already have a selection)
             syncSelectionFromViewModel()
+        }
+        .onDisappear {
+            didTriggerInitialSync = false
         }
     }
 
