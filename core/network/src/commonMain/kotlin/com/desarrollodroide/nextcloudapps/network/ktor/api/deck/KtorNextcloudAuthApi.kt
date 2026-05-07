@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.network.api.NetworkError
 import com.desarrollodroide.nextcloudapps.network.api.NetworkErrorClassifier
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerStatus
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
@@ -127,10 +128,10 @@ internal class KtorNextcloudAuthApi(
         serverUrl: String,
         username: String,
         password: String
-    ): AppPasswordResponse? {
+    ): AppPasswordResult {
         val url = "$serverUrl/ocs/v2.php/core/getapppassword"
         logger.d { "Attempting direct login for user: $username" }
-        
+
         return try {
             val response = httpClient.get(url) {
                 headers {
@@ -140,7 +141,7 @@ internal class KtorNextcloudAuthApi(
                 }
                 parameter("format", "json")
             }
-            
+
             when (response.status) {
                 HttpStatusCode.OK -> {
                     val jsonResponse = response.body<String>()
@@ -149,25 +150,33 @@ internal class KtorNextcloudAuthApi(
                         ?.jsonObject?.get("data")
                         ?.jsonObject?.get("apppassword")
                         ?.jsonPrimitive?.content
-                    
+
                     if (appPassword != null) {
-                        AppPasswordResponse(apppassword = appPassword)
+                        AppPasswordResult.Success(AppPasswordResponse(apppassword = appPassword))
                     } else {
-                        null
+                        logger.w { "200 OK but apppassword missing from OCS payload" }
+                        AppPasswordResult.Error(
+                            statusCode = HttpStatusCode.OK.value,
+                            cause = "apppassword missing from OCS response"
+                        )
                     }
+                }
+                HttpStatusCode.Unauthorized -> {
+                    logger.w { "401 - Wrong username or password" }
+                    AppPasswordResult.InvalidCredentials
                 }
                 HttpStatusCode.Forbidden -> {
                     logger.w { "403 - User has 2FA enabled or already using app password" }
-                    null
+                    AppPasswordResult.TwoFactorRequired
                 }
                 else -> {
                     logger.e { "Failed with status: ${response.status}" }
-                    null
+                    AppPasswordResult.Error(statusCode = response.status.value)
                 }
             }
         } catch (e: Exception) {
             logger.e(e) { "Error getting app password" }
-            null
+            AppPasswordResult.Error(cause = e.message)
         }
     }
     

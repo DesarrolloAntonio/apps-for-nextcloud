@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.model.*
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
@@ -70,36 +71,45 @@ class AuthRepositoryImpl(
                 return@withContext AuthResult.Error("Not a valid Nextcloud server")
             }
             
-            val appPasswordResponse = authApi.getAppPassword(serverUrl, username, password)
-            
-            if (appPasswordResponse != null) {
-                val userInfo = authApi.getUserInfo(
-                    serverUrl, 
-                    username, 
-                    appPasswordResponse.apppassword
-                )
-                
-                val account = NextcloudAccount(
-                    id = "${serverUrl}_${username}".hashCode().toString(),
-                    serverUrl = serverUrl,
-                    username = username,
-                    displayName = userInfo?.displayName ?: username,
-                    email = userInfo?.email,
-                    appPassword = appPasswordResponse.apppassword,
-                    avatarUrl = "$serverUrl/index.php/avatar/${username}/128"
-                )
-                
-                networkSession.initializeSession(
-                    serverUrl = serverUrl,
-                    username = username,
-                    appPassword = appPasswordResponse.apppassword
-                )
-                
-                logger.d { "Direct login successful for: $username" }
-                AuthResult.Success(account)
-            } else {
-                logger.d { "Direct login failed (2FA enabled), user needs Login Flow v2" }
-                AuthResult.Error("This account requires 2FA. Please use the standard login flow.")
+            when (val passwordResult = authApi.getAppPassword(serverUrl, username, password)) {
+                is AppPasswordResult.Success -> {
+                    val appPassword = passwordResult.response.apppassword
+                    val userInfo = authApi.getUserInfo(serverUrl, username, appPassword)
+
+                    val account = NextcloudAccount(
+                        id = "${serverUrl}_${username}".hashCode().toString(),
+                        serverUrl = serverUrl,
+                        username = username,
+                        displayName = userInfo?.displayName ?: username,
+                        email = userInfo?.email,
+                        appPassword = appPassword,
+                        avatarUrl = "$serverUrl/index.php/avatar/${username}/128"
+                    )
+
+                    networkSession.initializeSession(
+                        serverUrl = serverUrl,
+                        username = username,
+                        appPassword = appPassword
+                    )
+
+                    logger.d { "Direct login successful for: $username" }
+                    AuthResult.Success(account)
+                }
+                AppPasswordResult.InvalidCredentials -> {
+                    logger.d { "Direct login rejected (401) — wrong username or password" }
+                    AuthResult.Error("Invalid username or password.")
+                }
+                AppPasswordResult.TwoFactorRequired -> {
+                    logger.d { "Direct login refused (403) — 2FA required, user needs Login Flow v2" }
+                    AuthResult.Error("This account requires 2FA. Please use the standard login flow.")
+                }
+                is AppPasswordResult.Error -> {
+                    val detail = passwordResult.cause
+                        ?: passwordResult.statusCode?.let { "HTTP $it" }
+                        ?: "unknown error"
+                    logger.w { "Direct login failed: $detail" }
+                    AuthResult.Error("Login failed ($detail).")
+                }
             }
         } catch (e: Exception) {
             logger.e(e) { "Login error" }
