@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -12,14 +10,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material3.*
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,7 +76,7 @@ fun NewsFeedItem(
             leadingContent = {
                 Surface(
                     modifier = Modifier.size(36.dp),
-                    shape = MaterialShapes.Cookie4Sided.toShape(),
+                    shape = cookieLikeShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -380,8 +378,23 @@ private data class FolderTile(
 private fun rememberFolderTile(folderId: Long): FolderTile {
     val cs = MaterialTheme.colorScheme
     return FolderTile(
-        shape = MaterialShapes.Cookie4Sided.toShape(),
+        shape = cookieLikeShape,
         container = cs.secondaryContainer,
         onContainer = cs.onSecondaryContainer
     )
 }
+
+/**
+ * Asymmetric rounded shape that approximates the M3 Expressive
+ * `Cookie4Sided` cookie. Used in `commonMain` so the cookie look ships to
+ * every target — including iOS, where the experimental `MaterialShapes`
+ * APIs from material3 1.11-alpha aren't published with the new uikit
+ * klibs. The visual is ~90% of the real cookie at the small avatar sizes
+ * we use here.
+ */
+private val cookieLikeShape: Shape = RoundedCornerShape(
+    topStart = CornerSize(18.dp),
+    topEnd = CornerSize(14.dp),
+    bottomEnd = CornerSize(18.dp),
+    bottomStart = CornerSize(14.dp)
+)

@@ -20,13 +20,18 @@ interface NextcloudAuthApi {
     ): PollResponse?
     
     /**
-     * Try to get app password directly (works if no 2FA)
+     * Try to get app password directly (works if no 2FA).
+     *
+     * Returns a structured [AppPasswordResult] so callers can distinguish a
+     * wrong-password 401 from a 2FA / app-password-required 403 — mapping
+     * everything to `null` would leave us guessing 2FA every time the user
+     * mistypes their password.
      */
     suspend fun getAppPassword(
         serverUrl: String,
         username: String,
         password: String
-    ): AppPasswordResponse?
+    ): AppPasswordResult
     
     /**
      * Test server connection and verify it's Nextcloud.
@@ -70,6 +75,34 @@ interface NextcloudAuthApi {
         username: String,
         appPassword: String
     ): UserInfo?
+}
+
+/**
+ * Outcome of `GET /ocs/v2.php/core/getapppassword` with Basic Auth.
+ *
+ * Nextcloud's response codes carry different meanings — losing them by
+ * collapsing to `null` produced "this account requires 2FA" messages for
+ * plain wrong-password attempts. Each branch here lets the repository
+ * surface the correct message.
+ */
+sealed class AppPasswordResult {
+    /** 200 OK with an `apppassword` payload. */
+    data class Success(val response: AppPasswordResponse) : AppPasswordResult()
+
+    /** 401 Unauthorized — wrong username or password. */
+    data object InvalidCredentials : AppPasswordResult()
+
+    /**
+     * 403 Forbidden — typically 2FA enabled or the supplied password is
+     * already an app password and the server refuses to mint another.
+     */
+    data object TwoFactorRequired : AppPasswordResult()
+
+    /** Any other failure (network, 5xx, malformed body, etc.). */
+    data class Error(
+        val statusCode: Int? = null,
+        val cause: String? = null
+    ) : AppPasswordResult()
 }
 
 @Serializable

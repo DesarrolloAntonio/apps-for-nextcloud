@@ -124,6 +124,9 @@ internal fun LoginScreenV2(
             if (credentialsSheetState.isVisible) {
                 credentialsSheetState.hide()
             }
+            // Drop any pending error so the sheet doesn't reopen with a stale
+            // message; the inline display reads straight from loginUiState.
+            clearErrors()
         }
     }
 
@@ -131,13 +134,18 @@ internal fun LoginScreenV2(
         when (loginUiState) {
             is LoginUiState.Success -> onNavigateToHome()
             is LoginUiState.Error -> {
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = loginUiState.message,
-                        duration = SnackbarDuration.Short
-                    )
+                // ModalBottomSheet renders in its own window above the host, so
+                // a snackbar fired here would sit behind the sheet. While the
+                // sheet is open, surface the error inline inside it instead.
+                if (!manualLoginState.isVisible) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = loginUiState.message,
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                    clearErrors()
                 }
-                clearErrors()
             }
             is LoginUiState.WaitingForBrowserLogin -> webViewSheetState.show()
             else -> {
@@ -650,6 +658,28 @@ private fun CredentialsBottomSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Inline error: while the sheet is open, the host's snackbar would
+            // be hidden behind it, so route LoginUiState.Error here.
+            if (loginUiState is LoginUiState.Error) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = loginUiState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))

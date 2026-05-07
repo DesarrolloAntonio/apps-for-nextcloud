@@ -21,18 +21,28 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
                     dependencies {
                         implementation(composeDeps.runtime)
                         implementation(composeDeps.foundation)
-                        // CMP 1.10.3 bundles material3:1.9.0, which lacks the
-                        // M3 Expressive APIs. Override to the 1.11-alpha that
-                        // exposes MaterialShapes / MaterialExpressiveTheme /
-                        // motion scheme. Drop this once CMP bundles a stable
-                        // material3 with Expressive.
-                        implementation(libs.findLibrary("compose-material3-expressive").get())
+                        // commonMain uses the bundled material3 (`1.9.0`).
+                        // The Expressive override only goes on androidMain
+                        // — material3 1.11-alpha is published WITHOUT klibs
+                        // for the new `uikit*` iOS targets used by CMP 1.10,
+                        // so adding it here would break the iOS build.
+                        // commonMain code therefore must NOT use APIs that
+                        // only exist in 1.11+ (e.g. `MaterialShapes`,
+                        // `MaterialExpressiveTheme`).
+                        implementation(composeDeps.material3)
                         implementation(composeDeps.materialIconsExtended)
                         implementation(composeDeps.material)
                         implementation(composeDeps.ui)
                         implementation(composeDeps.components.resources)
                         implementation(composeDeps.components.uiToolingPreview)
                     }
+                }
+                // Android-only override: bumps material3 to 1.11-alpha so
+                // androidMain code can use the M3 Expressive widgets
+                // (`HorizontalFloatingToolbar`, `ButtonGroup`, `ToggleButton`
+                // shapes…). On Android, Gradle resolves the higher version.
+                findByName("androidMain")?.dependencies {
+                    implementation(libs.findLibrary("compose-material3-expressive").get())
                 }
             }
         }
