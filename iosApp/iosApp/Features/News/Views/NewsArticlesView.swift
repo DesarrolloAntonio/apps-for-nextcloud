@@ -99,7 +99,6 @@ struct NewsArticlesView: View {
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Binding var selectedArticle: NewsItem?
-    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedFilter: ArticleFilterOption = .all
     @State private var sortOption: ArticleSortOption = .newest
     @State private var showMarkAllReadAlert = false
@@ -109,16 +108,14 @@ struct NewsArticlesView: View {
     @State private var stickyUnreadIds: Set<Int64> = []
     @State private var stickyStarredIds: Set<Int64> = []
 
-    // Scroll mark as read tracking (based on FeedFlow pattern)
+    // Mark-as-read tracking via per-row geometry (iOS 18 .onGeometryChange).
+    // rowMaxYs maps item id → maxY in the List's named coord space.
+    // A row with maxY < 0 has scrolled OFF THE TOP of the visible region.
+    // lastReadIndex is a monotonic high-water mark — only grows. Scroll UP never marks anything.
     @State private var markAsReadTimer: Timer? = nil
-    @State private var isInitialLoad: Bool = true  // Ignore initial events
     @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
-    @State private var lastAppearedIndex: Int = 0  // Index of last item that appeared
-    @State private var lastReadIndex: Int = 0  // Highest index already marked as read
-    /// Timestamp of the last real user-driven scroll event. onAppear/onDisappear
-    /// fire on lifecycle events too (background→foreground re-mounts cells),
-    /// so we require a recent scroll geometry change to accept disappears.
-    @State private var lastUserScrollAt: Date = .distantPast
+    @State private var rowMaxYs: [Int64: CGFloat] = [:]
+    @State private var lastReadIndex: Int = -1  // -1 sentinel = nothing marked yet
 
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
@@ -330,55 +327,28 @@ struct NewsArticlesView: View {
                 }
             }
         }
-        .onChange(of: scenePhase) { oldPhase, newPhase in
-            // Coming back from background → simulate "just entered the page".
-            // Discards any onAppear/onDisappear cascade caused by SwiftUI rebuilding
-            // the List cells when the app resumes.
-            guard newPhase == .active && oldPhase != .active else { return }
-            isInitialLoad = true
-            markAsReadTimer?.invalidate()
-            lastAppearedIndex = 0
-            lastReadIndex = 0
-            lastUserScrollAt = .distantPast
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(1500))
-                isInitialLoad = false
-            }
-        }
         .task(id: selectedFilter) {
-            // Temporarily disable scroll tracking during filter change
-            isInitialLoad = true
+            // Reset mark-as-read tracking on filter change
             markAsReadTimer?.invalidate()
-            lastAppearedIndex = 0
-            lastReadIndex = 0
+            lastReadIndex = -1
+            rowMaxYs.removeAll()
 
             // Capture sticky IDs when applying a filter
             switch selectedFilter {
             case .all:
-                // Clear sticky IDs when showing all
                 stickyUnreadIds.removeAll()
                 stickyStarredIds.removeAll()
             case .unread:
-                // Capture current unread IDs so they stay visible during scroll
                 stickyUnreadIds = Set(viewModel.items.filter { $0.unread }.map { $0.id })
                 stickyStarredIds.removeAll()
             case .starred:
-                // Capture current starred IDs
                 stickyStarredIds = Set(viewModel.items.filter { $0.starred }.map { $0.id })
                 stickyUnreadIds.removeAll()
             }
 
-            // Reset scroll tracking
-            markAsReadTimer?.invalidate()
-
             // Small yield to allow animation to complete
             try? await Task.sleep(for: .milliseconds(50))
             displayedItems = computeDisplayedItems()
-
-            // Re-enable scroll tracking after layout settles
-            try? await Task.sleep(for: .milliseconds(500))
-            isInitialLoad = false
-            print("🔵 [iOS] Filter change complete, scroll tracking re-enabled")
         }
         .task(id: sortOption) {
             // Reset scroll tracking
@@ -566,45 +536,26 @@ struct NewsArticlesView: View {
                         }
                         .tint(.yellow)
                     }
-                    // Track when items appear/disappear for scroll direction detection
-                    .onAppear {
-                        handleItemAppeared(article: article)
-                    }
-                    .onDisappear {
-                        handleItemDisappeared(article: article)
+                    .onGeometryChange(for: CGFloat.self) { geo in
+                        geo.frame(in: .named("articleListSpace")).maxY
+                    } action: { _, newMaxY in
+                        rowMaxYs[article.id] = newMaxY
+                        updateMarkAsReadFromGeometry()
                     }
                 }
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
-            .onScrollGeometryChange(for: CGFloat.self) { geo in
-                geo.contentOffset.y
-            } action: { _, _ in
-                // Ignore geometry events during the post-resume blackout window —
-                // SwiftUI may restore the scroll offset on re-mount and we don't
-                // want that synthetic event to count as a real user scroll.
-                guard !isInitialLoad else { return }
-                lastUserScrollAt = Date()
-            }
+            .coordinateSpace(name: "articleListSpace")
             .onAppear {
-                // Reset scroll timestamp on (re)mount so any geometry-restore
-                // event from SwiftUI doesn't count as a recent user scroll.
-                lastUserScrollAt = .distantPast
                 print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
-                // Delay to skip initial layout events
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(500))
-                    isInitialLoad = false
-                    print("🔵 [iOS] Initial load complete, scroll tracking enabled")
-                }
             }
             .refreshable {
-                // Clear sticky IDs on refresh so marked items disappear
                 stickyUnreadIds.removeAll()
                 stickyStarredIds.removeAll()
                 markAsReadTimer?.invalidate()
-                lastAppearedIndex = 0
-                lastReadIndex = 0
+                lastReadIndex = -1
+                rowMaxYs.removeAll()
                 await viewModel.refresh()
             }
             // Scroll to top when filter changes
@@ -637,66 +588,50 @@ struct NewsArticlesView: View {
         }
     }
 
-    /// Reset scroll tracking state when feed/folder changes
+    /// Reset mark-as-read tracking when feed/folder changes
     private func resetScrollState() {
-        isInitialLoad = true
         markAsReadTimer?.invalidate()
-        lastAppearedIndex = 0
-        lastReadIndex = 0
+        lastReadIndex = -1
+        rowMaxYs.removeAll()
         stickyUnreadIds.removeAll()
         stickyStarredIds.removeAll()
-
-        // Re-enable scroll tracking after layout settles
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            isInitialLoad = false
-        }
     }
 
-    /// Track when items appear - EXACTLY like FeedFlow: always update lastAppearedIndex
-    private func handleItemAppeared(article: NewsItem) {
-        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
-
-        // FeedFlow: simply sets lastAppearedIndex = index (always)
-        lastAppearedIndex = itemIndex
-    }
-
-    /// Track when items disappear - mark as read only if scrolled OFF THE TOP
-    /// EXACTLY like FeedFlow: index < lastAppearedIndex && index > lastReadIndex
-    private func handleItemDisappeared(article: NewsItem) {
-        // Skip during initial load, filter changes, or while viewing article detail
-        guard !isInitialLoad && !isViewingDetail else { return }
+    /// Recompute the high-water mark from per-row geometry.
+    /// A row with maxY < 0 (in the List's coord space) has scrolled OFF THE TOP.
+    /// We pick the HIGHEST such index. Monotonic guard rejects scroll-UP.
+    private func updateMarkAsReadFromGeometry() {
+        guard !isViewingDetail else { return }
         guard viewModel.settings.markReadOnScroll else { return }
-        // Require a recent real scroll event — guards against onDisappear cascades
-        // triggered by lifecycle events (e.g. cells being rebuilt after background→foreground)
-        // when the user has not actually scrolled.
-        guard Date().timeIntervalSince(lastUserScrollAt) < 1.0 else { return }
-        guard let itemIndex = displayedItems.firstIndex(where: { $0.id == article.id }) else { return }
 
-        // FeedFlow condition: shouldUpdateReadIndex
-        // index < lastAppearedIndex: item went off ABOVE the last appeared item
-        // index > lastReadIndex: item hasn't been marked yet
-        guard itemIndex < lastAppearedIndex && itemIndex > lastReadIndex else {
-            return
+        var highestPast = -1
+        for (idx, item) in displayedItems.enumerated() {
+            guard let maxY = rowMaxYs[item.id] else { continue }
+            if maxY < 0 && idx > highestPast {
+                highestPast = idx
+            }
         }
 
-        print("🔵 [iOS] Item at index \(itemIndex) went off TOP (lastAppeared: \(lastAppearedIndex), lastRead: \(lastReadIndex))")
+        guard highestPast > lastReadIndex else { return }
 
-        // Update lastReadIndex immediately (like FeedFlow)
-        lastReadIndex = itemIndex
-
-        // Schedule mark as read with 2 second debounce (like FeedFlow)
+        print("🔵 [iOS geometry] ADVANCE: highestPast=\(highestPast), prev lastReadIndex=\(lastReadIndex), rowMaxYs.count=\(rowMaxYs.count)")
+        lastReadIndex = highestPast
         scheduleMarkAsRead()
     }
 
     /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
     private func scheduleMarkAsRead() {
+        print("🟣 [iOS scheduleMarkAsRead] scheduling timer, current lastReadIndex=\(lastReadIndex)")
         markAsReadTimer?.invalidate()
         markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [self] _ in
             let indexToMark = lastReadIndex
+            print("🟣 [iOS scheduleMarkAsRead] timer fired, indexToMark=\(indexToMark), displayedItems.count=\(displayedItems.count)")
 
             // Mark all items from 0 to indexToMark as read
-            guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
+            guard indexToMark >= 0 && indexToMark < displayedItems.count else {
+                print("🟣 [iOS scheduleMarkAsRead] SKIP guard failed (indexToMark=\(indexToMark))")
+                return
+            }
 
             let itemsToMark = displayedItems[0...indexToMark]
                 .filter { $0.unread }
