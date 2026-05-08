@@ -614,24 +614,18 @@ struct NewsArticlesView: View {
 
         guard highestPast > lastReadIndex else { return }
 
-        print("🔵 [iOS geometry] ADVANCE: highestPast=\(highestPast), prev lastReadIndex=\(lastReadIndex), rowMaxYs.count=\(rowMaxYs.count)")
         lastReadIndex = highestPast
         scheduleMarkAsRead()
     }
 
     /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
     private func scheduleMarkAsRead() {
-        print("🟣 [iOS scheduleMarkAsRead] scheduling timer, current lastReadIndex=\(lastReadIndex)")
         markAsReadTimer?.invalidate()
         markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [self] _ in
             let indexToMark = lastReadIndex
-            print("🟣 [iOS scheduleMarkAsRead] timer fired, indexToMark=\(indexToMark), displayedItems.count=\(displayedItems.count)")
 
             // Mark all items from 0 to indexToMark as read
-            guard indexToMark >= 0 && indexToMark < displayedItems.count else {
-                print("🟣 [iOS scheduleMarkAsRead] SKIP guard failed (indexToMark=\(indexToMark))")
-                return
-            }
+            guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
 
             let itemsToMark = displayedItems[0...indexToMark]
                 .filter { $0.unread }
