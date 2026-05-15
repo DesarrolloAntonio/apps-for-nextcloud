@@ -13,9 +13,18 @@ enum URLUtils {
            .replacingOccurrences(of: "www.", with: "")
     }
 
-    /// Opens a URL in the default browser
+    /// Schemes we'll hand off to the system. Anything else (`javascript:`,
+    /// `data:`, `file:`, custom schemes from feed authors) is rejected.
+    /// UIApplication.open() on iOS 14+ already blocks most of these silently,
+    /// but we double-check here so the intent is explicit and audit-friendly.
+    private static let allowedSchemes: Set<String> = ["http", "https", "mailto", "tel"]
+
+    /// Opens a URL in the default browser. Rejects URLs with non-allowlisted schemes.
     static func open(_ urlString: String) {
         guard let url = URL(string: urlString) else { return }
+        guard let scheme = url.scheme?.lowercased(), allowedSchemes.contains(scheme) else {
+            return
+        }
         UIApplication.shared.open(url)
     }
 

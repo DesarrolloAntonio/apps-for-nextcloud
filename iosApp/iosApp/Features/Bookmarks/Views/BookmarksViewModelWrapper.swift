@@ -28,8 +28,33 @@ class BookmarksViewModelWrapper: ObservableObject {
     var currentFolderChildren: [Folder] { Array(uiState.currentFolderChildren) }
     var totalBookmarkCount: Int { Int(uiState.totalBookmarkCount) }
     var tagCounts: [String: Int] {
-        guard let kotlinMap = uiState.tagCounts as? [String: KotlinInt] else { return [:] }
-        return kotlinMap.mapValues { $0.intValue }
+        // Bridge via NSDictionary + NSNumber instead of casting to [String: KotlinInt].
+        // Kotlin Map<String, Int> values arrive as __NSCFNumber at runtime — the
+        // forced cast to KotlinInt looks like it succeeds on the outer Dictionary
+        // type but crashes on iteration ("Could not cast '__NSCFNumber' to
+        // 'ComposeAppInt'"). NSNumber casts are polymorphic and work for both.
+        guard let kotlinMap = uiState.tagCounts as? NSDictionary else { return [:] }
+        var result: [String: Int] = [:]
+        for (key, value) in kotlinMap {
+            if let k = key as? String, let v = (value as? NSNumber)?.intValue {
+                result[k] = v
+            }
+        }
+        return result
+    }
+    var folderCounts: [Int32: Int] {
+        // Same NSNumber bridging as tagCounts — Map<Int, Int> values come back
+        // as __NSCFNumber and the forced cast to [KotlinInt: KotlinInt] crashes
+        // on iteration.
+        guard let kotlinMap = uiState.folderCounts as? NSDictionary else { return [:] }
+        var result: [Int32: Int] = [:]
+        for (key, value) in kotlinMap {
+            if let k = (key as? NSNumber)?.int32Value,
+               let v = (value as? NSNumber)?.intValue {
+                result[k] = v
+            }
+        }
+        return result
     }
     var isBulkMode: Bool { uiState.isBulkMode }
     var selectedBookmarks: Set<Int32> { (uiState.selectedBookmarks as? Set<Int32>) ?? Set() }
@@ -47,6 +72,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .sharedWithYou: return .sharedWithYou
         case .duplicated: return .duplicated
         case .brokenLinks: return .brokenLinks
+        case .trash: return .trash
         default: return .all
         }
     }
@@ -74,8 +100,12 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .sharedWithYou: return "Shared with You"
         case .duplicated: return "Duplicated"
         case .brokenLinks: return "Broken Links"
+        case .trash: return "Trash"
         }
     }
+
+    /// Whether the active filter is the Trash bin (different actions: restore vs hard delete).
+    var isTrashFilter: Bool { activeFilter == .trash }
 
     // MARK: - Init
 
@@ -175,6 +205,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .sharedWithYou: kotlinFilter = .sharedWithYou
         case .duplicated: kotlinFilter = .duplicated
         case .brokenLinks: kotlinFilter = .brokenLinks
+        case .trash: kotlinFilter = .trash
         }
         viewModel.selectFilter(filter: kotlinFilter)
     }
@@ -189,6 +220,20 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func deleteBookmark(bookmarkId: Int32) {
         viewModel.deleteBookmark(bookmarkId: bookmarkId)
+    }
+
+    // MARK: - Trash actions
+
+    func restoreBookmark(_ bookmark: Bookmark) {
+        viewModel.restoreBookmark(bookmark: bookmark)
+    }
+
+    func permanentlyDeleteBookmark(_ bookmark: Bookmark) {
+        viewModel.permanentlyDeleteBookmark(bookmark: bookmark)
+    }
+
+    func emptyTrash() {
+        viewModel.emptyTrash()
     }
 
     func clickBookmark(_ bookmark: Bookmark) {

@@ -38,6 +38,10 @@ class NotesViewModel(
     }
 
     private fun loadCurrentAccount() {
+        // Set loading immediately so the UI shows a spinner instead of the empty
+        // state while Room emits its first (possibly empty) snapshot and the
+        // network sync hasn't started yet.
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
@@ -46,7 +50,7 @@ class NotesViewModel(
                 // 2. Sync from network in background
                 syncFromNetwork()
             } ?: run {
-                _uiState.update { it.copy(error = "No active session found") }
+                _uiState.update { it.copy(isLoading = false, error = "No active session found") }
             }
         }
     }

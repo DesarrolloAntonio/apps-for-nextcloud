@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardReposi
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import kotlinx.coroutines.flow.StateFlow
 
 class SessionUseCase(
     private val authRepository: AuthRepository,
@@ -13,6 +14,13 @@ class SessionUseCase(
     private val newsRepository: NewsRepository
 ) {
     private val logger = Logger.withTag("SessionUseCase")
+
+    /**
+     * Observable session state. ViewModels can react to login/logout
+     * (e.g. to clear in-memory caches that survive across sessions because
+     * the ViewModel is a singleton).
+     */
+    val sessionState: StateFlow<NextcloudAccount?> = authRepository.sessionState
 
     suspend fun getCurrentSession(): NextcloudAccount? {
         return authRepository.getCurrentSession()

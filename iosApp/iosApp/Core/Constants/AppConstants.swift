@@ -106,6 +106,7 @@ enum AppStrings {
     static let loadingFeeds = "Loading feeds..."
     static let loadingCards = "Loading upcoming cards..."
     static let loadingBoard = "Loading board..."
+    static let loadingNotes = "Loading notes..."
 
     // MARK: Empty State Titles
     static let noBoards = "No Boards"
@@ -114,6 +115,7 @@ enum AppStrings {
     static let noFeeds = "No Feeds"
     static let noStacks = "No Stacks"
     static let noUpcomingCards = "No Upcoming Cards"
+    static let noNotes = "No Notes"
 
     // MARK: Empty State Descriptions
     static let createFirstBoard = "Create your first board to get started organizing your tasks."
@@ -122,12 +124,14 @@ enum AppStrings {
     static let addFirstFeed = "Add your first RSS feed to get started"
     static let createFirstStack = "Create your first stack to start organizing cards."
     static let noCardsWithDueDates = "You don't have any cards with due dates.\nAdd due dates to your cards to see them here."
+    static let createFirstNote = "Tap the pencil button to create your first note."
 
     // MARK: Button Labels
     static let createBoard = "Create Board"
     static let addBookmark = "Add Bookmark"
     static let addFeed = "Add Feed"
     static let addStack = "Add Stack"
+    static let createNote = "Create Note"
 }
 
 // MARK: - Animation Durations

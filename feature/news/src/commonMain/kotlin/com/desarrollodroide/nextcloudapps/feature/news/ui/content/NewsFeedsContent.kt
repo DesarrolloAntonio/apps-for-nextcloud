@@ -56,6 +56,8 @@ fun NewsFeedsContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
+    onFolderRename: ((NewsFolder) -> Unit)? = null,
+    onFolderDelete: ((NewsFolder) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     topPadding: PaddingValues = PaddingValues(0.dp),
@@ -100,6 +102,8 @@ fun NewsFeedsContent(
             onUnreadClick = onUnreadClick,
             onStarredClick = onStarredClick,
             onToggleFolderExpand = onToggleFolderExpand,
+            onFolderRename = onFolderRename,
+            onFolderDelete = onFolderDelete,
             bottomPadding = bottomPadding,
             topPadding = topPadding,
             isRefreshing = isRefreshing,
@@ -135,6 +139,8 @@ private fun NewsFeedsInnerContent(
     onStarredClick: () -> Unit,
     isRefreshing: Boolean = false,
     onToggleFolderExpand: (Long) -> Unit,
+    onFolderRename: ((NewsFolder) -> Unit)? = null,
+    onFolderDelete: ((NewsFolder) -> Unit)? = null,
     bottomPadding: PaddingValues,
     topPadding: PaddingValues,
     initialSyncProgress: Int?,
@@ -313,7 +319,9 @@ private fun NewsFeedsInnerContent(
                         onFeedClick = onFeedClick,
                         selectedFeed = selectedFeed,
                         searchResultCountByFeed = searchResultCountByFeed,
-                        position = position
+                        position = position,
+                        onRename = onFolderRename?.let { rename -> { rename(folder) } },
+                        onDelete = onFolderDelete?.let { delete -> { delete(folder) } }
                     )
                 }
             }

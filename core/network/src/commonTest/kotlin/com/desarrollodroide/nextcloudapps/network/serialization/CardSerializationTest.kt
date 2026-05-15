@@ -455,6 +455,41 @@ class CardSerializationTest {
         assertNotNull(card.referenceData)
     }
 
+    /**
+     * Regression for the production crash where Nextcloud Deck started returning
+     * `referenceData` as a JSON object (rich-object wrapper for open-graph links)
+     * instead of a string. The default StringSerializer crashed with:
+     *   "Expected beginning of the string, but got { at path: $.referenceData"
+     * which broke `getStacks` and `createCard` for any board containing a link card.
+     * See [ReferenceDataSerializer] for the fix.
+     */
+    @Test
+    fun `deserialize card with rich-object referenceData does not crash`() {
+        val jsonString = """
+            {
+              "id": 1,
+              "title": "Link card",
+              "stackId": 1,
+              "type": "plain",
+              "lastModified": 9999999,
+              "createdAt": 9999998,
+              "owner": { "primaryKey": "u", "uid": "u", "displayname": "U", "type": 0 },
+              "overdue": 0,
+              "referenceData": {
+                "richObjectType": "open-graph",
+                "richObject": { "id": "https://example.com", "name": "Example" }
+              }
+            }
+        """.trimIndent()
+
+        val card = json.decodeFromString<CardDTO>(jsonString)
+
+        assertNotNull(card.referenceData)
+        // Object form is stored as its raw JSON string so callers can re-parse if needed.
+        assertTrue(card.referenceData!!.contains("\"richObjectType\""))
+        assertTrue(card.referenceData!!.contains("\"open-graph\""))
+    }
+
     @Test
     fun `deserialize AssignedUserDTO`() {
         val jsonString = """

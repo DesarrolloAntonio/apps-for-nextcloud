@@ -204,18 +204,8 @@ struct BoardWorkspaceView: View {
     // MARK: - FAB
 
     private var fabButton: some View {
-        Button {
+        AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add stack", tint: Color(hex: board.color)) {
             showAddStackSheet = true
-        } label: {
-            Image(systemName: "plus.rectangle.portrait")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(Color(hex: board.color))
-                        .shadow(color: Color(hex: board.color).opacity(0.4), radius: 8, x: 0, y: 4)
-                )
         }
     }
 

@@ -83,6 +83,31 @@ class NewsViewModel(
     init {
         loadCurrentAccount()
         loadSettingsFromPreferences()
+        observeSessionChanges()
+    }
+
+    /**
+     * The ViewModel is a singleton (see NewsFeatureModule). Without this observer,
+     * the DiffHolder's _committedReadIds/_committedUnreadIds survive logout and
+     * silently swallow future scroll-mark-as-read events whose item IDs reappear
+     * (same Nextcloud account → same item IDs after re-sync).
+     *
+     * On any account change — including logout (null) and account swap — we drop
+     * pending diffs and committed-ID tracking so the next session starts clean.
+     */
+    private fun observeSessionChanges() {
+        var lastAccountId: String? = currentAccount?.id
+        sessionUseCase.sessionState
+            .onEach { account ->
+                val newId = account?.id
+                if (newId != lastAccountId) {
+                    logger.d { "Session changed (was=$lastAccountId, now=$newId) — clearing DiffHolder state" }
+                    readStateDiffHolder.clearDiffs()
+                    readStateDiffHolder.clearCommittedTracking()
+                    lastAccountId = newId
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun loadCurrentAccount() {

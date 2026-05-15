@@ -56,12 +56,16 @@ fun NewsFeedsPaneContent(
     onSettingsClick: () -> Unit,
     onCreateFeed: (String, Long?) -> Unit,
     onCreateFolder: (String) -> Unit,
+    onRenameFolder: (Long, String) -> Unit = { _, _ -> },
+    onDeleteFolder: (Long) -> Unit = { _ -> },
     initialSyncProgress: Int? = null,
     showRefreshIndicator: Boolean = true,
     feedsListState: LazyListState = rememberLazyListState()
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
+    var folderToRename by remember { mutableStateOf<NewsFolder?>(null) }
+    var folderToDelete by remember { mutableStateOf<NewsFolder?>(null) }
     val backdropBlur = rememberBackdropBlurState()
 
     Surface(
@@ -178,6 +182,8 @@ fun NewsFeedsPaneContent(
                     onStarredClick = onStarredClick,
                     onRefresh = onRefresh,
                     onToggleFolderExpand = onToggleFolderExpand,
+                    onFolderRename = { folder -> folderToRename = folder },
+                    onFolderDelete = { folder -> folderToDelete = folder },
                     modifier = Modifier.fillMaxSize(),
                     initialSyncProgress = initialSyncProgress,
                     showRefreshIndicator = showRefreshIndicator,
@@ -215,6 +221,44 @@ fun NewsFeedsPaneContent(
             onConfirm = { name ->
                 onCreateFolder(name)
                 showAddFolderDialog = false
+            }
+        )
+    }
+
+    // Rename folder dialog
+    folderToRename?.let { folder ->
+        RenameFolderDialog(
+            initialName = folder.name,
+            onDismiss = { folderToRename = null },
+            onConfirm = { newName ->
+                onRenameFolder(folder.id, newName)
+                folderToRename = null
+            }
+        )
+    }
+
+    // Delete folder confirmation dialog
+    folderToDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToDelete = null },
+            title = { Text("Delete folder?") },
+            text = {
+                Text("\"${folder.name}\" and its feeds' subscriptions will be removed. The articles already downloaded stay until the next sync.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteFolder(folder.id)
+                        folderToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderToDelete = null }) {
+                    Text("Cancel")
+                }
             }
         )
     }
@@ -327,6 +371,42 @@ private fun AddFolderDialog(
                 enabled = folderName.isNotBlank()
             ) {
                 Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun RenameFolderDialog(
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var folderName by remember { mutableStateOf(initialName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename folder") },
+        text = {
+            OutlinedTextField(
+                value = folderName,
+                onValueChange = { folderName = it },
+                label = { Text("Folder name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(folderName.trim()) },
+                enabled = folderName.isNotBlank() && folderName.trim() != initialName
+            ) {
+                Text("Save")
             }
         },
         dismissButton = {

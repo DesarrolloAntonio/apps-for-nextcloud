@@ -123,6 +123,18 @@ extension AppEmptyStateView {
             description: AppStrings.noCardsWithDueDates
         )
     }
+
+    /// Empty state for notes (with optional create action)
+    static func noNotes(onCreate: (() -> Void)? = nil) -> AppEmptyStateView {
+        AppEmptyStateView(
+            icon: "note.text",
+            title: AppStrings.noNotes,
+            description: AppStrings.createFirstNote,
+            actionTitle: onCreate != nil ? AppStrings.createNote : nil,
+            accentColor: AppColors.nextcloudBlue,
+            onAction: onCreate
+        )
+    }
 }
 
 // MARK: - Previews

@@ -116,6 +116,11 @@ struct NewsArticlesView: View {
     @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
     @State private var rowMaxYs: [Int64: CGFloat] = [:]
     @State private var lastReadIndex: Int = -1  // -1 sentinel = nothing marked yet
+    // Ignore transient geometry reports right after a feed/folder change.
+    // Without this, the scrollTo-top animation + the deferred Kotlin→Swift item
+    // propagation can leave a stale high-water mark that the timer applies to
+    // the wrong feed's items 1s later — marking the new feed's unreads in bulk.
+    @State private var ignoreGeometryUntil: Date = .distantPast
 
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
@@ -595,6 +600,10 @@ struct NewsArticlesView: View {
         rowMaxYs.removeAll()
         stickyUnreadIds.removeAll()
         stickyStarredIds.removeAll()
+        // Settling window: ignore geometry reports while the new feed's items
+        // propagate from Kotlin (deferred via Task @MainActor) and the
+        // scrollTo-top animation completes.
+        ignoreGeometryUntil = Date().addingTimeInterval(0.6)
     }
 
     /// Recompute the high-water mark from per-row geometry.
@@ -603,6 +612,10 @@ struct NewsArticlesView: View {
     private func updateMarkAsReadFromGeometry() {
         guard !isViewingDetail else { return }
         guard viewModel.settings.markReadOnScroll else { return }
+        // Drop geometry reports during the post-feed-change settling window.
+        // The scrollTo-top animation + deferred item propagation can produce
+        // transient maxY<0 readings that have nothing to do with user scroll.
+        guard Date() >= ignoreGeometryUntil else { return }
 
         var highestPast = -1
         for (idx, item) in displayedItems.enumerated() {
@@ -622,9 +635,11 @@ struct NewsArticlesView: View {
     private func scheduleMarkAsRead() {
         markAsReadTimer?.invalidate()
         markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [self] _ in
+            // lastReadIndex is @State — reads the current value, not a captured copy.
+            // If feed/folder changed during the debounce, resetScrollState() set it
+            // back to -1, and the guard below rejects this stale fire.
             let indexToMark = lastReadIndex
 
-            // Mark all items from 0 to indexToMark as read
             guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
 
             let itemsToMark = displayedItems[0...indexToMark]
@@ -636,10 +651,8 @@ struct NewsArticlesView: View {
             // Add to sticky IDs so they remain visible until refresh
             if selectedFilter == .unread {
                 stickyUnreadIds.formUnion(itemsToMark)
-                print("🔵 [iOS] Added \(itemsToMark.count) items to stickyUnreadIds. Total sticky: \(stickyUnreadIds.count)")
             }
 
-            print("🔵 [iOS] Committing \(itemsToMark.count) items as read (indices 0...\(indexToMark))")
             viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
         }
     }
