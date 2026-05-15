@@ -123,13 +123,18 @@ struct DeckSplitView: View {
 
     private var upcomingCardsSection: some View {
         Section {
-            Button {
+            AppHeroFilterCard(
+                title: "Upcoming cards",
+                subtitle: "View all upcoming cards",
+                icon: "clock",
+                tint: themeManager.accentColor,
+                count: nil,
+                isSelected: showUpcomingCards,
+                showChevron: false
+            ) {
                 selectedBoard = nil
                 showUpcomingCards = true
-            } label: {
-                upcomingCardsRow(isSelected: showUpcomingCards)
             }
-            .buttonStyle(.plain)
         }
         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
         .listRowBackground(Color.clear)
@@ -177,37 +182,6 @@ struct DeckSplitView: View {
             )
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: - Upcoming Cards Row
-
-    private func upcomingCardsRow(isSelected: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "clock")
-                .font(.title3)
-                .foregroundStyle(.white)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Upcoming cards")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                Text("View all upcoming cards")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-
-            Spacer()
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(themeManager.accentColor)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(isSelected ? Color.white : Color.clear, lineWidth: 3)
-                )
-        )
     }
 
     // MARK: - Archived Disclosure

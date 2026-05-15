@@ -1,0 +1,291 @@
+import SwiftUI
+import ComposeApp
+
+// MARK: - Bookmark Grid Card
+
+/// Grid-style card for a bookmark — used in grid view of List/Split.
+struct BookmarkGridCard: View {
+    let bookmark: Bookmark
+    let onTap: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    /// Optional callback when user wants to view bookmark detail.
+    /// If nil, tapping the card opens the URL directly (legacy behavior).
+    var onShowDetail: (() -> Void)? = nil
+    /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
+    var trashMode: Bool = false
+    /// Required when `trashMode == true`. Restores the bookmark from trash.
+    var onRestore: (() -> Void)? = nil
+
+    var body: some View {
+        Button {
+            if let onShowDetail = onShowDetail {
+                onShowDetail()
+            } else {
+                onTap()
+                URLUtils.open(bookmark.url)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "globe")
+                        .font(.title2)
+                        .foregroundStyle(Color.nextcloudBlue)
+                        .frame(width: 40, height: 40)
+                        .background(Color.nextcloudBlue.opacity(0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                    Spacer()
+
+                    bookmarkMenu
+                }
+
+                Text(bookmark.title)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(.primary)
+
+                Text(URLUtils.formatForDisplay(bookmark.url))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                if !bookmark.tags.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(Array(bookmark.tags.prefix(2)), id: \.self) { tag in
+                            Text(tag)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color(.systemGray5))
+                                .clipShape(Capsule())
+                        }
+                        if bookmark.tags.count > 2 {
+                            Text("+\(bookmark.tags.count - 2)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                HStack {
+                    Image(systemName: "hand.tap")
+                        .font(.caption2)
+                    Text("\(bookmark.clickcount)")
+                        .font(.caption2)
+
+                    Spacer()
+
+                    if !bookmark.available {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color(.systemBackground))
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var bookmarkMenu: some View {
+        Menu {
+            if let onShowDetail = onShowDetail {
+                Button {
+                    onShowDetail()
+                } label: {
+                    SwiftUI.Label("View Details", systemImage: "info.circle")
+                }
+            }
+
+            if trashMode, let onRestore = onRestore {
+                Button {
+                    onRestore()
+                } label: {
+                    SwiftUI.Label("Restore", systemImage: "arrow.uturn.backward")
+                }
+
+                Button {
+                    URLUtils.copyToClipboard(bookmark.url)
+                } label: {
+                    SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    SwiftUI.Label("Delete permanently", systemImage: "trash.slash")
+                }
+            } else {
+                Button {
+                    onEdit()
+                } label: {
+                    SwiftUI.Label("Edit", systemImage: "pencil")
+                }
+
+                Button {
+                    URLUtils.copyToClipboard(bookmark.url)
+                } label: {
+                    SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
+                }
+
+                Button {
+                    URLUtils.shareURL(bookmark.url, title: bookmark.title)
+                } label: {
+                    SwiftUI.Label("Share", systemImage: "square.and.arrow.up")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    SwiftUI.Label("Delete", systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+        }
+    }
+}
+
+// MARK: - Bookmark List Row
+
+/// Compact horizontal row for a bookmark — used in list view of List/Split.
+struct BookmarkListRow: View {
+    let bookmark: Bookmark
+    let onTap: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    /// Optional callback when user wants to view bookmark detail.
+    /// If nil, tapping the row opens the URL directly (legacy behavior).
+    var onShowDetail: (() -> Void)? = nil
+    /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
+    var trashMode: Bool = false
+    /// Required when `trashMode == true`. Restores the bookmark from trash.
+    var onRestore: (() -> Void)? = nil
+
+    var body: some View {
+        Button {
+            if let onShowDetail = onShowDetail {
+                onShowDetail()
+            } else {
+                onTap()
+                URLUtils.open(bookmark.url)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "globe")
+                    .font(.title3)
+                    .foregroundStyle(Color.nextcloudBlue)
+                    .frame(width: 40, height: 40)
+                    .background(Color.nextcloudBlue.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(bookmark.title)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+
+                    Text(URLUtils.formatForDisplay(bookmark.url))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Image(systemName: "hand.tap")
+                    Text("\(bookmark.clickcount)")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                Menu {
+                    if let onShowDetail = onShowDetail {
+                        Button {
+                            onShowDetail()
+                        } label: {
+                            SwiftUI.Label("View Details", systemImage: "info.circle")
+                        }
+                    }
+
+                    if trashMode, let onRestore = onRestore {
+                        Button {
+                            onRestore()
+                        } label: {
+                            SwiftUI.Label("Restore", systemImage: "arrow.uturn.backward")
+                        }
+
+                        Button {
+                            URLUtils.copyToClipboard(bookmark.url)
+                        } label: {
+                            SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
+                        }
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            onDelete()
+                        } label: {
+                            SwiftUI.Label("Delete permanently", systemImage: "trash.slash")
+                        }
+                    } else {
+                        Button {
+                            onEdit()
+                        } label: {
+                            SwiftUI.Label("Edit", systemImage: "pencil")
+                        }
+
+                        Button {
+                            URLUtils.copyToClipboard(bookmark.url)
+                        } label: {
+                            SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
+                        }
+
+                        Button {
+                            URLUtils.shareURL(bookmark.url, title: bookmark.title)
+                        } label: {
+                            SwiftUI.Label("Share", systemImage: "square.and.arrow.up")
+                        }
+
+                        Divider()
+
+                        Button(role: .destructive) {
+                            onDelete()
+                        } label: {
+                            SwiftUI.Label("Delete", systemImage: "trash")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.systemBackground))
+            )
+        }
+        .buttonStyle(.plain)
+    }
+}

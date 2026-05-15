@@ -1,0 +1,187 @@
+import SwiftUI
+import ComposeApp
+
+// MARK: - ViewModel Wrapper
+
+/// Thin wrapper that observes Kotlin `NotesViewModel` state and exposes it to SwiftUI.
+/// Mirrors the BookmarksViewModelWrapper / NewsViewModelWrapper pattern.
+@MainActor
+class NotesViewModelWrapper: ObservableObject {
+    @Published private(set) var uiState: NotesUiState
+    @Published var searchQuery: String = ""
+
+    private let viewModel: NotesViewModel
+    private var uiStateCancellable: Cancellable?
+
+    // MARK: - Computed properties
+
+    var notes: [Note] { Array(uiState.notes) }
+    var allNotes: [Note] { Array(uiState.allNotes) }
+    var categories: [String] { Array(uiState.categories) }
+    var selectedNote: Note? { uiState.selectedNote }
+    var selectedCategory: String? { uiState.selectedCategory }
+    var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
+    var isLoading: Bool { uiState.isLoading }
+    var isEditing: Bool { uiState.isEditing }
+    var editTitle: String { uiState.editTitle }
+    var editContent: String { uiState.editContent }
+    var editCategory: String { uiState.editCategory }
+    var error: String? { uiState.error }
+    var snackbarMessage: String? { uiState.snackbarMessage }
+    var showDeleteDialog: Bool { uiState.showDeleteDialog }
+    var showCategoryDialog: Bool { uiState.showCategoryDialog }
+    var isGridView: Bool { uiState.viewMode == .grid }
+
+    var sortBy: NoteSortOption {
+        switch uiState.sortBy {
+        case .lastModified: return .lastModified
+        case .titleAsc: return .titleAsc
+        case .titleDesc: return .titleDesc
+        default: return .lastModified
+        }
+    }
+
+    /// Total counts for sidebar badges.
+    var allNotesCount: Int { allNotes.count }
+    var favoritesCount: Int { allNotes.filter { $0.favorite }.count }
+    func countForCategory(_ category: String) -> Int {
+        allNotes.filter { $0.category == category }.count
+    }
+
+    // MARK: - Init
+
+    init() {
+        let initialState = NotesUiState(
+            notes: [],
+            allNotes: [],
+            categories: [],
+            selectedNote: nil,
+            selectedCategory: nil,
+            searchQuery: "",
+            isLoading: true,
+            error: nil,
+            showFavoritesOnly: false,
+            sortBy: .lastModified,
+            viewMode: .list,
+            isEditing: false,
+            editTitle: "",
+            editContent: "",
+            editCategory: "",
+            showDeleteDialog: false,
+            showCategoryDialog: false,
+            snackbarMessage: nil
+        )
+        self.uiState = initialState
+        self.viewModel = KoinHelper.shared.getNotesViewModel()
+        observeState()
+    }
+
+    private func observeState() {
+        let wrapper = KoinIOSHelperKt.koinHelper.observeNotesUiState()
+        uiStateCancellable = wrapper.watch { [weak self] state in
+            Task { @MainActor in
+                self?.uiState = state
+                self?.searchQuery = state.searchQuery
+            }
+        }
+    }
+
+    deinit {
+        uiStateCancellable?.cancel()
+    }
+
+    // MARK: - Actions
+
+    func refresh() async {
+        viewModel.loadNotes()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+    }
+
+    func selectNote(_ note: Note?) {
+        viewModel.selectNote(note: note)
+    }
+
+    func selectCategory(_ category: String?) {
+        viewModel.selectCategory(category: category)
+    }
+
+    func toggleFavoritesFilter() {
+        viewModel.toggleFavoritesFilter()
+    }
+
+    func updateSearchQuery(_ query: String) {
+        viewModel.updateSearchQuery(query: query)
+    }
+
+    func toggleViewMode() {
+        let next: NoteViewMode = isGridView ? .list : .grid
+        viewModel.updateViewMode(viewMode: next)
+    }
+
+    func updateSortBy(_ sort: NoteSortOption) {
+        let kotlinSort: NoteSortBy
+        switch sort {
+        case .lastModified: kotlinSort = .lastModified
+        case .titleAsc: kotlinSort = .titleAsc
+        case .titleDesc: kotlinSort = .titleDesc
+        }
+        viewModel.updateSortBy(sortBy: kotlinSort)
+    }
+
+    func toggleFavorite(_ note: Note) {
+        viewModel.toggleFavorite(note: note)
+    }
+
+    // MARK: - Editing
+
+    func startNewNote() {
+        viewModel.startNewNote()
+    }
+
+    func startEditing(_ note: Note) {
+        viewModel.startEditing(note: note)
+    }
+
+    func updateEditTitle(_ title: String) {
+        viewModel.updateEditTitle(title: title)
+    }
+
+    func updateEditContent(_ content: String) {
+        viewModel.updateEditContent(content: content)
+    }
+
+    func updateEditCategory(_ category: String) {
+        viewModel.updateEditCategory(category: category)
+    }
+
+    func saveNote() {
+        viewModel.saveNote()
+    }
+
+    func cancelEditing() {
+        viewModel.cancelEditing()
+    }
+
+    // MARK: - Delete + Category dialogs
+
+    func showDeleteDialog(_ show: Bool) {
+        viewModel.showDeleteDialog(show: show)
+    }
+
+    func deleteSelectedNote() {
+        guard let id = selectedNote?.id else { return }
+        viewModel.deleteNote(noteId: id)
+    }
+
+    func deleteNote(_ note: Note) {
+        viewModel.deleteNote(noteId: note.id)
+    }
+
+    func showCategoryDialog(_ show: Bool) {
+        viewModel.showCategoryDialog(show: show)
+    }
+
+    func clearSnackbar() {
+        viewModel.clearSnackbar()
+    }
+}

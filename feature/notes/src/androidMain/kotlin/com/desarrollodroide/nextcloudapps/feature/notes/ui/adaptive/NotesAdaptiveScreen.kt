@@ -6,6 +6,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
@@ -91,14 +92,31 @@ fun NotesAdaptiveScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
 
-    val navigator = rememberListDetailPaneScaffoldNavigator<NotesDetailPaneContent>(
-        scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
-    )
-    val scope = rememberCoroutineScope()
-
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
     )
+
+    // 3-pane layout on tablet expanded: sidebar (categories) + list (notes) + extra (editor).
+    // maxHorizontalPartitions = 3 matches iOS NavigationSplitView's three-column setup.
+    // On compact / phone it stays at 1 partition and panes navigate forward like usual.
+    val baseDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
+    val directive = if (isExpanded) {
+        PaneScaffoldDirective(
+            maxHorizontalPartitions = 3,
+            horizontalPartitionSpacerSize = baseDirective.horizontalPartitionSpacerSize,
+            maxVerticalPartitions = baseDirective.maxVerticalPartitions,
+            verticalPartitionSpacerSize = baseDirective.verticalPartitionSpacerSize,
+            defaultPanePreferredWidth = baseDirective.defaultPanePreferredWidth,
+            excludedBounds = baseDirective.excludedBounds
+        )
+    } else {
+        baseDirective
+    }
+
+    val navigator = rememberListDetailPaneScaffoldNavigator<NotesDetailPaneContent>(
+        scaffoldDirective = directive
+    )
+    val scope = rememberCoroutineScope()
 
     // Auto-navigate to detail pane on tablets when data is loaded
     LaunchedEffect(isExpanded, uiState.isLoading) {
@@ -160,73 +178,90 @@ fun NotesAdaptiveScreen(
         },
         detailPane = {
             AnimatedPane {
-                when (val content = navigator.currentDestination?.contentKey) {
-                    is NotesDetailPaneContent.NotesList -> {
-                        if (uiState.isEditing) {
-                            NoteEditor(
-                                title = uiState.editTitle,
-                                content = uiState.editContent,
-                                category = uiState.editCategory,
-                                isFavorite = uiState.selectedNote?.favorite ?: false,
-                                isNewNote = uiState.selectedNote == null,
-                                onTitleChange = viewModel::updateEditTitle,
-                                onContentChange = viewModel::updateEditContent,
-                                onCategoryClick = { viewModel.showCategoryDialog(true) },
-                                onSave = viewModel::saveNote,
-                                onCancel = viewModel::cancelEditing,
-                                onToggleFavorite = uiState.selectedNote?.let { note ->
-                                    { viewModel.toggleFavorite(note) }
-                                },
-                                onDelete = uiState.selectedNote?.let { note ->
-                                    { noteToDelete = note }
-                                }
-                            )
-                        } else {
-                            NotesContentPaneContent(
-                                notes = uiState.notes,
-                                selectedNote = uiState.selectedNote,
-                                searchQuery = uiState.searchQuery,
-                                selectedCategory = uiState.selectedCategory,
-                                showFavoritesOnly = uiState.showFavoritesOnly,
-                                isLoading = uiState.isLoading,
-                                error = uiState.error,
-                                categories = uiState.categories,
-                                sortBy = uiState.sortBy,
-                                viewMode = uiState.viewMode,
-                                isExpanded = isExpanded,
-                                onSearchQueryChange = viewModel::updateSearchQuery,
-                                onSortByChange = viewModel::updateSortBy,
-                                onViewModeChange = viewModel::updateViewMode,
-                                onNoteClick = { note ->
-                                    viewModel.startEditing(note)
-                                },
-                                onFavoriteClick = { viewModel.toggleFavorite(it) },
-                                onDeleteClick = { noteToDelete = it },
-                                onCategoryClick = { note ->
-                                    viewModel.selectNote(note)
-                                    viewModel.showCategoryDialog(true)
-                                },
-                                onNewNote = { viewModel.startNewNote() },
-                                onRefresh = { viewModel.loadNotes() },
-                                onBackClick = if (isExpanded) null else {
-                                    {
-                                        viewModel.selectCategory(null)
-                                        scope.launch { navigator.navigateBack() }
-                                    }
-                                }
+                NotesContentPaneContent(
+                    notes = uiState.notes,
+                    selectedNote = uiState.selectedNote,
+                    searchQuery = uiState.searchQuery,
+                    selectedCategory = uiState.selectedCategory,
+                    showFavoritesOnly = uiState.showFavoritesOnly,
+                    isLoading = uiState.isLoading,
+                    error = uiState.error,
+                    categories = uiState.categories,
+                    sortBy = uiState.sortBy,
+                    viewMode = uiState.viewMode,
+                    isExpanded = isExpanded,
+                    onSearchQueryChange = viewModel::updateSearchQuery,
+                    onSortByChange = viewModel::updateSortBy,
+                    onViewModeChange = viewModel::updateViewMode,
+                    onNoteClick = { note ->
+                        viewModel.startEditing(note)
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Extra,
+                                NotesDetailPaneContent.NoteDetail(note.id)
                             )
                         }
-                    }
-                    null -> {
-                        if (isExpanded) {
-                            EmptyNotesDetailPane()
+                    },
+                    onFavoriteClick = { viewModel.toggleFavorite(it) },
+                    onDeleteClick = { noteToDelete = it },
+                    onCategoryClick = { note ->
+                        viewModel.selectNote(note)
+                        viewModel.showCategoryDialog(true)
+                    },
+                    onNewNote = {
+                        viewModel.startNewNote()
+                        scope.launch {
+                            navigator.navigateTo(
+                                ListDetailPaneScaffoldRole.Extra,
+                                NotesDetailPaneContent.NoteDetail(noteId = -1)
+                            )
+                        }
+                    },
+                    onRefresh = { viewModel.loadNotes() },
+                    onBackClick = if (isExpanded) null else {
+                        {
+                            viewModel.selectCategory(null)
+                            scope.launch { navigator.navigateBack() }
                         }
                     }
-                    else -> {
-                        if (isExpanded) {
-                            EmptyNotesDetailPane()
+                )
+            }
+        },
+        extraPane = {
+            AnimatedPane {
+                if (uiState.isEditing) {
+                    NoteEditor(
+                        title = uiState.editTitle,
+                        content = uiState.editContent,
+                        category = uiState.editCategory,
+                        isFavorite = uiState.selectedNote?.favorite ?: false,
+                        isNewNote = uiState.selectedNote == null,
+                        onTitleChange = viewModel::updateEditTitle,
+                        onContentChange = viewModel::updateEditContent,
+                        onCategoryClick = { viewModel.showCategoryDialog(true) },
+                        onSave = {
+                            viewModel.saveNote()
+                            // On compact, return to the notes list after saving.
+                            // On expanded, the editor stays visible and just exits edit mode.
+                            if (!isExpanded) {
+                                scope.launch { navigator.navigateBack() }
+                            }
+                        },
+                        onCancel = {
+                            viewModel.cancelEditing()
+                            if (!isExpanded) {
+                                scope.launch { navigator.navigateBack() }
+                            }
+                        },
+                        onToggleFavorite = uiState.selectedNote?.let { note ->
+                            { viewModel.toggleFavorite(note) }
+                        },
+                        onDelete = uiState.selectedNote?.let { note ->
+                            { noteToDelete = note }
                         }
-                    }
+                    )
+                } else if (isExpanded) {
+                    EmptyNotesDetailPane()
                 }
             }
         }

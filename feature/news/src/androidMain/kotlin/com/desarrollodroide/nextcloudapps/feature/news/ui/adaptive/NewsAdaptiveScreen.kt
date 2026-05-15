@@ -310,6 +310,12 @@ fun NewsAdaptiveScreen(
                     onCreateFolder = { name ->
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
+                    onRenameFolder = { folderId, newName ->
+                        viewModel.onAction(NewsUiAction.RenameFolder(folderId, newName))
+                    },
+                    onDeleteFolder = { folderId ->
+                        viewModel.onAction(NewsUiAction.DeleteFolder(folderId))
+                    },
                     initialSyncProgress = uiState.initialSyncProgress,
                     showRefreshIndicator = !isExpanded,
                     feedsListState = feedsListState

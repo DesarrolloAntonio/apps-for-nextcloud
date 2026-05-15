@@ -105,6 +105,7 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
         case .deck: return true
         case .news: return true
         case .bookmarks: return true
+        case .notes: return true
         default: return false
         }
     }

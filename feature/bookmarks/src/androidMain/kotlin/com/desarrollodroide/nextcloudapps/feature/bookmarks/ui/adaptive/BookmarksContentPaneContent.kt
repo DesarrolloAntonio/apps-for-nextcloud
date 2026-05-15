@@ -422,10 +422,17 @@ fun BookmarksContentPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
             ) {
+                // When the backdrop-blur source consumes the TopBar space, the outer
+                // Box has top=0 so content can render under the blur. Loading / empty /
+                // error overlays need their own top-inset padding to stay visible
+                // instead of sitting hidden behind the TopAppBar + search bar.
+                val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
                 when {
                     isLoading && bookmarks.isEmpty() -> {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
@@ -435,10 +442,16 @@ fun BookmarksContentPaneContent(
                     }
 
                     error != null -> {
-                        ErrorContent(
-                            error = error,
-                            onRetry = onRefresh
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding)
+                        ) {
+                            ErrorContent(
+                                error = error,
+                                onRetry = onRefresh
+                            )
+                        }
                     }
 
                     // Show the empty state only when BOTH bookmarks and folder cards are empty.
@@ -446,11 +459,17 @@ fun BookmarksContentPaneContent(
                     // `currentFolderChildren` with the shared folders — in that case we want
                     // the folder cards to render, not the empty state.
                     bookmarks.isEmpty() && currentFolderChildren.isEmpty() && !isLoading -> {
-                        EmptyBookmarksContent(
-                            onCreateBookmark = onCreateBookmark,
-                            activeFilter = activeFilter,
-                            searchQuery = searchQuery
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding)
+                        ) {
+                            EmptyBookmarksContent(
+                                onCreateBookmark = onCreateBookmark,
+                                activeFilter = activeFilter,
+                                searchQuery = searchQuery
+                            )
+                        }
                     }
 
                     else -> {

@@ -14,13 +14,18 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RssFeed
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -152,8 +157,11 @@ fun NewsFolderItem(
     selectedFeed: NewsFeed?,
     searchResultCountByFeed: Map<Long, Int> = emptyMap(),
     position: ListGroupPosition = ListGroupPosition.Single,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val isSearching = searchResultCountByFeed.isNotEmpty()
     // When searching, show total search results for feeds in this folder
     // Otherwise show total unread count
@@ -239,7 +247,7 @@ fun NewsFolderItem(
                 trailingContent = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (totalUnread > 0) {
                             // Pill badge with primary fill — restored after
@@ -264,6 +272,60 @@ fun NewsFolderItem(
                                 )
                             }
                         }
+
+                        // Overflow menu (rename / delete) — only shown when at least
+                        // one callback is wired so existing callers stay unchanged.
+                        if (onRename != null || onDelete != null) {
+                            Box {
+                                IconButton(
+                                    onClick = { menuExpanded = true },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "Folder options",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false }
+                                ) {
+                                    if (onRename != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("Rename") },
+                                            leadingIcon = {
+                                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onRename()
+                                            }
+                                        )
+                                    }
+                                    if (onDelete != null) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text("Delete", color = MaterialTheme.colorScheme.error)
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onDelete()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = if (isExpanded) "Collapse" else "Expand",

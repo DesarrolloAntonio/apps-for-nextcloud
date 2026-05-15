@@ -47,11 +47,14 @@ fun BookmarkCard(
             ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
+            // surfaceContainer (one tint step above surface) so the card reads
+            // as a distinct block against the gradient background. Was surface,
+            // which blended in.
             containerColor = when {
                 isSelected -> MaterialTheme.colorScheme.primaryContainer
                 bookmark.archivedFile != null ->
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-                else -> MaterialTheme.colorScheme.surface
+                else -> MaterialTheme.colorScheme.surfaceContainer
             }
         ),
         elevation = CardDefaults.cardElevation(

@@ -5,6 +5,8 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckUiState
@@ -53,6 +55,7 @@ class KoinIOSHelper : KoinComponent {
     private val upcomingCardsViewModel: UpcomingCardsViewModel by lazy { get() }
     private val bookmarksViewModel: BookmarksViewModel by lazy { get() }
     private val newsViewModel: NewsViewModel by lazy { get() }
+    private val notesViewModel: NotesViewModel by lazy { get() }
 
     // MARK: - ViewModels (return cached instances)
 
@@ -69,6 +72,8 @@ class KoinIOSHelper : KoinComponent {
     fun getBookmarksViewModel(): BookmarksViewModel = bookmarksViewModel
 
     fun getNewsViewModel(): NewsViewModel = newsViewModel
+
+    fun getNotesViewModel(): NotesViewModel = notesViewModel
 
     // MARK: - Repositories & UseCases (for auth state checking)
 
@@ -203,6 +208,16 @@ class KoinIOSHelper : KoinComponent {
      */
     fun observeNewsUiState(): FlowWrapper<NewsUiState> {
         return getNewsViewModel().uiState.asWrapper()
+    }
+
+    // MARK: - Notes Flow Wrappers
+
+    /**
+     * Get a wrapper for observing NotesViewModel's UI state.
+     * Contains: notes, categories, selectedNote, edit state, filters, sort, view mode
+     */
+    fun observeNotesUiState(): FlowWrapper<NotesUiState> {
+        return getNotesViewModel().uiState.asWrapper()
     }
 
     // MARK: - News Actions (wrapper methods for sealed class actions)

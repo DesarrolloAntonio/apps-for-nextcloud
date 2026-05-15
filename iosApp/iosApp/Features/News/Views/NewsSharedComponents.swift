@@ -63,64 +63,9 @@ struct NewsSearchFilter {
     }
 }
 
-// MARK: - Filter Row
-
-/// Prominent row for quick filter options (Unread, Starred)
-struct NewsFilterRow: View {
-    let title: String
-    let subtitle: String
-    let icon: String
-    let iconColor: Color
-    let count: Int
-    let isSelected: Bool
-    let showChevron: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.white)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-
-            Spacer()
-
-            if count > 0 {
-                Text(count > 999 ? "999+" : "\(count)")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.3))
-                    .clipShape(Capsule())
-            }
-
-            if showChevron {
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-        }
-        .padding(showChevron ? 16 : 12)
-        .background(
-            RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
-                .fill(iconColor)
-                .overlay(
-                    RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
-                        .stroke(isSelected ? Color.white : Color.clear, lineWidth: 3)
-                )
-        )
-    }
-}
+// NewsFilterRow has been replaced by AppHeroFilterCard in Core/Components.
+// NewsQuickFiltersSection (below) now wraps AppHeroFilterCard so all modules share
+// the same hero-card visual.
 
 // MARK: - Loading View
 
@@ -225,33 +170,27 @@ struct NewsQuickFiltersSection<Content: View>: View {
 
     var body: some View {
         Section {
-            // Unread
-            Button(action: onUnread) {
-                NewsFilterRow(
-                    title: "Unread",
-                    subtitle: "Articles not yet read",
-                    icon: "circle.fill",
-                    iconColor: accentColor,
-                    count: totalUnreadCount,
-                    isSelected: showAllArticles && currentFilter == .unread,
-                    showChevron: showChevron
-                )
-            }
-            .buttonStyle(.plain)
+            AppHeroFilterCard(
+                title: "Unread",
+                subtitle: "Articles not yet read",
+                icon: "circle.fill",
+                tint: accentColor,
+                count: totalUnreadCount,
+                isSelected: showAllArticles && currentFilter == .unread,
+                showChevron: showChevron,
+                action: onUnread
+            )
 
-            // Starred
-            Button(action: onStarred) {
-                NewsFilterRow(
-                    title: "Starred",
-                    subtitle: "Your saved articles",
-                    icon: "star.fill",
-                    iconColor: .orange,
-                    count: totalStarredCount,
-                    isSelected: showAllArticles && currentFilter == .starred,
-                    showChevron: showChevron
-                )
-            }
-            .buttonStyle(.plain)
+            AppHeroFilterCard(
+                title: "Starred",
+                subtitle: "Your saved articles",
+                icon: "star.fill",
+                tint: .orange,
+                count: totalStarredCount,
+                isSelected: showAllArticles && currentFilter == .starred,
+                showChevron: showChevron,
+                action: onStarred
+            )
 
             additionalContent()
         }

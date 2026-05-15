@@ -276,10 +276,17 @@ fun NotesContentPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
             ) {
+                // When the backdrop-blur source consumes the TopBar space, the outer
+                // Box has top=0 so content can render under the blur. Loading / empty /
+                // error overlays need their own top-inset padding to stay visible
+                // instead of sitting hidden behind the TopAppBar + search bar.
+                val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
                 when {
                     isLoading && notes.isEmpty() -> {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
@@ -289,10 +296,16 @@ fun NotesContentPaneContent(
                     }
 
                     error != null && notes.isEmpty() -> {
-                        ErrorContent(
-                            error = error,
-                            onRetry = onRefresh
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding)
+                        ) {
+                            ErrorContent(
+                                error = error,
+                                onRetry = onRefresh
+                            )
+                        }
                     }
 
                     notes.isEmpty() && !isLoading -> {
@@ -302,11 +315,17 @@ fun NotesContentPaneContent(
                             selectedCategory != null -> EmptyNotesReason.NO_CATEGORY_NOTES
                             else -> EmptyNotesReason.NO_NOTES
                         }
-                        EmptyNotesContent(
-                            reason = reason,
-                            categoryName = selectedCategory ?: "",
-                            onCreateNote = onNewNote
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = overlayTopPadding)
+                        ) {
+                            EmptyNotesContent(
+                                reason = reason,
+                                categoryName = selectedCategory ?: "",
+                                onCreateNote = onNewNote
+                            )
+                        }
                     }
 
                     else -> {
@@ -328,7 +347,9 @@ fun NotesContentPaneContent(
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = 16.dp,
+                                        // Push first row below the TopAppBar+search when the
+                                        // backdrop-blur source steals the outer top padding.
+                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                                         bottom = 80.dp
                                     ),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -363,7 +384,7 @@ fun NotesContentPaneContent(
                                     contentPadding = PaddingValues(
                                         start = 16.dp,
                                         end = 16.dp,
-                                        top = 16.dp,
+                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
                                         bottom = 80.dp
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)

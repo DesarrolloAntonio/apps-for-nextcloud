@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
+import com.desarrollodroide.nextcloudapps.network.serializer.ReferenceDataSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,6 +29,7 @@ data class ReorderCardResponseDTO(
     @SerialName("ETag")
     val etag: String? = null,
     val lastEditor: String? = null,
+    @Serializable(with = ReferenceDataSerializer::class)
     val referenceData: String? = null
 )
 
