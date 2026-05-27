@@ -210,7 +210,10 @@ class ManageCardsUseCase(
             title = card.title,
             type = card.type,
             description = card.description,
-            order = 0,
+            // Append to the end of the target stack (same convention as createCard,
+            // line 30 above). Putting `order = 0` made cross-board moved cards land
+            // at the top, which is rarely what the user wants.
+            order = 999,
             duedate = card.duedate
         )
         return cardRepository.createCard(account, targetBoardId, targetStackId, request)
