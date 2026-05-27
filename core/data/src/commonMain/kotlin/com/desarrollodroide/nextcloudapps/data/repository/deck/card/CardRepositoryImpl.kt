@@ -209,31 +209,40 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int
     ): Result<Unit> {
+        // Optimistic UI: mark as PENDING_DELETE locally FIRST so the card disappears
+        // immediately from any view that reads via getVisibleCardsByStackId(...) (which
+        // filters PENDING_DELETE). Room emits the change → ViewModels re-render instantly.
+        val card = cardDao.getCardById(cardId)
+        if (card != null) {
+            val currentTime = Clock.System.now().epochSeconds
+            cardDao.updateCard(
+                card.copy(
+                    syncStatus = SyncStatus.PENDING_DELETE,
+                    lastModified = currentTime
+                )
+            )
+            logger.d { "🗑️ Optimistic delete: card $cardId marked PENDING_DELETE" }
+        }
+
         return try {
             deckApi.deleteCard(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId
             )
-            
-            // If successful, delete from local DB
+
+            // Server confirmed → hard-delete from Room
             cardDao.deleteCardById(cardId)
+            logger.d { "✅ Card $cardId deleted on server and locally" }
             Result.success(Unit)
         } catch (e: Exception) {
-            logger.w(e) { "Failed to delete card on server, marking for deletion locally" }
-            
-            // If network fails, mark as pending delete
-            val card = cardDao.getCardById(cardId)
+            logger.w(e) { "Failed to delete card $cardId on server; staying PENDING_DELETE for SyncManager retry" }
+            // Card is already hidden from UI thanks to the optimistic mark above.
+            // SyncManager will retry the server delete later.
             if (card != null) {
-                val currentTime = Clock.System.now().epochSeconds
-                cardDao.updateCard(
-                    card.copy(
-                        syncStatus = SyncStatus.PENDING_DELETE,
-                        lastModified = currentTime
-                    )
-                )
                 Result.success(Unit) // From user perspective, it's deleted
             } else {
+                // No local card to fall back to → propagate the error
                 Result.failure(e)
             }
         }
