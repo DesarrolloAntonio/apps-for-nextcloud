@@ -310,7 +310,7 @@ class ManageCardsUseCaseTest {
         assertEquals("Original", request.title)
         assertEquals("Desc", request.description)
         assertEquals("2024-12-31", request.duedate)
-        assertEquals(0, request.order) // copyCardToBoard always sets order=0
+        assertEquals(999, request.order) // copyCardToBoard appends to end (same convention as createCard)
     }
 
     // ── moveCardToBoard ──────────────────────────────────────────────
