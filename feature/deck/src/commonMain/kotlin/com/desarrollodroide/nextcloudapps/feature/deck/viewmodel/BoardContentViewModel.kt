@@ -1045,9 +1045,11 @@ class BoardContentViewModel(
                         targetStackId = targetStackId
                     )
                         .onSuccess {
-                            if (sourceBoardId == _boardId.value) {
-                                loadBoardUseCase(sourceBoardId, forceRefresh = true)
-                            }
+                            // No need to refresh the source board: deleteCard is now
+                            // optimistic (marks PENDING_DELETE first → Room flow emits
+                            // instantly → UI hides the card). The copy path is also
+                            // optimistic in createCard. The board view stays consistent
+                            // via observeStacks() without an extra forceRefresh call.
                             _error.value = null
                         }
                         .onFailure { error ->
