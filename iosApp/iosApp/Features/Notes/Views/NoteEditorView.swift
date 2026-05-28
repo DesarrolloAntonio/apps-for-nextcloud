@@ -9,9 +9,15 @@ struct NoteEditorView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Environment(\.dismiss) private var dismiss
 
-    /// Whether to render the body as markdown preview or as raw text editor.
-    @State private var showPreview: Bool = false
+    /// Whether to render the body as markdown preview or as raw source.
+    /// Defaults to `true`: a *viewer* should show formatted text (bold, lists, links),
+    /// not raw markdown like `**bold**` / `- item`. The eye/pencil toggle still lets the
+    /// user peek at the raw source.
+    @State private var showPreview: Bool = true
     @State private var showCategorySheet: Bool = false
+
+    /// Drives the markdown toolbar's insert-at-caret behavior over the UITextView body.
+    @StateObject private var mdController = MarkdownEditorController()
 
     /// Whether this is a brand new note (vs editing an existing one).
     private var isNew: Bool {
@@ -94,14 +100,20 @@ struct NoteEditorView: View {
 
             Divider()
 
-            // Body editor — for now plain TextEditor; can swap for markdown editor later
-            TextEditor(text: Binding(
-                get: { viewModel.editContent },
-                set: { viewModel.updateEditContent($0) }
-            ))
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, 12)
+            // Markdown formatting toolbar (parity with Android's NoteEditor.kt MarkdownToolbar)
+            MarkdownFormattingToolbar(controller: mdController)
+
+            Divider()
+
+            // Body editor — UITextView-backed so the toolbar can insert markdown at the
+            // caret / wrap the current selection (SwiftUI's TextEditor can't expose that).
+            MarkdownTextView(
+                text: Binding(
+                    get: { viewModel.editContent },
+                    set: { viewModel.updateEditContent($0) }
+                ),
+                controller: mdController
+            )
         }
     }
 
@@ -237,6 +249,11 @@ private extension String {
         html = html.replacingOccurrences(of: "\\*([^*]+)\\*",       with: "<em>$1</em>",         options: .regularExpression)
         // Inline code
         html = html.replacingOccurrences(of: "`([^`]+)`", with: "<code>$1</code>", options: .regularExpression)
+        // Task list items (must run before the generic bullet rule — they also start with "-")
+        html = html.replacingOccurrences(of: "(?m)^[-*] \\[[xX]\\] (.+)$", with: "☑︎ $1", options: .regularExpression)
+        html = html.replacingOccurrences(of: "(?m)^[-*] \\[ \\] (.+)$", with: "☐ $1", options: .regularExpression)
+        // Unordered list items → bullet glyph (good enough for an inline preview)
+        html = html.replacingOccurrences(of: "(?m)^[-*] (.+)$", with: "• $1", options: .regularExpression)
         // Links
         html = html.replacingOccurrences(of: "\\[([^\\]]+)\\]\\(([^)]+)\\)", with: "<a href=\"$2\">$1</a>", options: .regularExpression)
         // Newlines → <br>
