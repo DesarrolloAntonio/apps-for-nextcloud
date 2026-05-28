@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -239,11 +240,24 @@ fun NotesListScreen(
                             else ->
                                 EmptyNotesReason.NO_NOTES
                         }
-                        EmptyNotesContent(
-                            reason = reason,
-                            categoryName = uiState.selectedCategory ?: "",
-                            onCreateNote = { viewModel.startNewNote() }
-                        )
+                        // EmptyNotesContent must live inside a scrollable container or the
+                        // surrounding PullToRefreshBox can't detect the pull gesture (a static
+                        // Box generates no nested-scroll events). A single full-size LazyColumn
+                        // item keeps it centered while making pull-to-refresh work when empty.
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillParentMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EmptyNotesContent(
+                                        reason = reason,
+                                        categoryName = uiState.selectedCategory ?: "",
+                                        onCreateNote = { viewModel.startNewNote() }
+                                    )
+                                }
+                            }
+                        }
                     }
                     else -> {
                         LazyColumn(
