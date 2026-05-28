@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +103,14 @@ fun BookmarksContentPaneContent(
     var isRefreshing by remember { mutableStateOf(false) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
     val backdropBlur = rememberBackdropBlurState()
+
+    // While in bulk-selection mode, system back should exit selection first instead of
+    // navigating away (previously back fell straight through to nav and could exit the
+    // app). Composed inside the scaffold so it takes priority over the scaffold's own
+    // back handling.
+    BackHandler(enabled = isBulkMode) {
+        onClearSelection()
+    }
 
     // When inside a folder, show only tags from bookmarks in that folder
     val displayTags = remember(bookmarks, selectedFolder, tags) {
