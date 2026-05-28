@@ -14,6 +14,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 
 @Composable
 fun NoteCard(
@@ -232,23 +236,23 @@ internal fun stripMarkdown(content: String): String {
 }
 
 /**
- * Formats a Unix timestamp (seconds) into a readable date string.
+ * Formats a Unix timestamp (seconds) into a readable date string, e.g. "Feb 5, 2026".
  */
+@OptIn(ExperimentalTime::class)
 internal fun formatRelativeTime(epochSeconds: Long): String {
     if (epochSeconds <= 0) return ""
-    // Simple formatting: show date components from epoch
-    // This avoids platform-specific date APIs
-    val totalDays = epochSeconds / 86400
-    val year = 1970 + (totalDays / 365.25).toInt()
-    val dayOfYear = (totalDays % 365.25).toInt()
-    val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    val daysInMonth = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-    var remaining = dayOfYear
-    var month = 0
-    while (month < 11 && remaining >= daysInMonth[month]) {
-        remaining -= daysInMonth[month]
-        month++
+    return try {
+        // kotlinx-datetime handles leap years and real month lengths. The previous manual
+        // math (365.25-day years + fixed 28-day February) drifted and could emit wrong dates.
+        val localDateTime = Instant.fromEpochSeconds(epochSeconds)
+            .toLocalDateTime(TimeZone.currentSystemDefault())
+        val months = arrayOf(
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        )
+        val month = months[localDateTime.monthNumber - 1]
+        "$month ${localDateTime.dayOfMonth}, ${localDateTime.year}"
+    } catch (e: Exception) {
+        ""
     }
-    val day = remaining + 1
-    return "${months[month]} $day, $year"
 }

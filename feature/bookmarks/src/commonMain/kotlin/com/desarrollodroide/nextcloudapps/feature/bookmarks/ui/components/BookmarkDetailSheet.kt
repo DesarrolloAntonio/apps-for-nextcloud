@@ -15,6 +15,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -272,23 +276,23 @@ private fun DetailInfoRow(
     }
 }
 
+@OptIn(ExperimentalTime::class)
 private fun formatTimestamp(timestamp: Long): String {
     return try {
-        // Simple date formatting from Unix timestamp
-        val totalMinutes = timestamp / 60
-        val totalHours = totalMinutes / 60
-        val totalDays = totalHours / 24
+        // Nextcloud Bookmarks returns `added` / `lastmodified` as Unix seconds.
+        // Use kotlinx-datetime for a calendar-correct conversion (the previous manual
+        // math assumed 30-day months and 365-day years, producing impossible dates
+        // like "2026-02-30" and drifting further over time).
+        val localDateTime = Instant.fromEpochSeconds(timestamp)
+            .toLocalDateTime(TimeZone.currentSystemDefault())
 
-        // Approximate date calculation
-        val year = 1970 + (totalDays / 365).toInt()
-        val remainingDays = totalDays % 365
-        val month = (remainingDays / 30 + 1).toInt().coerceIn(1, 12)
-        val day = (remainingDays % 30 + 1).toInt().coerceIn(1, 31)
-        val hour = (totalHours % 24).toInt()
-        val minute = (totalMinutes % 60).toInt()
+        val year = localDateTime.year
+        val month = localDateTime.monthNumber.toString().padStart(2, '0')
+        val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
+        val hour = localDateTime.hour.toString().padStart(2, '0')
+        val minute = localDateTime.minute.toString().padStart(2, '0')
 
-        "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')} " +
-                "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+        "$year-$month-$day $hour:$minute"
     } catch (e: Exception) {
         "Unknown"
     }
