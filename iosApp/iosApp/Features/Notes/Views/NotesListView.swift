@@ -23,17 +23,7 @@ struct NotesListView: View {
                     AppLoadingView(message: AppStrings.loadingNotes)
                     Spacer()
                 } else if viewModel.notes.isEmpty {
-                    Spacer()
-                    if viewModel.searchQuery.isEmpty {
-                        AppEmptyStateView.noNotes { startNew() }
-                    } else {
-                        AppEmptyStateView(
-                            icon: "magnifyingglass",
-                            title: "No results found",
-                            description: "No notes match your search"
-                        )
-                    }
-                    Spacer()
+                    emptyStateScrollable
                 } else {
                     notesContent
                 }
@@ -114,6 +104,33 @@ struct NotesListView: View {
     }
 
     // MARK: - Content
+
+    /// Empty state wrapped in a scrollable ScrollView so pull-to-refresh works even when
+    /// there are no notes. A plain VStack is not scrollable, so the outer `.refreshable`
+    /// never has a scroll container to drive. GeometryReader + minHeight keeps it centered.
+    private var emptyStateScrollable: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack {
+                    Spacer(minLength: 0)
+                    if viewModel.searchQuery.isEmpty {
+                        AppEmptyStateView.noNotes { startNew() }
+                    } else {
+                        AppEmptyStateView(
+                            icon: "magnifyingglass",
+                            title: "No results found",
+                            description: "No notes match your search"
+                        )
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+            }
+            .refreshable {
+                await viewModel.refresh()
+            }
+        }
+    }
 
     private var notesContent: some View {
         ScrollView {

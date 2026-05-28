@@ -123,17 +123,7 @@ struct NotesSplitView: View {
                     AppLoadingView(message: AppStrings.loadingNotes)
                     Spacer()
                 } else if viewModel.notes.isEmpty {
-                    Spacer()
-                    if viewModel.searchQuery.isEmpty {
-                        AppEmptyStateView.noNotes { viewModel.startNewNote() }
-                    } else {
-                        AppEmptyStateView(
-                            icon: "magnifyingglass",
-                            title: "No results found",
-                            description: "No notes match your search"
-                        )
-                    }
-                    Spacer()
+                    emptyStateScrollable
                 } else {
                     notesScrollView
                 }
@@ -180,6 +170,34 @@ struct NotesSplitView: View {
         if viewModel.showFavoritesOnly { return "Favorites" }
         if let cat = viewModel.selectedCategory { return cat }
         return "All notes"
+    }
+
+    /// Empty state wrapped in a scrollable ScrollView so pull-to-refresh works even when
+    /// there are no notes. A plain VStack is not scrollable, so `.refreshable` never fires
+    /// (the user would otherwise have to relaunch the app to pick up notes created elsewhere).
+    /// GeometryReader + minHeight keeps the empty content vertically centered.
+    private var emptyStateScrollable: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack {
+                    Spacer(minLength: 0)
+                    if viewModel.searchQuery.isEmpty {
+                        AppEmptyStateView.noNotes { viewModel.startNewNote() }
+                    } else {
+                        AppEmptyStateView(
+                            icon: "magnifyingglass",
+                            title: "No results found",
+                            description: "No notes match your search"
+                        )
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+            }
+            .refreshable {
+                await viewModel.refresh()
+            }
+        }
     }
 
     private var notesScrollView: some View {
