@@ -315,16 +315,35 @@ fun NotesContentPaneContent(
                             selectedCategory != null -> EmptyNotesReason.NO_CATEGORY_NOTES
                             else -> EmptyNotesReason.NO_NOTES
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding)
+                        // Wrap the empty state in PullToRefreshBox + a scrollable LazyColumn
+                        // so pull-to-refresh works even when there are no notes (otherwise
+                        // there's nothing to pull and the user must relaunch to sync).
+                        val emptyPullToRefreshState = rememberPullToRefreshState()
+                        PullToRefreshBox(
+                            isRefreshing = isRefreshing,
+                            onRefresh = {
+                                isRefreshing = true
+                                onRefresh()
+                            },
+                            state = emptyPullToRefreshState,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            EmptyNotesContent(
-                                reason = reason,
-                                categoryName = selectedCategory ?: "",
-                                onCreateNote = onNewNote
-                            )
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillParentMaxSize()
+                                            .padding(top = overlayTopPadding),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        EmptyNotesContent(
+                                            reason = reason,
+                                            categoryName = selectedCategory ?: "",
+                                            onCreateNote = onNewNote
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
