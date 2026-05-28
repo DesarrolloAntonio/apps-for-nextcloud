@@ -627,6 +627,13 @@ class BoardContentViewModel(
     fun updateCardTitle(card: Card, newTitle: String) {
         val boardId = _boardId.value ?: return
 
+        // Skip empty titles — server rejects blanks and the editable TopAppBar in the
+        // detail screen fires onValueChange while the user is clearing the field.
+        if (newTitle.isBlank()) return
+        // No-op if nothing actually changed (BasicTextField may re-emit the current value
+        // on recomposition).
+        if (card.title == newTitle) return
+
         viewModelScope.launch {
             try {
                 val account = sessionUseCase.getCurrentSession()
@@ -1196,6 +1203,7 @@ class BoardContentViewModel(
             }
         }
     }
+
 
     fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {
         val boardId = _boardId.value ?: return

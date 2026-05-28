@@ -11,9 +11,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
@@ -44,6 +50,32 @@ fun MoveCopyCardDialog(
     var expandedBoardDropdown by remember { mutableStateOf(false) }
     var expandedStackDropdown by remember { mutableStateOf(false) }
     var isLoadingStacks by remember { mutableStateOf(false) }
+
+    // Track the anchor widths so each DropdownMenu matches its parent (OutlinedCard).
+    // Plain DropdownMenu renders in its own Popup window, so fillMaxWidth(...) measures
+    // against the full window, not the anchor — the menu spills outside the dialog.
+    val density = LocalDensity.current
+    var boardAnchorWidthPx by remember { mutableStateOf(0) }
+    var stackAnchorWidthPx by remember { mutableStateOf(0) }
+
+    // Measure the *actual* height of the first DropdownMenuItem so we can compute the
+    // menu's max height in a way that survives system font scale, density, item padding
+    // changes, screen size, etc. Fallback (48dp) is Material 3 default — used only for
+    // the first frame before the first measurement lands.
+    var boardItemHeightDp by remember { mutableStateOf(48.dp) }
+    var stackItemHeightDp by remember { mutableStateOf(48.dp) }
+    // When the list overflows MAX_VISIBLE_ITEMS, show MAX + a partial-item peek to signal
+    // scrollability. Otherwise let the menu wrap to content height (no max).
+    val maxVisibleDropdownItems = 5
+    val dropdownPeekRatio = 0.75f
+    // DropdownMenu adds 8dp internal vertical padding top + bottom. Compensate so the
+    // peek is actually visible (otherwise the padding eats it).
+    val dropdownVerticalPadding = 16.dp
+    // Container color captured once so the bottom fade can blend to the *exact* same
+    // color as the menu background — no visible seam.
+    val menuContainerColor = MaterialTheme.colorScheme.surfaceContainer
+    // Bottom haze: fades the lower part of the peeked item, signaling "more below".
+    val dropdownFadeHeight = 56.dp
 
     // Load stacks when board is selected (including initial load for current board)
     LaunchedEffect(selectedBoard) {
@@ -111,7 +143,11 @@ fun MoveCopyCardDialog(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { boardAnchorWidthPx = it.width }
+                ) {
                     OutlinedCard(
                         onClick = { expandedBoardDropdown = true },
                         modifier = Modifier
@@ -165,15 +201,47 @@ fun MoveCopyCardDialog(
                         }
                     }
 
+                    val boardOverflows = availableBoards.size > maxVisibleDropdownItems
                     DropdownMenu(
                         expanded = expandedBoardDropdown,
                         onDismissRequest = { expandedBoardDropdown = false },
+                        // Rounded corners so the menu doesn't look like a square "system"
+                        // popup, but subtle enough not to clip the peeked item at the bottom.
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = menuContainerColor,
                         modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .heightIn(max = 200.dp)
+                            .width(with(density) { boardAnchorWidthPx.toDp() })
+                            .heightIn(
+                                max = if (boardOverflows) {
+                                    boardItemHeightDp * (maxVisibleDropdownItems + dropdownPeekRatio) +
+                                        dropdownVerticalPadding
+                                } else {
+                                    Dp.Unspecified
+                                }
+                            )
+                            .drawWithContent {
+                                drawContent()
+                                if (boardOverflows) {
+                                    val fadePx = dropdownFadeHeight.toPx()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, menuContainerColor),
+                                            startY = size.height - fadePx,
+                                            endY = size.height
+                                        )
+                                    )
+                                }
+                            }
                     ) {
-                        availableBoards.forEach { board ->
+                        availableBoards.forEachIndexed { index, board ->
                             DropdownMenuItem(
+                                modifier = if (index == 0) {
+                                    Modifier.onSizeChanged {
+                                        boardItemHeightDp = with(density) { it.height.toDp() }
+                                    }
+                                } else {
+                                    Modifier
+                                },
                                 text = {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -216,7 +284,11 @@ fun MoveCopyCardDialog(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { stackAnchorWidthPx = it.width }
+                ) {
                     OutlinedCard(
                         onClick = {
                             if (selectedBoard != null) {
@@ -264,15 +336,45 @@ fun MoveCopyCardDialog(
                         }
                     }
 
+                    val stackOverflows = availableStacks.size > maxVisibleDropdownItems
                     DropdownMenu(
                         expanded = expandedStackDropdown,
                         onDismissRequest = { expandedStackDropdown = false },
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = menuContainerColor,
                         modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .heightIn(max = 200.dp)
+                            .width(with(density) { stackAnchorWidthPx.toDp() })
+                            .heightIn(
+                                max = if (stackOverflows) {
+                                    stackItemHeightDp * (maxVisibleDropdownItems + dropdownPeekRatio) +
+                                        dropdownVerticalPadding
+                                } else {
+                                    Dp.Unspecified
+                                }
+                            )
+                            .drawWithContent {
+                                drawContent()
+                                if (stackOverflows) {
+                                    val fadePx = dropdownFadeHeight.toPx()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, menuContainerColor),
+                                            startY = size.height - fadePx,
+                                            endY = size.height
+                                        )
+                                    )
+                                }
+                            }
                     ) {
-                        availableStacks.forEach { stack ->
+                        availableStacks.forEachIndexed { index, stack ->
                             DropdownMenuItem(
+                                modifier = if (index == 0) {
+                                    Modifier.onSizeChanged {
+                                        stackItemHeightDp = with(density) { it.height.toDp() }
+                                    }
+                                } else {
+                                    Modifier
+                                },
                                 text = {
                                     Column {
                                         Text(
