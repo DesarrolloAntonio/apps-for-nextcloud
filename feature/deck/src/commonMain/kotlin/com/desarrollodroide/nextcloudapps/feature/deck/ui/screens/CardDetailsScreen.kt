@@ -89,7 +89,7 @@ fun CardDetailsScreen(
         onBackClick = onBackClick,
         onTitleChange = { newTitle ->
             title = newTitle
-            // TODO: Implement title update
+            viewModel.updateCardTitle(card, newTitle)
         },
         onDescriptionChange = { newDescription ->
             description = newDescription

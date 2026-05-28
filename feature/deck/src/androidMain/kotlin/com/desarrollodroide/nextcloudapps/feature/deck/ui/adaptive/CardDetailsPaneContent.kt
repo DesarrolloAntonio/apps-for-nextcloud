@@ -99,7 +99,7 @@ fun CardDetailsPaneContent(
                             onValueChange = {
                                 if (!isArchived) {
                                     title = it
-                                    // TODO: Implement title update
+                                    viewModel.updateCardTitle(card, it)
                                 }
                             },
                             textStyle = TextStyle(
