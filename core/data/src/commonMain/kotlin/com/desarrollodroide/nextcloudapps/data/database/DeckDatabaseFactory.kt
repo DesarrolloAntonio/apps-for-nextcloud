@@ -12,8 +12,11 @@ fun getRoomDatabase(
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
+        // Versions 1-4 were throwaway pre-release dev schemas → safe to wipe.
+        // No blanket destructive fallback: any future version bump (5→6…) MUST
+        // ship a real Migration, or the app fails loud instead of silently
+        // wiping offline/pending data.
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4)
-        .fallbackToDestructiveMigration(dropAllTables = true)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

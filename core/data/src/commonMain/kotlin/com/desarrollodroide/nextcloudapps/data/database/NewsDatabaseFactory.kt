@@ -11,7 +11,9 @@ fun getNewsRoomDatabase(
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .fallbackToDestructiveMigration(dropAllTables = true)
+        // No destructive fallback on upgrade: the first schema bump (v1→v2)
+        // MUST ship a real Migration, or the app fails loud instead of
+        // silently wiping local data.
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }
