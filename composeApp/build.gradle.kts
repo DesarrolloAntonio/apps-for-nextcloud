@@ -120,8 +120,9 @@ android {
         applicationId = "com.desarrollodroide.nextcloudapps"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0.0"
+        // C1 fix: parametrizable for release/CI; falls back to 1 / "1.0.0" for dev.
+        versionCode = (localProperties.getProperty("APP_VERSION_CODE") ?: System.getenv("APP_VERSION_CODE"))?.toIntOrNull() ?: 1
+        versionName = (localProperties.getProperty("APP_VERSION_NAME") ?: System.getenv("APP_VERSION_NAME")) ?: "1.0.0"
 
         // E2E Test Runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -142,6 +143,25 @@ android {
         }
     }
     
+    signingConfigs {
+        create("release") {
+            // C1 fix: real release signing. Credentials come from local.properties
+            // (local builds) or env vars (CI, same names as Shiori). The keystore
+            // lives OUTSIDE the repo and local.properties is gitignored — never
+            // commit the keystore or these secrets.
+            val storePath = localProperties.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
+            val storePass = localProperties.getProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
+            val alias = localProperties.getProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
+            val keyPass = localProperties.getProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
+            if (storePath != null && storePass != null && alias != null && keyPass != null) {
+                storeFile = file(storePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
@@ -159,11 +179,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // No production signing config yet — reuse the debug keystore so
-            // the release APK is installable on the dev emulator for runtime
-            // verification. Replace with a proper release signingConfig
-            // before publishing to the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            // C1 fix: use the real release signing config when its credentials
+            // are present (local.properties or CI env). Falls back to the debug
+            // keystore otherwise, so a dev release build still installs without a
+            // release keystore configured.
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
+                ?: signingConfigs.getByName("debug")
             resValue("string", "app_name", "NextcloudApps")
         }
     }
