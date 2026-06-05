@@ -263,6 +263,27 @@ object DateUtils {
     }
 
     /**
+     * True if the due date falls within the next [days] days counting from today
+     * (inclusive: today through today+days). Cards with no due date, or due
+     * before today, return false. Used by the board due-date filter (WEEK/MONTH).
+     */
+    @OptIn(ExperimentalTime::class)
+    fun isDueWithinDays(dateString: String?, days: Int): Boolean {
+        if (dateString.isNullOrBlank()) return false
+
+        return try {
+            val instant = Instant.parse(dateString)
+            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val today = kotlin.time.Clock.System.now()
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val limit = today.plus(DatePeriod(days = days))
+            localDate >= today && localDate <= limit
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
      * Check if date is after 7 days from now
      */
     @OptIn(ExperimentalTime::class)

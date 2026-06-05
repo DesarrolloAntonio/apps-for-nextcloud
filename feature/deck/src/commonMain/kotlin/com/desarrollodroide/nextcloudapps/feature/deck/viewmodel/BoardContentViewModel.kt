@@ -19,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -258,6 +259,11 @@ class BoardContentViewModel(
             _apiLoadComplete.value = false
             _initialLoadComplete.value = false
             _board.value = null
+            // C8 fix: this VM is a Koin `single` shared across boards (both
+            // Android and iOS rely on the shared instance), so filter state
+            // would bleed from one board into the next. Reset it on every
+            // board switch.
+            clearAllFilters()
         }
 
         loadingStacks.clear()
@@ -402,7 +408,17 @@ class BoardContentViewModel(
                         return@filter false
                     }
                 }
-                DueDateFilter.OVERDUE, DueDateFilter.TODAY, DueDateFilter.WEEK, DueDateFilter.MONTH -> {
+                DueDateFilter.OVERDUE -> {
+                    if (!DateUtils.isOverdue(card.duedate)) return@filter false
+                }
+                DueDateFilter.TODAY -> {
+                    if (!DateUtils.isToday(card.duedate)) return@filter false
+                }
+                DueDateFilter.WEEK -> {
+                    if (!DateUtils.isDueWithinDays(card.duedate, 7)) return@filter false
+                }
+                DueDateFilter.MONTH -> {
+                    if (!DateUtils.isDueWithinDays(card.duedate, 30)) return@filter false
                 }
                 DueDateFilter.ALL, DueDateFilter.NO_FILTER -> {
                 }
