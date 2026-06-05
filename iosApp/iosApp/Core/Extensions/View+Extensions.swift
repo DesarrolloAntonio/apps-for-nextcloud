@@ -89,7 +89,17 @@ extension View {
 
 extension View {
     func errorAlert(error: Binding<String?>, title: String = "Error") -> some View {
-        alert(title, isPresented: .constant(error.wrappedValue != nil)) {
+        // C10 fix: a real two-way binding instead of .constant(...). With a
+        // constant binding SwiftUI can't write `isPresented = false` on dismiss,
+        // so the error string was never cleared by the framework and a second
+        // identical error never re-presented. The setter clears it on dismiss.
+        let isPresented = Binding<Bool>(
+            get: { error.wrappedValue != nil },
+            set: { presented in
+                if !presented { error.wrappedValue = nil }
+            }
+        )
+        return alert(title, isPresented: isPresented) {
             Button("OK") {
                 error.wrappedValue = nil
             }
