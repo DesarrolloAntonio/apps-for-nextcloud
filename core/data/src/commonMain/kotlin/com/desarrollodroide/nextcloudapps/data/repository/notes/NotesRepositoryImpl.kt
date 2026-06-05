@@ -8,6 +8,8 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
+import com.desarrollodroide.nextcloudapps.network.ktor.ConflictException
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,14 @@ class NotesRepositoryImpl(
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
+
+    /**
+     * C7 fix: cache the GET /notes ETag per account. The API exposes a single
+     * global `lastNotesEtag`, so reusing it across accounts sent account A's
+     * ETag as account B's If-None-Match → spurious 304 that returned the wrong
+     * account's cached notes. Keyed by accountId so each account stays isolated.
+     */
+    private val notesEtagByAccount = mutableMapOf<String, String?>()
 
     // region Offline / Cache
 
@@ -67,25 +77,41 @@ class NotesRepositoryImpl(
         account: NextcloudAccount,
         category: String?
     ): Result<List<Note>> {
+        val id = accountId(account)
         return try {
+            // C5 fix: only send the conditional ETag for the full (uncategorized)
+            // query. The cached ETag belongs to GET /notes with no filter; sending
+            // it on a category request triggered a spurious 304 whose cache
+            // fallback returned ALL notes, ignoring the category.
+            // C7 fix: use this account's ETag, never a global one shared across accounts.
+            val conditionalEtag = if (category == null) notesEtagByAccount[id] else null
+
             val notes = notesApi.getNotes(
                 category = category,
-                ifNoneMatch = notesApi.lastNotesEtag
+                ifNoneMatch = conditionalEtag
             ).map { it.toDomain() }
 
             // Cache all notes
             try {
-                val id = accountId(account)
                 noteDao.upsertNotes(notes.map { it.toEntity(id) })
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache notes" }
             }
 
+            // Capture the fresh ETag for this account (only the full query carries one)
+            if (category == null) {
+                notesEtagByAccount[id] = notesApi.lastNotesEtag
+            }
+
             Result.success(notes)
         } catch (e: NotModifiedException) {
-            // 304 - data unchanged, return cached data
+            // 304 - data unchanged, return cached data. Only the uncategorized
+            // query sends an ETag, so a 304 implies no category; still filter
+            // defensively if a category was requested.
             logger.d { "Notes not modified, using cache" }
-            val cached = noteDao.getAllNotes(accountId(account)).map { it.toDomain() }
+            val cachedEntities = noteDao.getAllNotes(id)
+            val cached = (if (category != null) cachedEntities.filter { it.category == category } else cachedEntities)
+                .map { it.toDomain() }
             Result.success(cached)
         } catch (e: Exception) {
             logger.w(e) { "Failed to fetch notes" }
@@ -147,21 +173,40 @@ class NotesRepositoryImpl(
         category: String?,
         favorite: Boolean?
     ): Result<Note> {
+        val id = accountId(account)
         return try {
+            // C6 fix: send If-Match with the cached note's ETag so the server
+            // rejects a stale overwrite (412) instead of silently clobbering a
+            // change made on another device/web (last-write-wins = data loss).
+            val ifMatch = noteDao.getNoteById(noteId, id)?.etag?.takeIf { it.isNotBlank() }
+
             val note = notesApi.updateNote(
                 id = noteId,
                 title = title,
                 content = content,
                 category = category,
-                favorite = favorite
+                favorite = favorite,
+                ifMatch = ifMatch
             ).toDomain()
             // Cache the updated note
             try {
-                noteDao.upsertNote(note.toEntity(accountId(account)))
+                noteDao.upsertNote(note.toEntity(id))
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache updated note" }
             }
             Result.success(note)
+        } catch (e: HttpException) {
+            if (e.statusCode == 412) {
+                // Precondition Failed: the note changed on the server since our
+                // last sync. Surface a clear conflict instead of losing data.
+                logger.w(e) { "Update conflict (412) for note $noteId" }
+                Result.failure(
+                    ConflictException("This note was changed elsewhere. Reload it before saving again.")
+                )
+            } else {
+                logger.w(e) { "Failed to update note $noteId" }
+                Result.failure(e)
+            }
         } catch (e: Exception) {
             logger.w(e) { "Failed to update note $noteId" }
             Result.failure(e)
