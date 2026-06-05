@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -36,7 +37,10 @@ interface LabelDao {
     """)
     suspend fun getLabelsForCard(cardId: Int): List<LabelEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // C4 fix: @Upsert (UPDATE in place) instead of @Insert(REPLACE) (DELETE +
+    // INSERT). REPLACE cascade-deleted card_label_cross_ref rows (FK onDelete
+    // CASCADE), wiping card-label assignments on every board sync.
+    @Upsert
     suspend fun insertLabel(label: LabelEntity)
 
     /**
@@ -46,7 +50,9 @@ interface LabelDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLabelIfNotExists(label: LabelEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // C4 fix: @Upsert instead of @Insert(REPLACE) — see insertLabel above.
+    // This is the hot path: board sync re-inserts all labels every pass.
+    @Upsert
     suspend fun insertLabels(labels: List<LabelEntity>)
 
     @Query("UPDATE labels SET syncStatus = :syncStatus WHERE id = :labelId")
