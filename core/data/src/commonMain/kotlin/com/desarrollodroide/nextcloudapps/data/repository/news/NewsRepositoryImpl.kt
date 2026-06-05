@@ -144,8 +144,19 @@ class NewsRepositoryImpl(
             // Pull updated items
             val response = newsApi.getUpdatedItems(lastModified = lastModified)
             if (response.items.isNotEmpty()) {
-                newsItemDao.upsertItems(response.items.map { it.toEntity(account.id) })
-                logger.d { "Delta sync: upserted ${response.items.size} items" }
+                // C3 fix: exclude items with pending local changes (read/unread/
+                // star/unstar not yet pushed) so the pull doesn't revert the
+                // user's offline actions. Mirrors NewsSyncManager.pullUpdates.
+                // NOTE: this method is currently orphaned — production sync goes
+                // through NewsSyncManager. Kept consistent in case it's rewired.
+                val pendingIds = newsItemDao.getPendingSyncItems(account.id).map { it.id }.toSet()
+                val safeItems = response.items
+                    .map { it.toEntity(account.id) }
+                    .filter { it.id !in pendingIds }
+                if (safeItems.isNotEmpty()) {
+                    newsItemDao.upsertItems(safeItems)
+                }
+                logger.d { "Delta sync: upserted ${safeItems.size} items (skipped ${response.items.size - safeItems.size} pending)" }
             } else {
                 logger.d { "Delta sync: no updated items" }
             }
