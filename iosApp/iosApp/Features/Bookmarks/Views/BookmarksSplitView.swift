@@ -253,7 +253,12 @@ struct BookmarksSplitView: View {
                         emptyStateView
                         Spacer()
                     } else {
-                        bookmarksScrollView
+                        BookmarksListPane(
+                            viewModel: viewModel,
+                            gridColumns: 3,
+                            editingBookmark: $editingBookmark,
+                            detailBookmark: $detailBookmark
+                        )
                     }
                 }
 
@@ -283,64 +288,6 @@ struct BookmarksSplitView: View {
                 )
                 .padding(.vertical, 8)
             }
-        }
-    }
-
-    private var bookmarksScrollView: some View {
-        ScrollView {
-            if viewModel.isGridView {
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: 12),
-                    GridItem(.flexible(), spacing: 12),
-                    GridItem(.flexible(), spacing: 12)
-                ], spacing: 12) {
-                    ForEach(viewModel.bookmarks, id: \.id) { bookmark in
-                        BookmarkGridCard(
-                            bookmark: bookmark,
-                            onTap: { viewModel.clickBookmark(bookmark) },
-                            onEdit: { editingBookmark = bookmark },
-                            onDelete: {
-                                if viewModel.isTrashFilter {
-                                    viewModel.permanentlyDeleteBookmark(bookmark)
-                                } else {
-                                    viewModel.deleteBookmark(bookmarkId: bookmark.id)
-                                }
-                            },
-                            onShowDetail: { detailBookmark = bookmark },
-                            trashMode: viewModel.isTrashFilter,
-                            onRestore: { viewModel.restoreBookmark(bookmark) }
-                        )
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(viewModel.bookmarks, id: \.id) { bookmark in
-                        BookmarkListRow(
-                            bookmark: bookmark,
-                            onTap: { viewModel.clickBookmark(bookmark) },
-                            onEdit: { editingBookmark = bookmark },
-                            onDelete: {
-                                if viewModel.isTrashFilter {
-                                    viewModel.permanentlyDeleteBookmark(bookmark)
-                                } else {
-                                    viewModel.deleteBookmark(bookmarkId: bookmark.id)
-                                }
-                            },
-                            onShowDetail: { detailBookmark = bookmark },
-                            trashMode: viewModel.isTrashFilter,
-                            onRestore: { viewModel.restoreBookmark(bookmark) }
-                        )
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-        }
-        .padding(.bottom, 80)
-        .refreshable {
-            await viewModel.refresh()
         }
     }
 

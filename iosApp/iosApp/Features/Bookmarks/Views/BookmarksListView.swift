@@ -44,7 +44,12 @@ struct BookmarksListView: View {
                     AppEmptyStateView.noBookmarks { showCreateSheet = true }
                     Spacer()
                 } else {
-                    bookmarksContent
+                    BookmarksListPane(
+                        viewModel: viewModel,
+                        gridColumns: 2,
+                        editingBookmark: $editingBookmark,
+                        detailBookmark: $detailBookmark
+                    )
                 }
             }
 
@@ -78,66 +83,7 @@ struct BookmarksListView: View {
         .navigationDestination(item: $detailBookmark) { bookmark in
             BookmarkDetailView(bookmark: bookmark, viewModel: viewModel)
         }
-        .refreshable {
-            await viewModel.refresh()
-        }
         .errorAlert(error: $viewModel.error)
-    }
-
-    // MARK: - Content
-
-    private var bookmarksContent: some View {
-        ScrollView {
-            if viewModel.isGridView {
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: 12),
-                    GridItem(.flexible(), spacing: 12)
-                ], spacing: 12) {
-                    ForEach(viewModel.bookmarks, id: \.id) { bookmark in
-                        BookmarkGridCard(
-                            bookmark: bookmark,
-                            onTap: { viewModel.clickBookmark(bookmark) },
-                            onEdit: { editingBookmark = bookmark },
-                            onDelete: {
-                                if viewModel.isTrashFilter {
-                                    viewModel.permanentlyDeleteBookmark(bookmark)
-                                } else {
-                                    viewModel.deleteBookmark(bookmarkId: bookmark.id)
-                                }
-                            },
-                            onShowDetail: { detailBookmark = bookmark },
-                            trashMode: viewModel.isTrashFilter,
-                            onRestore: { viewModel.restoreBookmark(bookmark) }
-                        )
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(viewModel.bookmarks, id: \.id) { bookmark in
-                        BookmarkListRow(
-                            bookmark: bookmark,
-                            onTap: { viewModel.clickBookmark(bookmark) },
-                            onEdit: { editingBookmark = bookmark },
-                            onDelete: {
-                                if viewModel.isTrashFilter {
-                                    viewModel.permanentlyDeleteBookmark(bookmark)
-                                } else {
-                                    viewModel.deleteBookmark(bookmarkId: bookmark.id)
-                                }
-                            },
-                            onShowDetail: { detailBookmark = bookmark },
-                            trashMode: viewModel.isTrashFilter,
-                            onRestore: { viewModel.restoreBookmark(bookmark) }
-                        )
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-        }
-        .padding(.bottom, 80)
     }
 
     // MARK: - Toolbar
