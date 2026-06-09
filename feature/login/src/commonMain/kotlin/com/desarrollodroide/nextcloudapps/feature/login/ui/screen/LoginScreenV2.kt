@@ -560,6 +560,12 @@ private fun CredentialsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // In landscape the sheet is short; once the keyboard opens it
+                // covers the lower fields. Make the content scrollable and pad
+                // it by the IME height so the password field and Sign In button
+                // can always be scrolled above the keyboard.
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
