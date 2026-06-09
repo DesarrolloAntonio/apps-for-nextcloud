@@ -14,116 +14,129 @@ struct HomeView: View {
     }
 
     var body: some View {
-        // iPad: Use fullScreenCover for apps to avoid nested navigation
-        // iPhone: Use NavigationStack with push navigation
-        if horizontalSizeClass == .regular && selectedApp == .deck {
-            // iPad: Present DeckSplitView directly with custom back action
-            DeckSplitView(onDismiss: { selectedApp = nil })
-        } else if horizontalSizeClass == .regular && selectedApp == .news {
-            // iPad: Present NewsRootView directly with custom back action
-            NewsRootView(onDismiss: { selectedApp = nil })
-        } else if horizontalSizeClass == .regular && selectedApp == .bookmarks {
-            // iPad: Present BookmarksSplitView directly with custom back action
-            BookmarksSplitView(onDismiss: { selectedApp = nil })
-        } else if horizontalSizeClass == .regular && selectedApp == .notes {
-            // iPad: Present NotesSplitView directly with custom back action
-            NotesSplitView(onDismiss: { selectedApp = nil })
-        } else {
-            NavigationStack {
-                ZStack {
-                    // Background gradient
-                    LinearGradient(
-                        colors: [
-                            Color.nextcloudBlue.opacity(0.1),
-                            Color(.systemBackground)
-                        ],
-                        startPoint: .top,
-                        endPoint: .center
-                    )
-                    .ignoresSafeArea()
+        // C9 fix: ONE stable root for every size class. The NavigationStack with
+        // the grid is ALWAYS present; the selected app is pushed onto it on iPhone,
+        // or presented in a fullScreenCover on iPad (a separate hierarchy, so the
+        // iPad NavigationSplitView is not nested inside a NavigationStack). The root
+        // no longer swaps by size class, so rotating the iPad no longer tears down
+        // and rebuilds the whole tree.
+        NavigationStack {
+            ZStack {
+                // Background gradient
+                LinearGradient(
+                    colors: [
+                        Color.nextcloudBlue.opacity(0.1),
+                        Color(.systemBackground)
+                    ],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+                .ignoresSafeArea()
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            // Welcome section
-                            welcomeSection
-                                .padding(.horizontal, 24)
-                                .padding(.top, 8)
-                                .padding(.bottom, 32)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Welcome section
+                        welcomeSection
+                            .padding(.horizontal, 24)
+                            .padding(.top, 8)
+                            .padding(.bottom, 32)
 
-                            // Apps grid - Available apps + Coming Soon card
-                            LazyVGrid(columns: columns, spacing: 16) {
-                                // Deck - Available
-                                AppCard(app: .deck) {
-                                    selectedApp = .deck
-                                }
-
-                                // Bookmarks - Available
-                                AppCard(app: .bookmarks) {
-                                    selectedApp = .bookmarks
-                                }
-
-                                // News - Available
-                                AppCard(app: .news) {
-                                    selectedApp = .news
-                                }
-
-                                // Notes - Available
-                                AppCard(app: .notes) {
-                                    selectedApp = .notes
-                                }
-
-                                // Coming Soon placeholder
-                                ComingSoonCard()
+                        // Apps grid - Available apps + Coming Soon card
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            // Deck - Available
+                            AppCard(app: .deck) {
+                                selectedApp = .deck
                             }
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 20)
-                        }
-                    }
-                }
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        // Icon + title centered
-                        HStack(spacing: 12) {
-                            Image(systemName: "square.grid.2x2.fill")
-                                .font(.system(size: 18))
-                                .foregroundStyle(Color.nextcloudBlue)
-                                .frame(width: 32, height: 32)
-                                .background(Color.nextcloudBlue.opacity(0.1))
-                                .clipShape(Circle())
 
-                            Text("Nextcloud Apps")
-                                .font(.headline)
-                                .fontWeight(.bold)
-                        }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            showSettings = true
-                        } label: {
-                            Image(systemName: "gearshape")
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-                .navigationDestination(item: $selectedApp) { app in
-                    destinationView(for: app)
-                }
-                .sheet(isPresented: $showSettings) {
-                    NavigationStack {
-                        SettingsFullView()
-                            .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    Button("Done") {
-                                        showSettings = false
-                                    }
-                                }
+                            // Bookmarks - Available
+                            AppCard(app: .bookmarks) {
+                                selectedApp = .bookmarks
                             }
+
+                            // News - Available
+                            AppCard(app: .news) {
+                                selectedApp = .news
+                            }
+
+                            // Notes - Available
+                            AppCard(app: .notes) {
+                                selectedApp = .notes
+                            }
+
+                            // Coming Soon placeholder
+                            ComingSoonCard()
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
                     }
-                    .presentationCornerRadius(24)
                 }
             }
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    // Icon + title centered
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(Color.nextcloudBlue)
+                            .frame(width: 32, height: 32)
+                            .background(Color.nextcloudBlue.opacity(0.1))
+                            .clipShape(Circle())
+
+                        Text("Nextcloud Apps")
+                            .font(.headline)
+                            .fontWeight(.bold)
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(.primary)
+                    }
+                }
+            }
+            // iPhone (compact): push the selected app onto the home stack.
+            .navigationDestination(item: pushBinding) { app in
+                appRootView(for: app)
+            }
+            .sheet(isPresented: $showSettings) {
+                NavigationStack {
+                    SettingsFullView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") {
+                                    showSettings = false
+                                }
+                            }
+                        }
+                }
+                .presentationCornerRadius(24)
+            }
         }
+        // iPad (regular): present the app full-screen in its own hierarchy.
+        .fullScreenCover(item: coverBinding) { app in
+            appRootView(for: app, onDismiss: { selectedApp = nil })
+        }
+    }
+
+    // MARK: - Size-class-aware presentation routing
+
+    /// iPhone push: active only in compact width.
+    private var pushBinding: Binding<NextcloudApp?> {
+        Binding(
+            get: { horizontalSizeClass == .regular ? nil : selectedApp },
+            set: { selectedApp = $0 }
+        )
+    }
+
+    /// iPad cover: active only in regular width.
+    private var coverBinding: Binding<NextcloudApp?> {
+        Binding(
+            get: { horizontalSizeClass == .regular ? selectedApp : nil },
+            set: { selectedApp = $0 }
+        )
     }
 
     // MARK: - Welcome Section
@@ -140,21 +153,22 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Navigation Destinations
+    // MARK: - App presentation
 
+    /// One presentation builder for both iPhone (push) and iPad (cover).
+    /// `onDismiss` is only passed for the iPad cover (its custom back button);
+    /// on iPhone the home's NavigationStack provides the back action.
     @ViewBuilder
-    private func destinationView(for app: NextcloudApp) -> some View {
+    private func appRootView(for app: NextcloudApp, onDismiss: (() -> Void)? = nil) -> some View {
         switch app {
         case .deck:
-            // Use DeckRootView which automatically switches between iPhone/iPad layouts
-            DeckRootView()
+            DeckRootView(onDismiss: onDismiss)
         case .news:
-            // Use NewsRootView for News app
-            NewsRootView()
+            NewsRootView(onDismiss: onDismiss)
         case .bookmarks:
-            BookmarksRootView()
+            BookmarksRootView(onDismiss: onDismiss)
         case .notes:
-            NotesRootView()
+            NotesRootView(onDismiss: onDismiss)
         default:
             Text("\(app.displayName) coming soon")
         }

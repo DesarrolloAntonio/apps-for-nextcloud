@@ -5,11 +5,12 @@ import SwiftUI
 /// - iPad (regular width): Uses NavigationSplitView with sidebar and detail pane
 struct DeckRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    var onDismiss: (() -> Void)?
 
     var body: some View {
         if horizontalSizeClass == .regular {
             // iPad: Use split view with sidebar
-            DeckSplitView()
+            DeckSplitView(onDismiss: onDismiss)
         } else {
             // iPhone: BoardListView directly (NavigationStack comes from HomeView)
             BoardListView()
