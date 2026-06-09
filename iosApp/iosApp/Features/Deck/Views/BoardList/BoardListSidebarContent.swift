@@ -59,7 +59,7 @@ struct BoardListSidebarContent: View {
 
     @ViewBuilder
     private var listContent: some View {
-        List(selection: $selectedBoard) {
+        List {
             if viewModel.isLoading && viewModel.boards.isEmpty {
                 loadingView
                     .frame(maxWidth: .infinity)
@@ -96,8 +96,13 @@ struct BoardListSidebarContent: View {
     private var activeBoardsSection: some View {
         Section {
             ForEach(activeBoards, id: \.id) { board in
-                boardButton(for: board, isArchived: false)
-                    .tag(board)
+                Button {
+                    showUpcomingCards = false
+                    selectedBoard = board
+                } label: {
+                    boardButton(for: board, isArchived: false)
+                }
+                .buttonStyle(.plain)
             }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -122,6 +127,7 @@ struct BoardListSidebarContent: View {
             board: board,
             isArchived: isArchived,
             hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
+            isSelected: selectedBoard?.id == board.id && !showUpcomingCards,
             onMenuAction: { action in
                 handleMenuAction(action, for: board)
             }
@@ -184,15 +190,21 @@ struct BoardListSidebarContent: View {
             isExpanded: $showArchived,
             content: {
                 ForEach(archivedBoards, id: \.id) { board in
-                    BoardRowView(
-                        board: board,
-                        isArchived: true,
-                        hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
-                        onMenuAction: { action in
-                            handleMenuAction(action, for: board)
-                        }
-                    )
-                    .tag(board)
+                    Button {
+                        showUpcomingCards = false
+                        selectedBoard = board
+                    } label: {
+                        BoardRowView(
+                            board: board,
+                            isArchived: true,
+                            hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
+                            isSelected: selectedBoard?.id == board.id && !showUpcomingCards,
+                            onMenuAction: { action in
+                                handleMenuAction(action, for: board)
+                            }
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
             },
             label: {
@@ -238,30 +250,21 @@ struct BoardListSidebarContent: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        if horizontalSizeClass == .regular {
-            // iPad: Home button on the left (inside sidebar)
-            if let onDismiss = onDismiss {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        onDismiss()
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "square.grid.2x2")
-                                .font(.system(size: 14, weight: .medium))
-                            Text("Home")
-                                .font(.system(size: 14, weight: .medium))
-                        }
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(
-                            Capsule()
-                                .fill(Color(.systemGray5))
-                        )
-                    }
+        // Back-to-Home button whenever a dismiss handler is set (iPad). Kept
+        // OUTSIDE the size-class check: inside a NavigationSplitView sidebar the
+        // size class can report .compact even on iPad, which was hiding it.
+        if let onDismiss = onDismiss {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
                 }
             }
+        }
 
+        if horizontalSizeClass == .regular {
             // iPad: Grouped buttons in a pill-shaped container on the right
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 0) {
