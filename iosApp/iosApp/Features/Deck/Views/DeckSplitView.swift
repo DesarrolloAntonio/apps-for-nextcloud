@@ -1,13 +1,14 @@
 import SwiftUI
 import ComposeApp
 
-/// Deck view for iPad using NavigationSplitView for list-detail layout
-/// Shows board list in sidebar and board workspace in detail pane
+/// Deck view for iPad: NavigationSplitView with the SHARED board list in the
+/// sidebar (BoardListSidebarContent — the same component iPhone uses) and the
+/// board workspace in the detail pane. The ~200 lines of board-list code that
+/// used to be duplicated here now come from the shared component.
 struct DeckSplitView: View {
-    /// Optional callback to dismiss and return to Home (for iPad)
+    /// Optional callback to dismiss and return to Home
     var onDismiss: (() -> Void)?
 
-    @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = BoardListViewModelWrapper()
     @State private var showCreateSheet = false
     @State private var searchText = ""
@@ -20,23 +21,33 @@ struct DeckSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var workspaceRefreshId = UUID()
 
-    /// First active (non-archived) board for auto-selection
-    private var firstActiveBoard: Board? {
-        let query = searchText.lowercased()
-        let filtered = query.isEmpty ? viewModel.boards : viewModel.boards.filter { $0.title.lowercased().contains(query) }
-        return filtered.first { !$0.archived }
-    }
-
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            // Sidebar: Board list (without selection binding to avoid ugly border)
-            sidebarContent
+            // Sidebar: shared board list. List(selection:) so it stays in sync
+            // with the detail pane; BoardRowView draws the custom (colored)
+            // selection highlight.
+            BoardListSidebarContent(
+                viewModel: viewModel,
+                searchText: $searchText,
+                showArchived: $showArchived,
+                selectedBoard: $selectedBoard,
+                showUpcomingCards: $showUpcomingCards,
+                showCreateSheet: $showCreateSheet,
+                boardToEdit: $boardToEdit,
+                boardToClone: $boardToClone,
+                boardForDetails: $boardForDetails,
+                onDismiss: onDismiss,
+                onRefreshSelectedBoard: {
+                    if selectedBoard != nil {
+                        workspaceRefreshId = UUID()
+                    }
+                }
+            )
         } detail: {
-            // Detail pane: Show Upcoming Cards, Board workspace, or placeholder
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // Auto-select first active board when boards finish loading and nothing is selected
+        // Auto-select the first board so the detail pane isn't empty on iPad.
         .onChange(of: viewModel.isLoading) { _, isLoading in
             if !isLoading && selectedBoard == nil && !showUpcomingCards {
                 if let firstActive = viewModel.boards.first(where: { !$0.archived }) {
@@ -58,45 +69,6 @@ struct DeckSplitView: View {
         }
     }
 
-    // MARK: - Sidebar Content
-
-    private var sidebarContent: some View {
-        List {
-            if viewModel.isLoading && viewModel.boards.isEmpty {
-                loadingView
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else if filteredBoards.isEmpty && !viewModel.isLoading {
-                emptyStateView
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else {
-                upcomingCardsSection
-                activeBoardsSection
-                archivedBoardsSection
-            }
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(backgroundGradient)
-        .refreshable {
-            await viewModel.refresh(selectedBoardId: selectedBoard?.id)
-            // Force recreation of BoardWorkspaceView to reload stacks
-            if selectedBoard != nil {
-                workspaceRefreshId = UUID()
-            }
-        }
-        .navigationTitle("Boards")
-        .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $searchText, prompt: "Search")
-        .toolbar { toolbarContent }
-        .onChange(of: searchText) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
-        .errorAlert(error: $viewModel.error)
-    }
-
     // MARK: - Detail Content
 
     @ViewBuilder
@@ -109,219 +81,13 @@ struct DeckSplitView: View {
             NavigationStack {
                 BoardWorkspaceView(board: board)
             }
-            .id("\(board.id)-\(workspaceRefreshId)") // Force view recreation when board changes or refresh requested
+            .id("\(board.id)-\(workspaceRefreshId)") // Force recreation when board changes or refresh requested
         } else {
             ContentUnavailableView(
                 "Select a Board",
                 systemImage: "rectangle.stack",
                 description: Text("Choose a board from the sidebar to view its cards")
             )
-        }
-    }
-
-    // MARK: - List Sections
-
-    private var upcomingCardsSection: some View {
-        Section {
-            AppHeroFilterCard(
-                title: "Upcoming cards",
-                subtitle: "View all upcoming cards",
-                icon: "clock",
-                tint: themeManager.accentColor,
-                count: nil,
-                isSelected: showUpcomingCards,
-                showChevron: false
-            ) {
-                selectedBoard = nil
-                showUpcomingCards = true
-            }
-        }
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-
-    private var activeBoardsSection: some View {
-        Section {
-            ForEach(activeBoards, id: \.id) { board in
-                boardRow(for: board, isArchived: false)
-            }
-        }
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-    }
-
-    @ViewBuilder
-    private var archivedBoardsSection: some View {
-        if !archivedBoards.isEmpty {
-            Section {
-                archivedDisclosure
-            }
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        }
-    }
-
-    // MARK: - Board Row
-
-    private func boardRow(for board: Board, isArchived: Bool) -> some View {
-        Button {
-            showUpcomingCards = false
-            selectedBoard = board
-        } label: {
-            BoardRowView(
-                board: board,
-                isArchived: isArchived,
-                hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
-                isSelected: selectedBoard?.id == board.id && !showUpcomingCards,
-                onMenuAction: { action in
-                    handleMenuAction(action, for: board)
-                }
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Archived Disclosure
-
-    private var archivedDisclosure: some View {
-        DisclosureGroup(
-            isExpanded: $showArchived,
-            content: {
-                ForEach(archivedBoards, id: \.id) { board in
-                    boardRow(for: board, isArchived: true)
-                }
-            },
-            label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "archivebox.fill")
-                        .font(.title2)
-                        .foregroundStyle(.gray)
-                        .frame(width: 32)
-
-                    Text("Archived")
-                        .font(.body)
-
-                    Spacer()
-
-                    Text("\(archivedBoards.count)")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(.systemBackground))
-                )
-            }
-        )
-        .tint(.primary)
-    }
-
-    // MARK: - Computed Properties
-
-    private var filteredBoards: [Board] {
-        let query = searchText.lowercased()
-        guard !query.isEmpty else { return viewModel.boards }
-        return viewModel.boards.filter { $0.title.lowercased().contains(query) }
-    }
-
-    private var activeBoards: [Board] {
-        filteredBoards.filter { !$0.archived }
-    }
-
-    private var archivedBoards: [Board] {
-        filteredBoards.filter { $0.archived }
-    }
-
-    // MARK: - Background
-
-    private var backgroundGradient: some View {
-        LinearGradient(
-            colors: themeManager.gradientColors,
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
-    }
-
-    // MARK: - Loading & Empty States
-
-    private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.2)
-            Text("Loading boards...")
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var emptyStateView: some View {
-        ContentUnavailableView {
-            Label("No Boards", systemImage: "rectangle.stack")
-        } description: {
-            Text("Create your first board to get started organizing your tasks.")
-        } actions: {
-            Button {
-                showCreateSheet = true
-            } label: {
-                Text("Create Board")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(themeManager.accentColor)
-        }
-    }
-
-    // MARK: - Toolbar
-
-    @ToolbarContentBuilder
-    private var toolbarContent: some ToolbarContent {
-        // Back arrow on the left
-        if let onDismiss = onDismiss {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    onDismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                }
-            }
-        }
-
-        // Toolbar buttons on the right
-        // Sync button hidden on iPad — shown in workspace pane instead
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            // Create board button
-            Button {
-                showCreateSheet = true
-            } label: {
-                Image(systemName: "plus")
-            }
-        }
-    }
-
-    // MARK: - Actions
-
-    private func handleMenuAction(_ action: BoardMenuAction, for board: Board) {
-        switch action {
-        case .open:
-            showUpcomingCards = false
-            selectedBoard = board
-        case .details:
-            boardForDetails = board
-        case .edit:
-            boardToEdit = board
-        case .clone:
-            boardToClone = board
-        case .archive:
-            viewModel.archiveBoard(boardId: board.id)
-        case .unarchive:
-            viewModel.unarchiveBoard(boardId: board.id)
-        case .delete:
-            viewModel.deleteBoard(boardId: board.id)
         }
     }
 
@@ -351,10 +117,4 @@ struct DeckSplitView: View {
 #Preview("iPad") {
     DeckSplitView()
         .previewDevice("iPad Pro (12.9-inch) (6th generation)")
-}
-
-#Preview("iPad Landscape") {
-    DeckSplitView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
-        .previewInterfaceOrientation(.landscapeLeft)
 }
