@@ -63,12 +63,23 @@ struct NotesListView: View {
     private var categoryChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                categoryChip(label: "All", isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil) {
+                // Quick filters — tinted so they read as special, not as categories
+                quickFilterChip(label: "All", icon: "note.text", tint: .nextcloudBlue,
+                                isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil) {
                     viewModel.selectCategory(nil)
                 }
-                categoryChip(label: "★ Favorites", isSelected: viewModel.showFavoritesOnly) {
+                quickFilterChip(label: "Favorites", icon: "star.fill", tint: .orange,
+                                isSelected: viewModel.showFavoritesOnly) {
                     viewModel.toggleFavoritesFilter()
                 }
+
+                if !viewModel.categories.isEmpty {
+                    Divider()
+                        .frame(height: 20)
+                        .padding(.horizontal, 2)
+                }
+
+                // Categories — neutral, with a tag icon
                 ForEach(viewModel.categories, id: \.self) { cat in
                     categoryChip(label: cat, isSelected: viewModel.selectedCategory == cat) {
                         viewModel.selectCategory(cat)
@@ -79,18 +90,42 @@ struct NotesListView: View {
         }
     }
 
+    /// Quick filter (All / Favorites): its own accent colour so Favorites reads
+    /// as a special filter rather than just another category.
+    private func quickFilterChip(label: String, icon: String, tint: Color, isSelected: Bool, onTap: @escaping () -> Void) -> some View {
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.caption2)
+                Text(label)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+            }
+            .foregroundStyle(isSelected ? .white : tint)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(isSelected ? tint : tint.opacity(0.15))
+            )
+        }
+    }
+
+    /// Category chip: neutral styling with a tag icon.
     private func categoryChip(label: String, isSelected: Bool, onTap: @escaping () -> Void) -> some View {
         Button(action: onTap) {
-            Text(label)
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundStyle(isSelected ? .white : .primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
-                )
+            HStack(spacing: 4) {
+                Image(systemName: "tag")
+                    .font(.caption2)
+                Text(label)
+                    .font(.caption)
+                    .fontWeight(.medium)
+            }
+            .foregroundStyle(isSelected ? .white : .primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
+            )
         }
     }
 

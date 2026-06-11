@@ -7,22 +7,30 @@ import ComposeApp
 struct TagChip: View {
     let tag: String
     let isSelected: Bool
+    /// Show a leading tag icon (used in the list filter row, not in detail screens).
+    var showsIcon: Bool = false
     let onTap: () -> Void
 
     var body: some View {
         Button {
             onTap()
         } label: {
-            Text(tag)
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundStyle(isSelected ? .white : .primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
-                )
+            HStack(spacing: 4) {
+                if showsIcon {
+                    Image(systemName: "tag")
+                        .font(.caption2)
+                }
+                Text(tag)
+                    .font(.caption)
+                    .fontWeight(.medium)
+            }
+            .foregroundStyle(isSelected ? .white : .primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
+            )
         }
     }
 }
@@ -81,7 +89,8 @@ struct BookmarksTagsScrollView: View {
                 ForEach(tags, id: \.self) { tag in
                     TagChip(
                         tag: tag,
-                        isSelected: selectedTags.contains(tag)
+                        isSelected: selectedTags.contains(tag),
+                        showsIcon: true
                     ) {
                         onToggle(tag)
                     }
