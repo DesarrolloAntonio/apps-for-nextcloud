@@ -12,6 +12,11 @@ struct BookmarksSplitView: View {
     @StateObject private var viewModel = BookmarksViewModelWrapper()
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    /// Drives sidebar → list navigation when the split collapses on iPhone.
+    /// Sidebar rows are Buttons (not List selection), so flipping this to
+    /// .detail is what actually pushes the list; the system Back sets it
+    /// back to .sidebar. Ignored on iPad (regular width).
+    @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     @State private var showCreateSheet = false
     @State private var editingBookmark: Bookmark?
     @State private var detailBookmark: Bookmark?
@@ -23,7 +28,7 @@ struct BookmarksSplitView: View {
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $preferredCompactColumn) {
             sidebarContent
         } detail: {
             detailContent
@@ -69,6 +74,11 @@ struct BookmarksSplitView: View {
         .errorAlert(error: $viewModel.error)
     }
 
+    /// Show the bookmarks list when a sidebar option is tapped on iPhone.
+    private func showListPane() {
+        preferredCompactColumn = .detail
+    }
+
     // MARK: - Sidebar
 
     private var sidebarContent: some View {
@@ -86,6 +96,7 @@ struct BookmarksSplitView: View {
                 ) {
                     viewModel.navigateToRoot()
                     viewModel.selectFilter(.all)
+                    showListPane()
                 }
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -107,6 +118,7 @@ struct BookmarksSplitView: View {
                         isSelected: viewModel.activeFilter == option
                     ) {
                         viewModel.selectFilter(option)
+                        showListPane()
                     }
                 }
             } header: {
@@ -120,7 +132,10 @@ struct BookmarksSplitView: View {
                             folder: folder,
                             isSelected: viewModel.selectedFolder?.id == folder.id,
                             count: viewModel.folderCounts[folder.id],
-                            onSelect: { viewModel.navigateToFolder(folder) },
+                            onSelect: {
+                                viewModel.navigateToFolder(folder)
+                                showListPane()
+                            },
                             onRename: { folderToRename = folder },
                             onDelete: { viewModel.deleteFolder(folder) }
                         )
@@ -152,7 +167,10 @@ struct BookmarksSplitView: View {
                             tag: tag,
                             isSelected: viewModel.selectedTags.contains(tag),
                             count: viewModel.tagCounts[tag],
-                            onToggle: { viewModel.toggleTag(tag) },
+                            onToggle: {
+                                viewModel.toggleTag(tag)
+                                showListPane()
+                            },
                             onRename: { tagToRename = tag },
                             onDelete: { viewModel.deleteTag(tag) }
                         )
@@ -168,6 +186,10 @@ struct BookmarksSplitView: View {
         .navigationTitle("Bookmarks")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")
+        .onSubmit(of: .search) {
+            // Results render in the detail column; on iPhone navigate to them.
+            showListPane()
+        }
         .onChange(of: viewModel.searchQuery) { _, newValue in
             viewModel.updateSearchQuery(newValue)
         }
@@ -255,7 +277,6 @@ struct BookmarksSplitView: View {
                     } else {
                         BookmarksListPane(
                             viewModel: viewModel,
-                            gridColumns: 3,
                             editingBookmark: $editingBookmark,
                             detailBookmark: $detailBookmark
                         )
