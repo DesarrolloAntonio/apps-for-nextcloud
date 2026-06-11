@@ -10,12 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
@@ -28,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialo
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -86,13 +81,7 @@ fun BoardListPaneContent(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Clear focus and hide keyboard when this composable is first displayed
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusManager.clearFocus()
-        keyboardController?.hide()
-    }
+    ClearFocusOnEntry()
 
     val backdropBlur = rememberBackdropBlurState()
 
