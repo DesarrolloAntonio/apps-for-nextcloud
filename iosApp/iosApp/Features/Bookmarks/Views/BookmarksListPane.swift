@@ -1,21 +1,19 @@
 import SwiftUI
 import ComposeApp
 
-/// Shared bookmarks grid/list, used by both the iPhone `BookmarksListView` and
-/// the iPad `BookmarksSplitView` detail column. Only the column count differs
-/// (2 on iPhone, 3 on the wider iPad pane). This is the part that used to be
-/// duplicated in both files.
+/// Shared bookmarks grid/list used by `BookmarksSplitView` (sidebar collapses on
+/// iPhone). Columns adapt to the available width (~2 on iPhone, ~3 on iPad).
 struct BookmarksListPane: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
-    var gridColumns: Int = 2
     @Binding var editingBookmark: Bookmark?
     @Binding var detailBookmark: Bookmark?
 
     var body: some View {
         ScrollView {
             if viewModel.isGridView {
+                // Adaptive columns: ~2 on a narrow iPhone, ~3 on the wider iPad pane.
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: gridColumns),
+                    columns: [GridItem(.adaptive(minimum: 160), spacing: 12)],
                     spacing: 12
                 ) {
                     ForEach(viewModel.bookmarks, id: \.id) { bookmark in
