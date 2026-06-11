@@ -36,6 +36,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -69,6 +70,8 @@ fun NotesContentPaneContent(
     onRefresh: () -> Unit,
     onBackClick: (() -> Unit)? = null
 ) {
+    ClearFocusOnEntry()
+
     var showSortMenu by remember { mutableStateOf(false) }
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }

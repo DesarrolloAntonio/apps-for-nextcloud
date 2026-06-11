@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
@@ -171,6 +172,11 @@ private fun NewsFeedsInnerContent(
         }
         return
     }
+
+    // Placed here (not at pane level): while loading, the early-return above means
+    // the search field doesn't exist yet, so a pane-level clear fires too early to
+    // stop the focus grab that happens when the field finally composes.
+    ClearFocusOnEntry()
 
     LazyColumn(
         state = feedsListState,
