@@ -29,6 +29,15 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import io.ktor.utils.io.core.String
 
+/**
+ * One shared ImageLoader (and its HttpClient + Coil cache) per auth token.
+ * Previously every AuthenticatedAsyncImage built its own loader keyed on
+ * (token, url), so a screen full of attachments span up N HttpClients +
+ * N caches that were never reused or closed (A10). Keyed by token only —
+ * there's normally one token per session, so this is effectively one loader.
+ */
+private val sharedImageLoaders = mutableMapOf<String, ImageLoader>()
+
 @Composable
 fun AuthenticatedAsyncImage(
     url: String,
@@ -44,35 +53,38 @@ fun AuthenticatedAsyncImage(
 ) {
     val platformContext = LocalPlatformContext.current
     
-    val imageLoader = remember(authToken, url) {
-        val httpClient = HttpClient {
-            defaultRequest {
-                header("Authorization", authToken)
-                header("OCS-APIRequest", "true")
-                header("Accept", "image/*,*/*")
-                header("User-Agent", "NextcloudApps/1.0")
-                header("X-Requested-With", "XMLHttpRequest")
-                header("Cache-Control", "no-cache")
+    // Reuse one loader per token across all attachment images (A10).
+    val imageLoader = remember(authToken) {
+        sharedImageLoaders.getOrPut(authToken) {
+            val httpClient = HttpClient {
+                defaultRequest {
+                    header("Authorization", authToken)
+                    header("OCS-APIRequest", "true")
+                    header("Accept", "image/*,*/*")
+                    header("User-Agent", "NextcloudApps/1.0")
+                    header("X-Requested-With", "XMLHttpRequest")
+                    header("Cache-Control", "no-cache")
+                }
+
+                install(HttpCookies)
+
+                install(HttpTimeout) {
+                    requestTimeoutMillis = 30000
+                    connectTimeoutMillis = 15000
+                    socketTimeoutMillis = 30000
+                }
             }
-            
-            install(HttpCookies)
-            
-            install(HttpTimeout) {
-                requestTimeoutMillis = 30000
-                connectTimeoutMillis = 15000
-                socketTimeoutMillis = 30000
-            }
+
+            ImageLoader.Builder(platformContext)
+                .components {
+                    add(KtorNetworkFetcherFactory(httpClient = httpClient))
+                }
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .networkCachePolicy(CachePolicy.ENABLED)
+                .crossfade(true)
+                .build()
         }
-        
-        ImageLoader.Builder(platformContext)
-            .components {
-                add(KtorNetworkFetcherFactory(httpClient = httpClient))
-            }
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
-            .networkCachePolicy(CachePolicy.ENABLED)
-            .crossfade(true)
-            .build()
     }
     
     SubcomposeAsyncImage(
