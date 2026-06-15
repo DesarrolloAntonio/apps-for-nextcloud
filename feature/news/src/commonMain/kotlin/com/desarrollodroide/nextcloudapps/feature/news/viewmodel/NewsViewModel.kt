@@ -468,8 +468,10 @@ class NewsViewModel(
 
     private fun selectItem(item: NewsItem) {
         _uiState.update { it.copy(selectedItem = item) }
-        // Mark as read when selecting
-        if (item.unread) {
+        // Mark as read on open unless the user disabled it in News settings.
+        // Read from the preference flow (not uiState.settings, which is only
+        // refreshed when the settings sheet loads).
+        if (item.unread && newsPreferencesUseCase.getMarkReadOnOpen().value) {
             toggleItemRead(item.id, false)
         }
     }

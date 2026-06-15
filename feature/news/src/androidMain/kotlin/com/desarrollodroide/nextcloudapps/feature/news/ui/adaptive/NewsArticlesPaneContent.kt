@@ -53,6 +53,10 @@ fun NewsArticlesPaneContent(
     selectedFolder: NewsFolder?,
     selectedItem: NewsItem?,
     currentFilter: NewsFilter,
+    /** Within-feed/folder filter — hoisted to NewsAdaptiveScreen so the article
+     * detail's prev/next navigation can mirror the displayed list. */
+    localFilter: NewsFilter,
+    onLocalFilterChange: (NewsFilter) -> Unit,
     currentSortOption: NewsSortOption,
     totalUnreadCount: Int,
     totalStarredCount: Int,
@@ -80,12 +84,7 @@ fun NewsArticlesPaneContent(
     var showSortMenu by remember { mutableStateOf(false) }
     val scrollScope = rememberCoroutineScope()
 
-    // --- Local filter state for within-feed/folder filtering ---
-    // Keyed on feed/folder so it auto-resets when switching context.
     val hasFeedOrFolder = selectedFeed != null || selectedFolder != null
-    var localFilter by remember(selectedFeed?.id, selectedFolder?.id) {
-        mutableStateOf(NewsFilter.ALL)
-    }
 
     // Active filter: local when viewing a feed/folder, global otherwise
     val activeFilter = if (hasFeedOrFolder) localFilter else currentFilter
@@ -303,7 +302,7 @@ fun NewsArticlesPaneContent(
                                     onCheckedChange = { isChecked ->
                                         if (!isChecked) return@ToggleButton
                                         if (hasFeedOrFolder) {
-                                            localFilter = entry.filter
+                                            onLocalFilterChange(entry.filter)
                                             scrollScope.launch { articlesListState.scrollToItem(0) }
                                         } else {
                                             onFilterChange(entry.filter)
