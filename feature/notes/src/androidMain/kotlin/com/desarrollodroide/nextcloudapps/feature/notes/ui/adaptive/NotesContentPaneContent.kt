@@ -85,6 +85,7 @@ fun NotesContentPaneContent(
 
     val screenTitle = when {
         showFavoritesOnly -> "Favorites"
+        selectedCategory == "" -> "Uncategorized"
         selectedCategory != null -> selectedCategory
         else -> "Notes"
     }

@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditor
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import kotlinx.coroutines.launch
 
@@ -118,6 +119,11 @@ fun NotesAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
+    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
+    // while still hidden and the search field grabs focus when the user
+    // navigates into the pane. Re-clear on every pane change instead.
+    ClearFocusOnEntry(key = navigator.currentDestination)
+
     // Auto-navigate to detail pane on tablets when data is loaded
     LaunchedEffect(isExpanded, uiState.isLoading) {
         if (isExpanded &&
@@ -133,6 +139,10 @@ fun NotesAdaptiveScreen(
 
     // Dialog state
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    // The category dialog is shared by two triggers: from the editor it only
+    // stages the category (persisted later by the editor's Save), from the list
+    // it must save immediately — this flag records which flow opened it.
+    var saveCategoryOnPick by remember { mutableStateOf(false) }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
@@ -205,7 +215,10 @@ fun NotesAdaptiveScreen(
                     onFavoriteClick = { viewModel.toggleFavorite(it) },
                     onDeleteClick = { noteToDelete = it },
                     onCategoryClick = { note ->
-                        viewModel.selectNote(note)
+                        // Stage the note for editing so the picked category is
+                        // persisted via saveNote (selectNote alone discarded it — A8).
+                        viewModel.startEditing(note)
+                        saveCategoryOnPick = true
                         viewModel.showCategoryDialog(true)
                     },
                     onNewNote = {
@@ -238,7 +251,10 @@ fun NotesAdaptiveScreen(
                         isNewNote = uiState.selectedNote == null,
                         onTitleChange = viewModel::updateEditTitle,
                         onContentChange = viewModel::updateEditContent,
-                        onCategoryClick = { viewModel.showCategoryDialog(true) },
+                        onCategoryClick = {
+                            saveCategoryOnPick = false
+                            viewModel.showCategoryDialog(true)
+                        },
                         onSave = {
                             viewModel.saveNote()
                             // On compact, return to the notes list after saving.
@@ -285,6 +301,9 @@ fun NotesAdaptiveScreen(
             existingCategories = uiState.categories,
             onCategorySelected = { category ->
                 viewModel.updateEditCategory(category)
+                if (saveCategoryOnPick) {
+                    viewModel.saveNote()
+                }
                 viewModel.showCategoryDialog(false)
             },
             onDismiss = { viewModel.showCategoryDialog(false) }
