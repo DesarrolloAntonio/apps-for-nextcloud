@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -112,6 +113,11 @@ fun DeckAdaptiveScreen(
         scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
     )
     val scope = rememberCoroutineScope()
+
+    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
+    // while still hidden and the search field grabs focus when the user
+    // navigates into the pane. Re-clear on every pane change instead.
+    ClearFocusOnEntry(key = navigator.currentDestination)
 
     // Check if we're in expanded mode (tablet) where both panes are visible
     // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies

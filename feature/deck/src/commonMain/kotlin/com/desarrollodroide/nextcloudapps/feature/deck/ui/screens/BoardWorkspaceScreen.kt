@@ -201,8 +201,8 @@ fun BoardWorkspaceScreen(
                             }
                         }
 
-                        // Filter icon with badge
-                        val activeFiltersCount = boardContentViewModel.getActiveFiltersCount()
+                        // Filter icon with badge (reactive via uiState — M11)
+                        val activeFiltersCount = uiState.activeFiltersCount
                         BadgedBox(
                             badge = {
                                 if (activeFiltersCount > 0) {
