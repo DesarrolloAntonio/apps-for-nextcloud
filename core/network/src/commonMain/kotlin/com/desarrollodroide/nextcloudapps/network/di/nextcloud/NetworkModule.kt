@@ -97,6 +97,9 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
                     .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
                     .replace(Regex("password=[^&\\s]+"), "password=[REDACTED]")
                     .replace(Regex("\"password\"\\s*:\\s*\"[^\"]+\""), "\"password\": \"[REDACTED]\"")
+                    // Login Flow v2 poll token (A20)
+                    .replace(Regex("token=[^&\\s]+"), "token=[REDACTED]")
+                    .replace(Regex("\"token\"\\s*:\\s*\"[^\"]+\""), "\"token\": \"[REDACTED]\"")
 
                 if (sanitized.length > 3000) {
                     sanitized.chunked(3000).forEach { chunk ->

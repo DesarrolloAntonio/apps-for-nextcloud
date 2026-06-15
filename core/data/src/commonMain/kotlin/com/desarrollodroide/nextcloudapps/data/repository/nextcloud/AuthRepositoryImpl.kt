@@ -302,27 +302,27 @@ class AuthRepositoryImpl(
     override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
         try {
             val credentialsJson = json.encodeToString(SavedCredentials.serializer(), credentials)
-            logger.d { "Saving credentials JSON (length: ${credentialsJson.length})" }
-            logger.d { "Password in credentials: length=${credentials.password.length}" }
             secureSettings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
-            logger.d { "Credentials saved securely for: ${credentials.username}@${credentials.serverUrl}" }
+            // A19: no identity or password-shaped details in logs — Kermit emits
+            // in release builds too.
+            logger.d { "Credentials saved securely" }
 
             // Verify save was successful
             val verifyRead = secureSettings.getString(KEY_SAVED_CREDENTIALS)
-            logger.d { "Verify read back: ${if (verifyRead != null) "SUCCESS (length: ${verifyRead.length})" else "FAILED - null returned"}" }
+            if (verifyRead == null) {
+                logger.e { "Credentials verify-read returned null — secure storage write failed" }
+            }
         } catch (e: Exception) {
             logger.e(e) { "Error saving credentials to secure storage" }
         }
     }
 
     override suspend fun getSavedCredentials(): SavedCredentials? = withContext(ioDispatcher) {
-        logger.d { "getSavedCredentials called" }
         val credentialsJson = secureSettings.getString(KEY_SAVED_CREDENTIALS)
-        logger.d { "credentialsJson from secure storage: ${if (credentialsJson != null) "found (length: ${credentialsJson.length})" else "null"}" }
+        logger.d { "Saved credentials ${if (credentialsJson != null) "found" else "absent"} in secure storage" }
         return@withContext if (credentialsJson != null) {
             try {
                 val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
-                logger.d { "Parsed credentials - username: ${credentials.username}, password length: ${credentials.password.length}, remember: ${credentials.rememberCredentials}" }
                 credentials
             } catch (e: Exception) {
                 logger.e(e) { "Error parsing saved credentials from secure storage" }

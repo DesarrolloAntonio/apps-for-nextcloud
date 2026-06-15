@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatf
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
+import org.koin.core.logger.Level
 
 class NextcloudApplication : Application() {
 
@@ -24,7 +25,8 @@ class NextcloudApplication : Application() {
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 
         startKoin {
-            androidLogger()
+            // A21: don't dump the DI graph to Logcat in release builds
+            androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.NONE)
             androidContext(applicationContext)
             modules(appModule)
         }
