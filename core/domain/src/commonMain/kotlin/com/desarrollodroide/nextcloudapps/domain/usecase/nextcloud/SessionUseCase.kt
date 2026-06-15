@@ -2,8 +2,10 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
 class SessionUseCase(
     private val authRepository: AuthRepository,
     private val boardRepository: BoardRepository,
-    private val newsRepository: NewsRepository
+    private val newsRepository: NewsRepository,
+    // Nullable with defaults so test fixtures don't have to fake the whole
+    // Bookmarks interface just to build this use case; production DI
+    // (DomainModule) always provides both.
+    private val notesRepository: NotesRepository? = null,
+    private val bookmarksRepository: BookmarksRepository? = null
 ) {
     private val logger = Logger.withTag("SessionUseCase")
 
@@ -38,6 +45,10 @@ class SessionUseCase(
         boardRepository.clearLocalCache()
         boardRepository.clearBoardsCache()
         newsRepository.clearLocalCache()
+        // A22: Notes and Bookmarks caches must not survive a logout either —
+        // they hold the previous account's data on the device.
+        notesRepository?.clearLocalCache()
+        bookmarksRepository?.clearLocalCache()
         logger.d { "All local caches cleared" }
     }
     

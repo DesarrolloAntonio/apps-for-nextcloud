@@ -24,7 +24,9 @@ val nextcloudDomainModule = module {
         SessionUseCase(
             authRepository = get(),
             boardRepository = get(),
-            newsRepository = get()
+            newsRepository = get(),
+            notesRepository = get(),
+            bookmarksRepository = get()
         )
     }
     

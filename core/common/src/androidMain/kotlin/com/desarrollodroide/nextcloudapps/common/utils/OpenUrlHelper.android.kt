@@ -1,18 +1,30 @@
 package com.desarrollodroide.nextcloudapps.common.utils
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import android.content.Context
 
 actual fun openUrl(url: String) {
     val koinComponent = object : KoinComponent {
         val context: Context by inject()
     }
-    
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+
+    // Only web URLs may leave the app (M24): bookmark/article URLs come from
+    // remote content, so javascript:/file:/intent: schemes must never reach
+    // startActivity.
+    val uri = Uri.parse(url)
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") return
+
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
-    koinComponent.context.startActivity(intent)
+    try {
+        koinComponent.context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        // No browser installed (M23) — ignoring the tap beats crashing the app.
+    }
 }
