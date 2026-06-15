@@ -110,8 +110,12 @@ class NotesViewModel(
         val state = _uiState.value
         var filtered = state.allNotes
 
-        if (state.selectedCategory != null) {
-            filtered = filtered.filter { it.category == state.selectedCategory }
+        // selectedCategory: null = all notes, "" = uncategorized (notes with no
+        // category), any other value = that exact category.
+        when (state.selectedCategory) {
+            null -> { /* all notes */ }
+            "" -> filtered = filtered.filter { it.category.isBlank() }
+            else -> filtered = filtered.filter { it.category == state.selectedCategory }
         }
         if (state.showFavoritesOnly) {
             filtered = filtered.filter { it.favorite }

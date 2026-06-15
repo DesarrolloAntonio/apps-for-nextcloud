@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.StarBorder
@@ -141,7 +142,11 @@ fun NotesSidebarPaneContent(
                         )
                     }
 
-                    // Categories section
+                    // Categories section (+ an "Uncategorized" row when some notes
+                    // have no category — otherwise those notes are only reachable
+                    // through "All Notes").
+                    val uncategorizedCount = notes.count { it.category.isBlank() }
+                    val showUncategorized = uncategorizedCount > 0
                     if (categories.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
@@ -153,11 +158,12 @@ fun NotesSidebarPaneContent(
                             )
                         }
 
+                        val rowCount = categories.size + if (showUncategorized) 1 else 0
                         itemsIndexed(categories, key = { _, c -> "category_$c" }) { index, category ->
                             val position = when {
-                                categories.size == 1 -> ListGroupPosition.Single
+                                rowCount == 1 -> ListGroupPosition.Single
                                 index == 0 -> ListGroupPosition.Top
-                                index == categories.lastIndex -> ListGroupPosition.Bottom
+                                index == categories.lastIndex && !showUncategorized -> ListGroupPosition.Bottom
                                 else -> ListGroupPosition.Middle
                             }
                             val categoryCount = notes.count { it.category == category }
@@ -169,6 +175,23 @@ fun NotesSidebarPaneContent(
                                 count = if (categoryCount > 0) categoryCount else null,
                                 shape = connectedListItemShape(position)
                             )
+                        }
+
+                        if (showUncategorized) {
+                            item(key = "category_uncategorized") {
+                                SidebarFilterItem(
+                                    icon = Icons.AutoMirrored.Filled.LabelOff,
+                                    title = "Uncategorized",
+                                    // "" is the uncategorized sentinel (null = all notes)
+                                    isSelected = selectedCategory == "" && !showFavoritesOnly,
+                                    onClick = { onCategoryClick("") },
+                                    count = uncategorizedCount,
+                                    shape = connectedListItemShape(
+                                        if (categories.isEmpty()) ListGroupPosition.Single
+                                        else ListGroupPosition.Bottom
+                                    )
+                                )
+                            }
                         }
                     }
 
