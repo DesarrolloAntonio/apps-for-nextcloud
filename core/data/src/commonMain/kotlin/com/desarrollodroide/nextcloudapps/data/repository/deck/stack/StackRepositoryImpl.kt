@@ -503,6 +503,11 @@ class StackRepositoryImpl(
                     }
                 }
 
+                // Prune assignments removed on the server: drop the SYNCED rows and
+                // re-insert the server's current list below; PENDING_* rows survive
+                // (mirrors the labels delete+reinsert above).
+                assignedUserDao.deleteSyncedAssignedUsersForCard(card.id)
+
                 card.assignedUsers?.forEach { assignedUser ->
                     try {
                         assignedUserDao.insertAssignedUser(assignedUser.toEntity())

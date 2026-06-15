@@ -67,6 +67,9 @@ class NotesRepositoryImpl(
 
     override suspend fun clearLocalCache() {
         noteDao.deleteAll()
+        // Conditional-request state must die with the cache: a surviving ETag
+        // would 304 the next full fetch and leave the wiped list empty.
+        notesEtagByAccount.clear()
     }
 
     // endregion
