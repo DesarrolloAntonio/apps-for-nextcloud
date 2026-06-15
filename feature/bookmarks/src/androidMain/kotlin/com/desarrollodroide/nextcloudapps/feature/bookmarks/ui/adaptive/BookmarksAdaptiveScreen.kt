@@ -20,6 +20,7 @@ import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import kotlinx.coroutines.launch
 
@@ -87,6 +88,11 @@ fun BookmarksAdaptiveScreen(
         scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
     )
     val scope = rememberCoroutineScope()
+
+    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
+    // while still hidden and the search field grabs focus when the user
+    // navigates into the pane. Re-clear on every pane change instead.
+    ClearFocusOnEntry(key = navigator.currentDestination)
 
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
         WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
@@ -335,8 +341,6 @@ private fun handleAction(
             }
             context.startActivity(Intent.createChooser(sendIntent, null))
         }
-        is BookmarkAction.Archive -> { }
-        is BookmarkAction.Unarchive -> { }
         is BookmarkAction.OpenInBrowser -> onOpenUrl(action.bookmark)
         is BookmarkAction.MoveToFolder -> onMove(action.bookmark)
         is BookmarkAction.Details -> onShowDetail(action.bookmark)

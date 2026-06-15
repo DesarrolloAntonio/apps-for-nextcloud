@@ -89,8 +89,6 @@ sealed class BookmarkAction {
     data class Details(val bookmark: Bookmark) : BookmarkAction()
     data class Edit(val bookmark: Bookmark) : BookmarkAction()
     data class Delete(val bookmark: Bookmark) : BookmarkAction()
-    data class Archive(val bookmark: Bookmark) : BookmarkAction()
-    data class Unarchive(val bookmark: Bookmark) : BookmarkAction()
     data class Share(val bookmark: Bookmark) : BookmarkAction()
     data class CopyUrl(val bookmark: Bookmark) : BookmarkAction()
     data class OpenInBrowser(val bookmark: Bookmark) : BookmarkAction()
