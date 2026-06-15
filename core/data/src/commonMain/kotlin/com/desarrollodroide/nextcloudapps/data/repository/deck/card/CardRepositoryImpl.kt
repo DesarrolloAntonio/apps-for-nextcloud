@@ -33,23 +33,17 @@ class CardRepositoryImpl(
      */
     private suspend fun saveCardLabelRelations(card: Card, boardId: Int) {
         card.labels?.let { labels ->
-            // Clear existing associations for this card
-            labelDao.deleteCardLabelsByCardId(card.id)
-
-            // Insert each label and create cross-reference
-            // Use IGNORE to avoid CASCADE deletes when label already exists
-            labels.forEach { label ->
-                try {
-                    labelDao.insertLabelIfNotExists(label.toEntity(boardId))
-                    labelDao.insertCardLabelCrossRef(
-                        CardLabelCrossRef(
-                            cardId = card.id,
-                            labelId = label.id
-                        )
-                    )
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to insert label ${label.id} for card ${card.id}, may already exist" }
-                }
+            try {
+                // M6: delete + re-insert in one transaction so a mid-way failure
+                // can't leave the card with no labels in cache. IGNORE on the
+                // label insert avoids CASCADE deletes when it already exists.
+                labelDao.replaceCardLabelRelations(
+                    cardId = card.id,
+                    labels = labels.map { it.toEntity(boardId) },
+                    refs = labels.map { CardLabelCrossRef(cardId = card.id, labelId = it.id) }
+                )
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to replace label relations for card ${card.id}" }
             }
         }
     }

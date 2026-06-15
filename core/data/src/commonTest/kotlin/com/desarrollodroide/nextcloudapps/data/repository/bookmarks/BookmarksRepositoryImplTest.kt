@@ -119,13 +119,22 @@ class BookmarksRepositoryImplTest {
     }
 
     @Test
-    fun deleteBookmark_success_returnsUnit() = runTest {
-        fakeApi.bookmarkResponse = BookmarkResponseDTO(status = "success")
+    fun deleteBookmark_softDeletes_byDetachingFromParentFolders() = runTest {
+        // DELETE /bookmark/{id} is a HARD delete server-side: the repo must
+        // soft-delete by detaching the bookmark from its parent folders (the
+        // server treats that as trash) and must NOT call the hard-delete API.
+        // (This test previously asserted the old hard-delete contract and had
+        // been failing silently since the Trash refactor — no CI ran it.)
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            item = createTestBookmarkDTO(id = 5)
+        )
 
         val result = repository.deleteBookmark(account = testAccount, bookmarkId = 5)
 
         assertTrue(result.isSuccess)
-        assertTrue(fakeApi.calledMethods.contains("deleteBookmark"))
+        assertTrue(fakeApi.calledMethods.contains("removeBookmarkFromFolder"))
+        assertTrue("deleteBookmark" !in fakeApi.calledMethods)
     }
 
     // ==================== Folder Tests ====================

@@ -1,0 +1,432 @@
+package com.desarrollodroide.nextcloudapps.data.repository.notes
+
+import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
+import com.desarrollodroide.nextcloudapps.network.ktor.ConflictException
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
+import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSettingsDTO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Regression suite for the Notes ETag/conflict fixes (C5/C6/C7 from
+ * ANALISIS_OPUS_4_8.md) plus the cache-clear coupling (N3 from
+ * REPO_AUDIT_2026-06-10.md). First tests of the Notes module (A25).
+ */
+class NotesRepositoryImplTest {
+
+    private lateinit var fakeApi: FakeNotesApi
+    private lateinit var fakeDao: FakeNoteDao
+    private lateinit var repository: NotesRepositoryImpl
+
+    private val accountA = NextcloudAccount(
+        id = "account-a",
+        serverUrl = "https://cloud.test.com",
+        username = "alice",
+        appPassword = "pass-a",
+        displayName = "Alice"
+    )
+    private val accountAId = "alice@https://cloud.test.com"
+
+    private val accountB = NextcloudAccount(
+        id = "account-b",
+        serverUrl = "https://other.test.com",
+        username = "bob",
+        appPassword = "pass-b",
+        displayName = "Bob"
+    )
+
+    @BeforeTest
+    fun setup() {
+        fakeApi = FakeNotesApi()
+        fakeDao = FakeNoteDao()
+        repository = NotesRepositoryImpl(
+            notesApi = fakeApi,
+            noteDao = fakeDao
+        )
+    }
+
+    // ==================== getNotes — ETag handling (C5 / C7) ====================
+
+    @Test
+    fun getNotes_fullQuery_capturesAndReusesPerAccountEtag() = runTest {
+        fakeApi.etagToReturn = "etag-1"
+        fakeApi.notesToReturn = listOf(dto(id = 1))
+
+        repository.getNotes(accountA)
+        repository.getNotes(accountA)
+
+        assertEquals(2, fakeApi.getNotesCalls.size)
+        // First call has nothing cached yet
+        assertNull(fakeApi.getNotesCalls[0].ifNoneMatch)
+        // Second call must send the ETag captured from the first response
+        assertEquals("etag-1", fakeApi.getNotesCalls[1].ifNoneMatch)
+    }
+
+    @Test
+    fun getNotes_categoryQuery_neverSendsConditionalEtag() = runTest {
+        // C5: the cached ETag belongs to the FULL query; sending it on a
+        // category request produced a spurious 304 that returned ALL notes.
+        fakeApi.etagToReturn = "etag-1"
+        fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
+
+        repository.getNotes(accountA) // caches etag-1
+        repository.getNotes(accountA, category = "work")
+
+        val categoryCall = fakeApi.getNotesCalls[1]
+        assertEquals("work", categoryCall.category)
+        assertNull(categoryCall.ifNoneMatch)
+    }
+
+    @Test
+    fun getNotes_categoryQuery_doesNotOverwriteFullQueryEtag() = runTest {
+        fakeApi.etagToReturn = "etag-full"
+        fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
+        repository.getNotes(accountA) // caches etag-full
+
+        fakeApi.etagToReturn = "etag-category" // server returns a different etag now
+        repository.getNotes(accountA, category = "work")
+
+        repository.getNotes(accountA)
+        // The full query must still use the FULL-query etag, not the category one
+        assertEquals("etag-full", fakeApi.getNotesCalls[2].ifNoneMatch)
+    }
+
+    @Test
+    fun getNotes_etagIsIsolatedPerAccount() = runTest {
+        // C7: account A's ETag must never be sent as account B's If-None-Match.
+        fakeApi.etagToReturn = "etag-alice"
+        fakeApi.notesToReturn = listOf(dto(id = 1))
+
+        repository.getNotes(accountA)
+        repository.getNotes(accountB)
+
+        assertNull(fakeApi.getNotesCalls[1].ifNoneMatch)
+
+        // And each account keeps its own etag afterwards
+        repository.getNotes(accountA)
+        assertEquals("etag-alice", fakeApi.getNotesCalls[2].ifNoneMatch)
+    }
+
+    @Test
+    fun getNotes_304_returnsCachedNotes() = runTest {
+        fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Cached"))
+        fakeApi.throwOnGetNotes = NotModifiedException()
+
+        val result = repository.getNotes(accountA)
+
+        assertTrue(result.isSuccess)
+        val notes = result.getOrThrow()
+        assertEquals(1, notes.size)
+        assertEquals("Cached", notes[0].title)
+    }
+
+    @Test
+    fun getNotes_304_withCategory_filtersCacheDefensively() = runTest {
+        fakeDao.stored.add(entity(id = 1, accountId = accountAId, category = "work"))
+        fakeDao.stored.add(entity(id = 2, accountId = accountAId, category = "home"))
+        fakeApi.throwOnGetNotes = NotModifiedException()
+
+        val result = repository.getNotes(accountA, category = "work")
+
+        assertTrue(result.isSuccess)
+        val notes = result.getOrThrow()
+        assertEquals(1, notes.size)
+        assertEquals("work", notes[0].category)
+    }
+
+    @Test
+    fun getNotes_success_cachesNotesForAccount() = runTest {
+        fakeApi.notesToReturn = listOf(dto(id = 1), dto(id = 2))
+
+        repository.getNotes(accountA)
+
+        assertEquals(2, fakeDao.stored.size)
+        assertTrue(fakeDao.stored.all { it.accountId == accountAId })
+    }
+
+    @Test
+    fun getNotes_networkError_returnsFailure() = runTest {
+        fakeApi.throwOnGetNotes = HttpException(500, "boom")
+
+        val result = repository.getNotes(accountA)
+
+        assertTrue(result.isFailure)
+    }
+
+    // ==================== updateNote — If-Match / conflicts (C6) ====================
+
+    @Test
+    fun updateNote_sendsIfMatchFromCachedEtag() = runTest {
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "abc123"))
+
+        repository.updateNote(accountA, noteId = 5, title = "New title")
+
+        assertEquals(1, fakeApi.updateCalls.size)
+        assertEquals("abc123", fakeApi.updateCalls[0].ifMatch)
+    }
+
+    @Test
+    fun updateNote_withoutCachedNote_sendsNoIfMatch() = runTest {
+        repository.updateNote(accountA, noteId = 5, title = "New title")
+
+        assertNull(fakeApi.updateCalls[0].ifMatch)
+    }
+
+    @Test
+    fun updateNote_withBlankCachedEtag_sendsNoIfMatch() = runTest {
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = ""))
+
+        repository.updateNote(accountA, noteId = 5, title = "New title")
+
+        assertNull(fakeApi.updateCalls[0].ifMatch)
+    }
+
+    @Test
+    fun updateNote_412_surfacesConflictException() = runTest {
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
+        fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isFailure)
+        assertIs<ConflictException>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun updateNote_otherHttpError_propagatesAsIs() = runTest {
+        fakeApi.throwOnUpdate = HttpException(500, "Server error")
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isFailure)
+        assertIs<HttpException>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun updateNote_success_cachesUpdatedNote() = runTest {
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+
+        val result = repository.updateNote(accountA, noteId = 5, title = "Edited")
+
+        assertTrue(result.isSuccess)
+        val cached = fakeDao.stored.single { it.id == 5 }
+        assertEquals("updated-etag", cached.etag)
+    }
+
+    // ==================== clearLocalCache (N3) ====================
+
+    @Test
+    fun clearLocalCache_clearsDbAndConditionalEtags() = runTest {
+        fakeApi.etagToReturn = "etag-1"
+        fakeApi.notesToReturn = listOf(dto(id = 1))
+        repository.getNotes(accountA) // caches notes + etag
+
+        repository.clearLocalCache()
+
+        assertTrue(fakeDao.stored.isEmpty())
+        // The next full fetch must NOT be conditional: a surviving ETag would
+        // 304 against an empty cache and show an empty list (N3).
+        repository.getNotes(accountA)
+        assertNull(fakeApi.getNotesCalls[1].ifNoneMatch)
+    }
+
+    // ==================== create / delete / cached reads ====================
+
+    @Test
+    fun createNote_cachesCreatedNote() = runTest {
+        val result = repository.createNote(
+            account = accountA,
+            title = "New",
+            content = "body",
+            category = "work",
+            favorite = false
+        )
+
+        assertTrue(result.isSuccess)
+        val cached = fakeDao.stored.single()
+        assertEquals(100, cached.id)
+        assertEquals(accountAId, cached.accountId)
+    }
+
+    @Test
+    fun deleteNote_removesFromServerAndCache() = runTest {
+        fakeDao.stored.add(entity(id = 7, accountId = accountAId))
+
+        val result = repository.deleteNote(accountA, noteId = 7)
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeApi.deletedIds.contains(7))
+        assertTrue(fakeDao.stored.none { it.id == 7 })
+    }
+
+    @Test
+    fun getCachedNotes_returnsOnlyThisAccountsNotes() = runTest {
+        fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Mine"))
+        fakeDao.stored.add(entity(id = 2, accountId = "bob@https://other.test.com", title = "Bob's"))
+
+        val result = repository.getCachedNotes(accountA)
+
+        assertTrue(result.isSuccess)
+        val notes = result.getOrThrow()
+        assertEquals(1, notes.size)
+        assertEquals("Mine", notes[0].title)
+    }
+
+    // ==================== Fixtures ====================
+
+    private fun dto(id: Int, category: String = "", etag: String = "e$id") = NoteDTO(
+        id = id,
+        title = "Note $id",
+        content = "content $id",
+        category = category,
+        etag = etag
+    )
+
+    private fun entity(
+        id: Int,
+        accountId: String,
+        title: String = "Note $id",
+        category: String = "",
+        etag: String = ""
+    ) = NoteEntity(
+        id = id,
+        title = title,
+        content = "content $id",
+        category = category,
+        favorite = false,
+        modified = 0,
+        readonly = false,
+        etag = etag,
+        accountId = accountId
+    )
+}
+
+// =============================================================================
+// Fakes (same hand-rolled style as NewsRepositoryImplTest)
+// =============================================================================
+
+private data class GetNotesCall(val category: String?, val ifNoneMatch: String?)
+private data class UpdateNoteCall(val id: Int, val ifMatch: String?)
+
+private class FakeNotesApi : NotesApi {
+
+    override var lastNotesEtag: String? = null
+
+    var notesToReturn: List<NoteDTO> = emptyList()
+
+    /** ETag the server "returns" on a successful getNotes (captured by the repo). */
+    var etagToReturn: String? = null
+    var throwOnGetNotes: Exception? = null
+    var throwOnUpdate: Exception? = null
+
+    val getNotesCalls = mutableListOf<GetNotesCall>()
+    val updateCalls = mutableListOf<UpdateNoteCall>()
+    val deletedIds = mutableListOf<Int>()
+
+    override suspend fun getNotes(
+        category: String?,
+        exclude: String,
+        pruneBefore: Long?,
+        chunkSize: Int?,
+        chunkCursor: String?,
+        ifNoneMatch: String?
+    ): List<NoteDTO> {
+        getNotesCalls.add(GetNotesCall(category, ifNoneMatch))
+        throwOnGetNotes?.let { throw it }
+        lastNotesEtag = etagToReturn
+        return if (category != null) notesToReturn.filter { it.category == category } else notesToReturn
+    }
+
+    override suspend fun getNote(id: Int, exclude: String): NoteDTO =
+        notesToReturn.first { it.id == id }
+
+    override suspend fun createNote(
+        title: String,
+        content: String,
+        category: String,
+        favorite: Boolean
+    ): NoteDTO = NoteDTO(
+        id = 100,
+        title = title,
+        content = content,
+        category = category,
+        favorite = favorite,
+        etag = "created-etag"
+    )
+
+    override suspend fun updateNote(
+        id: Int,
+        title: String?,
+        content: String?,
+        category: String?,
+        favorite: Boolean?,
+        ifMatch: String?
+    ): NoteDTO {
+        updateCalls.add(UpdateNoteCall(id, ifMatch))
+        throwOnUpdate?.let { throw it }
+        return NoteDTO(
+            id = id,
+            title = title ?: "Note $id",
+            content = content ?: "content $id",
+            category = category ?: "",
+            favorite = favorite ?: false,
+            etag = "updated-etag"
+        )
+    }
+
+    override suspend fun deleteNote(id: Int) {
+        deletedIds.add(id)
+    }
+
+    override suspend fun getSettings(): NotesSettingsDTO = NotesSettingsDTO()
+
+    override suspend fun updateSettings(settings: NotesSettingsDTO): NotesSettingsDTO = settings
+}
+
+private class FakeNoteDao : NoteDao {
+
+    val stored = mutableListOf<NoteEntity>()
+
+    override fun observeAllNotes(accountId: String): Flow<List<NoteEntity>> =
+        flowOf(stored.filter { it.accountId == accountId })
+
+    override suspend fun getAllNotes(accountId: String): List<NoteEntity> =
+        stored.filter { it.accountId == accountId }
+
+    override suspend fun getNoteById(noteId: Int, accountId: String): NoteEntity? =
+        stored.firstOrNull { it.id == noteId && it.accountId == accountId }
+
+    override suspend fun upsertNotes(notes: List<NoteEntity>) {
+        notes.forEach { upsertNote(it) }
+    }
+
+    override suspend fun upsertNote(note: NoteEntity) {
+        // Mirrors Room's @Upsert keyed on the primary key (id)
+        stored.removeAll { it.id == note.id }
+        stored.add(note)
+    }
+
+    override suspend fun deleteNote(noteId: Int, accountId: String) {
+        stored.removeAll { it.id == noteId && it.accountId == accountId }
+    }
+
+    override suspend fun deleteAllForAccount(accountId: String) {
+        stored.removeAll { it.accountId == accountId }
+    }
+
+    override suspend fun deleteAll() {
+        stored.clear()
+    }
+}

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
@@ -75,6 +76,22 @@ interface LabelDao {
 
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId")
     suspend fun deleteCardLabelsByCardId(cardId: Int)
+
+    /**
+     * Atomically replaces a card's label relations (M6): the delete and the
+     * re-inserts run in ONE transaction, so a failure mid-way can no longer
+     * leave the card with zero labels in cache.
+     */
+    @Transaction
+    suspend fun replaceCardLabelRelations(
+        cardId: Int,
+        labels: List<LabelEntity>,
+        refs: List<CardLabelCrossRef>
+    ) {
+        deleteCardLabelsByCardId(cardId)
+        labels.forEach { insertLabelIfNotExists(it) }
+        refs.forEach { insertCardLabelCrossRef(it) }
+    }
 
     @Query("SELECT * FROM card_label_cross_ref WHERE labelId = :labelId")
     suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef>
