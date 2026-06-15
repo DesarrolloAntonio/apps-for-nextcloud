@@ -31,7 +31,9 @@ if (e2ePropertiesFile.exists()) {
 kotlin {
     androidTarget {
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_11)
+            // P1-10: aligned with the library convention plugins (17); the app
+            // was the only module still on 11.
+            jvmTarget.set(JvmTarget.JVM_17)
         }
     }
     
@@ -112,6 +114,10 @@ kotlin {
     }
 }
 
+// Set true in signingConfigs.release when all four RELEASE_* credentials are
+// present — read by the debug-keystore fallback guard below the android block.
+var releaseSigningReady = false
+
 android {
     namespace = "com.desarrollodroide.nextcloudapps"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -158,6 +164,7 @@ android {
                 storePassword = storePass
                 keyAlias = alias
                 keyPassword = keyPass
+                releaseSigningReady = true
             }
         }
     }
@@ -195,8 +202,8 @@ android {
     }
     
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     
     dependencies {
@@ -213,6 +220,29 @@ android {
 
         // Test Orchestrator - runs each test in isolated process
         androidTestUtil(libs.androidx.test.orchestrator)
+    }
+}
+
+// C1 footgun guard (T0.4, REPO_AUDIT_2026-06-10): a release build without the
+// RELEASE_* credentials falls back to the debug keystore silently (deliberate,
+// so dev release builds still install — see buildTypes above). Shout when that
+// combination is actually scheduled so a debug-signed "release" never ships
+// unnoticed.
+gradle.taskGraph.whenReady {
+    val releasePackaging = allTasks.any {
+        it.project == project && (it.name == "packageRelease" || it.name == "packageReleaseBundle")
+    }
+    if (releasePackaging && !releaseSigningReady) {
+        logger.error(
+            """
+            |⚠️ ============================================================
+            |⚠️  RELEASE FIRMADA CON EL KEYSTORE DE *DEBUG*
+            |⚠️  Faltan RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD /
+            |⚠️  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD (local.properties o env).
+            |⚠️  NO distribuir este APK/AAB.
+            |⚠️ ============================================================
+            """.trimMargin()
+        )
     }
 }
 
