@@ -27,6 +27,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -196,6 +197,12 @@ class BoardContentViewModel(
             filterByStatus = filters.status,
             filterByDueDate = filters.dueDate,
             hasActiveFilters = hasActiveFilters(
+                filters.tags,
+                filters.users,
+                filters.status,
+                filters.dueDate
+            ),
+            activeFiltersCount = countActiveFilters(
                 filters.tags,
                 filters.users,
                 filters.status,
@@ -640,6 +647,8 @@ class BoardContentViewModel(
         return count
     }
 
+    private var titleSaveJob: Job? = null
+
     fun updateCardTitle(card: Card, newTitle: String) {
         val boardId = _boardId.value ?: return
 
@@ -650,7 +659,13 @@ class BoardContentViewModel(
         // on recomposition).
         if (card.title == newTitle) return
 
-        viewModelScope.launch {
+        // M3: the editable title fires onValueChange per keystroke, which issued
+        // one PUT + DB write per key — and N in-flight PUTs could land out of
+        // order, persisting a stale title. Debounce so only the final value
+        // (after a typing pause) is saved.
+        titleSaveJob?.cancel()
+        titleSaveJob = viewModelScope.launch {
+            delay(400)
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1301,6 +1316,9 @@ data class BoardUiState(
     val filterByStatus: CardFilterStatus = CardFilterStatus.ALL,
     val filterByDueDate: DueDateFilter = DueDateFilter.ALL,
     val hasActiveFilters: Boolean = false,
+    /** Reactive filter-badge count (M11): derived in the uiState combine so the
+     * badge recomposes when filters change, unlike the plain getter. */
+    val activeFiltersCount: Int = 0,
     val initialLoadComplete: Boolean = false,
     val stacksReady: Boolean = false // True when stacks for current board have loaded
 )
