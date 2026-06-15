@@ -68,8 +68,10 @@ fun BoardTabsContent(
         return
     }
 
-    // Track visible stacks for image loading
-    val visibleStackIds = remember { mutableStateListOf<Int>() }
+    // Track visible stacks for image loading. Keyed on board.id so the set
+    // resets when switching boards (this composable is reused) instead of
+    // accumulating stale stack ids from previous boards (A11).
+    val visibleStackIds = remember(board.id) { mutableStateListOf<Int>() }
 
     // Load images for visible stacks
     LaunchedEffect(visibleStackIds.toList()) {
@@ -232,7 +234,10 @@ fun BoardTabsContent(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(
-                count = localStacks.size
+                count = localStacks.size,
+                // Stable identity per stack so reordering/animation state and the
+                // per-item LaunchedEffect follow the stack, not the list index (A11).
+                key = { index -> localStacks[index].id }
             ) { stackIndex ->
                 val stack = localStacks[stackIndex]
 
