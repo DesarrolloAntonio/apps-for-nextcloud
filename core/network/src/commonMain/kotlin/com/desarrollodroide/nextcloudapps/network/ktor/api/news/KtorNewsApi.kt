@@ -7,9 +7,12 @@ import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 internal class KtorNewsApi(
@@ -256,7 +259,7 @@ internal class KtorNewsApi(
         id: Long,
         getRead: Boolean,
         oldestFirst: Boolean
-    ): NewsItemResponseDTO {
+    ): NewsItemResponseDTO = withContext(Dispatchers.Default) {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/items"
         logger.d { "API Request - GET $requestUrl" }
@@ -278,16 +281,19 @@ internal class KtorNewsApi(
             )
         }
 
-        val responseText = response.bodyAsText()
+        // Item payloads carry full article bodies: decode via ContentNegotiation
+        // (same DI Json instance) so the body streams from the network buffer
+        // instead of materializing one giant String first; Dispatchers.Default
+        // keeps the decode off the main thread.
         logger.d { "API Response - Fetched items" }
-        return json.decodeFromString(responseText)
+        response.body()
     }
 
     override suspend fun getUpdatedItems(
         lastModified: Long,
         type: Int,
         id: Long
-    ): NewsItemResponseDTO {
+    ): NewsItemResponseDTO = withContext(Dispatchers.Default) {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/updated"
         logger.d { "API Request - GET $requestUrl" }
@@ -306,8 +312,12 @@ internal class KtorNewsApi(
             )
         }
 
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
+        // CRITICAL: /items/updated is UNBOUNDED — after days without syncing the
+        // delta can be tens of MB. bodyAsText() materialized it as one String
+        // (~2x in UTF-16) on the MAIN thread and OOM-crashed the app in a loop.
+        // ContentNegotiation decodes the same DI Json streaming from the network
+        // buffer, and Dispatchers.Default keeps it off the main thread.
+        response.body()
     }
 
     override suspend fun markItemRead(itemId: Long) {
