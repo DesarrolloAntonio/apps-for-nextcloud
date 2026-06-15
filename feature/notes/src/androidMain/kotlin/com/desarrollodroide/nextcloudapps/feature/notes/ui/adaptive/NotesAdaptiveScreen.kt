@@ -144,6 +144,18 @@ fun NotesAdaptiveScreen(
     // it must save immediately — this flag records which flow opened it.
     var saveCategoryOnPick by remember { mutableStateOf(false) }
 
+    // Shared "new note" action — used by the sidebar top-bar button (Boards-style)
+    // and the empty-state CTA. Starts a blank note and opens the editor pane.
+    val startNewNote: () -> Unit = {
+        viewModel.startNewNote()
+        scope.launch {
+            navigator.navigateTo(
+                ListDetailPaneScaffoldRole.Extra,
+                NotesDetailPaneContent.NoteDetail(noteId = -1)
+            )
+        }
+    }
+
     NavigableListDetailPaneScaffold(
         navigator = navigator,
         defaultBackBehavior = BackNavigationBehavior.PopLatest,
@@ -182,6 +194,7 @@ fun NotesAdaptiveScreen(
                             )
                         }
                     },
+                    onNewNote = startNewNote,
                     onBackClick = onBackClick
                 )
             }
@@ -221,15 +234,7 @@ fun NotesAdaptiveScreen(
                         saveCategoryOnPick = true
                         viewModel.showCategoryDialog(true)
                     },
-                    onNewNote = {
-                        viewModel.startNewNote()
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Extra,
-                                NotesDetailPaneContent.NoteDetail(noteId = -1)
-                            )
-                        }
-                    },
+                    onNewNote = startNewNote,
                     onRefresh = { viewModel.loadNotes() },
                     onBackClick = if (isExpanded) null else {
                         {

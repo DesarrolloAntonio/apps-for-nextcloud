@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ fun NotesSidebarPaneContent(
     onAllNotesClick: () -> Unit,
     onFavoritesClick: () -> Unit,
     onCategoryClick: (String) -> Unit,
+    onNewNote: () -> Unit,
     onBackClick: (() -> Unit)? = null
 ) {
     val totalCount = notes.size
@@ -79,6 +81,22 @@ fun NotesSidebarPaneContent(
                                     contentDescription = "Back"
                                 )
                             }
+                        }
+                    },
+                    actions = {
+                        // New-note action in the top bar (matches Boards) instead of
+                        // a floating button hovering over the notes list.
+                        FilledIconButton(
+                            onClick = onNewNote,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "New note"
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(

@@ -1,10 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -73,8 +68,6 @@ fun NotesContentPaneContent(
     ClearFocusOnEntry()
 
     var showSortMenu by remember { mutableStateOf(false) }
-    var showFab by remember { mutableStateOf(true) }
-    var previousScrollOffset by remember { mutableStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(isLoading) {
@@ -249,25 +242,9 @@ fun NotesContentPaneContent(
                     )
                 }
                 }
-            },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    visible = showFab && !isLoading && error == null,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
-                ) {
-                    FloatingActionButton(
-                        onClick = onNewNote,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "New note"
-                        )
-                    }
-                }
             }
+            // New-note action lives in the sidebar top bar now (see
+            // NotesSidebarPaneContent), not a floating button over the list.
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
             val bottomInset = paddingValues.calculateBottomPadding()
@@ -391,15 +368,6 @@ fun NotesContentPaneContent(
                                 }
                             } else {
                                 val listState = rememberLazyListState()
-
-                                LaunchedEffect(listState.firstVisibleItemScrollOffset) {
-                                    val currentOffset = listState.firstVisibleItemScrollOffset
-                                    if (kotlin.math.abs(currentOffset - previousScrollOffset) > 10) {
-                                        showFab = currentOffset < previousScrollOffset ||
-                                            listState.firstVisibleItemIndex == 0
-                                        previousScrollOffset = currentOffset
-                                    }
-                                }
 
                                 LazyColumn(
                                     state = listState,
