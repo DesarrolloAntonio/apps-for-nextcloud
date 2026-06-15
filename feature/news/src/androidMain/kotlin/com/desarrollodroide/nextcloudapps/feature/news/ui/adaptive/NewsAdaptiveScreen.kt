@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.coroutines.flow.drop
@@ -120,6 +121,11 @@ fun NewsAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
+    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
+    // while still hidden and the search field grabs focus when the user
+    // navigates into the pane. Re-clear on every pane change instead.
+    ClearFocusOnEntry(key = navigator.currentDestination)
+
     // Check if we're in expanded mode (tablet) where both panes are visible
     // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
     // MEDIUM breakpoint is 600dp - devices wider than this show dual pane
@@ -198,6 +204,23 @@ fun NewsAdaptiveScreen(
         when (currentSortOption) {
             NewsSortOption.NEWEST_FIRST -> uiState.items.sortedByDescending { it.pubDate ?: 0L }
             NewsSortOption.OLDEST_FIRST -> uiState.items.sortedBy { it.pubDate ?: 0L }
+        }
+    }
+
+    // Within-feed/folder filter, hoisted from NewsArticlesPaneContent (same reset
+    // keys) so the ArticleDetail prev/next below can navigate over exactly the
+    // list the articles pane displays.
+    var feedLocalFilter by remember(uiState.selectedFeed?.id, uiState.selectedFolder?.id) {
+        mutableStateOf(NewsFilter.ALL)
+    }
+    val activeArticlesFilter =
+        if (uiState.selectedFeed != null || uiState.selectedFolder != null) feedLocalFilter
+        else uiState.currentFilter
+    val displayedItems = remember(sortedItems, activeArticlesFilter) {
+        when (activeArticlesFilter) {
+            NewsFilter.ALL -> sortedItems
+            NewsFilter.UNREAD -> sortedItems.filter { it.unread }
+            NewsFilter.STARRED -> sortedItems.filter { it.starred }
         }
     }
 
@@ -334,6 +357,8 @@ fun NewsAdaptiveScreen(
                             selectedFolder = uiState.selectedFolder,
                             selectedItem = if (isExpanded) uiState.selectedItem else null,
                             currentFilter = uiState.currentFilter,
+                            localFilter = feedLocalFilter,
+                            onLocalFilterChange = { feedLocalFilter = it },
                             currentSortOption = currentSortOption,
                             totalUnreadCount = uiState.totalUnreadCount,
                             totalStarredCount = uiState.totalStarredCount,
@@ -409,10 +434,16 @@ fun NewsAdaptiveScreen(
                         val feed = item?.let { uiState.feeds.find { f -> f.id == it.feedId } }
 
                         if (item != null) {
-                            // Find current item index for navigation
-                            val currentIndex = uiState.items.indexOfFirst { it.id == item.id }
+                            // Navigate over the exact list the articles pane shows
+                            // (sorted + filtered). If this article just dropped out
+                            // of it (e.g. marked read under the UNREAD filter), fall
+                            // back to the sorted list so the arrows keep working.
+                            val navItems =
+                                if (displayedItems.any { it.id == item.id }) displayedItems
+                                else sortedItems
+                            val currentIndex = navItems.indexOfFirst { it.id == item.id }
                             val hasPrevious = currentIndex > 0
-                            val hasNext = currentIndex >= 0 && currentIndex < uiState.items.size - 1
+                            val hasNext = currentIndex >= 0 && currentIndex < navItems.size - 1
 
                             ArticleDetailPane(
                                 item = item,
@@ -432,13 +463,13 @@ fun NewsAdaptiveScreen(
                                 hasNextItem = hasNext,
                                 onPreviousItem = {
                                     if (hasPrevious) {
-                                        val prevItem = uiState.items[currentIndex - 1]
+                                        val prevItem = navItems[currentIndex - 1]
                                         viewModel.onAction(NewsUiAction.SelectItem(prevItem))
                                     }
                                 },
                                 onNextItem = {
                                     if (hasNext) {
-                                        val nextItem = uiState.items[currentIndex + 1]
+                                        val nextItem = navItems[currentIndex + 1]
                                         viewModel.onAction(NewsUiAction.SelectItem(nextItem))
                                     }
                                 }

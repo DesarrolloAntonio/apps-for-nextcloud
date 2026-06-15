@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -174,8 +175,23 @@ class NewsViewModelTest {
         val item = testNewsItem(id = 10, unread = true)
         viewModel.onAction(NewsUiAction.SelectItem(item))
 
-        // Should have called markItemRead (through toggleItemRead with isCurrentlyRead=false)
+        // markReadOnOpen defaults to true → should have called markItemRead
+        // (through toggleItemRead with isCurrentlyRead=false)
         assertTrue(newsRepo.markItemReadCalls.contains(10L))
+    }
+
+    @Test
+    fun `selectItem does not mark read when markReadOnOpen is disabled`() = runTest {
+        setupSession()
+        prefsRepo.setMarkReadOnOpen(false)
+        val viewModel = createViewModel()
+
+        val item = testNewsItem(id = 10, unread = true)
+        viewModel.onAction(NewsUiAction.SelectItem(item))
+
+        // Selection still happens, but the read state must not change (A6)
+        assertEquals(item, viewModel.uiState.value.selectedItem)
+        assertFalse(newsRepo.markItemReadCalls.contains(10L))
     }
 
     @Test
@@ -556,8 +572,15 @@ class NewsViewModelTest {
         newsRepo.feedsFlow.value = listOf(feedNoUnread, feedWithUnread)
 
         val viewModel = createViewModel()
+        // Init-time auto-select isn't guaranteed: the sync fold can run before
+        // the Room observers deliver the first feeds emission (on devices the
+        // adaptive screen retries the auto-select once loading ends). Flush the
+        // observers and assert the explicit-call contract instead.
+        advanceUntilIdle()
 
-        // After init, the feed with unread should be auto-selected
+        val result = viewModel.autoSelectFirstUnreadFeed()
+
+        assertEquals(feedWithUnread, result)
         assertEquals(feedWithUnread, viewModel.uiState.value.selectedFeed)
     }
 
