@@ -1032,10 +1032,25 @@ class BookmarksViewModel(
 
     // region Filters & sorting
 
+    private var searchDebounceJob: Job? = null
+
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        if (query.isEmpty() || query.length >= 2) {
-            loadBookmarks()
+        when {
+            // Clearing should feel instant — no debounce.
+            query.isEmpty() -> {
+                searchDebounceJob?.cancel()
+                loadBookmarks()
+            }
+            // B10: typing fired one request per keystroke (each cancelling the
+            // previous one mid-flight). Wait for a short pause instead.
+            query.length >= 2 -> {
+                searchDebounceJob?.cancel()
+                searchDebounceJob = viewModelScope.launch {
+                    delay(300)
+                    loadBookmarks()
+                }
+            }
         }
     }
 

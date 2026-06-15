@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkVi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -56,6 +57,44 @@ class BookmarksViewModelTest {
             manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
             sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
         )
+    }
+
+    // MARK: - Search debounce (B10)
+
+    @Test
+    fun `rapid typing debounces into the same load count as a single query`() = runTest {
+        // Baseline: one finished query in isolation.
+        val vmSingle = createViewModel()
+        advanceUntilIdle()
+        val baseSingle = bookmarksRepo.getBookmarksCalls.size
+        vmSingle.updateSearchQuery("kotlin")
+        advanceUntilIdle()
+        val deltaSingle = bookmarksRepo.getBookmarksCalls.size - baseSingle
+
+        // Rapid typing: three keystrokes within the debounce window must
+        // collapse into exactly the same number of loads as one query.
+        val vmTyping = createViewModel()
+        advanceUntilIdle()
+        val baseTyping = bookmarksRepo.getBookmarksCalls.size
+        vmTyping.updateSearchQuery("ko")
+        vmTyping.updateSearchQuery("kot")
+        vmTyping.updateSearchQuery("kotl")
+        advanceUntilIdle()
+        val deltaTyping = bookmarksRepo.getBookmarksCalls.size - baseTyping
+
+        assertEquals(deltaSingle, deltaTyping)
+    }
+
+    @Test
+    fun `clearing the search loads immediately without debounce`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val base = bookmarksRepo.getBookmarksCalls.size
+
+        viewModel.updateSearchQuery("")
+
+        // No advanceUntilIdle: the empty-query path must not be debounced.
+        assertTrue(bookmarksRepo.getBookmarksCalls.size > base)
     }
 
     // MARK: - Init behavior
