@@ -72,6 +72,12 @@ class BoardsListViewModel(
     private val _selectedBoard = MutableStateFlow<Board?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
+    // Error from an explicit share/remove-user/permission action the user just
+    // triggered — kept separate from the generic _error (which also collects
+    // background load failures like board refresh / activity), so the details
+    // screen can show a modal ONLY for failed actions, not for failing
+    // background loads when offline.
+    private val _actionError = MutableStateFlow<String?>(null)
     private val _boards = MutableStateFlow<List<Board>>(emptyList())
     private val _searchedUsers = MutableStateFlow<List<User>>(emptyList())
     private val _isSearchingUsers = MutableStateFlow(false)
@@ -139,6 +145,7 @@ class BoardsListViewModel(
     // Activity public state
     val boardActivities: StateFlow<List<Activity>> = _boardActivities
     val isLoadingActivities: StateFlow<Boolean> = _isLoadingActivities
+    val actionError: StateFlow<String?> = _actionError
 
     // Use nested combine for type safety (avoids unchecked casts with vararg combine)
     val uiState: StateFlow<DeckUiState> = combine(
@@ -528,11 +535,11 @@ class BoardsListViewModel(
                             selectBoard(boardId)
                         }
                         .onFailure { error ->
-                            _error.value = "Failed to share board: ${error.message}"
+                            _actionError.value = "Failed to share board: ${error.message}"
                         }
                 }
             } catch (e: Exception) {
-                _error.value = "Error sharing board: ${e.message}"
+                _actionError.value = "Error sharing board: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
@@ -556,11 +563,11 @@ class BoardsListViewModel(
                             selectBoard(boardId)
                         }
                         .onFailure { error ->
-                            _error.value = "Failed to remove user: ${error.message}"
+                            _actionError.value = "Failed to remove user: ${error.message}"
                         }
                 }
             } catch (e: Exception) {
-                _error.value = "Error removing user: ${e.message}"
+                _actionError.value = "Error removing user: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
@@ -590,11 +597,11 @@ class BoardsListViewModel(
                             selectBoard(boardId)
                         }
                         .onFailure { error ->
-                            _error.value = "Failed to update permissions: ${error.message}"
+                            _actionError.value = "Failed to update permissions: ${error.message}"
                         }
                 }
             } catch (e: Exception) {
-                _error.value = "Error updating permissions: ${e.message}"
+                _actionError.value = "Error updating permissions: ${e.message}"
             }
         }
     }
@@ -660,6 +667,10 @@ class BoardsListViewModel(
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun clearActionError() {
+        _actionError.value = null
     }
 
     fun clearSelectedBoard() {
