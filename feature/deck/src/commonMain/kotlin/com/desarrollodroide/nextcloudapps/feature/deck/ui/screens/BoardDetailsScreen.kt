@@ -34,6 +34,10 @@ fun BoardDetailsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val boardActivities by viewModel.boardActivities.collectAsState()
     val isLoadingActivities by viewModel.isLoadingActivities.collectAsState()
+    // Errors from share/remove/permission actions only — NOT background load
+    // failures (those go to uiState.error), so the dialog doesn't pop just from
+    // opening this screen while offline.
+    val actionError by viewModel.actionError.collectAsState()
 
     LaunchedEffect(board.id) {
         viewModel.initializeSelectedBoard(board)
@@ -46,6 +50,7 @@ fun BoardDetailsScreen(
             viewModel.clearBoardActivity()
             viewModel.clearUserSearch()
             viewModel.clearError()
+            viewModel.clearActionError()
         }
     }
 
@@ -86,6 +91,23 @@ fun BoardDetailsScreen(
         activities = boardActivities,
         isLoadingActivities = isLoadingActivities
     )
+
+    // Surface failures from share / remove-user / permission ops. The repo now
+    // propagates these (A2) and the ViewModel puts them in actionError, but
+    // nothing on this screen showed them — so a failed share/remove looked like
+    // it had worked. Only action errors trigger this (not background loads).
+    actionError?.let { errorMessage ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearActionError() },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearActionError() }) {
+                    Text("OK")
+                }
+            },
+            title = { Text("Couldn't complete the action") },
+            text = { Text(errorMessage) }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
