@@ -349,6 +349,25 @@ class ManageCardsUseCaseTest {
         assertEquals(0, cardRepository.deleteCardCalls.size) // Should NOT delete on copy failure
     }
 
+    @Test
+    fun `moveCardToBoard when delete fails reports failure not silent duplicate`() = runTest {
+        // A4: copy succeeded but delete failed → the card is now in BOTH boards.
+        // The move must surface the failure instead of reporting success.
+        val sourceCard = testCard(id = 5)
+        cardRepository.createCardResult = Result.success(testCard(id = 100))
+        cardRepository.deleteCardResult = Result.failure(Exception("Delete failed"))
+
+        val result = useCase.moveCardToBoard(
+            account, card = sourceCard,
+            sourceBoardId = 1, sourceStackId = 10,
+            targetBoardId = 2, targetStackId = 20
+        )
+
+        assertTrue(result.isFailure)
+        assertEquals(1, cardRepository.createCardCalls.size) // Copy happened
+        assertEquals(1, cardRepository.deleteCardCalls.size)  // Delete was attempted
+    }
+
     // ── assignUser / unassignUser / assignLabel / removeLabel ────────
 
     @Test
