@@ -227,9 +227,15 @@ class ManageCardsUseCase(
         targetBoardId: Int,
         targetStackId: Int
     ): Result<Card> {
+        // A4: chain the delete result. Previously the delete Result was ignored,
+        // so a successful copy + failed delete left the card in BOTH boards yet
+        // reported overall success. Now the failure surfaces (the copy already
+        // landed, so the user is told the move didn't fully complete instead of
+        // silently ending up with a duplicate).
         return copyCardToBoard(account, card, targetBoardId, targetStackId)
-            .onSuccess {
-                cardRepository.deleteCard(account, sourceBoardId, sourceStackId, card.id)
+            .mapCatching { copiedCard ->
+                cardRepository.deleteCard(account, sourceBoardId, sourceStackId, card.id).getOrThrow()
+                copiedCard
             }
     }
 }

@@ -774,6 +774,10 @@ class BoardRepositoryImpl(
             )
         }.onSuccess {
             boardDao.clearBoardEtag(boardId)
+        }.onFailure { error ->
+            // A2: don't report success when the server rejected the change —
+            // propagate the failure like shareBoard does above.
+            return@withContext Result.failure(error)
         }
         Result.success(Unit)
     }
@@ -796,6 +800,9 @@ class BoardRepositoryImpl(
             )
         }.onSuccess {
             boardDao.clearBoardEtag(boardId)
+        }.onFailure { error ->
+            // A2: propagate failure instead of silently reporting success.
+            return@withContext Result.failure(error)
         }
         Result.success(Unit)
     }
