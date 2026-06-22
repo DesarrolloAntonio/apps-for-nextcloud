@@ -896,8 +896,16 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
         // Nextcloud's /folder/{folderId}/bookmarks/{bookmarkId}/undelete needs the parent
         // folder id the bookmark belonged to. Bookmarks payloads expose `folders` with
-        // that info (use -1/root as fallback).
-        val folderId = bookmark.folders.firstOrNull() ?: -1
+        // that info. T1.2: validate that parent against the live (non-trashed) folder tree
+        // so a bookmark whose original parent was also trashed restores to root (-1) instead
+        // of to a folder that no longer exists. Falls back to the raw first parent when the
+        // folder tree isn't loaded yet (preserves prior behavior in that case).
+        val liveFolderIds = flattenFolderIds(_uiState.value.folders)
+        val folderId = if (liveFolderIds.isEmpty()) {
+            bookmark.folders.firstOrNull() ?: -1
+        } else {
+            bookmark.folders.firstOrNull { it in liveFolderIds } ?: -1
+        }
         viewModelScope.launch {
             manageBookmarksUseCase.restoreBookmark(account, folderId, bookmark.id).fold(
                 onSuccess = {
@@ -907,6 +915,19 @@ class BookmarksViewModel(
                 onFailure = { e -> showSnackbar("Failed to restore bookmark: ${e.message}") }
             )
         }
+    }
+
+    /** Collect every folder id in the (possibly nested) live folder tree. */
+    private fun flattenFolderIds(folders: List<Folder>): Set<Int> {
+        val ids = mutableSetOf<Int>()
+        fun visit(list: List<Folder>) {
+            for (folder in list) {
+                ids.add(folder.id)
+                folder.children?.let { visit(it) }
+            }
+        }
+        visit(folders)
+        return ids
     }
 
     /** Restore a folder from trash back to its original parent. */
@@ -1110,18 +1131,22 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
 
         viewModelScope.launch {
-            manageBookmarksUseCase.clickBookmark(
+            // N9: only reflect the click locally if the server actually recorded it,
+            // otherwise the local clickcount drifts from the server on network failure.
+            val result = manageBookmarksUseCase.clickBookmark(
                 account = account,
                 url = bookmark.url
             )
-            _uiState.update { state ->
-                state.copy(
-                    bookmarks = state.bookmarks.map {
-                        if (it.id == bookmark.id) {
-                            it.copy(clickcount = it.clickcount + 1)
-                        } else it
-                    }
-                )
+            if (result.isSuccess) {
+                _uiState.update { state ->
+                    state.copy(
+                        bookmarks = state.bookmarks.map {
+                            if (it.id == bookmark.id) {
+                                it.copy(clickcount = it.clickcount + 1)
+                            } else it
+                        }
+                    )
+                }
             }
         }
     }
