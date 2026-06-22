@@ -148,14 +148,37 @@ class ManageFoldersUseCase(
             return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
         }
         
-        // TODO: Add check to prevent moving folder to its own descendant
-        // This would require fetching the folder hierarchy and checking
-        
+        // Prevent moving a folder into one of its own descendants (would create a cycle
+        // in the tree). getFolderHierarchy(root = folderId) returns the subtree under
+        // folderId, so if newParentId appears anywhere in it the move is illegal. Moving
+        // to root (-1) is always allowed (root can't be a descendant), and we skip the
+        // network call in that case.
+        if (newParentId != -1) {
+            val descendants = bookmarksRepository.getFolderHierarchy(account, root = folderId, layers = null)
+                .getOrElse { return Result.failure(it) }
+            if (newParentId in collectFolderIds(descendants)) {
+                return Result.failure(IllegalArgumentException("Cannot move a folder into its own descendant"))
+            }
+        }
+
         return updateFolder(
             account = account,
             folderId = folderId,
             parentFolder = newParentId
         )
+    }
+
+    /** Collect every folder id in a (possibly nested) folder tree. */
+    private fun collectFolderIds(folders: List<Folder>): Set<Int> {
+        val ids = mutableSetOf<Int>()
+        fun visit(list: List<Folder>) {
+            for (folder in list) {
+                ids.add(folder.id)
+                folder.children?.let { visit(it) }
+            }
+        }
+        visit(folders)
+        return ids
     }
     
     suspend fun getFolderHash(
