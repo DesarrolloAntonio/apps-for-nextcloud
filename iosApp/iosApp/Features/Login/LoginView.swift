@@ -558,7 +558,7 @@ class LoginViewModelWrapper: ObservableObject {
 
         // Check current value immediately
         if let currentValue = manualLoginWrapper.currentValue() {
-            print("🍎 [LoginViewModelWrapper] ManualLoginState current value - username: '\(currentValue.username)', password length: \(currentValue.password.count), rememberSession: \(currentValue.rememberSession)")
+            print("🍎 [LoginViewModelWrapper] ManualLoginState current value - username present: \(!currentValue.username.isEmpty), password present: \(!currentValue.password.isEmpty), rememberSession: \(currentValue.rememberSession)")
         } else {
             print("🍎 [LoginViewModelWrapper] ManualLoginState current value is nil")
         }
@@ -622,22 +622,22 @@ class LoginViewModelWrapper: ObservableObject {
 
     private func handleManualLoginState(_ state: ManualLoginState) {
         print("🍎 [LoginView] ManualLoginState received:")
-        print("🍎   - username: '\(state.username)' (isEmpty: \(state.username.isEmpty))")
-        print("🍎   - password: '\(state.password.isEmpty ? "(empty)" : "(has value, length: \(state.password.count))")'")
+        print("🍎   - username isEmpty: \(state.username.isEmpty)")
+        print("🍎   - password isEmpty: \(state.password.isEmpty)")
         print("🍎   - rememberSession: \(state.rememberSession)")
-        print("🍎   - Current Swift username: '\(username)'")
+        print("🍎   - Current Swift username isEmpty: \(username.isEmpty)")
         print("🍎   - Current Swift password isEmpty: \(password.isEmpty)")
 
         // Sync saved credentials from Kotlin ViewModel
         // Update username if Kotlin has a value and it's different from current
         if !state.username.isEmpty && state.username != username {
             username = state.username
-            print("🍎   -> Updated Swift username to: '\(username)'")
+            print("🍎   -> Updated Swift username (isEmpty: \(username.isEmpty))")
         }
         // Update password if Kotlin has a value and it's different from current
         if !state.password.isEmpty && state.password != password {
             password = state.password
-            print("🍎   -> Updated Swift password (length: \(password.count))")
+            print("🍎   -> Updated Swift password (set)")
         }
         // Always sync rememberSession from Kotlin
         if state.rememberSession != rememberSession {

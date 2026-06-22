@@ -1692,6 +1692,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             filterByStatus: .all,
             filterByDueDate: .all,
             hasActiveFilters: false,
+            activeFiltersCount: 0,
             initialLoadComplete: false,
             stacksReady: false
         )

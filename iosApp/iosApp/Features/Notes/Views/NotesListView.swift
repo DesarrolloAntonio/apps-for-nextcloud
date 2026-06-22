@@ -45,6 +45,19 @@ struct NotesListView: View {
                 pushEditor = true
             }
         }
+        .onChange(of: pushEditor) { _, isPushed in
+            // N11/T0.1: when the editor is popped, clear the selection (and any
+            // in-progress edit) so re-tapping the SAME note changes selectedNote.id
+            // again and re-triggers the push. Without this, re-opening the same note
+            // did nothing because the id never changed. Resetting isEditing first
+            // avoids a re-push loop (selectNote(nil) would otherwise re-fire while
+            // isEditing was still true).
+            if !isPushed {
+                if viewModel.isEditing { viewModel.cancelEditing() }
+                viewModel.selectNote(nil)
+            }
+        }
+        .errorAlert(error: $viewModel.error)
     }
 
     private var navigationTitle: String {
