@@ -69,6 +69,8 @@ fun testFolder(
 class FakeBookmarksRepository : BookmarksRepository {
 
     var getBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
+    /** If set, getBookmarks returns the page at the requested index (for pagination tests). */
+    var getBookmarksPages: List<List<Bookmark>>? = null
     var createBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
     var getBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
     var updateBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
@@ -131,6 +133,7 @@ class FakeBookmarksRepository : BookmarksRepository {
         untagged: Boolean?, duplicated: Boolean?
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(sortBy)
+        getBookmarksPages?.let { pages -> return Result.success(pages.getOrElse(page) { emptyList() }) }
         return getBookmarksResult
     }
 

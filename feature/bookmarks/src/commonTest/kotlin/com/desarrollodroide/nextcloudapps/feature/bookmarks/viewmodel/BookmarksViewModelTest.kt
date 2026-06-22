@@ -131,6 +131,24 @@ class BookmarksViewModelTest {
         assertEquals(2, viewModel.uiState.value.tags.size)
     }
 
+    @Test
+    fun `loadBookmarkCounts pages through all bookmarks for accurate sidebar counts`() = runTest {
+        // 200 in page 0 (full page → keep paging) + 30 in page 1 (short → stop) = 230.
+        // A single capped fetch (limit=500) would have undercounted once past the cap;
+        // here we just assert the boundary is crossed and everything is summed.
+        bookmarksRepo.getBookmarksPages = listOf(
+            (1..200).map { testBookmark(id = it, tags = listOf("work"), folders = listOf(7)) },
+            (201..230).map { testBookmark(id = it, tags = listOf("work"), folders = listOf(7)) }
+        )
+
+        val viewModel = createViewModel()
+        viewModel.refreshBookmarks()
+
+        assertEquals(230, viewModel.uiState.value.totalBookmarkCount)
+        assertEquals(230, viewModel.uiState.value.tagCounts["work"])
+        assertEquals(230, viewModel.uiState.value.folderCounts[7])
+    }
+
     // MARK: - loadBookmarks
 
     @Test
