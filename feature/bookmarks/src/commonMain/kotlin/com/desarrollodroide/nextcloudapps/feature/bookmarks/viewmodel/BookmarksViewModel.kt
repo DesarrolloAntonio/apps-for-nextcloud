@@ -180,28 +180,48 @@ class BookmarksViewModel(
     private fun loadBookmarkCounts() {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            // Fetch all bookmarks to compute total count and tag counts
-            getBookmarksUseCase(
-                account = account,
-                limit = 500
-            ).onSuccess { allBookmarks ->
-                val tagCountsMap = mutableMapOf<String, Int>()
-                val folderCountsMap = mutableMapOf<Int, Int>()
-                allBookmarks.forEach { bookmark ->
-                    bookmark.tags.forEach { tag ->
-                        tagCountsMap[tag] = (tagCountsMap[tag] ?: 0) + 1
-                    }
-                    bookmark.folders.forEach { folderId ->
-                        folderCountsMap[folderId] = (folderCountsMap[folderId] ?: 0) + 1
-                    }
+            // Page through ALL bookmarks to compute accurate sidebar counts. A single
+            // capped request (limit=500) silently undercounted accounts with >500
+            // bookmarks. The hard page cap guards against a server that ignores pagination.
+            val pageSize = 200
+            val maxPages = 50 // ~10k bookmarks ceiling
+            val allBookmarks = mutableListOf<Bookmark>()
+            var page = 0
+            var errored = false
+            while (page < maxPages) {
+                val pageItems = getBookmarksUseCase(
+                    account = account,
+                    page = page,
+                    limit = pageSize
+                ).getOrNull()
+                if (pageItems == null) {
+                    errored = true
+                    break
                 }
-                _uiState.update {
-                    it.copy(
-                        totalBookmarkCount = allBookmarks.size,
-                        tagCounts = tagCountsMap,
-                        folderCounts = folderCountsMap
-                    )
+                allBookmarks += pageItems
+                if (pageItems.size < pageSize) break
+                page++
+            }
+            // On a fetch error keep the previous counts rather than clobbering them with a
+            // partial/empty result (matches the prior onSuccess-only behavior).
+            if (errored) return@launch
+
+            val tagCountsMap = mutableMapOf<String, Int>()
+            val folderCountsMap = mutableMapOf<Int, Int>()
+            allBookmarks.forEach { bookmark ->
+                bookmark.tags.forEach { tag ->
+                    tagCountsMap[tag] = (tagCountsMap[tag] ?: 0) + 1
                 }
+                bookmark.folders.forEach { folderId ->
+                    folderCountsMap[folderId] = (folderCountsMap[folderId] ?: 0) + 1
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    totalBookmarkCount = allBookmarks.size,
+                    tagCounts = tagCountsMap,
+                    folderCounts = folderCountsMap
+                )
             }
         }
     }
