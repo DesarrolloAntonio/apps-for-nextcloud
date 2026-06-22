@@ -206,17 +206,33 @@ class ManageCardsUseCase(
         targetBoardId: Int,
         targetStackId: Int
     ): Result<Card> {
-        val request = CreateCardRequest(
-            title = card.title,
-            type = card.type,
-            description = card.description,
-            // Append to the end of the target stack (same convention as createCard,
-            // line 30 above). Putting `order = 0` made cross-board moved cards land
-            // at the top, which is rarely what the user wants.
-            order = 999,
-            duedate = card.duedate
-        )
-        return cardRepository.createCard(account, targetBoardId, targetStackId, request)
+        // The server's native clone (POST /cards/{id}/clone) copies the description, the labels
+        // (cloned onto the target board if needed) and the assignees that can access the target
+        // board — but NOT the due date. Restore just the due date. We pass title/type/description
+        // so this partial update doesn't blank the description the clone already set, and we do
+        // NOT re-assign users: the server clone already did it for those with access, and
+        // assigning one without target-board access only leaves a stuck pending-sync entry.
+        return cardRepository.cloneCard(
+            account = account,
+            targetBoardId = targetBoardId,
+            targetStackId = targetStackId,
+            cardId = card.id
+        ).mapCatching { cloned ->
+            if (card.duedate != null) {
+                cardRepository.updateCard(
+                    account, targetBoardId, targetStackId, cloned.id,
+                    UpdateCardRequest(
+                        title = cloned.title,
+                        type = cloned.type,
+                        description = card.description,
+                        owner = account.username,
+                        duedate = card.duedate
+                    )
+                ).getOrDefault(cloned)
+            } else {
+                cloned
+            }
+        }
     }
 
     suspend fun moveCardToBoard(
@@ -227,15 +243,19 @@ class ManageCardsUseCase(
         targetBoardId: Int,
         targetStackId: Int
     ): Result<Card> {
-        // A4: chain the delete result. Previously the delete Result was ignored,
-        // so a successful copy + failed delete left the card in BOTH boards yet
-        // reported overall success. Now the failure surfaces (the copy already
-        // landed, so the user is told the move didn't fully complete instead of
-        // silently ending up with a duplicate).
-        return copyCardToBoard(account, card, targetBoardId, targetStackId)
-            .mapCatching { copiedCard ->
-                cardRepository.deleteCard(account, sourceBoardId, sourceStackId, card.id).getOrThrow()
-                copiedCard
-            }
+        // A real MOVE: reorder the SAME card into the target stack. The Deck server lets you
+        // reorder a card into any stack you can edit — including one on another board (the
+        // reorder controller ignores the path boardId) — so the card keeps its id and ALL of
+        // its data: labels, assigned users, comments, attachments and due date. This is exactly
+        // what dragging a card does. The old clone+delete created a brand-new card that dropped
+        // the due date and any assignee lacking access to the target board.
+        return cardRepository.reorderCard(
+            account = account,
+            boardId = targetBoardId,
+            stackId = sourceStackId,
+            cardId = card.id,
+            order = 0,
+            newStackId = targetStackId
+        ).map { cards -> cards.find { it.id == card.id } ?: card }
     }
 }

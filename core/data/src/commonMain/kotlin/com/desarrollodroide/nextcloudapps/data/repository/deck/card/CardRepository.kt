@@ -20,7 +20,19 @@ interface CardRepository {
         stackId: Int,
         request: CreateCardRequest
     ): Result<Card>
-    
+
+    /**
+     * Clone (copy) a card into a target stack via the server's native clone endpoint.
+     * Preserves labels (cloned onto the target board if needed) and assigned users;
+     * does not copy comments, attachments or the due date.
+     */
+    suspend fun cloneCard(
+        account: NextcloudAccount,
+        targetBoardId: Int,
+        targetStackId: Int,
+        cardId: Int
+    ): Result<Card>
+
     suspend fun updateCard(
         account: NextcloudAccount,
         boardId: Int,

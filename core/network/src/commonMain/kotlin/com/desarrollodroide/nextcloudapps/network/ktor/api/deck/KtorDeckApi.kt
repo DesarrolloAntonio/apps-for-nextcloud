@@ -25,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignLabe
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignUserRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateStackRequestDTO
@@ -46,6 +47,17 @@ internal class KtorDeckApi(
     
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
+        private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
+    }
+
+    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
+        headers {
+            append(HttpHeaders.Authorization, session.authHeader)
+            append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+            append(HttpHeaders.Accept, ContentType.Application.Json.toString())
+            append("OCS-APIRequest", "true")
+        }
+        contentType(ContentType.Application.Json)
     }
     
     override suspend fun getBoards(
@@ -577,7 +589,30 @@ internal class KtorDeckApi(
         val responseText = response.body<String>()
         return json.decodeFromString<CardDTO>(responseText)
     }
-    
+
+    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/clone"
+        logger.d { "🌐 API Request - POST $url (targetStackId=$targetStackId)" }
+
+        val response = httpClient.post(url) {
+            ocsHeaders(session)
+            setBody(CloneCardRequestDTO(targetStackId = targetStackId))
+        }
+
+        if (!response.status.isSuccess()) {
+            throw HttpException(
+                response.status.value,
+                "Failed to clone card $cardId with status: ${response.status}"
+            )
+        }
+
+        // The clone endpoint returns a BARE CardDTO (not OCS-wrapped) — the web client
+        // reads response.data directly, not response.data.ocs.data.
+        val responseText = response.body<String>()
+        return json.decodeFromString<CardDTO>(responseText)
+    }
+
     override suspend fun updateCard(
         boardId: Int,
         stackId: Int,

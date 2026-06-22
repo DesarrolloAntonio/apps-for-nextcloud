@@ -425,6 +425,28 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO = CardDTO(
+        id = cardId,
+        title = "Cloned",
+        description = "",
+        stackId = targetStackId,
+        type = "plain",
+        lastModified = 1000,
+        createdAt = 1000,
+        labels = null,
+        assignedUsers = null,
+        attachments = null,
+        attachmentCount = 0,
+        owner = OwnerDTO("user1", "user1", "User 1", 0),
+        order = 0,
+        archived = false,
+        done = null,
+        duedate = null,
+        deletedAt = 0,
+        commentsUnread = 0,
+        overdue = 0,
+        etag = "etag"
+    )
 }
 
 // Fake Comments Api for Cards test

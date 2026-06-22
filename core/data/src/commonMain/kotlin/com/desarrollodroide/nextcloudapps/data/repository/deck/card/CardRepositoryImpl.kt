@@ -132,7 +132,32 @@ class CardRepositoryImpl(
             Result.success(optimisticCard)
         }
     }
-    
+
+    override suspend fun cloneCard(
+        account: NextcloudAccount,
+        targetBoardId: Int,
+        targetStackId: Int,
+        cardId: Int
+    ): Result<Card> {
+        return try {
+            val card = deckApi.cloneCard(cardId = cardId, targetStackId = targetStackId)
+            val domainCard = card.toDomain()
+            cardDao.insertCard(domainCard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+            saveCardLabelRelations(domainCard, targetBoardId)
+            // Persist the assignees the server attached to the clone (those with access to the
+            // target board), mirroring the label relations above — otherwise the copied card
+            // shows no users locally until a full board re-sync.
+            domainCard.assignedUsers?.forEach { user ->
+                assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
+            }
+            logger.d { "✅ Card $cardId cloned → ${domainCard.id} (stack $targetStackId)" }
+            Result.success(domainCard)
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to clone card $cardId" }
+            Result.failure(e)
+        }
+    }
+
     @OptIn(ExperimentalTime::class)
     override suspend fun updateCard(
         account: NextcloudAccount,

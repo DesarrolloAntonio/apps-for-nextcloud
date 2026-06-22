@@ -296,6 +296,7 @@ class FakeCardRepository : CardRepository {
     override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) =
         Result.success(allCardsFlow.value.firstOrNull { it.id == cardId } ?: testCard(id = cardId))
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = createCardResult
+    override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = createCardResult
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = updateCardResult
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = deleteCardResult
     override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = reorderCardResult
