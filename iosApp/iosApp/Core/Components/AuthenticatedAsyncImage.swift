@@ -50,6 +50,10 @@ struct AuthenticatedAsyncImage: View {
         }
     }
 
+    // N12/B16: @State writes must happen on the main actor. Annotating these
+    // async helpers with @MainActor makes every error/loading path safe (it was
+    // previously mutating @State off-actor — undefined behavior under Swift 6).
+    @MainActor
     private func loadImage() async {
         guard let imageUrl = URL(string: url) else {
             isLoading = false
@@ -76,6 +80,7 @@ struct AuthenticatedAsyncImage: View {
         await loadImageWithAuth(url: imageUrl, auth: authToUse)
     }
 
+    @MainActor
     private func loadImageWithAuth(url imageUrl: URL, auth authToUse: String) async {
         var request = URLRequest(url: imageUrl)
         request.setValue(authToUse, forHTTPHeaderField: "Authorization")

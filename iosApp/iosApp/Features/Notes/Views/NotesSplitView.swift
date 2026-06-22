@@ -23,6 +23,7 @@ struct NotesSplitView: View {
             .id(viewModel.selectedNote?.id ?? Int32(0))
         }
         .navigationSplitViewStyle(.balanced)
+        .errorAlert(error: $viewModel.error)
     }
 
     // MARK: - Sidebar

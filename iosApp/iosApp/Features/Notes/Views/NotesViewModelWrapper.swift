@@ -26,7 +26,10 @@ class NotesViewModelWrapper: ObservableObject {
     var editTitle: String { uiState.editTitle }
     var editContent: String { uiState.editContent }
     var editCategory: String { uiState.editCategory }
-    var error: String? { uiState.error }
+    // A12/N14: settable + @Published so a view can bind `.errorAlert(error:)` and
+    // the framework can clear it on dismiss (mirrors News/Bookmarks). A computed
+    // get-only property could not back a Binding, so Notes errors were swallowed.
+    @Published var error: String?
     var snackbarMessage: String? { uiState.snackbarMessage }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
     var showCategoryDialog: Bool { uiState.showCategoryDialog }
@@ -82,6 +85,7 @@ class NotesViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.uiState = state
                 self?.searchQuery = state.searchQuery
+                self?.error = state.error
             }
         }
     }
