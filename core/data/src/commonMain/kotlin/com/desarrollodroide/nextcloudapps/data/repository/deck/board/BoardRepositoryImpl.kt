@@ -822,6 +822,12 @@ class BoardRepositoryImpl(
             )
         }.onSuccess {
             refreshBoard(account, boardId)
+        }.onFailure { error ->
+            // A2: propagate failure instead of silently reporting success.
+            // NOTE: this only stops swallowing network errors. The actual ownership
+            // transfer is still a no-op (A1, paused) — `newOwnerUid` is unused and the
+            // server endpoint is not wired yet.
+            return@withContext Result.failure(error)
         }
         Result.success(Unit)
     }
