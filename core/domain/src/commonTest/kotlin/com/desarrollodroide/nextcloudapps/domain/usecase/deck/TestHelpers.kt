@@ -148,6 +148,7 @@ fun testAttachment(
 
 class FakeCardRepository : CardRepository {
     var createCardResult: Result<Card> = Result.success(testCard())
+    var cloneCardResult: Result<Card> = Result.success(testCard())
     var updateCardResult: Result<Card> = Result.success(testCard())
     var deleteCardResult: Result<Unit> = Result.success(Unit)
     var reorderCardResult: Result<List<Card>> = Result.success(listOf(testCard()))
@@ -163,6 +164,7 @@ class FakeCardRepository : CardRepository {
 
     // Tracking calls
     val createCardCalls = mutableListOf<CreateCardRequest>()
+    val cloneCardCalls = mutableListOf<CloneCallData>()
     val updateCardCalls = mutableListOf<Pair<Int, UpdateCardRequest>>()
     val deleteCardCalls = mutableListOf<Int>()
     val reorderCardCalls = mutableListOf<ReorderCallData>()
@@ -179,6 +181,15 @@ class FakeCardRepository : CardRepository {
     ): Result<Card> {
         createCardCalls.add(request)
         return createCardResult
+    }
+
+    data class CloneCallData(val targetBoardId: Int, val targetStackId: Int, val cardId: Int)
+
+    override suspend fun cloneCard(
+        account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int
+    ): Result<Card> {
+        cloneCardCalls.add(CloneCallData(targetBoardId, targetStackId, cardId))
+        return cloneCardResult
     }
 
     override suspend fun updateCard(

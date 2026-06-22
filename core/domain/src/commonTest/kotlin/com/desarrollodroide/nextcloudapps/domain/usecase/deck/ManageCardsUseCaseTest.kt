@@ -295,10 +295,10 @@ class ManageCardsUseCaseTest {
     // ── copyCardToBoard ──────────────────────────────────────────────
 
     @Test
-    fun `copyCardToBoard creates new card in target board`() = runTest {
-        val sourceCard = testCard(id = 5, title = "Original", description = "Desc", duedate = "2024-12-31")
-        val copiedCard = testCard(id = 100, title = "Original")
-        cardRepository.createCardResult = Result.success(copiedCard)
+    fun `copyCardToBoard clones the card into the target stack`() = runTest {
+        val sourceCard = testCard(id = 5, title = "Original")
+        val clonedCard = testCard(id = 100, title = "Original")
+        cardRepository.cloneCardResult = Result.success(clonedCard)
 
         val result = useCase.copyCardToBoard(
             account, card = sourceCard, targetBoardId = 2, targetStackId = 20
@@ -306,21 +306,18 @@ class ManageCardsUseCaseTest {
 
         assertTrue(result.isSuccess)
         assertEquals(100, result.getOrNull()?.id)
-        val request = cardRepository.createCardCalls[0]
-        assertEquals("Original", request.title)
-        assertEquals("Desc", request.description)
-        assertEquals("2024-12-31", request.duedate)
-        assertEquals(999, request.order) // copyCardToBoard appends to end (same convention as createCard)
+        val call = cardRepository.cloneCardCalls[0]
+        assertEquals(5, call.cardId)
+        assertEquals(2, call.targetBoardId)
+        assertEquals(20, call.targetStackId)
     }
 
     // ── moveCardToBoard ──────────────────────────────────────────────
 
     @Test
-    fun `moveCardToBoard copies then deletes source card`() = runTest {
+    fun `moveCardToBoard reorders the same card into the target stack`() = runTest {
         val sourceCard = testCard(id = 5, title = "Card to move")
-        val copiedCard = testCard(id = 100, title = "Card to move")
-        cardRepository.createCardResult = Result.success(copiedCard)
-        cardRepository.deleteCardResult = Result.success(Unit)
+        cardRepository.reorderCardResult = Result.success(listOf(testCard(id = 5)))
 
         val result = useCase.moveCardToBoard(
             account, card = sourceCard,
@@ -329,43 +326,26 @@ class ManageCardsUseCaseTest {
         )
 
         assertTrue(result.isSuccess)
-        assertEquals(1, cardRepository.createCardCalls.size) // Copy happened
-        assertEquals(1, cardRepository.deleteCardCalls.size)  // Delete happened
-        assertEquals(5, cardRepository.deleteCardCalls[0])     // Deleted the original card
+        assertEquals(5, result.getOrNull()?.id)             // same card id → lossless move, not a copy
+        assertEquals(0, cardRepository.deleteCardCalls.size) // no clone+delete
+        assertEquals(1, cardRepository.reorderCardCalls.size)
+        val call = cardRepository.reorderCardCalls[0]
+        assertEquals(5, call.cardId)
+        assertEquals(20, call.newStackId)                    // moved into the target stack
     }
 
     @Test
-    fun `moveCardToBoard when copy fails does not delete source`() = runTest {
-        val sourceCard = testCard(id = 5)
-        cardRepository.createCardResult = Result.failure(Exception("Copy failed"))
+    fun `moveCardToBoard propagates a reorder failure`() = runTest {
+        cardRepository.reorderCardResult = Result.failure(Exception("Move failed"))
 
         val result = useCase.moveCardToBoard(
-            account, card = sourceCard,
+            account, card = testCard(id = 5),
             sourceBoardId = 1, sourceStackId = 10,
             targetBoardId = 2, targetStackId = 20
         )
 
         assertTrue(result.isFailure)
-        assertEquals(0, cardRepository.deleteCardCalls.size) // Should NOT delete on copy failure
-    }
-
-    @Test
-    fun `moveCardToBoard when delete fails reports failure not silent duplicate`() = runTest {
-        // A4: copy succeeded but delete failed → the card is now in BOTH boards.
-        // The move must surface the failure instead of reporting success.
-        val sourceCard = testCard(id = 5)
-        cardRepository.createCardResult = Result.success(testCard(id = 100))
-        cardRepository.deleteCardResult = Result.failure(Exception("Delete failed"))
-
-        val result = useCase.moveCardToBoard(
-            account, card = sourceCard,
-            sourceBoardId = 1, sourceStackId = 10,
-            targetBoardId = 2, targetStackId = 20
-        )
-
-        assertTrue(result.isFailure)
-        assertEquals(1, cardRepository.createCardCalls.size) // Copy happened
-        assertEquals(1, cardRepository.deleteCardCalls.size)  // Delete was attempted
+        assertEquals(0, cardRepository.deleteCardCalls.size)
     }
 
     // ── assignUser / unassignUser / assignLabel / removeLabel ────────

@@ -357,6 +357,7 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
     override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO = throw NotImplementedError()
     override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
+    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO = throw NotImplementedError()
     override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?): CardDTO = throw NotImplementedError()
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
     override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
@@ -530,6 +531,7 @@ class FakeMainStackRepository : StackRepository {
 class FakeMainCardRepository : CardRepository {
     override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
+    override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun reorderCard(

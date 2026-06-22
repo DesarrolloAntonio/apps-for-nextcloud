@@ -225,7 +225,16 @@ interface DeckApi {
         order: Int? = null,
         duedate: String? = null
     ): CardDTO
-    
+
+    /**
+     * Clone (copy) a card into a target stack via the OCS API (POST /cards/{cardId}/clone).
+     * The server copies title/type/order/owner/description, the labels (cloning them onto the
+     * target board if missing) and the assigned users. It does NOT copy comments, attachments
+     * or the due date.
+     * @return the newly created card
+     */
+    suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO
+
     /**
      * Update card
      * @param boardId The board ID

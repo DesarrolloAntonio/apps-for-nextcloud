@@ -70,6 +70,11 @@ data class ReorderCardRequestDTO(
 )
 
 @Serializable
+data class CloneCardRequestDTO(
+    val targetStackId: Int
+)
+
+@Serializable
 data class AssignLabelRequestDTO(
     val labelId: Int
 )

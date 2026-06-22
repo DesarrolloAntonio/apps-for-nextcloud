@@ -418,6 +418,10 @@ class FakeCardDeckApi : DeckApi {
         return createCardResult ?: throw RuntimeException("API error: createCard")
     }
 
+    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO {
+        return createCardResult ?: throw RuntimeException("API error: cloneCard")
+    }
+
     override suspend fun updateCard(
         boardId: Int,
         stackId: Int,
