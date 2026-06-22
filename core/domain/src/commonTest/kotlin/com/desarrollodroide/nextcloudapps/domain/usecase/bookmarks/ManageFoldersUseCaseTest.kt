@@ -173,6 +173,33 @@ class ManageFoldersUseCaseTest {
         assertEquals("Cannot move folder to itself", result.exceptionOrNull()?.message)
     }
 
+    @Test
+    fun `moveFolder into its own descendant returns failure`() = runTest {
+        // folder 3's subtree (via getFolderHierarchy(root = 3)) contains folder 9, nested under 5
+        repository.getFolderHierarchyResult = Result.success(
+            listOf(testFolder(id = 5, children = listOf(testFolder(id = 9))))
+        )
+
+        val result = useCase.moveFolder(account, folderId = 3, newParentId = 9)
+
+        assertTrue(result.isFailure)
+        assertEquals("Cannot move a folder into its own descendant", result.exceptionOrNull()?.message)
+        assertEquals(0, repository.updateFolderCalls.size)
+    }
+
+    @Test
+    fun `moveFolder to root skips the descendant check`() = runTest {
+        // Moving to root (-1) must not query the hierarchy at all: even a failing
+        // hierarchy result should not block the move.
+        repository.getFolderHierarchyResult = Result.failure(RuntimeException("should not be called"))
+        repository.updateFolderResult = Result.success(testFolder(id = 3, parentFolder = -1))
+
+        val result = useCase.moveFolder(account, folderId = 3, newParentId = -1)
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, repository.updateFolderCalls.size)
+    }
+
     // MARK: - getFolderContents
 
     @Test
