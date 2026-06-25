@@ -288,7 +288,7 @@ class BoardRepositoryImpl(
                 logger.d { "Board ${local.id} marked for deletion, not adding to merged" }
                 null
             }
-            SyncStatus.SYNCED, SyncStatus.PENDING_UPDATE -> {
+            SyncStatus.SYNCED, SyncStatus.PENDING_UPDATE, SyncStatus.PENDING_CLONE -> {
                 // Grace period: Keep recently synced boards that don't appear in server response
                 // This handles the Nextcloud Deck bug where cloned boards don't immediately
                 // appear in the /boards list endpoint
@@ -376,7 +376,7 @@ class BoardRepositoryImpl(
                 logger.d { "Board ${local.id}: marked for deletion, keeping pending delete" }
                 local
             }
-            SyncStatus.SYNCED -> {
+            SyncStatus.SYNCED, SyncStatus.PENDING_CLONE -> {
                 logger.d { "Board ${local.id}: both synced, comparing timestamps" }
                 if (remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
                     logger.d { "Server version newer or deletedAt changed for board ${local.id}" }

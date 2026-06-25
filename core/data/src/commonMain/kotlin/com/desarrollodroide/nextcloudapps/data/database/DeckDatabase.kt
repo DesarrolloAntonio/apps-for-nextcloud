@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
@@ -22,6 +23,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 
 @Database(
@@ -34,9 +36,10 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         CardLabelCrossRef::class,
         AssignedUserEntity::class,
         AclRuleEntity::class,
-        AttachmentEntity::class
+        AttachmentEntity::class,
+        PendingCloneOpEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)
@@ -50,6 +53,7 @@ abstract class DeckDatabase : RoomDatabase() {
     abstract fun assignedUserDao(): AssignedUserDao
     abstract fun attachmentDao(): AttachmentDao
     abstract fun commentDao(): CommentDao
+    abstract fun pendingCloneOpDao(): PendingCloneOpDao
 }
 
 // The Room compiler generates the `actual` implementations.
