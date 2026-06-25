@@ -10,6 +10,8 @@ val notesFeatureModule = module {
         NotesViewModel(
             getNotesUseCase = get(),
             manageNotesUseCase = get(),
+            syncNotesUseCase = get(),
+            resolveNoteConflictUseCase = get(),
             sessionUseCase = get()
         )
     }

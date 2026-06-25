@@ -2,18 +2,22 @@ package com.desarrollodroide.nextcloudapps.data.repository.notes
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
-import com.desarrollodroide.nextcloudapps.network.ktor.ConflictException
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class NotesRepositoryImpl(
     private val notesApi: NotesApi,
@@ -33,10 +37,37 @@ class NotesRepositoryImpl(
      */
     private val notesEtagByAccount = mutableMapOf<String, String?>()
 
+    /**
+     * Monotonic, always-negative temporary ids for optimistic creates. Seeded from the clock
+     * (distinct across app sessions) and decremented per create (distinct within a session, even
+     * for two creates in the same second), kept inside Int range so the `id < 0` "not on the
+     * server" sentinel can never overflow into a positive value (the post-2038 `.toInt()` gotcha).
+     */
+    @OptIn(ExperimentalTime::class)
+    private var nextTempId: Int =
+        -((Clock.System.now().epochSeconds % 2_000_000_000L).toInt().coerceAtLeast(1))
+
+    private fun allocateTempId(): Int {
+        val id = nextTempId
+        nextTempId = if (nextTempId <= Int.MIN_VALUE + 1) -1 else nextTempId - 1
+        return id
+    }
+
+    /**
+     * Anti-pisado (offline-first, plan §5): never let a server fetch overwrite a row that has
+     * unsynced local changes (PENDING_* / CONFLICT). Returns the ids to exclude from the cache write.
+     */
+    private suspend fun protectedIds(accountId: String): Set<Int> =
+        noteDao.getAllNotes(accountId)
+            .filter { it.syncStatus != NotesSyncStatus.SYNCED }
+            .map { it.id }
+            .toSet()
+
     // region Offline / Cache
 
     override fun observeNotes(account: NextcloudAccount): Flow<List<Note>> {
-        return noteDao.observeAllNotes(accountId(account)).map { entities ->
+        // Visible = everything except notes soft-deleted offline (PENDING_DELETE).
+        return noteDao.observeVisibleNotes(accountId(account)).map { entities ->
             entities.map { it.toDomain() }
         }
     }
@@ -56,7 +87,8 @@ class NotesRepositoryImpl(
         return try {
             logger.d { "Starting initial sync for $id" }
             val notes = notesApi.getNotes().map { it.toDomain() }
-            noteDao.upsertNotes(notes.map { it.toEntity(id) })
+            val protected = protectedIds(id)
+            noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })
             logger.d { "Initial sync complete: ${notes.size} notes" }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -83,10 +115,7 @@ class NotesRepositoryImpl(
         val id = accountId(account)
         return try {
             // C5 fix: only send the conditional ETag for the full (uncategorized)
-            // query. The cached ETag belongs to GET /notes with no filter; sending
-            // it on a category request triggered a spurious 304 whose cache
-            // fallback returned ALL notes, ignoring the category.
-            // C7 fix: use this account's ETag, never a global one shared across accounts.
+            // query. C7 fix: use this account's ETag, never a global one shared across accounts.
             val conditionalEtag = if (category == null) notesEtagByAccount[id] else null
 
             val notes = notesApi.getNotes(
@@ -94,23 +123,20 @@ class NotesRepositoryImpl(
                 ifNoneMatch = conditionalEtag
             ).map { it.toDomain() }
 
-            // Cache all notes
+            // Cache server notes, but never clobber rows with unsynced local changes (anti-pisado).
             try {
-                noteDao.upsertNotes(notes.map { it.toEntity(id) })
+                val protected = protectedIds(id)
+                noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache notes" }
             }
 
-            // Capture the fresh ETag for this account (only the full query carries one)
             if (category == null) {
                 notesEtagByAccount[id] = notesApi.lastNotesEtag
             }
 
             Result.success(notes)
         } catch (e: NotModifiedException) {
-            // 304 - data unchanged, return cached data. Only the uncategorized
-            // query sends an ETag, so a 304 implies no category; still filter
-            // defensively if a category was requested.
             logger.d { "Notes not modified, using cache" }
             val cachedEntities = noteDao.getAllNotes(id)
             val cached = (if (category != null) cachedEntities.filter { it.category == category } else cachedEntities)
@@ -126,11 +152,15 @@ class NotesRepositoryImpl(
         account: NextcloudAccount,
         noteId: Int
     ): Result<Note> {
+        val id = accountId(account)
         return try {
             val note = notesApi.getNote(noteId).toDomain()
-            // Cache single note
             try {
-                noteDao.upsertNote(note.toEntity(accountId(account)))
+                // Don't overwrite a local note that has unsynced changes.
+                val local = noteDao.getNoteById(noteId, id)
+                if (local == null || local.syncStatus == NotesSyncStatus.SYNCED) {
+                    noteDao.upsertNote(note.toEntity(id))
+                }
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache note $noteId" }
             }
@@ -141,6 +171,7 @@ class NotesRepositoryImpl(
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun createNote(
         account: NextcloudAccount,
         title: String,
@@ -148,26 +179,45 @@ class NotesRepositoryImpl(
         category: String,
         favorite: Boolean
     ): Result<Note> {
+        val id = accountId(account)
+        // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
+        val now = Clock.System.now().epochSeconds
+        val tempId = allocateTempId()
+        val optimistic = NoteEntity(
+            id = tempId,
+            title = title,
+            content = content,
+            category = category,
+            favorite = favorite,
+            modified = now,
+            readonly = false,
+            etag = "",
+            accountId = id,
+            syncStatus = NotesSyncStatus.PENDING_CREATE,
+            baseEtag = "",
+            localModified = now
+        )
+        noteDao.upsertNote(optimistic)
+        logger.d { "📝 Optimistic note created locally: $tempId ($title)" }
+
         return try {
-            val note = notesApi.createNote(
+            val real = notesApi.createNote(
                 title = title,
                 content = content,
                 category = category,
                 favorite = favorite
             ).toDomain()
-            // Cache the new note
-            try {
-                noteDao.upsertNote(note.toEntity(accountId(account)))
-            } catch (e: Exception) {
-                logger.w(e) { "Failed to cache created note" }
-            }
-            Result.success(note)
+            // Reconcile temp → real id (a plain upsert can't, the PK differs).
+            noteDao.replacePendingNote(tempId, id, real.toEntity(id))
+            logger.d { "✅ Note synced: $tempId → ${real.id}" }
+            Result.success(real)
         } catch (e: Exception) {
-            logger.w(e) { "Failed to create note" }
-            Result.failure(e)
+            logger.w(e) { "Failed to create note online, keeping local optimistic note as pending" }
+            Result.success(optimistic.toDomain())
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun updateNote(
         account: NextcloudAccount,
         noteId: Int,
@@ -177,61 +227,116 @@ class NotesRepositoryImpl(
         favorite: Boolean?
     ): Result<Note> {
         val id = accountId(account)
-        return try {
-            // C6 fix: send If-Match with the cached note's ETag so the server
-            // rejects a stale overwrite (412) instead of silently clobbering a
-            // change made on another device/web (last-write-wins = data loss).
-            val ifMatch = noteDao.getNoteById(noteId, id)?.etag?.takeIf { it.isNotBlank() }
+        val existing = noteDao.getNoteById(noteId, id)
+            ?: return Result.failure(NoSuchElementException("Note $noteId not found"))
 
-            val note = notesApi.updateNote(
+        // Read-only notes can't be edited (gotcha Notes point 6): don't queue, fail clearly.
+        if (existing.readonly) {
+            return Result.failure(IllegalStateException("This note is read-only"))
+        }
+        // Don't resurrect a note already queued for deletion via a stale reference.
+        if (existing.syncStatus == NotesSyncStatus.PENDING_DELETE) {
+            return Result.failure(IllegalStateException("This note is pending deletion"))
+        }
+
+        val now = Clock.System.now().epochSeconds
+        // Keep PENDING_CREATE if the note never reached the server; otherwise PENDING_UPDATE.
+        val newStatus = if (existing.syncStatus == NotesSyncStatus.PENDING_CREATE) {
+            NotesSyncStatus.PENDING_CREATE
+        } else {
+            NotesSyncStatus.PENDING_UPDATE
+        }
+        val updated = existing.copy(
+            title = title ?: existing.title,
+            content = content ?: existing.content,
+            category = category ?: existing.category,
+            favorite = favorite ?: existing.favorite,
+            modified = now,
+            localModified = now,
+            syncStatus = newStatus
+        )
+        noteDao.upsertNote(updated)
+
+        // Not on the server yet → the create push will carry this content; nothing to update online.
+        if (newStatus == NotesSyncStatus.PENDING_CREATE || noteId < 0) {
+            return Result.success(updated.toDomain())
+        }
+
+        return try {
+            val server = notesApi.updateNote(
                 id = noteId,
                 title = title,
                 content = content,
                 category = category,
                 favorite = favorite,
-                ifMatch = ifMatch
+                ifMatch = existing.baseEtag.takeIf { it.isNotBlank() }
             ).toDomain()
-            // Cache the updated note
-            try {
-                noteDao.upsertNote(note.toEntity(id))
-            } catch (e: Exception) {
-                logger.w(e) { "Failed to cache updated note" }
-            }
-            Result.success(note)
+            noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, updated.localModified)
+            Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: server)
         } catch (e: HttpException) {
             if (e.statusCode == 412) {
-                // Precondition Failed: the note changed on the server since our
-                // last sync. Surface a clear conflict instead of losing data.
-                logger.w(e) { "Update conflict (412) for note $noteId" }
-                Result.failure(
-                    ConflictException("This note was changed elsewhere. Reload it before saving again.")
-                )
+                // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
+                // version and mark CONFLICT for the user to resolve from the conflict tray.
+                logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
+                stashConflict(noteId, id)
+                Result.success(updated.toDomain())
             } else {
-                logger.w(e) { "Failed to update note $noteId" }
-                Result.failure(e)
+                logger.w(e) { "Failed to update note $noteId online (${e.statusCode}), kept PENDING_UPDATE" }
+                Result.success(updated.toDomain())
             }
         } catch (e: Exception) {
-            logger.w(e) { "Failed to update note $noteId" }
-            Result.failure(e)
+            logger.w(e) { "Failed to update note $noteId online, kept PENDING_UPDATE" }
+            Result.success(updated.toDomain())
         }
     }
 
+    /** Fetch the server's current version of a conflicted note and park it in CONFLICT. */
+    private suspend fun stashConflict(noteId: Int, accId: String) {
+        val remote = try {
+            notesApi.getNote(noteId).toDomain()
+        } catch (e: Exception) {
+            logger.w(e) { "Couldn't fetch remote for conflicted note $noteId" }
+            null
+        }
+        noteDao.markNoteConflict(noteId, accId, remote?.content, remote?.etag)
+    }
+
+    @OptIn(ExperimentalTime::class)
     override suspend fun deleteNote(
         account: NextcloudAccount,
         noteId: Int
     ): Result<Unit> {
+        val id = accountId(account)
+        // Created offline and never synced → just drop it locally, nothing to tell the server.
+        if (noteId < 0) {
+            noteDao.deleteNote(noteId, id)
+            return Result.success(Unit)
+        }
+        val existing = noteDao.getNoteById(noteId, id) ?: return Result.success(Unit)
+
+        // Soft-delete: hidden from the list immediately, row survives until the server confirms.
+        noteDao.upsertNote(
+            existing.copy(
+                syncStatus = NotesSyncStatus.PENDING_DELETE,
+                localModified = Clock.System.now().epochSeconds
+            )
+        )
+
         return try {
             notesApi.deleteNote(noteId)
-            // Remove from cache
-            try {
-                noteDao.deleteNote(noteId, accountId(account))
-            } catch (e: Exception) {
-                logger.w(e) { "Failed to remove note from cache" }
-            }
+            noteDao.deleteNote(noteId, id)
             Result.success(Unit)
+        } catch (e: HttpException) {
+            if (e.statusCode == 404) {
+                noteDao.deleteNote(noteId, id) // already gone on the server
+                Result.success(Unit)
+            } else {
+                logger.w(e) { "Failed to delete note $noteId online (${e.statusCode}), kept PENDING_DELETE" }
+                Result.success(Unit)
+            }
         } catch (e: Exception) {
-            logger.w(e) { "Failed to delete note $noteId" }
-            Result.failure(e)
+            logger.w(e) { "Failed to delete note $noteId online, kept PENDING_DELETE" }
+            Result.success(Unit)
         }
     }
 
@@ -243,6 +348,64 @@ class NotesRepositoryImpl(
             Result.success(settings)
         } catch (e: Exception) {
             logger.w(e) { "Failed to fetch notes settings" }
+            Result.failure(e)
+        }
+    }
+
+    // endregion
+
+    // region Conflict resolution (F2)
+
+    override fun observeConflicts(account: NextcloudAccount): Flow<List<Note>> {
+        return noteDao.observeConflicts(accountId(account)).map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
+    override suspend fun resolveConflict(
+        account: NextcloudAccount,
+        noteId: Int,
+        resolution: NoteConflictResolution
+    ): Result<Unit> {
+        val id = accountId(account)
+        val note = noteDao.getNoteById(noteId, id)
+            ?: return Result.failure(NoSuchElementException("Note $noteId not found"))
+        return try {
+            when (resolution) {
+                NoteConflictResolution.KEEP_REMOTE -> {
+                    // Discard the local edit, adopt the server's current version as SYNCED.
+                    val remote = notesApi.getNote(noteId).toDomain()
+                    noteDao.upsertNote(remote.toEntity(id))
+                }
+                NoteConflictResolution.KEEP_LOCAL -> {
+                    // Overwrite the server with the local content using its CURRENT etag.
+                    val freshEtag = notesApi.getNote(noteId).etag
+                    val server = notesApi.updateNote(
+                        id = noteId,
+                        title = note.title,
+                        content = note.content,
+                        category = note.category,
+                        favorite = note.favorite,
+                        ifMatch = freshEtag.takeIf { it.isNotBlank() }
+                    ).toDomain()
+                    noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, note.localModified)
+                }
+                NoteConflictResolution.KEEP_BOTH -> {
+                    // New note with the local content; the original adopts the remote version.
+                    val copy = notesApi.createNote(
+                        title = note.title + " (conflict)",
+                        content = note.content,
+                        category = note.category,
+                        favorite = note.favorite
+                    ).toDomain()
+                    noteDao.upsertNote(copy.toEntity(id))
+                    val remote = notesApi.getNote(noteId).toDomain()
+                    noteDao.upsertNote(remote.toEntity(id))
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to resolve conflict for note $noteId ($resolution)" }
             Result.failure(e)
         }
     }

@@ -1,0 +1,203 @@
+package com.desarrollodroide.nextcloudapps.data.sync
+
+import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
+import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+
+/**
+ * Sync of Notes offline changes with the server. Mirrors [NewsSyncManager]'s contract.
+ *
+ * - **Push**: drain queued create/update/delete mutations. A deferred 412 (the note changed
+ *   elsewhere) is NOT propagated — the note is parked in CONFLICT with the server's version
+ *   stashed for the user to resolve (plan §5).
+ * - **Pull**: refresh from the server, never overwriting rows with unsynced local changes
+ *   (anti-pisado, plan §5).
+ *
+ * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
+ * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate note.
+ */
+interface NotesSyncManagerContract {
+    suspend fun pushPending(account: NextcloudAccount): Result<Int>
+    suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
+    suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
+    fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
+    fun observeConflictCount(account: NextcloudAccount): Flow<Int>
+}
+
+class NotesSyncManager(
+    private val notesApi: NotesApi,
+    private val noteDao: NoteDao
+) : NotesSyncManagerContract {
+    private val logger = Logger.withTag("NotesSyncManager")
+    private val syncMutex = Mutex()
+    private val pushMutex = Mutex()
+
+    private fun accountId(account: NextcloudAccount): String =
+        "${account.username}@${account.serverUrl}"
+
+    // ==================== Push ====================
+
+    override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
+        if (!pushMutex.tryLock()) {
+            logger.d { "Push already in progress, skipping duplicate" }
+            return Result.success(0)
+        }
+        return try {
+            pushPendingInternal(account)
+        } finally {
+            pushMutex.unlock()
+        }
+    }
+
+    private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
+        val id = accountId(account)
+        val pending = noteDao.getPendingNotes(id)
+        if (pending.isEmpty()) {
+            return Result.success(0)
+        }
+        var synced = 0
+
+        // CREATE: temp-id rows that never reached the server. Idempotency (plan §4/§5): a create
+        // that already reached the server before a crash must be ADOPTED, not re-POSTed — notes
+        // have no server idempotency key, so a blind re-POST silently duplicates. Adopt a server
+        // note matching the natural key (title+content+category) that isn't already a local row.
+        val creates = pending.filter { it.syncStatus == NotesSyncStatus.PENDING_CREATE }
+        if (creates.isNotEmpty()) {
+            val serverNotes = try {
+                notesApi.getNotes().map { it.toDomain() }
+            } catch (e: Exception) {
+                logger.w(e) { "Couldn't fetch server notes for create-dedup; posting without adoption" }
+                emptyList()
+            }
+            val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
+            creates.forEach { note ->
+                try {
+                    val twin = serverNotes.firstOrNull {
+                        it.id !in localIds &&
+                            it.title == note.title &&
+                            it.content == note.content &&
+                            it.category == note.category
+                    }
+                    val real = twin ?: notesApi.createNote(
+                        title = note.title,
+                        content = note.content,
+                        category = note.category,
+                        favorite = note.favorite
+                    ).toDomain()
+                    noteDao.replacePendingNote(note.id, id, real.toEntity(id))
+                    synced++
+                } catch (e: Exception) {
+                    logger.e(e) { "Failed to push created note ${note.id}" }
+                }
+            }
+        }
+
+        // UPDATE: send If-Match: baseEtag so a change made elsewhere is a 412, not a clobber.
+        pending.filter { it.syncStatus == NotesSyncStatus.PENDING_UPDATE }.forEach { note ->
+            try {
+                val server = notesApi.updateNote(
+                    id = note.id,
+                    title = note.title,
+                    content = note.content,
+                    category = note.category,
+                    favorite = note.favorite,
+                    ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
+                ).toDomain()
+                noteDao.markNoteAsSynced(note.id, id, server.etag, server.modified, note.localModified)
+                synced++
+            } catch (e: HttpException) {
+                if (e.statusCode == 412) {
+                    logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
+                    val remote = try {
+                        notesApi.getNote(note.id).toDomain()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
+                } else {
+                    logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
+                }
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to push updated note ${note.id}" }
+            }
+        }
+
+        // DELETE: soft-deleted rows. 404 means it's already gone → hard-delete locally anyway.
+        pending.filter { it.syncStatus == NotesSyncStatus.PENDING_DELETE }.forEach { note ->
+            try {
+                notesApi.deleteNote(note.id)
+                noteDao.deleteNote(note.id, id)
+                synced++
+            } catch (e: HttpException) {
+                if (e.statusCode == 404) {
+                    noteDao.deleteNote(note.id, id)
+                    synced++
+                } else {
+                    logger.e(e) { "Failed to push deleted note ${note.id} (${e.statusCode})" }
+                }
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to push deleted note ${note.id}" }
+            }
+        }
+
+        logger.d { "Push complete: $synced notes synced" }
+        return Result.success(synced)
+    }
+
+    // ==================== Pull ====================
+
+    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> {
+        val id = accountId(account)
+        return try {
+            val server = notesApi.getNotes().map { it.toDomain() }
+            // Anti-pisado: never overwrite a row with unsynced local changes (PENDING_* / CONFLICT).
+            val protected = noteDao.getAllNotes(id)
+                .filter { it.syncStatus != NotesSyncStatus.SYNCED }
+                .map { it.id }
+                .toSet()
+            val safe = server.filter { it.id !in protected }.map { it.toEntity(id) }
+            if (safe.isNotEmpty()) {
+                noteDao.upsertNotes(safe)
+            }
+            logger.d { "Pull complete: ${safe.size} notes upserted (skipped ${server.size - safe.size} with pending changes)" }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.e(e) { "Pull failed" }
+            Result.failure(e)
+        }
+    }
+
+    // ==================== Full sync ====================
+
+    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> {
+        if (!syncMutex.tryLock()) {
+            logger.d { "Sync already in progress, skipping duplicate" }
+            return Result.success(Unit)
+        }
+        return try {
+            // Push local changes first (so the server has our state before we pull it back).
+            val pushResult = pushPendingInternal(account)
+            if (pushResult.isFailure) {
+                logger.w { "Push failed, continuing with pull anyway" }
+            }
+            pullUpdates(account)
+        } finally {
+            syncMutex.unlock()
+        }
+    }
+
+    // ==================== Observable state ====================
+
+    override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
+        noteDao.observePendingSyncCount(accountId(account))
+
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> =
+        noteDao.observeConflictCount(accountId(account))
+}

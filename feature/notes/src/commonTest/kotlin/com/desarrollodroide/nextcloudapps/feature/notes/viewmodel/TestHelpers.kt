@@ -4,9 +4,11 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardReposi
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,11 +135,50 @@ class FakeNotesRepository : NotesRepository {
 
     override suspend fun deleteNote(account: NextcloudAccount, noteId: Int): Result<Unit> {
         deleteNoteCalls.add(noteId)
+        // Mirror the optimistic soft-delete: observeVisibleNotes hides the row, so the observed
+        // flow emits without it (the ViewModel no longer filters the list by hand).
+        if (deleteNoteResult.isSuccess) {
+            notesFlow.value = notesFlow.value.filter { it.id != noteId }
+        }
         return deleteNoteResult
     }
 
     override suspend fun getSettings(account: NextcloudAccount): Result<NotesSettings> =
         Result.success(NotesSettings())
+
+    override fun observeConflicts(account: NextcloudAccount): Flow<List<Note>> = flowOf(emptyList())
+
+    override suspend fun resolveConflict(
+        account: NextcloudAccount,
+        noteId: Int,
+        resolution: NoteConflictResolution
+    ): Result<Unit> = Result.success(Unit)
+}
+
+// =============================================================================
+// FakeNotesSyncManager
+// =============================================================================
+
+class FakeNotesSyncManager : NotesSyncManagerContract {
+    var pushCalls = 0
+    var syncAllCalls = 0
+    val pendingCount = MutableStateFlow(0)
+    val conflictCount = MutableStateFlow(0)
+
+    override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
+        pushCalls++
+        return Result.success(0)
+    }
+
+    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+
+    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> {
+        syncAllCalls++
+        return Result.success(Unit)
+    }
+
+    override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = conflictCount
 }
 
 // =============================================================================
