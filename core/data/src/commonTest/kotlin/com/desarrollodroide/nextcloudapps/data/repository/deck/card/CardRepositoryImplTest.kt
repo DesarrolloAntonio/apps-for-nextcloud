@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -714,6 +715,7 @@ class FakeDeckDatabase(
     override fun assignedUserDao(): AssignedUserDao = fakeAssignedUserDao
     override fun attachmentDao(): AttachmentDao = throw NotImplementedError()
     override fun commentDao(): CommentDao = throw NotImplementedError()
+    override fun pendingCloneOpDao(): PendingCloneOpDao = throw NotImplementedError()
 
     override fun createInvalidationTracker(): androidx.room.InvalidationTracker = throw NotImplementedError()
     override fun clearAllTables() {}

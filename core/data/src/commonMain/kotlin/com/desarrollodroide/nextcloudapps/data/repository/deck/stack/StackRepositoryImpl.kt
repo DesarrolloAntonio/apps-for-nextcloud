@@ -241,7 +241,8 @@ class StackRepositoryImpl(
             SyncStatus.PENDING_CREATE -> local
             SyncStatus.PENDING_DELETE -> null
             SyncStatus.SYNCED,
-            SyncStatus.PENDING_UPDATE -> null
+            SyncStatus.PENDING_UPDATE,
+            SyncStatus.PENDING_CLONE -> null
         }
     }
     
@@ -261,7 +262,7 @@ class StackRepositoryImpl(
             SyncStatus.PENDING_CREATE -> remote.copy(syncStatus = SyncStatus.SYNCED)
             SyncStatus.PENDING_UPDATE -> local
             SyncStatus.PENDING_DELETE -> local
-            SyncStatus.SYNCED -> {
+            SyncStatus.SYNCED, SyncStatus.PENDING_CLONE -> {
                 if (remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
                     remote.copy(syncStatus = SyncStatus.SYNCED)
                 } else {
