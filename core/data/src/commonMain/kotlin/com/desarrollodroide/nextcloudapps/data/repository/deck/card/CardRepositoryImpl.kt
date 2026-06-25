@@ -213,7 +213,7 @@ class CardRepositoryImpl(
             // The clone dropped the due date — set it on the real card. Pass title/type/description
             // so this partial update doesn't blank what the clone already wrote, and keep the
             // clone's owner so we don't blank it either.
-            finalCard = deckApi.updateCard(
+            deckApi.updateCard(
                 boardId = op.targetBoardId,
                 stackId = op.targetStackId,
                 cardId = serverClone.id,
@@ -225,9 +225,16 @@ class CardRepositoryImpl(
                 duedate = op.restoreDuedate,
                 archived = null,
                 done = null
-            ).toDomain()
-            cardDao.updateCard(finalCard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
-            saveCardLabelRelations(finalCard, op.targetBoardId)
+            )
+            // Reflect the due date locally WITHOUT re-deriving the label relations. The clone
+            // response carried the resolved labels (replacePendingCard saved them above), but the
+            // updateCard response is a bare card with no labels — feeding it back through
+            // saveCardLabelRelations would wipe the copied card's labels from the local cache
+            // (the server keeps them, so they only reappeared after a full board re-pull).
+            finalCard = serverClone.copy(duedate = op.restoreDuedate)
+            cardDao.getCardById(serverClone.id)?.let { entity ->
+                cardDao.updateCard(entity.copy(duedate = op.restoreDuedate, syncStatus = SyncStatus.SYNCED))
+            }
         }
         pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
         logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }

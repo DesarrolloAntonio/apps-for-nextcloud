@@ -209,6 +209,32 @@ class CardRepositoryImplTest {
         assertEquals(expected = 70, actual = fakePendingCloneOpDao.ops.first().sourceCardId)
     }
 
+    @Test
+    fun cloneCard_online_withDuedate_preservesLabelsFromClone() = runTest {
+        // Target stack must resolve to a board (saving the clone's labels needs getBoardIdForStack).
+        fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
+        // Source has a due date → the due-date restore (updateCard) path runs.
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+            .copy(duedate = "2026-07-01T00:00:00+00:00")
+        // The clone endpoint resolves labels: the server clone (id 100) comes back WITH a label.
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+            .copy(labels = listOf(LabelDTO(id = 77, title = "Acción necesaria", color = "FF0000")))
+        // The updateCard endpoint returns a BARE card with no resolved labels (real server shape).
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+
+        val result = repository.cloneCard(
+            account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5
+        )
+
+        assertTrue(result.isSuccess)
+        // Regression guard: the label saved from the clone response must survive the due-date
+        // restore (the bare updateCard response must NOT wipe the copied card's labels).
+        assertTrue(
+            fakeLabelDao.crossRefState[100]?.contains(77) == true,
+            "Copied card lost its label after the due-date restore"
+        )
+    }
+
     // ── 3. updateCard_success_callsApiAndUpdatesLocal ──
 
     @Test
@@ -640,6 +666,9 @@ class FakeLabelDao : LabelDao {
     val insertedCrossRefs = mutableListOf<CardLabelCrossRef>()
     val deletedCardLabelCardIds = mutableListOf<Int>()
     val insertedLabels = mutableListOf<LabelEntity>()
+    // Final crossref state (cardId -> labelIds), so tests can assert the labels a card ENDS with,
+    // not just the sequence of insert/delete ops.
+    val crossRefState = mutableMapOf<Int, MutableSet<Int>>()
 
     override fun getLabelsByBoardId(boardId: Int): Flow<List<LabelEntity>> = flowOf(emptyList())
     override suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity> = emptyList()
@@ -669,10 +698,12 @@ class FakeLabelDao : LabelDao {
 
     override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
         insertedCrossRefs.add(crossRef)
+        crossRefState.getOrPut(crossRef.cardId) { mutableSetOf() }.add(crossRef.labelId)
     }
 
     override suspend fun deleteCardLabelsByCardId(cardId: Int) {
         deletedCardLabelCardIds.add(cardId)
+        crossRefState[cardId]?.clear()
     }
 
     override suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef> = emptyList()
