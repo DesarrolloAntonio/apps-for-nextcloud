@@ -19,7 +19,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEnti
         BookmarkFolderEntity::class,
         BookmarkTagEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @ConstructedBy(BookmarksDatabaseConstructor::class)
