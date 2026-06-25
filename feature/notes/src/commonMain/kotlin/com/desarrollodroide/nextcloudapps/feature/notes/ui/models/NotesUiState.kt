@@ -20,7 +20,11 @@ data class NotesUiState(
     val editCategory: String = "",
     val showDeleteDialog: Boolean = false,
     val showCategoryDialog: Boolean = false,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    // Offline-first (F2): notes queued for sync, and notes parked in a deferred 412 conflict.
+    val pendingSyncCount: Int = 0,
+    val conflictCount: Int = 0,
+    val conflicts: List<Note> = emptyList()
 )
 
 enum class NoteSortBy {

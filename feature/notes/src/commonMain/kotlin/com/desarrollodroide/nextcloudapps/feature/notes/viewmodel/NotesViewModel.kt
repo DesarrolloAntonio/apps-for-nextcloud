@@ -5,12 +5,15 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,8 @@ import kotlinx.coroutines.launch
 class NotesViewModel(
     private val getNotesUseCase: GetNotesUseCase,
     private val manageNotesUseCase: ManageNotesUseCase,
+    private val syncNotesUseCase: SyncNotesUseCase,
+    private val resolveNoteConflictUseCase: ResolveNoteConflictUseCase,
     private val sessionUseCase: SessionUseCase
 ) : ViewModel() {
 
@@ -47,7 +52,9 @@ class NotesViewModel(
             currentAccount?.let { account ->
                 // 1. Start observing Room (SOT) - reactive updates
                 observeNotesFromRoom(account)
-                // 2. Sync from network in background
+                // 2. Observe offline-first sync state (pending + conflicts)
+                observeSyncCounts(account)
+                // 3. Sync from network in background
                 syncFromNetwork()
             } ?: run {
                 _uiState.update { it.copy(isLoading = false, error = "No active session found") }
@@ -75,6 +82,37 @@ class NotesViewModel(
         }
     }
 
+    private fun observeSyncCounts(account: NextcloudAccount) {
+        viewModelScope.launch {
+            syncNotesUseCase.observePendingSyncCount(account).collect { count ->
+                _uiState.update { it.copy(pendingSyncCount = count) }
+            }
+        }
+        viewModelScope.launch {
+            resolveNoteConflictUseCase.observeConflicts(account).collect { conflicts ->
+                _uiState.update { it.copy(conflicts = conflicts, conflictCount = conflicts.size) }
+            }
+        }
+    }
+
+    /**
+     * Resolve a deferred 412 conflict on a note (offline-first F2). The conflict-resolution UI is
+     * still pending, but the capability is wired so a tray can call this with the user's choice.
+     */
+    fun resolveConflict(noteId: Int, resolution: NoteConflictResolution) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            resolveNoteConflictUseCase(account, noteId, resolution)
+                .onFailure { error ->
+                    logger.e(error) { "Failed to resolve conflict for note $noteId" }
+                    _uiState.update {
+                        it.copy(snackbarMessage = error.message ?: "Failed to resolve conflict")
+                    }
+                }
+            // Room observer + conflict flow reflect the resolved state automatically.
+        }
+    }
+
     fun loadNotes() {
         syncFromNetwork()
     }
@@ -84,6 +122,10 @@ class NotesViewModel(
         loadNotesJob?.cancel()
         loadNotesJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+
+            // Offline-first: drain any queued create/update/delete first so the server has our
+            // local changes before we read back the merged state.
+            syncNotesUseCase.push(account)
 
             getNotesUseCase(account = account).onSuccess {
                 // Room observer will pick up the cached data automatically
@@ -283,19 +325,17 @@ class NotesViewModel(
             _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
             manageNotesUseCase.deleteNote(account, noteId)
                 .onSuccess {
-                    // Cancel any pending sync to prevent a stale GET response from
-                    // re-inserting the deleted note via upsertNotes()
-                    loadNotesJob?.cancel()
+                    // Optimistic soft-delete: observeVisibleNotes already hides PENDING_DELETE rows,
+                    // so the Room observer drops it from the list — no manual list surgery, and no
+                    // need to cancel the sync (anti-pisado protects non-SYNCED rows from the pull).
                     _uiState.update {
                         it.copy(
-                            allNotes = it.allNotes.filter { note -> note.id != noteId },
                             selectedNote = null,
                             isEditing = false,
                             isLoading = false,
                             snackbarMessage = "Note deleted"
                         )
                     }
-                    applyFilters()
                 }
                 .onFailure { error ->
                     logger.e(error) { "Failed to delete note" }

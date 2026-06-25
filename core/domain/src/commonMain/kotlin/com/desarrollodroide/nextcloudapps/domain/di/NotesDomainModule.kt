@@ -7,4 +7,6 @@ val notesDomainModule = module {
     // Notes Use Cases
     factory { GetNotesUseCase(get()) }
     factory { ManageNotesUseCase(get()) }
+    factory { SyncNotesUseCase(get()) }
+    factory { ResolveNoteConflictUseCase(get()) }
 }

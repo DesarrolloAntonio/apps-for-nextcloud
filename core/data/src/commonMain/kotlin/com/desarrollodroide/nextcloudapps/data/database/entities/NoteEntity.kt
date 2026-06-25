@@ -1,8 +1,10 @@
 package com.desarrollodroide.nextcloudapps.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -23,5 +25,20 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
     val readonly: Boolean = false,
     val etag: String = "",
     val accountId: String,
-    val cachedAt: Long = Clock.System.now().toEpochMilliseconds()
+    val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
+    // ── Offline-first (F2) ──
+    // Sync state of this row. Defaults to SYNCED so rows pulled from the server are clean.
+    @ColumnInfo(defaultValue = "SYNCED")
+    val syncStatus: NotesSyncStatus = NotesSyncStatus.SYNCED,
+    // The ETag the server last confirmed. A deferred update sends If-Match: baseEtag (NOT the
+    // live etag), so a change made elsewhere is detected as a 412 instead of being clobbered.
+    @ColumnInfo(defaultValue = "")
+    val baseEtag: String = "",
+    // Local timestamp of the last offline edit (for ordering / last-write-wins). Does not
+    // overwrite `modified` (the server's value) until the push is confirmed.
+    @ColumnInfo(defaultValue = "0")
+    val localModified: Long = 0,
+    // When syncStatus == CONFLICT, the server's version stashed for the user to resolve.
+    val conflictRemoteContent: String? = null,
+    val conflictRemoteEtag: String? = null
 )

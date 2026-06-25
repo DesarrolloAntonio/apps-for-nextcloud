@@ -2,8 +2,10 @@ package com.desarrollodroide.nextcloudapps.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -11,6 +13,16 @@ interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE accountId = :accountId ORDER BY modified DESC")
     fun observeAllNotes(accountId: String): Flow<List<NoteEntity>>
+
+    /**
+     * Notes visible in the UI: everything except those soft-deleted offline (PENDING_DELETE),
+     * which must vanish from the list immediately while the row survives until the server confirms.
+     */
+    @Query(
+        "SELECT * FROM notes WHERE accountId = :accountId AND syncStatus != 'PENDING_DELETE' " +
+            "ORDER BY modified DESC"
+    )
+    fun observeVisibleNotes(accountId: String): Flow<List<NoteEntity>>
 
     @Query("SELECT * FROM notes WHERE accountId = :accountId ORDER BY modified DESC")
     suspend fun getAllNotes(accountId: String): List<NoteEntity>
@@ -32,4 +44,67 @@ interface NoteDao {
 
     @Query("DELETE FROM notes")
     suspend fun deleteAll()
+
+    // ── Offline-first sync (F2) ──
+
+    /** All notes with a pending mutation queued for the sync drain (excludes CONFLICT). */
+    @Query(
+        "SELECT * FROM notes WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')"
+    )
+    suspend fun getPendingNotes(accountId: String): List<NoteEntity>
+
+    @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = :status")
+    suspend fun getNotesBySyncStatus(accountId: String, status: NotesSyncStatus): List<NoteEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM notes WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')"
+    )
+    fun observePendingSyncCount(accountId: String): Flow<Int>
+
+    @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT' ORDER BY modified DESC")
+    fun observeConflicts(accountId: String): Flow<List<NoteEntity>>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT'")
+    fun observeConflictCount(accountId: String): Flow<Int>
+
+    /**
+     * Reconcile a note created offline: drop the temporary-id row and insert the real one.
+     * A plain upsert can't do this — the PK differs, so the temp row would linger (gotcha Notes).
+     */
+    @Transaction
+    suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
+        deleteNote(tempId, accountId)
+        upsertNote(newNote)
+    }
+
+    /**
+     * Mark a pushed note SYNCED, adopting the server's fresh etag/modified and clearing conflict.
+     *
+     * Guarded by [pushedLocalModified]: if a newer offline edit advanced `localModified` while this
+     * push was in flight, the row is left PENDING_UPDATE so the newer edit is re-pushed instead of
+     * being silently swallowed (and a CONFLICT row is not flipped back to SYNCED).
+     */
+    @Query(
+        "UPDATE notes SET syncStatus = 'SYNCED', etag = :etag, baseEtag = :etag, " +
+            "modified = :modified, localModified = 0, " +
+            "conflictRemoteContent = NULL, conflictRemoteEtag = NULL " +
+            "WHERE id = :noteId AND accountId = :accountId AND localModified <= :pushedLocalModified"
+    )
+    suspend fun markNoteAsSynced(
+        noteId: Int,
+        accountId: String,
+        etag: String,
+        modified: Long,
+        pushedLocalModified: Long
+    )
+
+    /** Park a note in CONFLICT, stashing the server's version for the user to resolve. */
+    @Query(
+        "UPDATE notes SET syncStatus = 'CONFLICT', " +
+            "conflictRemoteContent = :remoteContent, conflictRemoteEtag = :remoteEtag " +
+            "WHERE id = :noteId AND accountId = :accountId"
+    )
+    suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?)
 }

@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.notes
 
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.ConflictException
@@ -178,10 +179,13 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun updateNote_withoutCachedNote_sendsNoIfMatch() = runTest {
-        repository.updateNote(accountA, noteId = 5, title = "New title")
+    fun updateNote_withoutCachedNote_returnsFailure() = runTest {
+        // Offline-first: editing a note that isn't in the local SoT can't build an optimistic
+        // update, so it fails and never reaches the API.
+        val result = repository.updateNote(accountA, noteId = 5, title = "New title")
 
-        assertNull(fakeApi.updateCalls[0].ifMatch)
+        assertTrue(result.isFailure)
+        assertTrue(fakeApi.updateCalls.isEmpty())
     }
 
     @Test
@@ -194,24 +198,34 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun updateNote_412_surfacesConflictException() = runTest {
+    fun updateNote_412_marksConflictAndKeepsLocalEdit() = runTest {
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
+        // stashConflict fetches the server's current version via getNote.
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag"))
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
-        assertTrue(result.isFailure)
-        assertIs<ConflictException>(result.exceptionOrNull())
+        // Offline-first: the 412 is no longer surfaced — the local edit is kept and parked CONFLICT.
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.CONFLICT, stored.syncStatus)
+        assertEquals("edited", stored.content)                  // local edit preserved
+        assertEquals("content 5", stored.conflictRemoteContent) // server version stashed
     }
 
     @Test
-    fun updateNote_otherHttpError_propagatesAsIs() = runTest {
+    fun updateNote_otherHttpError_keepsPendingUpdate() = runTest {
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(500, "Server error")
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
-        assertTrue(result.isFailure)
-        assertIs<HttpException>(result.exceptionOrNull())
+        // Offline-first: keep the local edit, queue it as PENDING_UPDATE for the next sync.
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, stored.syncStatus)
+        assertEquals("edited", stored.content)
     }
 
     @Test
@@ -271,6 +285,73 @@ class NotesRepositoryImplTest {
         assertTrue(fakeDao.stored.none { it.id == 7 })
     }
 
+    // ==================== Offline-first writes (F2) ====================
+
+    @Test
+    fun createNote_offline_keepsOptimisticPendingCreate() = runTest {
+        fakeApi.throwOnCreate = HttpException(503, "offline")
+
+        val result = repository.createNote(accountA, "Draft", "body", "work", false)
+
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single()
+        assertTrue(stored.id < 0)                                       // temporary negative id
+        assertEquals(NotesSyncStatus.PENDING_CREATE, stored.syncStatus)
+        assertEquals("Draft", stored.title)
+    }
+
+    @Test
+    fun deleteNote_offline_softDeletesKeepingTheRow() = runTest {
+        fakeDao.stored.add(entity(id = 7, accountId = accountAId, etag = "e7"))
+        fakeApi.throwOnDelete = HttpException(503, "offline")
+
+        val result = repository.deleteNote(accountA, noteId = 7)
+
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.PENDING_DELETE, stored.syncStatus) // soft-delete, row survives
+    }
+
+    @Test
+    fun deleteNote_offlineCreatedNote_hardDeletesLocally() = runTest {
+        // A note created offline (negative id) never reached the server → just drop it.
+        fakeDao.stored.add(
+            entity(id = -123, accountId = accountAId, syncStatus = NotesSyncStatus.PENDING_CREATE)
+        )
+
+        val result = repository.deleteNote(accountA, noteId = -123)
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeDao.stored.none { it.id == -123 })
+        assertTrue(fakeApi.deletedIds.isEmpty())                        // nothing told to the server
+    }
+
+    @Test
+    fun updateNote_onPendingCreate_staysPendingCreateAndSkipsApi() = runTest {
+        fakeDao.stored.add(
+            entity(id = -50, accountId = accountAId, syncStatus = NotesSyncStatus.PENDING_CREATE)
+        )
+
+        val result = repository.updateNote(accountA, noteId = -50, title = "Renamed")
+
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single { it.id == -50 }
+        assertEquals(NotesSyncStatus.PENDING_CREATE, stored.syncStatus) // still not on the server
+        assertEquals("Renamed", stored.title)
+        assertTrue(fakeApi.updateCalls.isEmpty())                       // no online update for a temp note
+    }
+
+    @Test
+    fun updateNote_readonly_failsWithoutQueuing() = runTest {
+        fakeDao.stored.add(entity(id = 9, accountId = accountAId).copy(readonly = true))
+
+        val result = repository.updateNote(accountA, noteId = 9, title = "Nope")
+
+        assertTrue(result.isFailure)
+        assertTrue(fakeApi.updateCalls.isEmpty())
+        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 9 }.syncStatus)
+    }
+
     @Test
     fun getCachedNotes_returnsOnlyThisAccountsNotes() = runTest {
         fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Mine"))
@@ -299,7 +380,9 @@ class NotesRepositoryImplTest {
         accountId: String,
         title: String = "Note $id",
         category: String = "",
-        etag: String = ""
+        etag: String = "",
+        baseEtag: String = etag,
+        syncStatus: NotesSyncStatus = NotesSyncStatus.SYNCED
     ) = NoteEntity(
         id = id,
         title = title,
@@ -309,7 +392,9 @@ class NotesRepositoryImplTest {
         modified = 0,
         readonly = false,
         etag = etag,
-        accountId = accountId
+        accountId = accountId,
+        syncStatus = syncStatus,
+        baseEtag = baseEtag
     )
 }
 
@@ -330,6 +415,8 @@ private class FakeNotesApi : NotesApi {
     var etagToReturn: String? = null
     var throwOnGetNotes: Exception? = null
     var throwOnUpdate: Exception? = null
+    var throwOnCreate: Exception? = null
+    var throwOnDelete: Exception? = null
 
     val getNotesCalls = mutableListOf<GetNotesCall>()
     val updateCalls = mutableListOf<UpdateNoteCall>()
@@ -357,14 +444,17 @@ private class FakeNotesApi : NotesApi {
         content: String,
         category: String,
         favorite: Boolean
-    ): NoteDTO = NoteDTO(
-        id = 100,
-        title = title,
-        content = content,
-        category = category,
-        favorite = favorite,
-        etag = "created-etag"
-    )
+    ): NoteDTO {
+        throwOnCreate?.let { throw it }
+        return NoteDTO(
+            id = 100,
+            title = title,
+            content = content,
+            category = category,
+            favorite = favorite,
+            etag = "created-etag"
+        )
+    }
 
     override suspend fun updateNote(
         id: Int,
@@ -387,6 +477,7 @@ private class FakeNotesApi : NotesApi {
     }
 
     override suspend fun deleteNote(id: Int) {
+        throwOnDelete?.let { throw it }
         deletedIds.add(id)
     }
 
@@ -428,5 +519,79 @@ private class FakeNoteDao : NoteDao {
 
     override suspend fun deleteAll() {
         stored.clear()
+    }
+
+    // ── Offline-first (F2) ──
+
+    override fun observeVisibleNotes(accountId: String): Flow<List<NoteEntity>> =
+        flowOf(stored.filter { it.accountId == accountId && it.syncStatus != NotesSyncStatus.PENDING_DELETE })
+
+    override suspend fun getPendingNotes(accountId: String): List<NoteEntity> =
+        stored.filter {
+            it.accountId == accountId && it.syncStatus in setOf(
+                NotesSyncStatus.PENDING_CREATE,
+                NotesSyncStatus.PENDING_UPDATE,
+                NotesSyncStatus.PENDING_DELETE
+            )
+        }
+
+    override suspend fun getNotesBySyncStatus(accountId: String, status: NotesSyncStatus): List<NoteEntity> =
+        stored.filter { it.accountId == accountId && it.syncStatus == status }
+
+    override fun observePendingSyncCount(accountId: String): Flow<Int> =
+        flowOf(getPendingNotesSnapshot(accountId).size)
+
+    private fun getPendingNotesSnapshot(accountId: String) =
+        stored.filter {
+            it.accountId == accountId && it.syncStatus in setOf(
+                NotesSyncStatus.PENDING_CREATE,
+                NotesSyncStatus.PENDING_UPDATE,
+                NotesSyncStatus.PENDING_DELETE
+            )
+        }
+
+    override fun observeConflicts(accountId: String): Flow<List<NoteEntity>> =
+        flowOf(stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
+
+    override fun observeConflictCount(accountId: String): Flow<Int> =
+        flowOf(stored.count { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
+
+    override suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
+        deleteNote(tempId, accountId)
+        upsertNote(newNote)
+    }
+
+    override suspend fun markNoteAsSynced(
+        noteId: Int,
+        accountId: String,
+        etag: String,
+        modified: Long,
+        pushedLocalModified: Long
+    ) {
+        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
+        // Guard: a newer offline edit advanced localModified → leave it PENDING for re-push.
+        if (note.localModified > pushedLocalModified) return
+        upsertNote(
+            note.copy(
+                syncStatus = NotesSyncStatus.SYNCED,
+                etag = etag,
+                baseEtag = etag,
+                modified = modified,
+                localModified = 0,
+                conflictRemoteContent = null,
+                conflictRemoteEtag = null
+            )
+        )
+    }
+
+    override suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?) {
+        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
+        upsertNote(
+            note.copy(
+                syncStatus = NotesSyncStatus.CONFLICT,
+                conflictRemoteContent = remoteContent,
+                conflictRemoteEtag = remoteEtag
+            )
+        )
     }
 }

@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ class NotesViewModelTest {
     private lateinit var boardRepo: MinimalFakeBoardRepository
     private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var notesRepo: FakeNotesRepository
+    private lateinit var syncManager: FakeNotesSyncManager
 
     @BeforeTest
     fun setup() {
@@ -37,6 +40,7 @@ class NotesViewModelTest {
         boardRepo = MinimalFakeBoardRepository()
         newsRepo = MinimalFakeNewsRepository()
         notesRepo = FakeNotesRepository()
+        syncManager = FakeNotesSyncManager()
     }
 
     @AfterTest
@@ -52,6 +56,8 @@ class NotesViewModelTest {
         return NotesViewModel(
             getNotesUseCase = GetNotesUseCase(notesRepo),
             manageNotesUseCase = ManageNotesUseCase(notesRepo),
+            syncNotesUseCase = SyncNotesUseCase(syncManager),
+            resolveNoteConflictUseCase = ResolveNoteConflictUseCase(notesRepo),
             sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
         )
     }
