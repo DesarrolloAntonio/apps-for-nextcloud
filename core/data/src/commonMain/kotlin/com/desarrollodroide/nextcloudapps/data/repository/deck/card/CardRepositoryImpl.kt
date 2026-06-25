@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
@@ -26,6 +27,7 @@ class CardRepositoryImpl(
     private val cardDao = database.cardDao()
     private val labelDao = database.labelDao()
     private val assignedUserDao = database.assignedUserDao()
+    private val pendingCloneOpDao = database.pendingCloneOpDao()
 
     /**
      * Saves card-label relationships to the database.
@@ -133,29 +135,103 @@ class CardRepositoryImpl(
         }
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun cloneCard(
         account: NextcloudAccount,
         targetBoardId: Int,
         targetStackId: Int,
         cardId: Int
     ): Result<Card> {
+        // Optimistic, offline-first copy (mirrors createCard): drop a placeholder card into the
+        // target stack right away so the copy shows up immediately — including the due date, which
+        // the server's native clone endpoint drops. The real POST /cards/{id}/clone runs inline
+        // when online; otherwise DeckSyncManager drains it on reconnect. A bridge row in
+        // pending_clone_ops links the placeholder to its source so the sync can reconcile the
+        // temporary id with the real cloned card.
+        val source = cardDao.getCardById(cardId)?.toDomain()
+        val now = Clock.System.now().epochSeconds
+        val tempId = -now.toInt()
+        val optimisticCard = Card(
+            id = tempId,
+            stackId = targetStackId,
+            title = source?.title ?: "",
+            description = source?.description,
+            type = source?.type ?: "plain",
+            order = source?.order ?: 0,
+            archived = false,
+            done = null,
+            duedate = source?.duedate,
+            owner = account.username,
+            lastModified = now,
+            createdAt = now,
+            deletedAt = 0,
+            commentsUnread = 0,
+            attachmentCount = 0,
+            overdue = 0,
+            etag = null,
+            labels = null,
+            assignedUsers = null,
+            attachments = null
+        )
+        cardDao.insertCard(optimisticCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CLONE))
+        val op = PendingCloneOp(
+            tempCardId = tempId,
+            sourceCardId = cardId,
+            targetBoardId = targetBoardId,
+            targetStackId = targetStackId,
+            restoreDuedate = source?.duedate
+        )
+        pendingCloneOpDao.insert(op.toEntity())
+        logger.d { "📝 Optimistic clone of $cardId → temp $tempId (stack $targetStackId)" }
+
         return try {
-            val card = deckApi.cloneCard(cardId = cardId, targetStackId = targetStackId)
-            val domainCard = card.toDomain()
-            cardDao.insertCard(domainCard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
-            saveCardLabelRelations(domainCard, targetBoardId)
-            // Persist the assignees the server attached to the clone (those with access to the
-            // target board), mirroring the label relations above — otherwise the copied card
-            // shows no users locally until a full board re-sync.
-            domainCard.assignedUsers?.forEach { user ->
-                assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
-            }
-            logger.d { "✅ Card $cardId cloned → ${domainCard.id} (stack $targetStackId)" }
-            Result.success(domainCard)
+            Result.success(executeClone(op))
         } catch (e: Exception) {
-            logger.w(e) { "Failed to clone card $cardId" }
-            Result.failure(e)
+            logger.w(e) { "Clone of $cardId deferred (offline); kept temp $tempId as PENDING_CLONE" }
+            Result.success(optimisticCard)
         }
+    }
+
+    /**
+     * Run the server clone for [op], reconcile the local placeholder with the real card, persist
+     * the assignees the server attached (those with target-board access) and restore the source
+     * due date the clone dropped. Throws on network failure so callers can leave the placeholder
+     * pending. Shared by the inline [cloneCard] path and the DeckSyncManager drain.
+     */
+    private suspend fun executeClone(op: PendingCloneOp): Card {
+        val serverClone = deckApi.cloneCard(
+            cardId = op.sourceCardId,
+            targetStackId = op.targetStackId
+        ).toDomain()
+        // Replace the optimistic placeholder with the real cloned card (saves its label relations).
+        replacePendingCard(op.tempCardId, serverClone)
+        serverClone.assignedUsers?.forEach { user ->
+            assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
+        }
+        var finalCard = serverClone
+        if (op.restoreDuedate != null) {
+            // The clone dropped the due date — set it on the real card. Pass title/type/description
+            // so this partial update doesn't blank what the clone already wrote, and keep the
+            // clone's owner so we don't blank it either.
+            finalCard = deckApi.updateCard(
+                boardId = op.targetBoardId,
+                stackId = op.targetStackId,
+                cardId = serverClone.id,
+                title = serverClone.title,
+                description = serverClone.description,
+                type = serverClone.type,
+                owner = serverClone.owner,
+                order = null,
+                duedate = op.restoreDuedate,
+                archived = null,
+                done = null
+            ).toDomain()
+            cardDao.updateCard(finalCard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+            saveCardLabelRelations(finalCard, op.targetBoardId)
+        }
+        pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
+        logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }
+        return finalCard
     }
 
     @OptIn(ExperimentalTime::class)
@@ -474,7 +550,8 @@ class CardRepositoryImpl(
         val pendingCreate = cardDao.getPendingCreateCardsCount() > 0
         val pendingUpdate = cardDao.getPendingUpdateCardsCount() > 0
         val pendingDelete = cardDao.getPendingDeleteCardsCount() > 0
-        return pendingCreate || pendingUpdate || pendingDelete
+        val pendingClone = pendingCloneOpDao.count() > 0
+        return pendingCreate || pendingUpdate || pendingDelete || pendingClone
     }
 
     override suspend fun getPendingCreateCards(): List<Card> {
@@ -517,8 +594,14 @@ class CardRepositoryImpl(
             val boardId = getBoardIdForStack(newCard.stackId)
             saveCardLabelRelations(newCard, boardId)
         }
+
+        // If a queued offline clone referenced this card by its old (temporary) id, repoint it to
+        // the real server id so the clone can run once its source exists on the server.
+        if (oldId < 0 && newCard.id != oldId) {
+            pendingCloneOpDao.reassignSourceId(oldId, newCard.id)
+        }
     }
-    
+
     override suspend fun markCardAsSynced(cardId: Int) {
         val card = cardDao.getCardById(cardId)
         if (card != null) {
@@ -542,6 +625,24 @@ class CardRepositoryImpl(
     override suspend fun getPendingCreateCardsCount(): Int = cardDao.getPendingCreateCardsCount()
     override suspend fun getPendingUpdateCardsCount(): Int = cardDao.getPendingUpdateCardsCount()
     override suspend fun getPendingDeleteCardsCount(): Int = cardDao.getPendingDeleteCardsCount()
+
+    // ── Offline copy-card-to-board (PENDING_CLONE) ──────────────────────────────
+    override suspend fun getPendingCloneOps(): List<PendingCloneOp> =
+        pendingCloneOpDao.getAll().map { it.toDomain() }
+
+    override suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
+        runCatching { executeClone(op) }
+
+    override suspend fun getPendingCloneCardsCount(): Int = pendingCloneOpDao.count()
+
+    override fun observePendingCloneCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
+        cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_CLONE)
+            .map { cards -> cards.map { it.toDomain() } }
+
+    override suspend fun discardPendingClone(tempCardId: Int) {
+        cardDao.deleteCardById(tempCardId)
+        pendingCloneOpDao.deleteByTempCardId(tempCardId)
+    }
 
     // Upcoming cards
     override fun observeCardsWithDueDate(): kotlinx.coroutines.flow.Flow<List<Card>> {

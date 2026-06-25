@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
@@ -22,6 +23,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.ExtendedData
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -160,6 +162,22 @@ fun Card.toEntity(): CardEntity = CardEntity(
     etag = etag,
     syncStatus = SyncStatus.SYNCED,
     cachedAt = Clock.System.now().toEpochMilliseconds()
+)
+
+fun PendingCloneOpEntity.toDomain(): PendingCloneOp = PendingCloneOp(
+    tempCardId = tempCardId,
+    sourceCardId = sourceCardId,
+    targetBoardId = targetBoardId,
+    targetStackId = targetStackId,
+    restoreDuedate = restoreDuedate
+)
+
+fun PendingCloneOp.toEntity(): PendingCloneOpEntity = PendingCloneOpEntity(
+    tempCardId = tempCardId,
+    sourceCardId = sourceCardId,
+    targetBoardId = targetBoardId,
+    targetStackId = targetStackId,
+    restoreDuedate = restoreDuedate
 )
 
 fun CardWithDetails.toDomain(): Card = card.toDomain().copy(

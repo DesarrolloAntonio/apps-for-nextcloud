@@ -46,6 +46,7 @@ class DeckSyncManager(
             synced += syncPendingBoards(currentServerBoards)
             synced += syncPendingStacks(currentServerBoards)
             synced += syncPendingCards()
+            synced += syncPendingClones()
             synced += syncPendingLabels()
             synced += syncPendingComments(account)
             synced += syncPendingAssignedUsers()
@@ -387,6 +388,29 @@ class DeckSyncManager(
         return synced
     }
 
+    /**
+     * Drain queued offline copy-card-to-board operations. Each bridge row is replayed against the
+     * server (clone + due-date restore + assignee persist) by the repository, which reconciles the
+     * optimistic placeholder with the real cloned card. Runs after [syncPendingCards] so a source
+     * card created offline in the same pass already has its real server id.
+     */
+    private suspend fun syncPendingClones(): Int {
+        var synced = 0
+        cardRepository.getPendingCloneOps().forEach { op ->
+            // Defer until the source card and target stack exist on the server: a card or stack
+            // created offline still carries a negative temporary id (replacePendingCard repoints
+            // the bridge row's sourceCardId once the source create is reconciled).
+            if (op.sourceCardId < 0 || op.targetStackId < 0) {
+                logger.d { "Deferring clone temp ${op.tempCardId}: source/target not yet synced" }
+                return@forEach
+            }
+            cardRepository.executePendingClone(op)
+                .onSuccess { synced++ }
+                .onFailure { logger.e("Failed to drain pending clone ${op.tempCardId}", it) }
+        }
+        return synced
+    }
+
     private suspend fun syncPendingComments(account: NextcloudAccount): Int {
         var synced = 0
 
@@ -539,7 +563,10 @@ class DeckSyncManager(
         val pendingAssignedUsers = cardRepository.getPendingAssignUsers().size +
                 cardRepository.getPendingUnassignUsers().size
 
-        return pendingBoards + pendingStacks + pendingCards + pendingLabels + pendingComments + pendingAssignedUsers
+        val pendingClones = cardRepository.getPendingCloneCardsCount()
+
+        return pendingBoards + pendingStacks + pendingCards + pendingLabels +
+                pendingComments + pendingAssignedUsers + pendingClones
     }
 
     override fun observePendingSyncCount(): Flow<Int> {
@@ -560,7 +587,8 @@ class DeckSyncManager(
             commentRepository.observePendingUpdateComments(),
             commentRepository.observePendingDeleteComments(),
             cardRepository.observePendingAssignUsers(),
-            cardRepository.observePendingUnassignUsers()
+            cardRepository.observePendingUnassignUsers(),
+            cardRepository.observePendingCloneCards()
         ) { arrays: Array<*> ->
             arrays.sumOf { (it as List<*>).size }
         }
@@ -584,7 +612,8 @@ class DeckSyncManager(
             commentRepository.observePendingUpdateComments(),
             commentRepository.observePendingDeleteComments(),
             cardRepository.observePendingAssignUsers(),
-            cardRepository.observePendingUnassignUsers()
+            cardRepository.observePendingUnassignUsers(),
+            cardRepository.observePendingCloneCards()
         ) { arrays: Array<*> ->
             @Suppress("UNCHECKED_CAST")
             val createBoards = arrays[0] as List<Board>
@@ -620,6 +649,8 @@ class DeckSyncManager(
             val assignUsers = arrays[15] as List<AssignedUser>
             @Suppress("UNCHECKED_CAST")
             val unassignUsers = arrays[16] as List<AssignedUser>
+            @Suppress("UNCHECKED_CAST")
+            val cloneCards = arrays[17] as List<Card>
 
             buildPendingSyncOperationsList(
                 createBoards, updateBoards, deleteBoards,
@@ -627,7 +658,7 @@ class DeckSyncManager(
                 createCards, updateCards, deleteCards,
                 createLabels, updateLabels, deleteLabels,
                 createComments, updateComments, deleteComments,
-                assignUsers, unassignUsers
+                assignUsers, unassignUsers, cloneCards
             )
         }
     }
@@ -649,7 +680,8 @@ class DeckSyncManager(
         updateComments: List<Comment>,
         deleteComments: List<Comment>,
         assignUsers: List<AssignedUser>,
-        unassignUsers: List<AssignedUser>
+        unassignUsers: List<AssignedUser>,
+        cloneCards: List<Card>
     ): List<PendingSyncOperation> {
         val operations = mutableListOf<PendingSyncOperation>()
 
@@ -764,6 +796,19 @@ class DeckSyncManager(
                     type = PendingSyncOperationType.CARD_DELETE,
                     title = "Delete card: ${card.title}",
                     description = "Removing card from server",
+                    entityId = card.id,
+                    timestamp = card.lastModified
+                )
+            )
+        }
+
+        cloneCards.forEach { card ->
+            operations.add(
+                PendingSyncOperation(
+                    id = "card_clone_${card.id}",
+                    type = PendingSyncOperationType.CARD_CLONE,
+                    title = "Copy card: ${card.title}",
+                    description = "Copying card to another board",
                     entityId = card.id,
                     timestamp = card.lastModified
                 )

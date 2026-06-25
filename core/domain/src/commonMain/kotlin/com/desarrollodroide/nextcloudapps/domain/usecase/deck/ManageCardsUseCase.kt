@@ -206,33 +206,18 @@ class ManageCardsUseCase(
         targetBoardId: Int,
         targetStackId: Int
     ): Result<Card> {
-        // The server's native clone (POST /cards/{id}/clone) copies the description, the labels
-        // (cloned onto the target board if needed) and the assignees that can access the target
-        // board — but NOT the due date. Restore just the due date. We pass title/type/description
-        // so this partial update doesn't blank the description the clone already set, and we do
-        // NOT re-assign users: the server clone already did it for those with access, and
-        // assigning one without target-board access only leaves a stuck pending-sync entry.
+        // Offline-first copy: the repository inserts an optimistic placeholder card immediately
+        // (keeping the due date the server's native clone drops) and reconciles it with the real
+        // server clone — inline when online, otherwise drained by DeckSyncManager on reconnect.
+        // The clone itself copies the description, the labels (re-created on the target board if
+        // needed) and the assignees that can access the target board; the repository restores the
+        // due date afterwards.
         return cardRepository.cloneCard(
             account = account,
             targetBoardId = targetBoardId,
             targetStackId = targetStackId,
             cardId = card.id
-        ).mapCatching { cloned ->
-            if (card.duedate != null) {
-                cardRepository.updateCard(
-                    account, targetBoardId, targetStackId, cloned.id,
-                    UpdateCardRequest(
-                        title = cloned.title,
-                        type = cloned.type,
-                        description = card.description,
-                        owner = account.username,
-                        duedate = card.duedate
-                    )
-                ).getOrDefault(cloned)
-            } else {
-                cloned
-            }
-        }
+        )
     }
 
     suspend fun moveCardToBoard(
