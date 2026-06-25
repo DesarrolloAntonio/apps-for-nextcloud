@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.*
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.NoteConflictSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -32,7 +33,13 @@ fun NotesListScreen(
     var showSearch by remember { mutableStateOf(false) }
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var noteForCategory by remember { mutableStateOf<Note?>(null) }
+    var showConflicts by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Close the conflict tray once every conflict has been resolved.
+    LaunchedEffect(uiState.conflictCount) {
+        if (uiState.conflictCount == 0) showConflicts = false
+    }
 
     // Drawer for categories on phone
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -172,6 +179,18 @@ fun NotesListScreen(
                         }
                     },
                     actions = {
+                        if (uiState.conflictCount > 0) {
+                            BadgedBox(
+                                badge = { Badge { Text(uiState.conflictCount.toString()) } }
+                            ) {
+                                IconButton(onClick = { showConflicts = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = "Sync conflicts"
+                                    )
+                                }
+                            }
+                        }
                         IconButton(onClick = {
                             if (showSearch) {
                                 viewModel.updateSearchQuery("")
@@ -312,6 +331,15 @@ fun NotesListScreen(
                 noteForCategory = null
             },
             onDismiss = { noteForCategory = null }
+        )
+    }
+
+    // Conflict resolution tray (offline-first F2)
+    if (showConflicts && uiState.conflicts.isNotEmpty()) {
+        NoteConflictSheet(
+            conflicts = uiState.conflicts,
+            onResolve = viewModel::resolveConflict,
+            onDismiss = { showConflicts = false }
         )
     }
 }
