@@ -106,6 +106,11 @@ class SyncPendingOperationsUseCase(
                     // Delete it locally since it doesn't exist on server
                     cardRepository.deletePendingCard(operation.entityId)
                 }
+                PendingSyncOperationType.CARD_CLONE -> {
+                    // Queued offline copy the user no longer wants: drop the optimistic placeholder
+                    // card and its bridge row so it never reaches the server.
+                    cardRepository.discardPendingClone(operation.entityId)
+                }
                 PendingSyncOperationType.STACK_CREATE -> {
                     stackRepository.deletePendingStack(operation.entityId)
                 }
@@ -149,7 +154,8 @@ class SyncPendingOperationsUseCase(
             stackRepository.observePendingDeleteStacks(boardId),
             cardRepository.observePendingCreateCards(),
             cardRepository.observePendingUpdateCards(),
-            cardRepository.observePendingDeleteCards()
+            cardRepository.observePendingDeleteCards(),
+            cardRepository.observePendingCloneCards()
         ) { values: Array<*> ->
             val createStacks = values[0] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
             val updateStacks = values[1] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
@@ -157,13 +163,16 @@ class SyncPendingOperationsUseCase(
             val createCards = values[3] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
             val updateCards = values[4] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
             val deleteCards = values[5] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
+            val cloneCards = values[6] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
 
             val boardCreateCards = createCards.filter { it.stackId in stackIds }
             val boardUpdateCards = updateCards.filter { it.stackId in stackIds }
             val boardDeleteCards = deleteCards.filter { it.stackId in stackIds }
+            val boardCloneCards = cloneCards.filter { it.stackId in stackIds }
 
             createStacks.size + updateStacks.size + deleteStacks.size +
-                boardCreateCards.size + boardUpdateCards.size + boardDeleteCards.size
+                boardCreateCards.size + boardUpdateCards.size + boardDeleteCards.size +
+                boardCloneCards.size
         }
     }
 }

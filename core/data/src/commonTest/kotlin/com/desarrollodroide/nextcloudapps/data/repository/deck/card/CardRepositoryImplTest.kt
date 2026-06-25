@@ -9,6 +9,8 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -48,6 +50,7 @@ class CardRepositoryImplTest {
     private lateinit var fakeLabelDao: FakeLabelDao
     private lateinit var fakeAssignedUserDao: FakeAssignedUserDao
     private lateinit var fakeStackDao: FakeStackDao
+    private lateinit var fakePendingCloneOpDao: FakePendingCloneOpDao
     private lateinit var repository: CardRepositoryImpl
 
     private val testAccount = NextcloudAccount(
@@ -68,11 +71,13 @@ class CardRepositoryImplTest {
         fakeLabelDao = FakeLabelDao()
         fakeAssignedUserDao = FakeAssignedUserDao()
         fakeStackDao = FakeStackDao()
+        fakePendingCloneOpDao = FakePendingCloneOpDao()
         fakeDatabase = FakeDeckDatabase(
             fakeCardDao = fakeCardDao,
             fakeLabelDao = fakeLabelDao,
             fakeAssignedUserDao = fakeAssignedUserDao,
-            fakeStackDao = fakeStackDao
+            fakeStackDao = fakeStackDao,
+            fakePendingCloneOpDao = fakePendingCloneOpDao
         )
         repository = CardRepositoryImpl(
             deckApi = fakeDeckApi,
@@ -131,6 +136,77 @@ class CardRepositoryImplTest {
         // Verify the optimistic card is stored with PENDING_CREATE status
         val pendingCards = fakeCardDao.cards.values.filter { it.syncStatus == SyncStatus.PENDING_CREATE }
         assertEquals(expected = 1, actual = pendingCards.size)
+    }
+
+    // ── Offline copy-card-to-board (PENDING_CLONE) ──
+
+    @Test
+    fun cloneCard_online_reconcilesPlaceholderWithServerClone() = runTest {
+        // Source card lives in the local SoT (no due date → no extra updateCard round-trip).
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+        // FakeCardDeckApi.cloneCard reuses createCardResult for its return value.
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+
+        val result = repository.cloneCard(
+            account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 100, actual = result.getOrNull()?.id)
+        // Placeholder reconciled into the real server card as SYNCED; no PENDING_CLONE remains.
+        assertEquals(expected = SyncStatus.SYNCED, actual = fakeCardDao.cards[100]?.syncStatus)
+        assertTrue(fakeCardDao.cards.values.none { it.syncStatus == SyncStatus.PENDING_CLONE })
+        // Bridge row consumed.
+        assertEquals(expected = 0, actual = fakePendingCloneOpDao.ops.size)
+    }
+
+    @Test
+    fun cloneCard_offline_keepsOptimisticPlaceholderAndBridgeRow() = runTest {
+        // Source has a due date the server clone would drop — the optimistic copy must keep it.
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+            .copy(duedate = "2026-07-01T00:00:00+00:00")
+        fakeDeckApi.createCardResult = null // clone API throws → offline
+
+        val result = repository.cloneCard(
+            account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5
+        )
+
+        // Optimistic success even offline.
+        assertTrue(result.isSuccess)
+        val placeholder = result.getOrNull()
+        assertNotNull(placeholder)
+        assertTrue(placeholder.id < 0)                       // temporary negative id
+        assertEquals(expected = 2, actual = placeholder.stackId)
+        assertEquals(expected = "Original", actual = placeholder.title)
+        assertEquals(expected = "2026-07-01T00:00:00+00:00", actual = placeholder.duedate)
+
+        // Persisted as PENDING_CLONE with a matching bridge row carrying source + restore date.
+        val pending = fakeCardDao.cards.values.filter { it.syncStatus == SyncStatus.PENDING_CLONE }
+        assertEquals(expected = 1, actual = pending.size)
+        assertEquals(expected = 1, actual = fakePendingCloneOpDao.ops.size)
+        val op = fakePendingCloneOpDao.ops.first()
+        assertEquals(expected = 5, actual = op.sourceCardId)
+        assertEquals(expected = 2, actual = op.targetStackId)
+        assertEquals(expected = "2026-07-01T00:00:00+00:00", actual = op.restoreDuedate)
+    }
+
+    @Test
+    fun replacePendingCard_repointsPendingCloneSourceToRealId() = runTest {
+        // A clone queued against a source card that was itself created offline (negative id).
+        fakePendingCloneOpDao.insert(
+            PendingCloneOpEntity(
+                tempCardId = -10, sourceCardId = -7,
+                targetBoardId = 9, targetStackId = 2, restoreDuedate = null
+            )
+        )
+
+        // The source create reconciles: -7 → 70. The bridge row must follow.
+        repository.replacePendingCard(
+            oldId = -7,
+            newCard = createTestCardEntity(id = 70, stackId = 1).toDomain()
+        )
+
+        assertEquals(expected = 70, actual = fakePendingCloneOpDao.ops.first().sourceCardId)
     }
 
     // ── 3. updateCard_success_callsApiAndUpdatesLocal ──
@@ -705,7 +781,8 @@ class FakeDeckDatabase(
     private val fakeCardDao: FakeCardDao,
     private val fakeLabelDao: FakeLabelDao,
     private val fakeAssignedUserDao: FakeAssignedUserDao,
-    private val fakeStackDao: FakeStackDao
+    private val fakeStackDao: FakeStackDao,
+    private val fakePendingCloneOpDao: FakePendingCloneOpDao
 ) : DeckDatabase() {
     override fun boardDao(): BoardDao = throw NotImplementedError()
     override fun stackDao(): StackDao = fakeStackDao
@@ -715,8 +792,38 @@ class FakeDeckDatabase(
     override fun assignedUserDao(): AssignedUserDao = fakeAssignedUserDao
     override fun attachmentDao(): AttachmentDao = throw NotImplementedError()
     override fun commentDao(): CommentDao = throw NotImplementedError()
-    override fun pendingCloneOpDao(): PendingCloneOpDao = throw NotImplementedError()
+    override fun pendingCloneOpDao(): PendingCloneOpDao = fakePendingCloneOpDao
 
     override fun createInvalidationTracker(): androidx.room.InvalidationTracker = throw NotImplementedError()
     override fun clearAllTables() {}
+}
+
+// ── Fake PendingCloneOpDao (in-memory) ──
+
+class FakePendingCloneOpDao : PendingCloneOpDao {
+    val ops = mutableListOf<PendingCloneOpEntity>()
+    private val countFlow = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    override suspend fun insert(op: PendingCloneOpEntity) {
+        ops.removeAll { it.tempCardId == op.tempCardId }
+        ops.add(op)
+        countFlow.value = ops.size
+    }
+
+    override suspend fun getAll(): List<PendingCloneOpEntity> = ops.toList()
+
+    override suspend fun deleteByTempCardId(tempCardId: Int) {
+        ops.removeAll { it.tempCardId == tempCardId }
+        countFlow.value = ops.size
+    }
+
+    override suspend fun reassignSourceId(oldId: Int, newId: Int) {
+        for (i in ops.indices) {
+            if (ops[i].sourceCardId == oldId) ops[i] = ops[i].copy(sourceCardId = newId)
+        }
+    }
+
+    override suspend fun count(): Int = ops.size
+
+    override fun observeCount(): kotlinx.coroutines.flow.Flow<Int> = countFlow
 }

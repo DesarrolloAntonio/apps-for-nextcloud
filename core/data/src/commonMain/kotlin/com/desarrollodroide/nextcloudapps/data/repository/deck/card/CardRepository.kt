@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 
 interface CardRepository {
@@ -107,7 +108,17 @@ interface CardRepository {
     suspend fun replacePendingCard(oldId: Int, newCard: Card)
     suspend fun markCardAsSynced(cardId: Int)
     suspend fun deletePendingCard(cardId: Int)
-    
+
+    // Offline copy-card-to-board (PENDING_CLONE) sync plumbing. Default no-ops keep test fakes
+    // free of boilerplate; the production CardRepositoryImpl overrides all of these.
+    suspend fun getPendingCloneOps(): List<PendingCloneOp> = emptyList()
+    suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
+        Result.failure(NotImplementedError())
+    suspend fun getPendingCloneCardsCount(): Int = 0
+    fun observePendingCloneCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+    suspend fun discardPendingClone(tempCardId: Int) {}
+
     suspend fun getBoardIdForStack(stackId: Int): Int
 
     // Upcoming cards
