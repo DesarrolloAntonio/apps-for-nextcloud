@@ -6,6 +6,7 @@ import ComposeApp
 struct NotesListView: View {
     @StateObject private var viewModel = NotesViewModelWrapper()
     @State private var pushEditor: Bool = false
+    @State private var showConflicts: Bool = false
 
     var body: some View {
         ZStack {
@@ -58,6 +59,9 @@ struct NotesListView: View {
             }
         }
         .errorAlert(error: $viewModel.error)
+        .sheet(isPresented: $showConflicts) {
+            NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
+        }
     }
 
     private var navigationTitle: String {
@@ -147,6 +151,26 @@ struct NotesListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            // Offline-first (F2): global sync + conflict indicators on the home toolbar,
+            // matching iOS News and the Android Notes home.
+            if viewModel.pendingSyncCount > 0 {
+                Button {
+                    viewModel.syncNow()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                }
+                .accessibilityLabel("Sync pending changes")
+            }
+            if viewModel.conflictCount > 0 {
+                Button {
+                    showConflicts = true
+                } label: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+                .accessibilityLabel("Sync conflicts")
+            }
+
             Button {
                 startNew()
             } label: {
@@ -182,6 +206,51 @@ struct NotesListView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .accessibilityLabel("More options")
+        }
+    }
+}
+
+/// Resolution tray for notes parked in a deferred 412 conflict (offline-first F2).
+/// Each note was edited both on the server and on this device; the local edit is
+/// preserved and the server's version stashed until the user picks per note.
+/// "Keep both" is the safe, non-destructive default.
+struct NoteConflictSheetView: View {
+    @ObservedObject var viewModel: NotesViewModelWrapper
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("These notes changed on the server and on this device. " +
+                         "Choose which version to keep for each.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(viewModel.conflicts, id: \.id) { note in
+                    Section(note.title.isEmpty ? "Untitled note" : note.title) {
+                        Button("Keep mine") {
+                            viewModel.resolveConflict(noteId: note.id, resolution: .keepLocal)
+                        }
+                        Button("Keep server") {
+                            viewModel.resolveConflict(noteId: note.id, resolution: .keepRemote)
+                        }
+                        Button("Keep both") {
+                            viewModel.resolveConflict(noteId: note.id, resolution: .keepBoth)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Sync conflicts")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { isPresented = false }
+                }
+            }
+            .onChange(of: viewModel.conflictCount) { _, count in
+                if count == 0 { isPresented = false }
+            }
         }
     }
 }

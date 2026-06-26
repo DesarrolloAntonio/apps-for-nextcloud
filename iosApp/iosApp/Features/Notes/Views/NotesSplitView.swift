@@ -10,6 +10,7 @@ struct NotesSplitView: View {
 
     @StateObject private var viewModel = NotesViewModelWrapper()
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var showConflicts: Bool = false
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -24,6 +25,9 @@ struct NotesSplitView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .errorAlert(error: $viewModel.error)
+        .sheet(isPresented: $showConflicts) {
+            NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
+        }
     }
 
     // MARK: - Sidebar
@@ -100,6 +104,28 @@ struct NotesSplitView: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 17, weight: .semibold))
                 }
+            }
+        }
+        // Offline-first (F2): sync + conflict indicators on the iPad sidebar (home) toolbar.
+        if viewModel.pendingSyncCount > 0 {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    viewModel.syncNow()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                }
+                .accessibilityLabel("Sync pending changes")
+            }
+        }
+        if viewModel.conflictCount > 0 {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showConflicts = true
+                } label: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+                .accessibilityLabel("Sync conflicts")
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
