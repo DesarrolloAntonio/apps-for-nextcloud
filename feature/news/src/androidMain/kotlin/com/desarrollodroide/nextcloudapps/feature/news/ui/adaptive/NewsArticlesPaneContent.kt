@@ -188,29 +188,8 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // Sync pending changes button (only visible when needed)
-                        if (pendingSyncCount > 0 || isSyncing) {
-                            FilledIconButton(
-                                onClick = onSyncPendingChanges,
-                                enabled = !isSyncing,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                if (isSyncing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CloudSync,
-                                        contentDescription = "Sync pending changes"
-                                    )
-                                }
-                            }
-                        }
+                        // Sync indicator moved to the News home (feeds) top bar for consistency
+                        // across modules — see NewsFeedsPaneContent.
                         // Feed navigation arrows
                         if (selectedFeed != null && onFeedChange != null) {
                             FilledIconButton(

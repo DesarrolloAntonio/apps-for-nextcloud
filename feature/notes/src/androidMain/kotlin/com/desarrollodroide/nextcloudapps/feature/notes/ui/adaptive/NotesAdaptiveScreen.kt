@@ -202,7 +202,11 @@ fun NotesAdaptiveScreen(
                         }
                     },
                     onNewNote = startNewNote,
-                    onBackClick = onBackClick
+                    onBackClick = onBackClick,
+                    pendingSyncCount = uiState.pendingSyncCount,
+                    conflictCount = uiState.conflictCount,
+                    onSyncClick = { viewModel.loadNotes() },
+                    onConflictsClick = { showConflicts = true }
                 )
             }
         },
@@ -243,10 +247,6 @@ fun NotesAdaptiveScreen(
                     },
                     onNewNote = startNewNote,
                     onRefresh = { viewModel.loadNotes() },
-                    pendingSyncCount = uiState.pendingSyncCount,
-                    conflictCount = uiState.conflictCount,
-                    onSyncClick = { viewModel.loadNotes() },
-                    onConflictsClick = { showConflicts = true },
                     onBackClick = if (isExpanded) null else {
                         {
                             viewModel.selectCategory(null)

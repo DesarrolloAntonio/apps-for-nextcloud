@@ -43,7 +43,11 @@ fun NotesSidebarPaneContent(
     onFavoritesClick: () -> Unit,
     onCategoryClick: (String) -> Unit,
     onNewNote: () -> Unit,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    pendingSyncCount: Int = 0,
+    conflictCount: Int = 0,
+    onSyncClick: () -> Unit = {},
+    onConflictsClick: () -> Unit = {}
 ) {
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
@@ -84,6 +88,40 @@ fun NotesSidebarPaneContent(
                         }
                     },
                     actions = {
+                        // Offline-first: global sync/conflict indicators live on the home/sidebar
+                        // (always visible on tablet, uncrowded), not buried in a category's list.
+                        if (pendingSyncCount > 0) {
+                            BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
+                                FilledIconButton(
+                                    onClick = onSyncClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = "Sync pending changes"
+                                    )
+                                }
+                            }
+                        }
+                        if (conflictCount > 0) {
+                            BadgedBox(badge = { Badge { Text(conflictCount.toString()) } }) {
+                                FilledIconButton(
+                                    onClick = onConflictsClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = "Sync conflicts"
+                                    )
+                                }
+                            }
+                        }
                         // New-note action in the top bar (matches Boards) instead of
                         // a floating button hovering over the notes list.
                         FilledIconButton(
