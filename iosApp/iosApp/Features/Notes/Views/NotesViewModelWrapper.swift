@@ -51,6 +51,11 @@ class NotesViewModelWrapper: ObservableObject {
         allNotes.filter { $0.category == category }.count
     }
 
+    /// Offline-first (F2): queued pending sync changes + deferred-412 conflicts.
+    var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
+    var conflictCount: Int { Int(uiState.conflictCount) }
+    var conflicts: [Note] { Array(uiState.conflicts) }
+
     // MARK: - Init
 
     init() {
@@ -72,7 +77,10 @@ class NotesViewModelWrapper: ObservableObject {
             editCategory: "",
             showDeleteDialog: false,
             showCategoryDialog: false,
-            snackbarMessage: nil
+            snackbarMessage: nil,
+            pendingSyncCount: 0,
+            conflictCount: 0,
+            conflicts: []
         )
         self.uiState = initialState
         self.viewModel = KoinHelper.shared.getNotesViewModel()
@@ -99,6 +107,16 @@ class NotesViewModelWrapper: ObservableObject {
     func refresh() async {
         viewModel.loadNotes()
         try? await Task.sleep(nanoseconds: 500_000_000)
+    }
+
+    /// Drain queued offline changes now (tapped from the sync badge).
+    func syncNow() {
+        viewModel.loadNotes()
+    }
+
+    /// Resolve a deferred-412 conflict on a note with the user's chosen strategy.
+    func resolveConflict(noteId: Int32, resolution: NoteConflictResolution) {
+        viewModel.resolveConflict(noteId: noteId, resolution: resolution)
     }
 
     func selectNote(_ note: Note?) {
