@@ -17,6 +17,7 @@ import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditor
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.NoteConflictSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -139,6 +140,12 @@ fun NotesAdaptiveScreen(
 
     // Dialog state
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    var showConflicts by remember { mutableStateOf(false) }
+
+    // Close the conflict tray once every conflict has been resolved.
+    LaunchedEffect(uiState.conflictCount) {
+        if (uiState.conflictCount == 0) showConflicts = false
+    }
     // The category dialog is shared by two triggers: from the editor it only
     // stages the category (persisted later by the editor's Save), from the list
     // it must save immediately — this flag records which flow opened it.
@@ -236,6 +243,10 @@ fun NotesAdaptiveScreen(
                     },
                     onNewNote = startNewNote,
                     onRefresh = { viewModel.loadNotes() },
+                    pendingSyncCount = uiState.pendingSyncCount,
+                    conflictCount = uiState.conflictCount,
+                    onSyncClick = { viewModel.loadNotes() },
+                    onConflictsClick = { showConflicts = true },
                     onBackClick = if (isExpanded) null else {
                         {
                             viewModel.selectCategory(null)
@@ -312,6 +323,15 @@ fun NotesAdaptiveScreen(
                 viewModel.showCategoryDialog(false)
             },
             onDismiss = { viewModel.showCategoryDialog(false) }
+        )
+    }
+
+    // Conflict resolution tray (offline-first F2)
+    if (showConflicts && uiState.conflicts.isNotEmpty()) {
+        NoteConflictSheet(
+            conflicts = uiState.conflicts,
+            onResolve = viewModel::resolveConflict,
+            onDismiss = { showConflicts = false }
         )
     }
 }

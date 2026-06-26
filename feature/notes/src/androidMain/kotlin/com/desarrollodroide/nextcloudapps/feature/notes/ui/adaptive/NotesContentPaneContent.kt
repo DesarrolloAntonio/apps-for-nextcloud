@@ -63,7 +63,11 @@ fun NotesContentPaneContent(
     onCategoryClick: (Note) -> Unit,
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    pendingSyncCount: Int = 0,
+    conflictCount: Int = 0,
+    onSyncClick: () -> Unit = {},
+    onConflictsClick: () -> Unit = {}
 ) {
     ClearFocusOnEntry()
 
@@ -120,6 +124,44 @@ fun NotesContentPaneContent(
                             }
                         },
                         actions = {
+                            // Pending offline changes: tap to drain them now (parity with phone).
+                            if (pendingSyncCount > 0) {
+                                BadgedBox(
+                                    badge = { Badge { Text(pendingSyncCount.toString()) } }
+                                ) {
+                                    FilledIconButton(
+                                        onClick = onSyncClick,
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Sync,
+                                            contentDescription = "Sync pending changes"
+                                        )
+                                    }
+                                }
+                            }
+                            // Deferred 412 conflicts: open the resolution tray.
+                            if (conflictCount > 0) {
+                                BadgedBox(
+                                    badge = { Badge { Text(conflictCount.toString()) } }
+                                ) {
+                                    FilledIconButton(
+                                        onClick = onConflictsClick,
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Warning,
+                                            contentDescription = "Sync conflicts"
+                                        )
+                                    }
+                                }
+                            }
                             // View mode toggle
                             FilledIconButton(
                                 onClick = {
