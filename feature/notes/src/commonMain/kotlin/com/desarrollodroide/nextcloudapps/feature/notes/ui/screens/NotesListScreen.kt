@@ -179,6 +179,20 @@ fun NotesListScreen(
                         }
                     },
                     actions = {
+                        // Pending offline changes: tap to drain them now (no need to leave and
+                        // re-enter Notes). Mirrors the Deck/News pending indicator.
+                        if (uiState.pendingSyncCount > 0) {
+                            BadgedBox(
+                                badge = { Badge { Text(uiState.pendingSyncCount.toString()) } }
+                            ) {
+                                IconButton(onClick = { viewModel.loadNotes() }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = "Sync pending changes"
+                                    )
+                                }
+                            }
+                        }
                         if (uiState.conflictCount > 0) {
                             BadgedBox(
                                 badge = { Badge { Text(uiState.conflictCount.toString()) } }
