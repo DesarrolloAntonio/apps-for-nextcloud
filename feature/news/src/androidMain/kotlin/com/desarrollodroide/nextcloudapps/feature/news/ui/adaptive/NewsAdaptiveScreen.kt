@@ -333,6 +333,10 @@ fun NewsAdaptiveScreen(
                     onCreateFolder = { name ->
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
+                    pendingSyncCount = uiState.pendingSyncCount,
+                    onSyncClick = {
+                        viewModel.onAction(NewsUiAction.SyncPendingChanges)
+                    },
                     onRenameFolder = { folderId, newName ->
                         viewModel.onAction(NewsUiAction.RenameFolder(folderId, newName))
                     },
@@ -411,11 +415,6 @@ fun NewsAdaptiveScreen(
                             },
                             onBackClick = if (isExpanded) null else {
                                 { scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilScaffoldValueChange) } }
-                            },
-                            pendingSyncCount = uiState.pendingSyncCount,
-                            isSyncing = uiState.isSyncing,
-                            onSyncPendingChanges = {
-                                viewModel.onAction(NewsUiAction.SyncPendingChanges)
                             },
                             onFeedChange = { feed ->
                                 viewModel.onAction(NewsUiAction.SelectFeed(feed))

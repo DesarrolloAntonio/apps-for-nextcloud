@@ -56,6 +56,8 @@ fun NewsFeedsPaneContent(
     onSettingsClick: () -> Unit,
     onCreateFeed: (String, Long?) -> Unit,
     onCreateFolder: (String) -> Unit,
+    pendingSyncCount: Int = 0,
+    onSyncClick: () -> Unit = {},
     onRenameFolder: (Long, String) -> Unit = { _, _ -> },
     onDeleteFolder: (Long) -> Unit = { _ -> },
     initialSyncProgress: Int? = null,
@@ -64,6 +66,7 @@ fun NewsFeedsPaneContent(
 ) {
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
+    var showAddMenu by remember { mutableStateOf(false) }
     var folderToRename by remember { mutableStateOf<NewsFolder?>(null) }
     var folderToDelete by remember { mutableStateOf<NewsFolder?>(null) }
     val backdropBlur = rememberBackdropBlurState()
@@ -100,34 +103,61 @@ fun NewsFeedsPaneContent(
                         }
                     },
                     actions = {
-                        // M3 ordering: most-frequent / primary actions first,
-                        // settings (least frequent) at the right edge.
-                        // Add folder
-                        FilledIconButton(
-                            onClick = { showAddFolderDialog = true },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CreateNewFolder,
-                                contentDescription = "Add folder"
-                            )
+                        // Offline-first: pending read/star changes — tap to push now. On the home
+                        // (feeds) top bar, matching iOS' NewsFeedsView toolbar.
+                        if (pendingSyncCount > 0) {
+                            BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
+                                FilledIconButton(
+                                    onClick = onSyncClick,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Sync,
+                                        contentDescription = "Sync pending changes"
+                                    )
+                                }
+                            }
                         }
 
-                        // Add feed (most frequent action in a news app)
-                        FilledIconButton(
-                            onClick = { showAddFeedDialog = true },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.RssFeed,
-                                contentDescription = "Add feed"
-                            )
+                        // Create: one "+" menu (New feed / New folder), matching iOS' NewsAddMenu —
+                        // frees a slot for the sync indicator and declutters the top bar.
+                        Box {
+                            FilledIconButton(
+                                onClick = { showAddMenu = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Add"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showAddMenu,
+                                onDismissRequest = { showAddMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("New feed") },
+                                    leadingIcon = { Icon(Icons.Outlined.RssFeed, contentDescription = null) },
+                                    onClick = {
+                                        showAddMenu = false
+                                        showAddFeedDialog = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("New folder") },
+                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+                                    onClick = {
+                                        showAddMenu = false
+                                        showAddFolderDialog = true
+                                    }
+                                )
+                            }
                         }
 
                         // Settings — last
