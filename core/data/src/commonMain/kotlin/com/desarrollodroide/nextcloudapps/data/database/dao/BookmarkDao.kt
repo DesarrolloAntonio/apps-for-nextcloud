@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,16 @@ interface BookmarkDao {
 
     @Query("SELECT * FROM bookmarks WHERE accountId = :accountId ORDER BY lastmodified DESC")
     fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>>
+
+    /**
+     * Bookmarks visible in the UI: everything except those soft-deleted offline (PENDING_DELETE),
+     * which must vanish from the list at once while the row survives until the server confirms.
+     */
+    @Query(
+        "SELECT * FROM bookmarks WHERE accountId = :accountId AND syncStatus != 'PENDING_DELETE' " +
+            "ORDER BY lastmodified DESC"
+    )
+    fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>>
 
     @Query("SELECT * FROM bookmarks WHERE accountId = :accountId ORDER BY lastmodified DESC")
     suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity>
@@ -24,6 +35,9 @@ interface BookmarkDao {
     @Upsert
     suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>)
 
+    @Upsert
+    suspend fun upsertBookmark(bookmark: BookmarkEntity)
+
     @Query("DELETE FROM bookmarks WHERE id = :bookmarkId AND accountId = :accountId")
     suspend fun deleteBookmark(bookmarkId: Int, accountId: String)
 
@@ -32,4 +46,33 @@ interface BookmarkDao {
 
     @Query("DELETE FROM bookmarks")
     suspend fun deleteAll()
+
+    // ── Offline-first sync (F3) ──
+
+    /** All bookmarks with a pending mutation queued for the sync drain. */
+    @Query(
+        "SELECT * FROM bookmarks WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')"
+    )
+    suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM bookmarks WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')"
+    )
+    fun observePendingSyncCount(accountId: String): Flow<Int>
+
+    /**
+     * Reconcile a bookmark created offline: drop the temporary-id row and insert the real one.
+     * A plain upsert can't do this — the PK differs, so the temp row would linger.
+     */
+    @Transaction
+    suspend fun replacePendingBookmark(tempId: Int, accountId: String, newBookmark: BookmarkEntity) {
+        deleteBookmark(tempId, accountId)
+        upsertBookmark(newBookmark)
+    }
+
+    /** Mark a pushed bookmark SYNCED (blind push, plan §5 — bookmarks carry no If-Match etag). */
+    @Query("UPDATE bookmarks SET syncStatus = 'SYNCED' WHERE id = :bookmarkId AND accountId = :accountId")
+    suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String)
 }

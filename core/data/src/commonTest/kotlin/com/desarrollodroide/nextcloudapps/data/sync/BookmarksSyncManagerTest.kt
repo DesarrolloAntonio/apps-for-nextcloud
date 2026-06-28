@@ -1,0 +1,142 @@
+package com.desarrollodroide.nextcloudapps.data.sync
+
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkDao
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarksApi
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkDTO
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkEntity
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
+import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * [BookmarksSyncManager] drain behaviour (F3.1): CREATE dedups by url (adopt, don't duplicate),
+ * UPDATE is a blind last-write-wins push, DELETE detaches from every parent folder, and the pull
+ * never overwrites rows with unsynced local changes (anti-pisado, plan §5).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BookmarksSyncManagerTest {
+
+    private lateinit var fakeApi: FakeBookmarksApi
+    private lateinit var dao: FakeBookmarkDao
+    private lateinit var manager: BookmarksSyncManager
+
+    private val account = NextcloudAccount(
+        id = "test-id",
+        serverUrl = "https://cloud.test.com",
+        username = "alice",
+        appPassword = "pass",
+        displayName = "Alice"
+    )
+    private val accId = "alice@https://cloud.test.com"
+
+    @BeforeTest
+    fun setup() {
+        fakeApi = FakeBookmarksApi()
+        dao = FakeBookmarkDao()
+        manager = BookmarksSyncManager(bookmarksApi = fakeApi, bookmarkDao = dao)
+    }
+
+    @Test
+    fun push_create_adoptsServerTwinByUrl_withoutPosting() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = -100, accountId = accId, url = "https://x.com", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
+        )
+        // The server already has a bookmark with the same url (a create that landed before a crash).
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 50, url = "https://x.com"))
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertNull(dao.getBookmarkById(-100, accId)) // temp row reconciled away
+        val adopted = dao.getBookmarkById(50, accId)
+        assertNotNull(adopted)
+        assertEquals(BookmarksSyncStatus.SYNCED, adopted!!.syncStatus)
+        assertTrue("createBookmark" !in fakeApi.calledMethods) // adopted, never re-POSTed
+    }
+
+    @Test
+    fun push_create_postsWhenNoServerTwin() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = -100, accountId = accId, url = "https://x.com", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
+        )
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = emptyList(),
+            item = bookmarkDTO(id = 60, url = "https://x.com")
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue("createBookmark" in fakeApi.calledMethods)
+        assertNull(dao.getBookmarkById(-100, accId))
+        assertNotNull(dao.getBookmarkById(60, accId))
+    }
+
+    @Test
+    fun push_update_blindPush_marksSynced() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = 5, accountId = accId, title = "Edited", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue("updateBookmark" in fakeApi.calledMethods)
+        assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(5, accId)!!.syncStatus)
+    }
+
+    @Test
+    fun push_delete_detachesFromEveryFolderThenRemovesLocal() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = 7, accountId = accId, folders = "1|2", syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals(2, fakeApi.calledMethods.count { it == "removeBookmarkFromFolder" })
+        assertNull(dao.getBookmarkById(7, accId))
+    }
+
+    @Test
+    fun pull_skipsRowsWithUnsyncedLocalChanges() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = 5, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
+        )
+        dao.stored.add(
+            bookmarkEntity(id = 6, accountId = accId, title = "OldSynced", syncStatus = BookmarksSyncStatus.SYNCED)
+        )
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 5, title = "Server"), bookmarkDTO(id = 6, title = "NewServer"))
+        )
+
+        val result = manager.pullUpdates(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals("Local", dao.getBookmarkById(5, accId)!!.title) // pending edit protected
+        assertEquals("NewServer", dao.getBookmarkById(6, accId)!!.title) // clean row refreshed
+    }
+
+    @Test
+    fun observePendingSyncCount_countsAllPendingStates() = runTest {
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
+        dao.stored.add(bookmarkEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.SYNCED))
+        dao.stored.add(bookmarkEntity(id = 3, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+
+        assertEquals(2, manager.observePendingSyncCount(account).first())
+    }
+}
