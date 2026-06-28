@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmar
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageSharesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageTagsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.SyncPendingBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
@@ -30,6 +31,7 @@ class BookmarksViewModelTest {
     private lateinit var authRepo: FakeAuthRepository
     private lateinit var boardRepo: MinimalFakeBoardRepository
     private lateinit var newsRepo: MinimalFakeNewsRepository
+    private lateinit var syncManager: FakeBookmarksSyncManager
 
     @BeforeTest
     fun setup() {
@@ -38,6 +40,7 @@ class BookmarksViewModelTest {
         authRepo = FakeAuthRepository()
         boardRepo = MinimalFakeBoardRepository()
         newsRepo = MinimalFakeNewsRepository()
+        syncManager = FakeBookmarksSyncManager()
     }
 
     @AfterTest
@@ -55,6 +58,7 @@ class BookmarksViewModelTest {
             manageFoldersUseCase = ManageFoldersUseCase(bookmarksRepo),
             manageTagsUseCase = ManageTagsUseCase(bookmarksRepo),
             manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
+            syncPendingBookmarksUseCase = SyncPendingBookmarksUseCase(syncManager),
             sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
         )
     }
@@ -455,5 +459,46 @@ class BookmarksViewModelTest {
             listOf(2 to 1, -1 to 2),
             bookmarksRepo.permanentDeleteBookmarkCalls
         )
+    }
+
+    // ========================================================================
+    // Offline-first wiring (F3.1)
+    // ========================================================================
+
+    @Test
+    fun `loadBookmarks on failure falls back to the Room cache`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        // Simulate an offline cache hit (e.g. an optimistic offline create) with a dead network.
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 99, title = "Cached"))
+        bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
+
+        viewModel.loadBookmarks()
+        advanceUntilIdle()
+
+        assertEquals(listOf(99), viewModel.uiState.value.bookmarks.map { it.id })
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `refreshBookmarks drains pending offline changes via sync push`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val before = syncManager.pushCalls
+
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+
+        assertTrue(syncManager.pushCalls > before)
+    }
+
+    @Test
+    fun `pending sync count is mirrored into ui state`() = runTest {
+        syncManager.pendingCount.value = 3
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(3, viewModel.uiState.value.pendingSyncCount)
     }
 }

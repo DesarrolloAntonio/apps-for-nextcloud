@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +29,7 @@ class BookmarksViewModel(
     private val manageFoldersUseCase: ManageFoldersUseCase,
     private val manageTagsUseCase: ManageTagsUseCase,
     private val manageSharesUseCase: ManageSharesUseCase,
+    private val syncPendingBookmarksUseCase: SyncPendingBookmarksUseCase,
     private val sessionUseCase: SessionUseCase
 ) : ViewModel() {
 
@@ -59,13 +61,25 @@ class BookmarksViewModel(
             currentAccount?.let { account ->
                 // Show cached data immediately (Room as source of truth)
                 loadCachedData(account)
-                // Then sync from network in background
+                // Keep the offline-sync badge live (consistent with Notes/News).
+                observePendingSync(account)
+                // Drain mutations queued while offline, then refresh from the network.
+                syncPendingBookmarksUseCase.push(account)
                 loadBookmarks()
                 loadFolders()
                 loadTags()
                 loadBookmarkCounts()
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found") }
+            }
+        }
+    }
+
+    /** Mirrors the offline-sync pending count into the UI for the sync badge. */
+    private fun observePendingSync(account: NextcloudAccount) {
+        viewModelScope.launch {
+            syncPendingBookmarksUseCase.observePendingSyncCount(account).collect { count ->
+                _uiState.update { it.copy(pendingSyncCount = count) }
             }
         }
     }
@@ -154,16 +168,24 @@ class BookmarksViewModel(
                     }
                 },
                 onFailure = { exception ->
-                    // If we have cached data, show it silently instead of error
-                    val hasCachedData = _uiState.value.bookmarks.isNotEmpty()
-                    _uiState.update {
-                        it.copy(
-                            error = if (hasCachedData) null else exception.message,
-                            isLoading = false
-                        )
-                    }
-                    if (hasCachedData) {
-                        logger.d { "Network failed, showing cached bookmarks" }
+                    // Offline-first: fall back to the Room cache (which includes optimistic offline
+                    // edits) for cache-backed filters so create/update/delete stay visible without a
+                    // network round-trip. `pendingSyncCount > 0` lets an empty cache win over a stale
+                    // in-memory list (e.g. deleting the last bookmark offline).
+                    val cached = loadCachedBookmarksForCurrentView(account)
+                    val hasPending = _uiState.value.pendingSyncCount > 0
+                    when {
+                        cached != null && (cached.isNotEmpty() || hasPending) -> {
+                            _uiState.update { it.copy(bookmarks = cached, error = null, isLoading = false) }
+                            logger.d { "Network failed, showing ${cached.size} cached bookmarks" }
+                        }
+                        _uiState.value.bookmarks.isNotEmpty() -> {
+                            _uiState.update { it.copy(error = null, isLoading = false) }
+                            logger.d { "Network failed, keeping current bookmarks" }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(error = exception.message, isLoading = false) }
+                        }
                     }
                 }
             )
@@ -171,10 +193,22 @@ class BookmarksViewModel(
     }
 
     fun refreshBookmarks() {
-        loadBookmarks()
-        loadFolders()
-        loadTags()
-        loadBookmarkCounts()
+        val account = currentAccount
+        if (account == null) {
+            loadBookmarks()
+            loadFolders()
+            loadTags()
+            loadBookmarkCounts()
+            return
+        }
+        // Drain offline mutations first so the subsequent pull sees them on the server, then refresh.
+        viewModelScope.launch {
+            syncPendingBookmarksUseCase.push(account)
+            loadBookmarks()
+            loadFolders()
+            loadTags()
+            loadBookmarkCounts()
+        }
     }
 
     private fun loadBookmarkCounts() {
@@ -224,6 +258,47 @@ class BookmarksViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Reads the Room bookmark cache for the current view when the network is unavailable, so
+     * offline edits stay visible. Only for filters representable from the local cache
+     * ([CACHE_BACKED_FILTERS]); returns null for server-only filters (TRASH, DUPLICATED,
+     * BROKEN_LINKS, SHARED_WITH_YOU) whose data can't be served offline.
+     */
+    private suspend fun loadCachedBookmarksForCurrentView(account: NextcloudAccount): List<Bookmark>? {
+        val state = _uiState.value
+        if (state.activeFilter !in CACHE_BACKED_FILTERS) return null
+        val all = try {
+            getBookmarksUseCase.observeBookmarks(account).firstOrNull() ?: emptyList()
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to read bookmark cache for offline fallback" }
+            return null
+        }
+        var list = all
+        state.selectedFolder?.let { folder -> list = list.filter { folder.id in it.folders } }
+        if (state.selectedTags.isNotEmpty()) {
+            list = list.filter { bm -> state.selectedTags.all { it in bm.tags } }
+        }
+        val query = state.searchQuery
+        if (query.isNotBlank()) {
+            list = list.filter {
+                it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
+            }
+        }
+        return when (state.activeFilter) {
+            BookmarkFilter.RECENT -> list.sortedByDescending { it.added }
+            BookmarkFilter.FREQUENTLY_CLICKED -> list.sortedByDescending { it.clickcount }
+            else -> sortedForCache(list, state.sortBy)
+        }
+    }
+
+    private fun sortedForCache(list: List<Bookmark>, sortBy: BookmarkSortBy): List<Bookmark> = when (sortBy) {
+        BookmarkSortBy.LAST_MODIFIED -> list.sortedByDescending { it.lastmodified ?: it.added }
+        BookmarkSortBy.TITLE -> list.sortedBy { it.title.lowercase() }
+        BookmarkSortBy.URL -> list.sortedBy { it.url.lowercase() }
+        BookmarkSortBy.CLICK_COUNT -> list.sortedByDescending { it.clickcount }
+        BookmarkSortBy.ADDED -> list.sortedByDescending { it.added }
     }
 
     // endregion
@@ -1284,6 +1359,13 @@ class BookmarksViewModel(
          * Delete-Permanently on multiple items collapses into a single refresh.
          */
         private const val TRASH_REFRESH_DEBOUNCE_MS = 300L
+
+        /** Filters whose bookmark list can be served from the local Room cache when offline. */
+        private val CACHE_BACKED_FILTERS = setOf(
+            BookmarkFilter.ALL,
+            BookmarkFilter.RECENT,
+            BookmarkFilter.FREQUENTLY_CLICKED
+        )
     }
 }
 
