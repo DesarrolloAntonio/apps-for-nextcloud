@@ -9,8 +9,11 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEnti
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderResponseDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,6 +36,7 @@ class BookmarksOfflineFirstTest {
 
     private lateinit var fakeApi: FakeBookmarksApi
     private lateinit var dao: FakeBookmarkDao
+    private lateinit var folderDao: FakeBookmarkFolderDao
     private lateinit var repository: BookmarksRepository
 
     private val account = NextcloudAccount(
@@ -48,10 +52,11 @@ class BookmarksOfflineFirstTest {
     fun setup() {
         fakeApi = FakeBookmarksApi()
         dao = FakeBookmarkDao()
+        folderDao = FakeBookmarkFolderDao()
         repository = BookmarksRepositoryImpl(
             bookmarksApi = fakeApi,
             bookmarkDao = dao,
-            bookmarkFolderDao = StubBookmarkFolderDao(),
+            bookmarkFolderDao = folderDao,
             bookmarkTagDao = StubBookmarkTagDao()
         )
     }
@@ -190,6 +195,60 @@ class BookmarksOfflineFirstTest {
         assertEquals("LocalEdit", dao.getBookmarkById(5, accId)!!.title) // pending row not clobbered
         assertNotNull(dao.getBookmarkById(6, accId)) // clean server row cached
     }
+
+    // ==================== folders (F3.2) ====================
+
+    @Test
+    fun createFolder_online_reconcilesTempIdToServerId() = runTest {
+        fakeApi.folderResponse = FolderResponseDTO(status = "success", item = folderDTO(id = 20, title = "Work"))
+
+        val result = repository.createFolder(account, title = "Work")
+
+        assertTrue(result.isSuccess)
+        assertEquals(20, result.getOrThrow().id)
+        val all = folderDao.getFolders(accId)
+        assertEquals(1, all.size)
+        assertEquals(20, all[0].id)
+        assertEquals(BookmarksSyncStatus.SYNCED, all[0].syncStatus)
+    }
+
+    @Test
+    fun createFolder_offline_keepsOptimisticPendingCreateNeverMinusOne() = runTest {
+        fakeApi.shouldFail = true
+
+        val result = repository.createFolder(account, title = "Work")
+
+        assertTrue(result.isSuccess)
+        val row = folderDao.getFolders(accId).single()
+        assertTrue(row.id < 0 && row.id != -1)
+        assertEquals(BookmarksSyncStatus.PENDING_CREATE, row.syncStatus)
+    }
+
+    @Test
+    fun deleteFolder_offline_keepsPendingDeleteAndHidesFromVisible() = runTest {
+        folderDao.stored.add(folderEntity(id = 8, accountId = accId, title = "Trash me"))
+        fakeApi.shouldFail = true
+
+        val result = repository.deleteFolder(account, 8)
+
+        assertTrue(result.isSuccess)
+        assertEquals(BookmarksSyncStatus.PENDING_DELETE, folderDao.getFolderById(8, accId)!!.syncStatus)
+        val visible = repository.observeFolders(account).first()
+        assertTrue(visible.none { it.id == 8 })
+    }
+
+    @Test
+    fun updateFolder_cachedRow_offline_marksPendingUpdate() = runTest {
+        folderDao.stored.add(folderEntity(id = 8, accountId = accId, title = "Old"))
+        fakeApi.shouldFail = true
+
+        val result = repository.updateFolder(account, 8, UpdateFolderRequest(title = "New"))
+
+        assertTrue(result.isSuccess)
+        val row = folderDao.getFolderById(8, accId)!!
+        assertEquals("New", row.title)
+        assertEquals(BookmarksSyncStatus.PENDING_UPDATE, row.syncStatus)
+    }
 }
 
 // ==================== Shared offline-first test fakes ====================
@@ -234,6 +293,31 @@ fun bookmarkDTO(
     available = true,
     tags = tags,
     folders = folders
+)
+
+fun folderEntity(
+    id: Int,
+    accountId: String,
+    title: String = "Folder $id",
+    parentFolder: Int = -1,
+    syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED
+) = BookmarkFolderEntity(
+    id = id,
+    title = title,
+    parentFolder = parentFolder,
+    accountId = accountId,
+    syncStatus = syncStatus
+)
+
+fun folderDTO(
+    id: Int,
+    title: String = "Folder $id",
+    parentFolder: Int = -1
+) = FolderDTO(
+    id = id,
+    title = title,
+    parentFolder = parentFolder,
+    userId = "alice"
 )
 
 /** Stateful in-memory [BookmarkDao] for offline-first tests (mirrors the Notes FakeNoteDao). */
@@ -290,12 +374,53 @@ class FakeBookmarkDao : BookmarkDao {
     }
 }
 
-class StubBookmarkFolderDao : BookmarkFolderDao {
-    override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
-    override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
-    override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) = Unit
-    override suspend fun deleteAllForAccount(accountId: String) = Unit
-    override suspend fun deleteAll() = Unit
+/** Stateful in-memory [BookmarkFolderDao] for offline-first folder tests (F3.2). */
+class FakeBookmarkFolderDao : BookmarkFolderDao {
+    val stored = mutableListOf<BookmarkFolderEntity>()
+
+    override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> =
+        flowOf(stored.filter { it.accountId == accountId })
+
+    override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> =
+        flowOf(stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.PENDING_DELETE })
+
+    override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> =
+        stored.filter { it.accountId == accountId }
+
+    override suspend fun getFolderById(folderId: Int, accountId: String): BookmarkFolderEntity? =
+        stored.firstOrNull { it.id == folderId && it.accountId == accountId }
+
+    override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) {
+        folders.forEach { upsertFolder(it) }
+    }
+
+    override suspend fun upsertFolder(folder: BookmarkFolderEntity) {
+        stored.removeAll { it.id == folder.id && it.accountId == folder.accountId }
+        stored.add(folder)
+    }
+
+    override suspend fun deleteFolder(folderId: Int, accountId: String) {
+        stored.removeAll { it.id == folderId && it.accountId == accountId }
+    }
+
+    override suspend fun deleteAllForAccount(accountId: String) {
+        stored.removeAll { it.accountId == accountId }
+    }
+
+    override suspend fun deleteAll() {
+        stored.clear()
+    }
+
+    override suspend fun getPendingFolders(accountId: String): List<BookmarkFolderEntity> =
+        stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED }
+
+    override fun observePendingSyncCount(accountId: String): Flow<Int> =
+        flowOf(stored.count { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED })
+
+    override suspend fun markFolderAsSynced(folderId: Int, accountId: String) {
+        val i = stored.indexOfFirst { it.id == folderId && it.accountId == accountId }
+        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED)
+    }
 }
 
 class StubBookmarkTagDao : BookmarkTagDao {
