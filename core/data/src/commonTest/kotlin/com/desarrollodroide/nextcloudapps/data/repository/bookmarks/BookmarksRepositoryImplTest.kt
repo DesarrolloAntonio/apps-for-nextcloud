@@ -525,10 +525,17 @@ private class NoopBookmarkDao : BookmarkDao {
 
 private class NoopBookmarkFolderDao : BookmarkFolderDao {
     override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
+    override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
     override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
+    override suspend fun getFolderById(folderId: Int, accountId: String): BookmarkFolderEntity? = null
     override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) = Unit
+    override suspend fun upsertFolder(folder: BookmarkFolderEntity) = Unit
+    override suspend fun deleteFolder(folderId: Int, accountId: String) = Unit
     override suspend fun deleteAllForAccount(accountId: String) = Unit
     override suspend fun deleteAll() = Unit
+    override suspend fun getPendingFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
+    override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
+    override suspend fun markFolderAsSynced(folderId: Int, accountId: String) = Unit
 }
 
 private class NoopBookmarkTagDao : BookmarkTagDao {

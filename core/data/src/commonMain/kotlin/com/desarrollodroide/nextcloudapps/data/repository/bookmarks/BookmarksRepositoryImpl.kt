@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.flattenToEntitie
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toBookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
@@ -54,6 +55,13 @@ class BookmarksRepositoryImpl(
      */
     private suspend fun protectedIds(accountId: String): Set<Int> =
         bookmarkDao.getAllBookmarks(accountId)
+            .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }
+            .map { it.id }
+            .toSet()
+
+    /** Folder ids with unsynced local changes — excluded from cache writes (anti-pisado). */
+    private suspend fun protectedFolderIds(accountId: String): Set<Int> =
+        bookmarkFolderDao.getFolders(accountId)
             .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }
             .map { it.id }
             .toSet()
@@ -333,11 +341,14 @@ class BookmarksRepositoryImpl(
             val response = bookmarksApi.getFolderHierarchy(root, layers)
             val folders = response.data?.map { it.toDomain() } ?: emptyList()
 
-            // Cache folders (flatten hierarchy for storage)
+            // Cache folders (flatten hierarchy for storage), never clobbering pending offline rows.
             if (root == -1) {
                 try {
-                    val accountId = "${account.username}@${account.serverUrl}"
-                    bookmarkFolderDao.upsertFolders(folders.flattenToEntities(accountId))
+                    val accId = accountId(account)
+                    val protected = protectedFolderIds(accId)
+                    bookmarkFolderDao.upsertFolders(
+                        folders.flattenToEntities(accId).filter { it.id !in protected }
+                    )
                 } catch (e: Exception) {
                     logger.w(e) { "Failed to cache folders" }
                 }
@@ -368,17 +379,29 @@ class BookmarksRepositoryImpl(
         title: String,
         parentFolder: Int
     ): Result<Folder> {
+        val id = accountId(account)
+        val tempId = allocateTempId()
+        // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
+        val optimistic = BookmarkFolderEntity(
+            id = tempId,
+            title = title,
+            parentFolder = parentFolder,
+            accountId = id,
+            syncStatus = BookmarksSyncStatus.PENDING_CREATE
+        )
+        bookmarkFolderDao.upsertFolder(optimistic)
+        logger.d { "📁 Optimistic folder created locally: $tempId ($title)" }
+
         return try {
-            val request = CreateFolderRequest(
-                title = title,
-                parentFolder = parentFolder
-            )
-            val response = bookmarksApi.createFolder(request.toDTO())
-            response.item?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to create folder"))
+            val request = CreateFolderRequest(title = title, parentFolder = parentFolder)
+            val real = bookmarksApi.createFolder(request.toDTO()).item?.toDomain()
+                ?: return Result.success(optimistic.toDomain())
+            bookmarkFolderDao.replacePendingFolder(tempId, id, real.toEntity(id))
+            logger.d { "✅ Folder synced: $tempId → ${real.id}" }
+            Result.success(real)
         } catch (e: Exception) {
-            Result.failure(e)
+            logger.w(e) { "Failed to create folder online, keeping local optimistic as pending" }
+            Result.success(optimistic.toDomain())
         }
     }
 
@@ -387,13 +410,45 @@ class BookmarksRepositoryImpl(
         folderId: Int,
         request: UpdateFolderRequest
     ): Result<Folder> {
+        val id = accountId(account)
+        val existing = bookmarkFolderDao.getFolderById(folderId, id)
+        // Not in the local cache: fall back to a direct online update. Offline + uncached → failure.
+        if (existing == null) {
+            return try {
+                bookmarksApi.updateFolder(folderId, request.toDTO()).item?.toDomain()
+                    ?.let { Result.success(it) }
+                    ?: Result.failure(IllegalStateException("Failed to update folder"))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+        if (existing.syncStatus == BookmarksSyncStatus.PENDING_DELETE) {
+            return Result.failure(IllegalStateException("This folder is pending deletion"))
+        }
+
+        val newStatus = if (existing.syncStatus == BookmarksSyncStatus.PENDING_CREATE) {
+            BookmarksSyncStatus.PENDING_CREATE
+        } else {
+            BookmarksSyncStatus.PENDING_UPDATE
+        }
+        val updated = existing.copy(
+            title = request.title ?: existing.title,
+            parentFolder = request.parentFolder ?: existing.parentFolder,
+            syncStatus = newStatus
+        )
+        bookmarkFolderDao.upsertFolder(updated)
+
+        if (newStatus == BookmarksSyncStatus.PENDING_CREATE || folderId < 0) {
+            return Result.success(updated.toDomain())
+        }
+
         return try {
-            val response = bookmarksApi.updateFolder(folderId, request.toDTO())
-            response.item?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Failed to update folder"))
+            bookmarksApi.updateFolder(folderId, request.toDTO())
+            bookmarkFolderDao.markFolderAsSynced(folderId, id)
+            Result.success(bookmarkFolderDao.getFolderById(folderId, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
-            Result.failure(e)
+            logger.w(e) { "Failed to update folder $folderId online, kept $newStatus" }
+            Result.success(updated.toDomain())
         }
     }
 
@@ -401,11 +456,25 @@ class BookmarksRepositoryImpl(
         account: NextcloudAccount,
         folderId: Int
     ): Result<Unit> {
+        val id = accountId(account)
+        // Created offline and never synced → just drop it locally.
+        if (folderId < 0) {
+            bookmarkFolderDao.deleteFolder(folderId, id)
+            return Result.success(Unit)
+        }
+        // Soft-delete: hidden from the tree immediately; the row survives until the server confirms.
+        val existing = bookmarkFolderDao.getFolderById(folderId, id)
+        if (existing != null) {
+            bookmarkFolderDao.upsertFolder(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+        }
         return try {
             bookmarksApi.deleteFolder(folderId)
+            bookmarkFolderDao.deleteFolder(folderId, id) // confirmed → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            // Stay soft-deleted (hidden); the SyncManager retries the delete later.
+            logger.w(e) { "Failed to delete folder $folderId online, kept PENDING_DELETE" }
+            Result.success(Unit)
         }
     }
 
@@ -684,8 +753,9 @@ class BookmarksRepositoryImpl(
     override fun observeFolders(
         account: NextcloudAccount
     ): Flow<List<Folder>> {
-        val accountId = "${account.username}@${account.serverUrl}"
-        return bookmarkFolderDao.observeFolders(accountId).map { entities ->
+        val accId = accountId(account)
+        // Visible = everything except folders soft-deleted offline (PENDING_DELETE).
+        return bookmarkFolderDao.observeVisibleFolders(accId).map { entities ->
             entities.buildHierarchy()
         }
     }

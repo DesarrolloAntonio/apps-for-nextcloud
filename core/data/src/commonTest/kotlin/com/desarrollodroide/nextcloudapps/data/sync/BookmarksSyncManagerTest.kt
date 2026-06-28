@@ -1,12 +1,16 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkDao
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarksApi
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkDTO
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.folderDTO
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.folderEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderResponseDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -27,6 +31,7 @@ class BookmarksSyncManagerTest {
 
     private lateinit var fakeApi: FakeBookmarksApi
     private lateinit var dao: FakeBookmarkDao
+    private lateinit var folderDao: FakeBookmarkFolderDao
     private lateinit var manager: BookmarksSyncManager
 
     private val account = NextcloudAccount(
@@ -42,7 +47,8 @@ class BookmarksSyncManagerTest {
     fun setup() {
         fakeApi = FakeBookmarksApi()
         dao = FakeBookmarkDao()
-        manager = BookmarksSyncManager(bookmarksApi = fakeApi, bookmarkDao = dao)
+        folderDao = FakeBookmarkFolderDao()
+        manager = BookmarksSyncManager(bookmarksApi = fakeApi, bookmarkDao = dao, bookmarkFolderDao = folderDao)
     }
 
     @Test
@@ -136,6 +142,58 @@ class BookmarksSyncManagerTest {
         dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
         dao.stored.add(bookmarkEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.SYNCED))
         dao.stored.add(bookmarkEntity(id = 3, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+
+        assertEquals(2, manager.observePendingSyncCount(account).first())
+    }
+
+    // ==================== folders (F3.2) ====================
+
+    @Test
+    fun push_folderCreate_reconcilesAndRewritesBookmarkFolderReference() = runTest {
+        // A folder created offline (-100) with a bookmark created offline inside it (folders="-100").
+        folderDao.stored.add(
+            folderEntity(id = -100, accountId = accId, title = "Work", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
+        )
+        dao.stored.add(
+            bookmarkEntity(
+                id = -200, accountId = accId, url = "https://x.com", folders = "-100",
+                syncStatus = BookmarksSyncStatus.PENDING_CREATE
+            )
+        )
+        fakeApi.folderResponse = FolderResponseDTO(status = "success", item = folderDTO(id = 50, title = "Work"))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = emptyList(),
+            item = bookmarkDTO(id = 60, url = "https://x.com", folders = listOf(50))
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        // Folder reconciled temp -> real.
+        assertNull(folderDao.getFolderById(-100, accId))
+        assertNotNull(folderDao.getFolderById(50, accId))
+        // The bookmark's logical FK was rewritten to the real folder id, so it was NOT deferred —
+        // it got created and reconciled (proves folders→bookmarks ordering + FK rewrite).
+        assertNull(dao.getBookmarkById(-200, accId))
+        assertNotNull(dao.getBookmarkById(60, accId))
+    }
+
+    @Test
+    fun push_folderDelete_deletesOnServerAndLocally() = runTest {
+        folderDao.stored.add(folderEntity(id = 9, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue("deleteFolder" in fakeApi.calledMethods)
+        assertNull(folderDao.getFolderById(9, accId))
+    }
+
+    @Test
+    fun observePendingSyncCount_combinesBookmarksAndFolders() = runTest {
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
+        folderDao.stored.add(folderEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
 
         assertEquals(2, manager.observePendingSyncCount(account).first())
     }
