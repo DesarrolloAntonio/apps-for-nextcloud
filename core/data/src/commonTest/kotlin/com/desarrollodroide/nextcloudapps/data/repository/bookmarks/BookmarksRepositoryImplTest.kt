@@ -509,13 +509,18 @@ class FakeBookmarksApi : BookmarksApi {
 
 private class NoopBookmarkDao : BookmarkDao {
     override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
+    override fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
     override suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? = null
     override suspend fun getMaxLastModified(accountId: String): Long? = null
     override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) = Unit
+    override suspend fun upsertBookmark(bookmark: BookmarkEntity) = Unit
     override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) = Unit
     override suspend fun deleteAllForAccount(accountId: String) = Unit
     override suspend fun deleteAll() = Unit
+    override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
+    override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
+    override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) = Unit
 }
 
 private class NoopBookmarkFolderDao : BookmarkFolderDao {

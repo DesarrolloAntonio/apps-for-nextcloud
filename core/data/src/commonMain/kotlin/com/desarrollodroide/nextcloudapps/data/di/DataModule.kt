@@ -37,6 +37,8 @@ import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
@@ -203,6 +205,13 @@ val dataModule = module {
         NotesSyncManager(
             notesApi = get(),
             noteDao = get()
+        )
+    }
+
+    single<BookmarksSyncManagerContract> {
+        BookmarksSyncManager(
+            bookmarksApi = get(),
+            bookmarkDao = get()
         )
     }
 }
