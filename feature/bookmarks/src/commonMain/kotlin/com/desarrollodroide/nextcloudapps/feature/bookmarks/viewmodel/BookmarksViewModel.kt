@@ -236,27 +236,36 @@ class BookmarksViewModel(
                 if (pageItems.size < pageSize) break
                 page++
             }
-            // On a fetch error keep the previous counts rather than clobbering them with a
-            // partial/empty result (matches the prior onSuccess-only behavior).
-            if (errored) return@launch
+            if (errored) {
+                // Offline: recompute from the Room cache so counts reflect optimistic offline edits
+                // (create/delete). If the cache is empty too, keep the previous counts rather than
+                // clobbering them with zeros.
+                val cached = getBookmarksUseCase.observeBookmarks(account).firstOrNull()
+                if (!cached.isNullOrEmpty()) applyBookmarkCounts(cached)
+                return@launch
+            }
+            applyBookmarkCounts(allBookmarks)
+        }
+    }
 
-            val tagCountsMap = mutableMapOf<String, Int>()
-            val folderCountsMap = mutableMapOf<Int, Int>()
-            allBookmarks.forEach { bookmark ->
-                bookmark.tags.forEach { tag ->
-                    tagCountsMap[tag] = (tagCountsMap[tag] ?: 0) + 1
-                }
-                bookmark.folders.forEach { folderId ->
-                    folderCountsMap[folderId] = (folderCountsMap[folderId] ?: 0) + 1
-                }
+    /** Recomputes the sidebar tag/folder/total counts from a bookmark list. */
+    private fun applyBookmarkCounts(bookmarks: List<Bookmark>) {
+        val tagCountsMap = mutableMapOf<String, Int>()
+        val folderCountsMap = mutableMapOf<Int, Int>()
+        bookmarks.forEach { bookmark ->
+            bookmark.tags.forEach { tag ->
+                tagCountsMap[tag] = (tagCountsMap[tag] ?: 0) + 1
             }
-            _uiState.update {
-                it.copy(
-                    totalBookmarkCount = allBookmarks.size,
-                    tagCounts = tagCountsMap,
-                    folderCounts = folderCountsMap
-                )
+            bookmark.folders.forEach { folderId ->
+                folderCountsMap[folderId] = (folderCountsMap[folderId] ?: 0) + 1
             }
+        }
+        _uiState.update {
+            it.copy(
+                totalBookmarkCount = bookmarks.size,
+                tagCounts = tagCountsMap,
+                folderCounts = folderCountsMap
+            )
         }
     }
 
