@@ -501,4 +501,22 @@ class BookmarksViewModelTest {
 
         assertEquals(3, viewModel.uiState.value.pendingSyncCount)
     }
+
+    @Test
+    fun `loadBookmarkCounts falls back to Room cache when network fails`() = runTest {
+        // Network paging fails (offline); the sidebar counts must still reflect the local cache
+        // (which includes optimistic offline edits) instead of going stale.
+        bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
+        bookmarksRepo.observeBookmarksResult = listOf(
+            testBookmark(id = 1, tags = listOf("work"), folders = listOf(7)),
+            testBookmark(id = 2, tags = listOf("work"), folders = listOf(7))
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.totalBookmarkCount)
+        assertEquals(2, viewModel.uiState.value.tagCounts["work"])
+        assertEquals(2, viewModel.uiState.value.folderCounts[7])
+    }
 }
