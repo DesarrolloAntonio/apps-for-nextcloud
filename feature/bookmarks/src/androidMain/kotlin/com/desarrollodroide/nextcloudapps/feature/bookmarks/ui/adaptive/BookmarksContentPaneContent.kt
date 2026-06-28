@@ -71,6 +71,8 @@ fun BookmarksContentPaneContent(
     viewMode: BookmarkViewMode,
     isLoading: Boolean,
     error: String?,
+    /** Number of bookmark/folder mutations queued offline — drives the sync badge. */
+    pendingSyncCount: Int = 0,
     isBulkMode: Boolean,
     selectedBookmarks: Set<Int>,
     isExpanded: Boolean,
@@ -209,6 +211,32 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             actions = {
+                                // Pending offline changes: tap to drain them now (push + refresh).
+                                // Mirrors the Notes/News pending indicator. Bookmarks have no
+                                // conflicts, so there's no separate warning badge.
+                                if (pendingSyncCount > 0) {
+                                    BadgedBox(
+                                        badge = { Badge { Text(pendingSyncCount.toString()) } },
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    ) {
+                                        FilledIconButton(
+                                            onClick = onRefresh,
+                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                            ),
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Sync pending changes"
+                                                role = Role.Button
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Sync,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    }
+                                }
                                 // Empty trash button — only visible inside the trash filter
                                 // when there's at least one item to delete.
                                 if (activeFilter == BookmarkFilter.TRASH &&

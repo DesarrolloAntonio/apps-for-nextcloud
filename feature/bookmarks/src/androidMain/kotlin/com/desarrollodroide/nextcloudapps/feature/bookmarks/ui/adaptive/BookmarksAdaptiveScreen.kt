@@ -228,6 +228,7 @@ fun BookmarksAdaptiveScreen(
                             viewMode = uiState.viewMode,
                             isLoading = uiState.isLoading,
                             error = uiState.error,
+                            pendingSyncCount = uiState.pendingSyncCount,
                             isBulkMode = uiState.isBulkMode,
                             selectedBookmarks = uiState.selectedBookmarks,
                             isExpanded = isExpanded,
