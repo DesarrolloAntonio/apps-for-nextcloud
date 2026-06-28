@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRep
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.model.news.*
@@ -194,7 +195,9 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun updateShare(account: NextcloudAccount, shareId: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())
     override suspend fun deleteShare(account: NextcloudAccount, shareId: Int) = Result.success(Unit)
 
-    override fun observeBookmarks(account: NextcloudAccount, folder: Int) = flowOf(emptyList<Bookmark>())
+    /** Backing list for [observeBookmarks] — set to simulate the Room cache for offline tests. */
+    var observeBookmarksResult: List<Bookmark> = emptyList()
+    override fun observeBookmarks(account: NextcloudAccount, folder: Int) = flowOf(observeBookmarksResult)
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<Folder>())
     override fun observeTags(account: NextcloudAccount) = flowOf(emptyList<String>())
     override suspend fun searchBookmarks(account: NextcloudAccount, query: String, tags: List<String>, folder: Int) = Result.success(emptyList<Bookmark>())
@@ -354,6 +357,30 @@ class MinimalFakeBoardRepository : BoardRepository {
     override fun observePendingDeleteLabels() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Label>())
     override suspend fun getBoardActivity(boardId: Int) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Activity>())
     override suspend fun getCardActivity(cardId: Int) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Activity>())
+}
+
+// =============================================================================
+// FakeBookmarksSyncManager
+// =============================================================================
+
+class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
+    var pushCalls = 0
+    var fullSyncCalls = 0
+    val pendingCount = MutableStateFlow(0)
+
+    override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
+        pushCalls++
+        return Result.success(0)
+    }
+
+    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+
+    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> {
+        fullSyncCalls++
+        return Result.success(Unit)
+    }
+
+    override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
 }
 
 class MinimalFakeNewsRepository : NewsRepository {

@@ -11,4 +11,5 @@ val bookmarksDomainModule = module {
     factory { ManageTagsUseCase(get()) }
     factory { ManageSharesUseCase(get()) }
     factory { SyncBookmarksUseCase(get()) }
+    factory { SyncPendingBookmarksUseCase(get()) }
 }

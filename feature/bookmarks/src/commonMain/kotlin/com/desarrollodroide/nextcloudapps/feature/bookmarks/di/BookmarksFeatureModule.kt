@@ -14,6 +14,7 @@ val bookmarksFeatureModule = module {
             manageFoldersUseCase = get(),
             manageTagsUseCase = get(),
             manageSharesUseCase = get(),
+            syncPendingBookmarksUseCase = get(),
             sessionUseCase = get()
         )
     }

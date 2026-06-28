@@ -14,6 +14,8 @@ data class BookmarksUiState(
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** Number of bookmark mutations queued offline and waiting to sync (drives the sync badge). */
+    val pendingSyncCount: Int = 0,
     val activeFilter: BookmarkFilter = BookmarkFilter.ALL,
     /**
      * Filter active when the user entered the current folder from the sidebar/home.
