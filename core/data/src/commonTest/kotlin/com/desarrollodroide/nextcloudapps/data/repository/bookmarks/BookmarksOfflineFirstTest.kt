@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 /**
  * Offline-first behaviour of the Bookmarks repo (F3.1 of OFFLINE_FIRST_WRITES_PLAN.md):
  * optimistic create/update/delete via [BookmarksSyncStatus], temp negative ids that never collide
- * with -1 (root), soft-delete by detaching from every parent folder, and anti-pisado on cache.
+ * with -1 (root), soft-delete by detaching from every parent folder, and anti-clobber on cache.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksOfflineFirstTest {
@@ -37,6 +37,7 @@ class BookmarksOfflineFirstTest {
     private lateinit var fakeApi: FakeBookmarksApi
     private lateinit var dao: FakeBookmarkDao
     private lateinit var folderDao: FakeBookmarkFolderDao
+    private lateinit var tagDao: FakeBookmarkTagDao
     private lateinit var repository: BookmarksRepository
 
     private val account = NextcloudAccount(
@@ -53,11 +54,12 @@ class BookmarksOfflineFirstTest {
         fakeApi = FakeBookmarksApi()
         dao = FakeBookmarkDao()
         folderDao = FakeBookmarkFolderDao()
+        tagDao = FakeBookmarkTagDao()
         repository = BookmarksRepositoryImpl(
             bookmarksApi = fakeApi,
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
-            bookmarkTagDao = StubBookmarkTagDao()
+            bookmarkTagDao = tagDao
         )
     }
 
@@ -178,7 +180,7 @@ class BookmarksOfflineFirstTest {
         assertTrue("removeBookmarkFromFolder" !in fakeApi.calledMethods)
     }
 
-    // ==================== anti-pisado ====================
+    // ==================== anti-clobber ====================
 
     @Test
     fun getBookmarks_cachingSkipsRowsWithUnsyncedLocalChanges() = runTest {
@@ -248,6 +250,163 @@ class BookmarksOfflineFirstTest {
         val row = folderDao.getFolderById(8, accId)!!
         assertEquals("New", row.title)
         assertEquals(BookmarksSyncStatus.PENDING_UPDATE, row.syncStatus)
+    }
+
+    // ==================== tags (F3.3) ====================
+
+    @Test
+    fun renameTag_offline_swapsCatalogRowAndRewritesBookmarkCsvs() = runTest {
+        fakeApi.shouldFail = true
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, tags = "work|personal"))
+
+        val result = repository.renameTag(account, oldTag = "work", newTag = "job")
+
+        assertTrue(result.isSuccess)
+        // Catalog row (representation #1) swapped: PENDING_UPDATE, remembers the original server name.
+        assertNull(tagDao.getTagByName("work", accId))
+        val renamed = tagDao.getTagByName("job", accId)!!
+        assertEquals(BookmarksSyncStatus.PENDING_UPDATE, renamed.syncStatus)
+        assertEquals("work", renamed.pendingOldName)
+        // Bookmark CSV (representation #2) rewritten in place.
+        assertEquals("job|personal", dao.getBookmarkById(1, accId)!!.tags)
+    }
+
+    @Test
+    fun renameTag_online_pushesAndMarksSynced() = runTest {
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+
+        val result = repository.renameTag(account, oldTag = "work", newTag = "job")
+
+        assertTrue(result.isSuccess)
+        assertTrue("renameTag" in fakeApi.calledMethods)
+        val row = tagDao.getTagByName("job", accId)!!
+        assertEquals(BookmarksSyncStatus.SYNCED, row.syncStatus)
+        assertNull(row.pendingOldName)
+    }
+
+    @Test
+    fun renameTag_chainedOffline_keepsOriginalServerName() = runTest {
+        fakeApi.shouldFail = true
+        tagDao.stored.add(tagEntity(name = "a", accountId = accId))
+
+        repository.renameTag(account, "a", "b")
+        repository.renameTag(account, "b", "c")
+
+        // The drain must push renameTag("a", "c"), never "b" (which the server never saw).
+        assertEquals("a", tagDao.getTagByName("c", accId)!!.pendingOldName)
+    }
+
+    @Test
+    fun deleteTag_offline_softDeletesAndStripsFromBookmarkCsvs() = runTest {
+        fakeApi.shouldFail = true
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, tags = "work|personal"))
+
+        val result = repository.deleteTag(account, "work")
+
+        assertTrue(result.isSuccess)
+        assertEquals(BookmarksSyncStatus.PENDING_DELETE, tagDao.getTagByName("work", accId)!!.syncStatus)
+        assertTrue(tagDao.observeTags(accId).first().none { it.name == "work" }) // hidden from sidebar
+        assertEquals("personal", dao.getBookmarkById(1, accId)!!.tags) // stripped from CSV
+    }
+
+    @Test
+    fun deleteTag_online_hardDeletesAndCallsApi() = runTest {
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+
+        val result = repository.deleteTag(account, "work")
+
+        assertTrue(result.isSuccess)
+        assertTrue("deleteTag" in fakeApi.calledMethods)
+        assertNull(tagDao.getTagByName("work", accId))
+    }
+
+    @Test
+    fun getTags_offline_servesRoomCacheExcludingPendingDeletes() = runTest {
+        fakeApi.shouldFail = true
+        tagDao.stored.add(tagEntity(name = "keep", accountId = accId))
+        tagDao.stored.add(
+            tagEntity(name = "gone", accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+        )
+
+        val result = repository.getTags(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("keep"), result.getOrNull())
+    }
+
+    @Test
+    fun getTags_online_antiClobberDoesNotResurrectPendingRename() = runTest {
+        // Local pending rename work→job; the server still reports the old name "work".
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+        fakeApi.tagsResponse = listOf("work", "other")
+
+        val result = repository.getTags(account)
+
+        assertTrue(result.isSuccess)
+        assertNull(tagDao.getTagByName("work", accId)) // not resurrected as a SYNCED row
+        assertNotNull(tagDao.getTagByName("job", accId))
+        assertNotNull(tagDao.getTagByName("other", accId))
+        assertTrue(result.getOrNull()!!.contains("job"))
+        assertTrue(!result.getOrNull()!!.contains("work"))
+    }
+
+    @Test
+    fun getBookmarks_afterOfflineRename_doesNotRevertRewrittenCsv() = runTest {
+        // Offline rename work→job already applied: catalog row pending, bookmark 5 CSV rewritten,
+        // but the bookmark row stays SYNCED. The server still reports the OLD tag "work".
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, tags = "job", syncStatus = BookmarksSyncStatus.SYNCED))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 5, tags = listOf("work")))
+        )
+
+        repository.getBookmarks(account)
+
+        // The pull must NOT revert the optimistic CSV: bookmark 5 still reads "job".
+        assertEquals("job", dao.getBookmarkById(5, accId)!!.tags)
+    }
+
+    @Test
+    fun getBookmarks_afterOfflineDelete_doesNotReAddStrippedTag() = runTest {
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, tags = "", syncStatus = BookmarksSyncStatus.SYNCED))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 5, tags = listOf("work")))
+        )
+
+        repository.getBookmarks(account)
+
+        // The pull must NOT re-add the offline-deleted tag: bookmark 5 CSV stays empty.
+        assertEquals("", dao.getBookmarkById(5, accId)!!.tags)
+    }
+
+    @Test
+    fun renameTag_intoNameWithPendingOp_isRefusedToAvoidLosingIt() = runTest {
+        fakeApi.shouldFail = true
+        // "old" was deleted offline (PENDING_DELETE); now rename "work" into that freed name.
+        tagDao.stored.add(tagEntity(name = "old", accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+
+        val result = repository.renameTag(account, oldTag = "work", newTag = "old")
+
+        assertTrue(result.isFailure)
+        // The queued delete survives and "work" is untouched (no silent data loss).
+        assertEquals(BookmarksSyncStatus.PENDING_DELETE, tagDao.getTagByName("old", accId)!!.syncStatus)
+        assertNotNull(tagDao.getTagByName("work", accId))
     }
 }
 
@@ -423,10 +582,65 @@ class FakeBookmarkFolderDao : BookmarkFolderDao {
     }
 }
 
-class StubBookmarkTagDao : BookmarkTagDao {
-    override fun observeTags(accountId: String): Flow<List<BookmarkTagEntity>> = flowOf(emptyList())
-    override suspend fun getTags(accountId: String): List<BookmarkTagEntity> = emptyList()
-    override suspend fun upsertTags(tags: List<BookmarkTagEntity>) = Unit
-    override suspend fun deleteAllForAccount(accountId: String) = Unit
-    override suspend fun deleteAll() = Unit
+fun tagEntity(
+    name: String,
+    accountId: String,
+    syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
+    pendingOldName: String? = null
+) = BookmarkTagEntity(
+    name = name,
+    accountId = accountId,
+    syncStatus = syncStatus,
+    pendingOldName = pendingOldName
+)
+
+/** Stateful in-memory [BookmarkTagDao] for offline-first tag tests (F3.3). */
+class FakeBookmarkTagDao : BookmarkTagDao {
+    val stored = mutableListOf<BookmarkTagEntity>()
+
+    override fun observeTags(accountId: String): Flow<List<BookmarkTagEntity>> =
+        flowOf(stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.PENDING_DELETE })
+
+    override suspend fun getTags(accountId: String): List<BookmarkTagEntity> =
+        stored.filter { it.accountId == accountId }
+
+    override suspend fun getTagByName(name: String, accountId: String): BookmarkTagEntity? =
+        stored.firstOrNull { it.name == name && it.accountId == accountId }
+
+    override suspend fun upsertTags(tags: List<BookmarkTagEntity>) {
+        tags.forEach { upsertTag(it) }
+    }
+
+    override suspend fun upsertTag(tag: BookmarkTagEntity) {
+        stored.removeAll { it.name == tag.name && it.accountId == tag.accountId }
+        stored.add(tag)
+    }
+
+    override suspend fun deleteTag(name: String, accountId: String) {
+        stored.removeAll { it.name == name && it.accountId == accountId }
+    }
+
+    override suspend fun deleteAllForAccount(accountId: String) {
+        stored.removeAll { it.accountId == accountId }
+    }
+
+    override suspend fun deleteAll() {
+        stored.clear()
+    }
+
+    override suspend fun getPendingTags(accountId: String): List<BookmarkTagEntity> =
+        stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED }
+
+    override fun observePendingSyncCount(accountId: String): Flow<Int> =
+        flowOf(stored.count { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED })
+
+    override suspend fun markTagPendingDelete(name: String, accountId: String) {
+        val i = stored.indexOfFirst { it.name == name && it.accountId == accountId }
+        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+    }
+
+    override suspend fun markTagAsSynced(name: String, accountId: String) {
+        val i = stored.indexOfFirst { it.name == name && it.accountId == accountId }
+        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED, pendingOldName = null)
+    }
 }

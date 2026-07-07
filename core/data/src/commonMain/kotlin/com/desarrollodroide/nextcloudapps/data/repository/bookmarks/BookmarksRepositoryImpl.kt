@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toBookmarkTagEnt
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
@@ -50,7 +51,7 @@ class BookmarksRepositoryImpl(
     }
 
     /**
-     * Anti-pisado (plan §5): never let a server fetch overwrite a row with unsynced local changes.
+     * Anti-clobber (plan §5): never let a server fetch overwrite a row with unsynced local changes.
      * Returns the bookmark ids to exclude from a cache write.
      */
     private suspend fun protectedIds(accountId: String): Set<Int> =
@@ -59,12 +60,34 @@ class BookmarksRepositoryImpl(
             .map { it.id }
             .toSet()
 
-    /** Folder ids with unsynced local changes — excluded from cache writes (anti-pisado). */
+    /** Folder ids with unsynced local changes — excluded from cache writes (anti-clobber). */
     private suspend fun protectedFolderIds(accountId: String): Set<Int> =
         bookmarkFolderDao.getFolders(accountId)
             .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }
             .map { it.id }
             .toSet()
+
+    /**
+     * Tag names the SERVER still reports but that a pending local tag op (F3.3) has already rewritten
+     * in the bookmark `tags` CSVs. A tag rename/delete edits bookmark rows in place WITHOUT marking
+     * them PENDING (the server fans the change out on its own), so [protectedIds] alone can't shield
+     * them: a pull landing before the tag push drains would revert the optimistic CSV edit. Skip any
+     * server bookmark carrying one of these names until the tag op confirms. For a pending rename the
+     * server still knows the tag by its `pendingOldName`; for a pending delete it's the original name
+     * too (a rename-then-delete keeps `pendingOldName`), falling back to the row name.
+     */
+    private suspend fun serverTagNamesWithPendingLocalEdit(accountId: String): Set<String> =
+        bookmarkTagDao.getPendingTags(accountId).mapNotNull { row ->
+            when (row.syncStatus) {
+                BookmarksSyncStatus.PENDING_UPDATE -> row.pendingOldName
+                BookmarksSyncStatus.PENDING_DELETE -> row.pendingOldName ?: row.name
+                else -> null
+            }
+        }.toSet()
+
+    /** Anti-clobber predicate for a server bookmark: keep it out of the cache while a pending edit shadows it. */
+    private fun Bookmark.isShadowedByPending(protectedIds: Set<Int>, dirtyTagNames: Set<String>): Boolean =
+        id in protectedIds || tags.any { it in dirtyTagNames }
 
     override suspend fun getBookmarks(
         account: NextcloudAccount,
@@ -103,8 +126,10 @@ class BookmarksRepositoryImpl(
                 try {
                     val accId = accountId(account)
                     val protected = protectedIds(accId)
+                    val dirtyTags = serverTagNamesWithPendingLocalEdit(accId)
                     bookmarkDao.upsertBookmarks(
-                        bookmarks.filter { it.id !in protected }.map { it.toEntity(accId) }
+                        bookmarks.filterNot { it.isShadowedByPending(protected, dirtyTags) }
+                            .map { it.toEntity(accId) }
                     )
                 } catch (e: Exception) {
                     logger.w(e) { "Failed to cache bookmarks" }
@@ -611,20 +636,20 @@ class BookmarksRepositoryImpl(
     override suspend fun getTags(
         account: NextcloudAccount
     ): Result<List<String>> {
+        val accId = accountId(account)
         return try {
-            val tags = bookmarksApi.getTags()
-
-            // Cache tags
+            val serverTags = bookmarksApi.getTags()
             try {
-                val accountId = "${account.username}@${account.serverUrl}"
-                bookmarkTagDao.upsertTags(tags.map { it.toBookmarkTagEntity(accountId) })
+                reconcileTagCache(accId, serverTags)
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache tags" }
             }
-
-            Result.success(tags)
+            // Return the reconciled local view so optimistic offline renames/deletes stay reflected.
+            Result.success(cachedTagNames(accId))
         } catch (e: Exception) {
-            Result.failure(e)
+            // Offline: serve the Room cache so the sidebar (and optimistic edits) survive.
+            val cached = cachedTagNames(accId)
+            if (cached.isNotEmpty()) Result.success(cached) else Result.failure(e)
         }
     }
 
@@ -632,11 +657,24 @@ class BookmarksRepositoryImpl(
         account: NextcloudAccount,
         tag: String
     ): Result<Unit> {
+        val id = accountId(account)
+        val existing = bookmarkTagDao.getTagByName(tag, id)
+        // The server still knows this tag by its ORIGINAL name if a rename hasn't drained yet.
+        val serverName = existing?.pendingOldName ?: tag
+        // Optimistic (both representations): hide the catalog row and strip the tag from every
+        // bookmark's `tags` CSV so counts recompute at once.
+        if (existing != null) bookmarkTagDao.markTagPendingDelete(tag, id)
+        removeTagFromBookmarks(id, tag)
+        logger.d { "🏷️ Optimistic tag delete: $tag" }
+
         return try {
-            bookmarksApi.deleteTag(tag)
+            bookmarksApi.deleteTag(serverName)
+            bookmarkTagDao.deleteTag(tag, id) // confirmed → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            // Stay soft-deleted (hidden); the SyncManager retries the delete later.
+            logger.w(e) { "Failed to delete tag online, kept PENDING_DELETE" }
+            Result.success(Unit)
         }
     }
 
@@ -645,12 +683,89 @@ class BookmarksRepositoryImpl(
         oldTag: String,
         newTag: String
     ): Result<Unit> {
+        val id = accountId(account)
+        // Reusing a name that already holds a queued offline op would silently drop it: the catalog
+        // is one row per name (single syncStatus = last-write-wins), so it can't carry both a
+        // delete/rename on that name AND this rename into it. Refuse until it drains, rather than
+        // lose the queued mutation. (A SYNCED destination is a normal server-side merge → allowed.)
+        val destExisting = bookmarkTagDao.getTagByName(newTag, id)
+        if (newTag != oldTag && destExisting != null && destExisting.syncStatus != BookmarksSyncStatus.SYNCED) {
+            logger.w { "Rename into '$newTag' blocked: it has a pending offline change; sync first." }
+            return Result.failure(
+                IllegalStateException("Tag '$newTag' has a pending change; sync before reusing its name")
+            )
+        }
+        val existing = bookmarkTagDao.getTagByName(oldTag, id)
+        // Preserve the ORIGINAL server name across chained offline renames (X→Y→Z pushes X→Z).
+        val originalName = existing?.pendingOldName ?: oldTag
+        // Optimistic (both representations): swap the catalog row (name is the PK) and rewrite the
+        // tag inside every bookmark's `tags` CSV. Bookmark rows keep their syncStatus — the server
+        // rename fans out on its own, so we must NOT re-push each bookmark.
+        val renamed = BookmarkTagEntity(
+            name = newTag,
+            accountId = id,
+            syncStatus = BookmarksSyncStatus.PENDING_UPDATE,
+            pendingOldName = originalName
+        )
+        bookmarkTagDao.renamePendingTag(oldTag, id, renamed)
+        rewriteTagInBookmarks(id, oldTag, newTag)
+        logger.d { "🏷️ Optimistic tag rename: $oldTag → $newTag" }
+
         return try {
-            val request = RenameTagRequest(name = newTag)
-            bookmarksApi.renameTag(oldTag, request.toDTO())
+            bookmarksApi.renameTag(originalName, RenameTagRequest(name = newTag).toDTO())
+            bookmarkTagDao.markTagAsSynced(newTag, id)
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            logger.w(e) { "Failed to rename tag online, kept PENDING_UPDATE" }
+            Result.success(Unit)
+        }
+    }
+
+    /** Reconciled local tag names for the sidebar (excludes tags soft-deleted offline). */
+    private suspend fun cachedTagNames(accId: String): List<String> =
+        bookmarkTagDao.getTags(accId)
+            .filter { it.syncStatus != BookmarksSyncStatus.PENDING_DELETE }
+            .map { it.name }
+
+    /**
+     * Merge the server tag list into the Room catalog without clobbering pending local edits:
+     * never re-add a tag shadowed by a pending rename/delete (anti-clobber), and drop SYNCED rows
+     * the server no longer has (another client deleted them), while leaving pending rows to drain.
+     */
+    private suspend fun reconcileTagCache(accId: String, serverTags: List<String>) {
+        val protected = bookmarkTagDao.getPendingTags(accId)
+            .flatMap { listOfNotNull(it.pendingOldName, it.name) }
+            .toSet()
+        bookmarkTagDao.upsertTags(
+            serverTags.filter { it !in protected }.map { it.toBookmarkTagEntity(accId) }
+        )
+        val serverSet = serverTags.toSet()
+        bookmarkTagDao.getTags(accId).forEach { row ->
+            if (row.syncStatus == BookmarksSyncStatus.SYNCED && row.name !in serverSet) {
+                bookmarkTagDao.deleteTag(row.name, accId)
+            }
+        }
+    }
+
+    /** Rewrite a renamed tag across every bookmark's `tags` CSV (the second representation). */
+    private suspend fun rewriteTagInBookmarks(accId: String, oldTag: String, newTag: String) {
+        bookmarkDao.getAllBookmarks(accId).forEach { bm ->
+            val tags = if (bm.tags.isBlank()) emptyList() else bm.tags.split("|")
+            if (oldTag in tags) {
+                // Dedup in case the new name already tagged this bookmark.
+                val rewritten = tags.map { if (it == oldTag) newTag else it }.distinct().joinToString("|")
+                bookmarkDao.upsertBookmark(bm.copy(tags = rewritten))
+            }
+        }
+    }
+
+    /** Strip a deleted tag from every bookmark's `tags` CSV (the second representation). */
+    private suspend fun removeTagFromBookmarks(accId: String, tag: String) {
+        bookmarkDao.getAllBookmarks(accId).forEach { bm ->
+            val tags = if (bm.tags.isBlank()) emptyList() else bm.tags.split("|")
+            if (tag in tags) {
+                bookmarkDao.upsertBookmark(bm.copy(tags = tags.filter { it != tag }.joinToString("|")))
+            }
         }
     }
 
@@ -807,12 +922,14 @@ class BookmarksRepositoryImpl(
         return try {
             logger.d { "Starting initial sync for $accountId" }
 
-            // Fetch all bookmarks (anti-pisado: don't clobber rows with unsynced local changes)
+            // Fetch all bookmarks (anti-clobber: don't clobber rows with unsynced local changes)
             val bookmarksResponse = bookmarksApi.getBookmarks(limit = 500)
             val bookmarks = bookmarksResponse.data?.map { it.toDomain() } ?: emptyList()
             val protectedBookmarkIds = protectedIds(accountId)
+            val dirtyTags = serverTagNamesWithPendingLocalEdit(accountId)
             bookmarkDao.upsertBookmarks(
-                bookmarks.filter { it.id !in protectedBookmarkIds }.map { it.toEntity(accountId) }
+                bookmarks.filterNot { it.isShadowedByPending(protectedBookmarkIds, dirtyTags) }
+                    .map { it.toEntity(accountId) }
             )
 
             // Fetch folder hierarchy

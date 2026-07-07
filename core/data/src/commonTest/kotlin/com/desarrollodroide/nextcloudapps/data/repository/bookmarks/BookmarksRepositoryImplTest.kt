@@ -39,7 +39,8 @@ class BookmarksRepositoryImplTest {
             bookmarksApi = fakeApi,
             bookmarkDao = NoopBookmarkDao(),
             bookmarkFolderDao = NoopBookmarkFolderDao(),
-            bookmarkTagDao = NoopBookmarkTagDao()
+            // Stateful tag DAO: getTags() now returns the reconciled Room view, so it must persist.
+            bookmarkTagDao = FakeBookmarkTagDao()
         )
     }
 
@@ -277,6 +278,8 @@ class FakeBookmarksApi : BookmarksApi {
     var tagsResponse = listOf<String>()
     var tagResponse = TagResponseDTO(status = "success")
     var exportResponse = ""
+    var lastDeletedTag: String? = null
+    var lastRenamedFrom: String? = null
     val calledMethods = mutableListOf<String>()
 
     private fun <T> checkFail(block: () -> T): T {
@@ -435,11 +438,13 @@ class FakeBookmarksApi : BookmarksApi {
 
     override suspend fun deleteTag(tag: String): TagResponseDTO = checkFail {
         calledMethods.add("deleteTag")
+        lastDeletedTag = tag
         tagResponse
     }
 
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO = checkFail {
         calledMethods.add("renameTag")
+        lastRenamedFrom = oldTag
         tagResponse
     }
 
@@ -538,10 +543,4 @@ private class NoopBookmarkFolderDao : BookmarkFolderDao {
     override suspend fun markFolderAsSynced(folderId: Int, accountId: String) = Unit
 }
 
-private class NoopBookmarkTagDao : BookmarkTagDao {
-    override fun observeTags(accountId: String): Flow<List<BookmarkTagEntity>> = flowOf(emptyList())
-    override suspend fun getTags(accountId: String): List<BookmarkTagEntity> = emptyList()
-    override suspend fun upsertTags(tags: List<BookmarkTagEntity>) = Unit
-    override suspend fun deleteAllForAccount(accountId: String) = Unit
-    override suspend fun deleteAll() = Unit
-}
+// (Tag DAO fake: reuse the stateful FakeBookmarkTagDao from BookmarksOfflineFirstTest — same package.)

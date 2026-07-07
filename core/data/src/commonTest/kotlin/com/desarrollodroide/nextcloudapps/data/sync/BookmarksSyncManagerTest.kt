@@ -2,11 +2,13 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkDao
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkFolderDao
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarksApi
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkDTO
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.bookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.folderDTO
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.folderEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.tagEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
@@ -24,7 +26,7 @@ import kotlin.test.assertTrue
 /**
  * [BookmarksSyncManager] drain behaviour (F3.1): CREATE dedups by url (adopt, don't duplicate),
  * UPDATE is a blind last-write-wins push, DELETE detaches from every parent folder, and the pull
- * never overwrites rows with unsynced local changes (anti-pisado, plan §5).
+ * never overwrites rows with unsynced local changes (anti-clobber, plan §5).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksSyncManagerTest {
@@ -32,6 +34,7 @@ class BookmarksSyncManagerTest {
     private lateinit var fakeApi: FakeBookmarksApi
     private lateinit var dao: FakeBookmarkDao
     private lateinit var folderDao: FakeBookmarkFolderDao
+    private lateinit var tagDao: FakeBookmarkTagDao
     private lateinit var manager: BookmarksSyncManager
 
     private val account = NextcloudAccount(
@@ -48,7 +51,13 @@ class BookmarksSyncManagerTest {
         fakeApi = FakeBookmarksApi()
         dao = FakeBookmarkDao()
         folderDao = FakeBookmarkFolderDao()
-        manager = BookmarksSyncManager(bookmarksApi = fakeApi, bookmarkDao = dao, bookmarkFolderDao = folderDao)
+        tagDao = FakeBookmarkTagDao()
+        manager = BookmarksSyncManager(
+            bookmarksApi = fakeApi,
+            bookmarkDao = dao,
+            bookmarkFolderDao = folderDao,
+            bookmarkTagDao = tagDao
+        )
     }
 
     @Test
@@ -196,5 +205,92 @@ class BookmarksSyncManagerTest {
         folderDao.stored.add(folderEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
 
         assertEquals(2, manager.observePendingSyncCount(account).first())
+    }
+
+    // ==================== tags (F3.3) ====================
+
+    @Test
+    fun push_tagRename_pushesRenameAndMarksSynced() = runTest {
+        // Renamed work→job offline: the row's name is the NEW name, pendingOldName the original.
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue("renameTag" in fakeApi.calledMethods)
+        assertEquals("work", fakeApi.lastRenamedFrom) // pushes the ORIGINAL name, not "job"
+        val row = tagDao.getTagByName("job", accId)!!
+        assertEquals(BookmarksSyncStatus.SYNCED, row.syncStatus)
+        assertNull(row.pendingOldName)
+    }
+
+    @Test
+    fun push_tagDelete_pushesDeleteThenRemovesLocal() = runTest {
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue("deleteTag" in fakeApi.calledMethods)
+        assertEquals("work", fakeApi.lastDeletedTag)
+        assertNull(tagDao.getTagByName("work", accId))
+    }
+
+    @Test
+    fun push_tagDelete_afterOfflineRename_deletesOriginalServerName() = runTest {
+        // Renamed work→job then deleted before the rename drained: the server still knows it as "work".
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_DELETE, pendingOldName = "work"
+            )
+        )
+
+        val result = manager.pushPending(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals("work", fakeApi.lastDeletedTag) // deletes the original server name, not "job"
+        assertNull(tagDao.getTagByName("job", accId))
+    }
+
+    @Test
+    fun observePendingSyncCount_includesTags() = runTest {
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
+        folderDao.stored.add(folderEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+
+        assertEquals(3, manager.observePendingSyncCount(account).first())
+    }
+
+    @Test
+    fun pull_doesNotRevertBookmarkCsvWhileTagRenameIsPending() = runTest {
+        // Offline rename work→job applied: bookmark 5 CSV rewritten to "job" but still SYNCED; the
+        // catalog row is pending. The server still reports the old tag "work".
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, tags = "job", syncStatus = BookmarksSyncStatus.SYNCED))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 5, tags = listOf("work")))
+        )
+
+        val result = manager.pullUpdates(account)
+
+        assertTrue(result.isSuccess)
+        assertEquals("job", dao.getBookmarkById(5, accId)!!.tags) // pull skipped the shadowed row
     }
 }

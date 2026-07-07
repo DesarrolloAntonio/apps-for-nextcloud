@@ -791,6 +791,7 @@ class BookmarksViewModel(
                     }
                     loadTags()
                     loadBookmarks()
+                    loadBookmarkCounts()
                     showSnackbar("Tag renamed")
                 },
                 onFailure = { e ->
@@ -812,6 +813,7 @@ class BookmarksViewModel(
                     }
                     loadTags()
                     loadBookmarks()
+                    loadBookmarkCounts()
                     showSnackbar("Tag deleted")
                 },
                 onFailure = { e ->
