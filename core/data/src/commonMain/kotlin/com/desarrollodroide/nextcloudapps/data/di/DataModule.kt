@@ -212,7 +212,8 @@ val dataModule = module {
         BookmarksSyncManager(
             bookmarksApi = get(),
             bookmarkDao = get(),
-            bookmarkFolderDao = get()
+            bookmarkFolderDao = get(),
+            bookmarkTagDao = get()
         )
     }
 }

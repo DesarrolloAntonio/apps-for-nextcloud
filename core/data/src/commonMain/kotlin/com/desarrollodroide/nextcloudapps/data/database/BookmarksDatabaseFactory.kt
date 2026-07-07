@@ -22,15 +22,28 @@ val BOOKMARKS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
+/**
+ * v2 → v3: offline-first tag rename (F3.3). A tag is keyed by its `name`, so a rename queued offline
+ * needs somewhere to remember the ORIGINAL server name to push `renameTag(oldName, newName)` later.
+ * Nullable, no DEFAULT (matches the Room-generated schema for `pendingOldName: String? = null`);
+ * existing rows get NULL (no pending rename). Delete reuses the existing PENDING_DELETE status, so
+ * no extra column is needed for it.
+ */
+val BOOKMARKS_MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `bookmark_tags` ADD COLUMN `pendingOldName` TEXT")
+    }
+}
+
 fun getBookmarksRoomDatabase(
     builder: RoomDatabase.Builder<BookmarksDatabase>
 ): BookmarksDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        // No destructive fallback on upgrade: the v1→v2 bump ships a real Migration, so pending
+        // No destructive fallback on upgrade: every bump ships a real Migration, so pending
         // offline edits survive instead of being silently wiped.
-        .addMigrations(BOOKMARKS_MIGRATION_1_2)
+        .addMigrations(BOOKMARKS_MIGRATION_1_2, BOOKMARKS_MIGRATION_2_3)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }
