@@ -399,7 +399,7 @@ class FakeCardDeckApi : DeckApi {
         deletedCardIds.add(cardId)
     }
     
-    // Métodos no implementados
+    // Unimplemented methods
     override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
     override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()
     override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()

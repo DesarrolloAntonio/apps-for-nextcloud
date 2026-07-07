@@ -54,7 +54,7 @@ class NotesRepositoryImpl(
     }
 
     /**
-     * Anti-pisado (offline-first, plan §5): never let a server fetch overwrite a row that has
+     * Anti-clobber (offline-first, plan §5): never let a server fetch overwrite a row that has
      * unsynced local changes (PENDING_* / CONFLICT). Returns the ids to exclude from the cache write.
      */
     private suspend fun protectedIds(accountId: String): Set<Int> =
@@ -123,7 +123,7 @@ class NotesRepositoryImpl(
                 ifNoneMatch = conditionalEtag
             ).map { it.toDomain() }
 
-            // Cache server notes, but never clobber rows with unsynced local changes (anti-pisado).
+            // Cache server notes, but never clobber rows with unsynced local changes (anti-clobber).
             try {
                 val protected = protectedIds(id)
                 noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })

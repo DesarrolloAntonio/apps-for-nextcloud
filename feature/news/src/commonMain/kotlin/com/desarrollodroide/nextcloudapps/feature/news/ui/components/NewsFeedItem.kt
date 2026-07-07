@@ -432,7 +432,7 @@ private data class FolderTile(
 /**
  * Single, consistent tile (shape + colour) for every folder. The mosaic
  * variant felt too playful — uniform avatars give the list a calmer,
- * library-feel jerarquía. We keep the M3 Expressive `Cookie4Sided` shape
+ * library-feel hierarchy. We keep the M3 Expressive `Cookie4Sided` shape
  * (rounded-square with gentle 4-sided cookie curves) and `secondaryContainer`
  * for a soft, brand-tinted disk that works across themes.
  */

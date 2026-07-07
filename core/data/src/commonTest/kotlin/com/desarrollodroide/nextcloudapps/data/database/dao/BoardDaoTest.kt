@@ -1,12 +1,12 @@
 package com.desarrollodroide.nextcloudapps.data.database.dao
 
-// Los tests de Room en KMP no pueden ejecutarse como unit tests con Robolectric
-// porque BundledSQLiteDriver requiere bibliotecas nativas JNI que no están disponibles en el JVM.
+// Room tests in KMP cannot run as unit tests with Robolectric
+// because BundledSQLiteDriver requires native JNI libraries that are not available on the JVM.
 //
-// Para testear Room en KMP debes:
-// 1. Mover estos tests a androidInstrumentedTest (requiere dispositivo/emulador real)
-// 2. O crear los tests directamente en androidTest del módulo Android
+// To test Room in KMP you must:
+// 1. Move these tests to androidInstrumentedTest (requires a real device/emulator)
+// 2. Or create the tests directly in the Android module's androidTest
 //
-// Referencias:
+// References:
 // - https://developer.android.com/kotlin/multiplatform/room
 // - https://github.com/android/kotlin-multiplatform-samples

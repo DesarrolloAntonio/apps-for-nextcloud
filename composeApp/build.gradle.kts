@@ -236,10 +236,10 @@ gradle.taskGraph.whenReady {
         logger.error(
             """
             |⚠️ ============================================================
-            |⚠️  RELEASE FIRMADA CON EL KEYSTORE DE *DEBUG*
-            |⚠️  Faltan RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD /
-            |⚠️  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD (local.properties o env).
-            |⚠️  NO distribuir este APK/AAB.
+            |⚠️  RELEASE SIGNED WITH THE *DEBUG* KEYSTORE
+            |⚠️  Missing RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD /
+            |⚠️  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD (local.properties or env).
+            |⚠️  DO NOT distribute this APK/AAB.
             |⚠️ ============================================================
             """.trimMargin()
         )
