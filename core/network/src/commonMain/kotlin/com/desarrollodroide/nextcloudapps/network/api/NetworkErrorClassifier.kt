@@ -56,7 +56,7 @@ object NetworkErrorClassifier {
             // Several engines report TCP-level failures as plain IOException
             // / ConnectException without a specific subclass. Message strings
             // vary:
-            //   * OkHttp (Android): "Failed to connect to /192.168.1.50:9999"
+            //   * OkHttp (Android): "Failed to connect to /192.0.2.1:9999"
             //   * JVM / JDK:        "Connection refused", "Connection reset"
             //   * Darwin:           "Network is unreachable", "The network …"
             className.contains("ConnectException") ||

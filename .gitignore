@@ -27,3 +27,13 @@ captures
 #  - core/network test json fixtures: never tracked, no test loads them.
 composeApp/src/wasmJsMain/resources/
 core/network/src/commonTest/resources/
+
+# --- Secrets / signing keys (safety net — never commit credentials) ---
+*.jks
+*.keystore
+*.p12
+*.pem
+google-services.json
+**/google-services.json
+GoogleService-Info.plist
+**/GoogleService-Info.plist

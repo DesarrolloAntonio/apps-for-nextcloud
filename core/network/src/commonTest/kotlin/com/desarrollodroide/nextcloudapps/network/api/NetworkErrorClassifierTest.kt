@@ -97,7 +97,7 @@ class NetworkErrorClassifierTest {
 
     @Test
     fun givenOkHttpFailedToConnectMessage_whenClassified_returnsConnectionTimeout() {
-        val e = RuntimeException("Failed to connect to /192.168.1.50:9999")
+        val e = RuntimeException("Failed to connect to /192.0.2.1:9999")
         assertEquals(NetworkError.ConnectionTimeout, NetworkErrorClassifier.classify(e))
     }
 
