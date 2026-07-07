@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.Mutex
  *   elsewhere) is NOT propagated — the note is parked in CONFLICT with the server's version
  *   stashed for the user to resolve (plan §5).
  * - **Pull**: refresh from the server, never overwriting rows with unsynced local changes
- *   (anti-pisado, plan §5).
+ *   (anti-clobber, plan §5).
  *
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate note.
@@ -157,7 +157,7 @@ class NotesSyncManager(
         val id = accountId(account)
         return try {
             val server = notesApi.getNotes().map { it.toDomain() }
-            // Anti-pisado: never overwrite a row with unsynced local changes (PENDING_* / CONFLICT).
+            // Anti-clobber: never overwrite a row with unsynced local changes (PENDING_* / CONFLICT).
             val protected = noteDao.getAllNotes(id)
                 .filter { it.syncStatus != NotesSyncStatus.SYNCED }
                 .map { it.id }

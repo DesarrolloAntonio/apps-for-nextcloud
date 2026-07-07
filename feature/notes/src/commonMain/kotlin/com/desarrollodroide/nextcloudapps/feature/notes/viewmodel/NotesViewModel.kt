@@ -327,7 +327,7 @@ class NotesViewModel(
                 .onSuccess {
                     // Optimistic soft-delete: observeVisibleNotes already hides PENDING_DELETE rows,
                     // so the Room observer drops it from the list — no manual list surgery, and no
-                    // need to cancel the sync (anti-pisado protects non-SYNCED rows from the pull).
+                    // need to cancel the sync (anti-clobber protects non-SYNCED rows from the pull).
                     _uiState.update {
                         it.copy(
                             selectedNote = null,

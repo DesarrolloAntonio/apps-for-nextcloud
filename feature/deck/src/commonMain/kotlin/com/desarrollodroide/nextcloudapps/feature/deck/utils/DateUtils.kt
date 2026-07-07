@@ -47,7 +47,7 @@ object DateUtils {
         return try {
             val instant = Instant.parse(dateString)
             val now = kotlin.time.Clock.System.now()
-            instant < now  // Solo es overdue si el momento exacto ya pasó
+            instant < now  // Only overdue if the exact moment has already passed
         } catch (e: Exception) {
             false
         }
@@ -114,19 +114,19 @@ object DateUtils {
      */
     fun getProximityColors(proximityLevel: Int, alpha: Float = 1f): Pair<Color, Color> {
         return when (proximityLevel) {
-            0 -> { // Overdue - Rojo
-                Color(0xFFE53935).copy(alpha = 0.1f * alpha) to 
+            0 -> { // Overdue - Red
+                Color(0xFFE53935).copy(alpha = 0.1f * alpha) to
                 Color(0xFFE53935).copy(alpha = alpha)
             }
-            1 -> { // Today - Naranja
+            1 -> { // Today - Orange
                 Color(0xFFFF6F00).copy(alpha = 0.1f * alpha) to
                 Color(0xFFFF6F00).copy(alpha = alpha)
             }
-            2 -> { // Tomorrow - Amarillo
+            2 -> { // Tomorrow - Yellow
                 Color(0xFFFFA000).copy(alpha = 0.1f * alpha) to
                 Color(0xFFFFA000).copy(alpha = alpha)
             }
-            else -> { // Future - Normal/Azul
+            else -> { // Future - Normal/Blue
                 Color(0xFF2196F3).copy(alpha = 0.1f * alpha) to
                 Color(0xFF2196F3).copy(alpha = alpha)
             }
@@ -319,25 +319,25 @@ object DateUtils {
             when {
                 daysDiff < -30 -> {
                     val months = (-daysDiff) / 30
-                    if (months == 1) "hace 1 mes" else "hace $months meses"
+                    if (months == 1) "1 month ago" else "$months months ago"
                 }
-                daysDiff < -1 -> "hace ${-daysDiff} dias"
-                daysDiff == -1 -> "hace 1 dia"
+                daysDiff < -1 -> "${-daysDiff} days ago"
+                daysDiff == -1 -> "1 day ago"
                 daysDiff == 0 -> {
                     val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
                     val hour = localDateTime.hour.toString().padStart(2, '0')
                     val minute = localDateTime.minute.toString().padStart(2, '0')
-                    "en ${hour}:${minute}"
+                    "at ${hour}:${minute}"
                 }
-                daysDiff == 1 -> "manana"
-                daysDiff <= 7 -> "en $daysDiff dias"
+                daysDiff == 1 -> "tomorrow"
+                daysDiff <= 7 -> "in $daysDiff days"
                 daysDiff <= 30 -> {
                     val weeks = daysDiff / 7
-                    if (weeks == 1) "en 1 semana" else "en $weeks semanas"
+                    if (weeks == 1) "in 1 week" else "in $weeks weeks"
                 }
                 else -> {
                     val months = daysDiff / 30
-                    if (months == 1) "en 1 mes" else "en $months meses"
+                    if (months == 1) "in 1 month" else "in $months months"
                 }
             }
         } catch (e: Exception) {

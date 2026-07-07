@@ -56,7 +56,7 @@ private fun RegularCardIndicatorsContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Si está completada, mostrar fecha de completado en verde con check
+        // If completed, show the completion date in green with a check
         if (isDone && card.done != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -100,7 +100,7 @@ private fun RegularCardIndicatorsContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Due date indicator (solo si no está completada)
+                // Due date indicator (only if not completed)
                 if (!isDone) {
                     card.duedate?.let { duedate ->
                         RegularDueDateIndicator(
@@ -152,7 +152,7 @@ private fun CompactCardIndicatorsContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Si está completada, mostrar fecha de completado en verde con check
+        // If completed, show the completion date in green with a check
         if (isDone && card.done != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +269,7 @@ private fun RegularDueDateIndicator(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Solo mostrar el indicador punto si NO está completada y está vencida
+        // Only show the dot indicator if it is NOT completed and is overdue
         if (!isDone) {
             val proximityLevel = remember(duedate) {
                 DateUtils.getProximityLevel(duedate)
@@ -429,7 +429,7 @@ private fun AssignedUsersIndicator(
         }
 
         if (users.size > maxUsers) {
-            // Ícono de múltiples usuarios
+            // Multiple-users icon
             Box(
                 modifier = Modifier
                     .offset(x = (-overlapOffset * maxUsers))

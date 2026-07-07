@@ -98,46 +98,46 @@ class BoardRepositoryImpl(
         }
     }
     
-    // TODO: IMPLEMENTAR SINCRONIZACIÓN COMPLETA DE ENTITIES RELACIONADAS
-    // 
-    // ✅ Ya implementado con details=true:
-    //    - Boards (estructura principal)
-    //    - Labels (etiquetas de cada board)
-    //    - ACL (reglas de permisos)
-    //    - Stacks (columnas/listas) ← CONFIRMADO en código fuente y respuesta real
-    //    - Users (usuarios con acceso)
-    //    - Settings (configuración de notificaciones)
-    //    - ActiveSessions (sesiones activas)
+    // TODO: IMPLEMENT FULL SYNC OF RELATED ENTITIES
     //
-    // ❌ Pendiente de implementar:
-    //    1. Cards (tarjetas dentro de stacks)
+    // ✅ Already implemented with details=true:
+    //    - Boards (main structure)
+    //    - Labels (each board's labels)
+    //    - ACL (permission rules)
+    //    - Stacks (columns/lists) ← CONFIRMED in source code and real response
+    //    - Users (users with access)
+    //    - Settings (notification settings)
+    //    - ActiveSessions (active sessions)
+    //
+    // ❌ Pending implementation:
+    //    1. Cards (cards inside stacks)
     //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards
-    //       - Necesita: CardDao, CardEntity, Card model, mappers
+    //       - Needs: CardDao, CardEntity, Card model, mappers
     //
-    //    2. Assignments (asignaciones de usuarios a cards)
-    //       - Ya viene incluido en Card si usamos details en cards
-    //       - Necesita: AssignmentDao, AssignmentEntity, Assignment model
+    //    2. Assignments (user assignments to cards)
+    //       - Already included in Card if we use details on cards
+    //       - Needs: AssignmentDao, AssignmentEntity, Assignment model
     //
-    //    3. Comments (comentarios en cards)
+    //    3. Comments (comments on cards)
     //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/comments
-    //       - Necesita: CommentDao, CommentEntity, Comment model
+    //       - Needs: CommentDao, CommentEntity, Comment model
     //
-    //    4. Attachments (archivos adjuntos en cards)
+    //    4. Attachments (files attached to cards)
     //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/attachments
-    //       - Necesita: AttachmentDao, AttachmentEntity, Attachment model
+    //       - Needs: AttachmentDao, AttachmentEntity, Attachment model
     //
-    // 📋 Próximos pasos (MAÑANA):
-    //    1. Crear entidades de base de datos (CardEntity, AssignmentEntity, etc.)
-    //    2. Crear DAOs con operaciones CRUD
-    //    3. Implementar mappers bidireccionales (Entity ↔ Domain)
-    //    4. Añadir lógica de merge con conflict resolution
-    //    5. Implementar cascade delete (board → stacks → cards → comments/attachments)
-    //    6. Añadir índices y foreign keys apropiados
+    // 📋 Next steps:
+    //    1. Create database entities (CardEntity, AssignmentEntity, etc.)
+    //    2. Create DAOs with CRUD operations
+    //    3. Implement bidirectional mappers (Entity ↔ Domain)
+    //    4. Add merge logic with conflict resolution
+    //    5. Implement cascade delete (board → stacks → cards → comments/attachments)
+    //    6. Add appropriate indexes and foreign keys
     //
-    // 🔍 Nota sobre Stacks:
-    //    - Los stacks YA vienen en la respuesta de GET /boards?details=true
-    //    - Cada board incluye un array "stacks" con todas sus columnas
-    //    - Solo falta crear StackEntity, StackDao y procesar el array en mergeAndSaveBoards()
+    // 🔍 Note on Stacks:
+    //    - Stacks ALREADY come in the GET /boards?details=true response
+    //    - Each board includes a "stacks" array with all its columns
+    //    - Only StackEntity, StackDao, and processing the array in mergeAndSaveBoards() remain
     
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
