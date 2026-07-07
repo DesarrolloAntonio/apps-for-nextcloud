@@ -158,6 +158,7 @@ struct NotesListView: View {
                     viewModel.syncNow()
                 } label: {
                     Image(systemName: "arrow.triangle.2.circlepath")
+                        .symbolEffect(.bounce, value: viewModel.pendingSyncCount)
                 }
                 .accessibilityLabel("Sync pending changes")
             }
@@ -167,6 +168,7 @@ struct NotesListView: View {
                 } label: {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                        .symbolEffect(.bounce, value: viewModel.conflictCount)
                 }
                 .accessibilityLabel("Sync conflicts")
             }
