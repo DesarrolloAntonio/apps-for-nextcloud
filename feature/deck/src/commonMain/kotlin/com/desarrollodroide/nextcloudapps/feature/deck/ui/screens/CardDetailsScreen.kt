@@ -223,7 +223,7 @@ internal fun CardDetailsScreenContent(
     onUnassignUser: (String) -> Unit,
     onDueDateChange: (String?) -> Unit,
     onStartDateChange: (String?) -> Unit,
-    onColorChange: (String) -> Unit,
+    onColorChange: (String?) -> Unit,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
     onAddComment: (String, Int?) -> Unit,

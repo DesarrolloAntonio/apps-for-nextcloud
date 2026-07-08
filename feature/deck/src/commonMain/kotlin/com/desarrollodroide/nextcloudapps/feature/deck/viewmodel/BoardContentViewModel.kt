@@ -692,12 +692,15 @@ class BoardContentViewModel(
         }
     }
 
-    fun setCardColor(card: Card, colorHex: String) {
+    /** [colorHex] is a hex without '#', or null to remove the card's colour. */
+    fun setCardColor(card: Card, colorHex: String?) {
         val boardId = _boardId.value ?: return
         viewModelScope.launch {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
+                    // Patch.Set(colorHex): a null here means "clear the colour", which the
+                    // repository must not confuse with "leave it alone".
                     manageCardsUseCase.updateCard(
                         account = account,
                         boardId = boardId,

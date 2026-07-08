@@ -314,6 +314,23 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun updateCard_clearColor_sendsNullColorButKeepsDoneDuedateAndOrder() = runTest {
+        seedRichCard()
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+
+        // The "no colour" swatch: Patch.Set(null) removes the colour, whereas Unchanged would
+        // preserve it. Everything untouched must still travel, or the server resets it.
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(color = Patch.Set(null)))
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals(null, sent.color)
+        assertEquals("2026-02-02T00:00:00+00:00", sent.done)
+        assertEquals("2026-01-01T00:00:00+00:00", sent.duedate)
+        assertEquals("2025-12-25T00:00:00+00:00", sent.startdate)
+        assertEquals(7, sent.order)
+    }
+
+    @Test
     fun updateCard_archivePatch_sendsArchivedTrueAndPreservesEverythingElse() = runTest {
         seedRichCard()
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)

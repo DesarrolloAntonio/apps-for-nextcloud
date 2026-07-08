@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,15 +51,18 @@ val cardColorPalette = listOf(
 )
 
 /**
- * A "Colour" section for the card detail's Details tab: a row of predefined swatches.
- * Tapping a swatch calls [onColorSelected] with the hex (without '#'). Clearing a colour
- * is not yet exposed (see repository preserve-on-update guard).
+ * A "Colour" section for the card detail's Details tab: a "no colour" chip followed by a row of
+ * predefined swatches.
+ *
+ * [onColorSelected] receives the hex (without '#'), or `null` to remove the card's colour. The
+ * ViewModel turns that into `Patch.Set(null)`, which the repository distinguishes from "leave the
+ * colour alone" — see CARD-PUT-001.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardColorSection(
     currentColor: String?,
-    onColorSelected: (String) -> Unit,
+    onColorSelected: (String?) -> Unit,
     isReadOnly: Boolean = false
 ) {
     Card(
@@ -93,6 +97,11 @@ fun CardColorSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                NoColorSwatch(
+                    isSelected = currentColor.isNullOrBlank(),
+                    enabled = !isReadOnly,
+                    onClick = { onColorSelected(null) }
+                )
                 cardColorPalette.forEach { hex ->
                     CardColorSwatch(
                         colorHex = hex,
@@ -103,6 +112,35 @@ fun CardColorSection(
                 }
             }
         }
+    }
+}
+
+/** Removes the card's colour. Selected when the card currently has none. */
+@Composable
+private fun NoColorSwatch(
+    isSelected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(
+                width = if (isSelected) 3.dp else 1.dp,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
+                shape = CircleShape
+            )
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.FormatColorReset,
+            contentDescription = "No color",
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
