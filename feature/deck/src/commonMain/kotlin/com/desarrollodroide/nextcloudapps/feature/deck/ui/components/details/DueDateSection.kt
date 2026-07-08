@@ -5,26 +5,92 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import kotlinx.datetime.*
 
-@OptIn(ExperimentalMaterial3Api::class, kotlin.time.ExperimentalTime::class)
+/**
+ * A card's due date: a date+time picker whose chip is tinted by proximity (overdue → red, …).
+ */
 @Composable
 fun DueDateSection(
     dueDate: String?,
     onDueDateChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    isReadOnly: Boolean = false
+) {
+    CardDateSection(
+        label = "Due date",
+        addLabel = "+ Add due date",
+        removeDescription = "Remove due date",
+        headerIcon = Icons.Outlined.Schedule,
+        value = dueDate,
+        onValueChange = onDueDateChange,
+        chipColors = { DateUtils.getDateColors(it) },
+        modifier = modifier,
+        isReadOnly = isReadOnly
+    )
+}
+
+/**
+ * A card's start date (Deck 1.18.0+).
+ *
+ * Deliberately does NOT reuse the due-date proximity colours: a start date in the past is normal
+ * (the task has started), so red/orange would read as a warning. Neutral chip instead.
+ */
+@Composable
+fun StartDateSection(
+    startDate: String?,
+    onStartDateChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    isReadOnly: Boolean = false
+) {
+    CardDateSection(
+        label = "Start date",
+        addLabel = "+ Add start date",
+        removeDescription = "Remove start date",
+        headerIcon = Icons.Outlined.Event,
+        value = startDate,
+        onValueChange = onStartDateChange,
+        chipColors = {
+            MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        },
+        modifier = modifier,
+        isReadOnly = isReadOnly
+    )
+}
+
+/**
+ * Shared implementation for the card's date sections (due date / start date): shows the current
+ * value as a tappable chip with a clear button, or an "add" button when unset. Editing opens a
+ * date picker followed by a time picker, and emits an ISO-8601 instant.
+ *
+ * `onValueChange(null)` clears the date — the repository turns that into `Patch.Set(null)`, which
+ * is distinct from "leave it alone" (see CARD-PUT-001).
+ */
+@OptIn(ExperimentalMaterial3Api::class, kotlin.time.ExperimentalTime::class)
+@Composable
+private fun CardDateSection(
+    label: String,
+    addLabel: String,
+    removeDescription: String,
+    headerIcon: ImageVector,
+    value: String?,
+    onValueChange: (String?) -> Unit,
+    chipColors: @Composable (String) -> Pair<Color, Color>,
     modifier: Modifier = Modifier,
     isReadOnly: Boolean = false
 ) {
@@ -33,11 +99,11 @@ fun DueDateSection(
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
     var selectedTime by remember { mutableStateOf<LocalTime?>(null) }
 
-    // Parse existing due date
-    LaunchedEffect(dueDate) {
-        if (dueDate != null) {
+    // Parse the existing value
+    LaunchedEffect(value) {
+        if (value != null) {
             try {
-                val instant = Instant.parse(dueDate)
+                val instant = Instant.parse(value)
                 val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
                 selectedDate = localDateTime.date
                 selectedTime = localDateTime.time
@@ -68,22 +134,21 @@ fun DueDateSection(
                 modifier = Modifier.padding(bottom = 8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Schedule,
+                    imageVector = headerIcon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Due date",
+                    text = label,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
             }
 
-            if (dueDate != null) {
-                // Show current due date with proximity colors
-                val (backgroundColor, textColor) = DateUtils.getDateColors(dueDate)
+            if (value != null) {
+                val (backgroundColor, textColor) = chipColors(value)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -109,22 +174,22 @@ fun DueDateSection(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = formatDisplayDate(dueDate),
+                            text = formatDisplayDate(value),
                             color = textColor,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
 
-                    // Delete button (only show if not read-only)
+                    // Clear button (only when editable)
                     if (!isReadOnly) {
                         IconButton(
-                            onClick = { onDueDateChange(null) },
+                            onClick = { onValueChange(null) },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Remove due date",
+                                contentDescription = removeDescription,
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -132,7 +197,6 @@ fun DueDateSection(
                     }
                 }
             } else if (!isReadOnly) {
-                // Show add button (only if not read-only)
                 TextButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.padding(start = 0.dp)
@@ -143,7 +207,7 @@ fun DueDateSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("+ Add due date")
+                    Text(addLabel)
                 }
             }
         }
@@ -215,7 +279,7 @@ fun DueDateSection(
                             selectedTime?.let { time ->
                                 val localDateTime = LocalDateTime(date, time)
                                 val instant = localDateTime.toInstant(TimeZone.currentSystemDefault())
-                                onDueDateChange(instant.toString())
+                                onValueChange(instant.toString())
                             }
                         }
                     }
@@ -238,7 +302,7 @@ fun DueDateSection(
 }
 
 /**
- * Format date for display: "dd/MM/yyyy HH:mm"
+ * Format date for display: "dd/MM/yyyy, HH:mm"
  */
 @OptIn(kotlin.time.ExperimentalTime::class)
 private fun formatDisplayDate(dateString: String?): String {

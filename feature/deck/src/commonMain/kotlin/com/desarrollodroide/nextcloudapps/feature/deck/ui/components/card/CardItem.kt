@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -39,12 +41,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
+
+/**
+ * Alpha of the card-colour tint painted over the card surface. Kept low so body text stays on a
+ * near-neutral background (contrast + dark mode) while the card still reads as "coloured" at a
+ * glance. Tune to taste; 0f disables the tint and leaves only the leading strip.
+ */
+private const val CARD_COLOR_TINT_ALPHA = 0.10f
+
+/** Width of the solid card-colour strip on the card's leading edge. */
+private val CardColorStripWidth = 8.dp
 
 @Composable
 fun CardItem(
@@ -77,6 +90,11 @@ fun CardItem(
     // Pre-calculate if we should show images to reserve space
     val shouldShowImagePreview = showImages && hasImages && boardId != 0
 
+    // Per-card colour (Deck 1.18.0+): parsed once, drawn as a tint + a leading strip.
+    val cardColor = remember(card.color) {
+        card.color?.takeIf { it.isNotBlank() }?.let { ColorUtils.parseColorString(it) }
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -106,6 +124,30 @@ fun CardItem(
                             shape = RoundedCornerShape(16.dp)
                         )
                 )
+            }
+
+            // Per-card colour: a light tint over the whole surface + a solid leading strip.
+            cardColor?.let { colour ->
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            color = colour.copy(alpha = CARD_COLOR_TINT_ALPHA),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                )
+
+                Box(
+                    modifier = Modifier.matchParentSize(),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(CardColorStripWidth)
+                            .background(colour)
+                    )
+                }
             }
 
             Column {

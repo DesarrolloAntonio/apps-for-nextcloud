@@ -180,6 +180,12 @@ fun CardDetailsPaneContent(
                     onDueDateChange = { dueDate ->
                         viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
                     },
+                    onStartDateChange = { startDate ->
+                        viewModel.updateCardStartDate(cardId, card.stackId, startDate)
+                    },
+                    onColorChange = { colorHex ->
+                        viewModel.setCardColor(card, colorHex)
+                    },
                     onAddAttachment = { /* TODO: File picker */ },
                     onDeleteAttachment = { attachmentId ->
                         coroutineScope.launch {

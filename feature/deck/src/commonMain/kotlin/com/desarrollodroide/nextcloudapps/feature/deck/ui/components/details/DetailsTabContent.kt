@@ -51,7 +51,9 @@ fun DetailsTabContent(
     onToggleLabel: (Label) -> Unit,
     onAssignUser: (Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
-    onDueDateChange: (String?) -> Unit
+    onDueDateChange: (String?) -> Unit,
+    onStartDateChange: (String?) -> Unit,
+    onColorChange: (String) -> Unit
 ) {
     var isLabelSelectorExpanded by remember { mutableStateOf(false) }
     var isUserSelectorExpanded by remember { mutableStateOf(false) }
@@ -345,6 +347,22 @@ fun DetailsTabContent(
         DueDateSection(
             dueDate = card.duedate,
             onDueDateChange = onDueDateChange,
+            isReadOnly = isArchived
+        )
+
+        // Start date section (Deck 1.18.0+)
+        StartDateSection(
+            startDate = card.startdate,
+            onStartDateChange = onStartDateChange,
+            isReadOnly = isArchived
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Card color section
+        CardColorSection(
+            currentColor = card.color,
+            onColorSelected = onColorChange,
             isReadOnly = isArchived
         )
 
