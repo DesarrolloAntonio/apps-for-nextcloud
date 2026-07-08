@@ -53,7 +53,7 @@ fun DetailsTabContent(
     onUnassignUser: (String) -> Unit,
     onDueDateChange: (String?) -> Unit,
     onStartDateChange: (String?) -> Unit,
-    onColorChange: (String) -> Unit
+    onColorChange: (String?) -> Unit
 ) {
     var isLabelSelectorExpanded by remember { mutableStateOf(false) }
     var isUserSelectorExpanded by remember { mutableStateOf(false) }
