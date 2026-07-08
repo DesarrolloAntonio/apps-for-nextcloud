@@ -46,6 +46,8 @@ struct CardDetailsView: View {
                         onAssignUser: { viewModel.assignUser($0) },
                         onUnassignUser: { viewModel.unassignUser($0) },
                         onDueDateChange: { viewModel.updateDueDate($0) },
+                        onStartDateChange: { viewModel.updateStartDate($0) },
+                        onColorChange: { viewModel.updateColor($0) },
                         onDescriptionChange: { viewModel.updateDescription($0) }
                     )
                 case .attachments:

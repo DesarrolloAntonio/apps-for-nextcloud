@@ -105,6 +105,18 @@ class CardDetailsViewModelWrapper: ObservableObject {
         self.card = card.copyWith(duedate: date)
     }
 
+    /// `date == nil` clears the start date (`Patch.Set(null)` on the shared side, CARD-PUT-001).
+    func updateStartDate(_ date: String?) {
+        viewModel.updateCardStartDate(cardId: card.id, stackId: card.stackId, startDate: date)
+        self.card = card.copyWith(startdate: date)
+    }
+
+    /// `colorHex` is a hex without '#', or nil to remove the card's colour.
+    func updateColor(_ colorHex: String?) {
+        viewModel.setCardColor(card: card, colorHex: colorHex)
+        self.card = card.copyWith(color: colorHex)
+    }
+
     func updateDescription(_ description: String) {
         viewModel.updateCardDescription(cardId: card.id, stackId: card.stackId, newDescription: description)
         self.card = card.copyWith(description: description)
