@@ -121,6 +121,7 @@ class BookmarksViewModelWrapper: ObservableObject {
             searchQuery: "",
             isLoading: true,
             error: nil,
+            pendingSyncCount: 0,
             activeFilter: .all,
             folderEntryFilter: nil,
             scrollToTopEvent: 0,
