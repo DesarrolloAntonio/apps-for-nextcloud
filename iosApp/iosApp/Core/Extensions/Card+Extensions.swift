@@ -10,7 +10,9 @@ extension Card {
         assignedUsers: [AssignedUser]?? = .none,
         archived: Bool? = nil,
         done: String?? = .none,
-        duedate: String?? = .none
+        duedate: String?? = .none,
+        color: String?? = .none,
+        startdate: String?? = .none
     ) -> Card {
         return doCopy(
             id: id,
@@ -29,6 +31,8 @@ extension Card {
             archived: archived ?? self.archived,
             done: done == .none ? self.done : done!,
             duedate: duedate == .none ? self.duedate : duedate!,
+            color: color == .none ? self.color : color!,
+            startdate: startdate == .none ? self.startdate : startdate!,
             deletedAt: deletedAt,
             commentsUnread: commentsUnread,
             commentsCount: commentsCount,
