@@ -677,6 +677,15 @@ struct CardItemView: View {
         showImages && hasImages && boardId != 0
     }
 
+    // Per-card colour (Deck 1.18.0+). Kept in sync with the Android `CardItem`.
+    private static let colorTintAlpha: Double = 0.10
+    private static let colorStripWidth: CGFloat = 8
+
+    private var cardColor: Color? {
+        guard let hex = card.color, !hex.isEmpty else { return nil }
+        return Color(hex: hex)
+    }
+
     var body: some View {
         // NOTE: Using onTapGesture instead of Button to avoid expanded touch
         // targets conflicting with .draggable() gesture recognizers, which caused
@@ -761,8 +770,24 @@ struct CardItemView: View {
             .padding(10)
         }
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(.secondarySystemBackground))
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(.secondarySystemBackground))
+
+                // Per-card colour: a light tint over the surface plus a solid leading strip.
+                // The tint is deliberately low so the title stays on a near-neutral background —
+                // a full colour fill (like the official Deck app) fails text contrast on the
+                // saturated swatches and clashes with dark mode.
+                if let colour = cardColor {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(colour.opacity(Self.colorTintAlpha))
+
+                    Rectangle()
+                        .fill(colour)
+                        .frame(width: Self.colorStripWidth)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12)

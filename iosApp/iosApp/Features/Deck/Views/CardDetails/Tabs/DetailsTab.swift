@@ -12,6 +12,8 @@ struct DetailsTab: View {
     let onAssignUser: (Owner) -> Void
     let onUnassignUser: (String) -> Void
     let onDueDateChange: (String?) -> Void
+    let onStartDateChange: (String?) -> Void
+    let onColorChange: (String?) -> Void
     let onDescriptionChange: (String) -> Void
 
     @State private var isLabelSelectorExpanded = false
@@ -28,6 +30,8 @@ struct DetailsTab: View {
                 labelsSection
                 assignedSection
                 dueDateSection
+                startDateSection
+                colorSection
                 actionSection
 
                 Divider()
@@ -181,6 +185,26 @@ struct DetailsTab: View {
             dueDate: card.duedate,
             isArchived: isArchived,
             onDueDateChange: onDueDateChange
+        )
+    }
+
+    // MARK: - Start Date Section (Deck 1.18.0+)
+
+    private var startDateSection: some View {
+        StartDateSection(
+            startDate: card.startdate,
+            isArchived: isArchived,
+            onStartDateChange: onStartDateChange
+        )
+    }
+
+    // MARK: - Color Section (Deck 1.18.0+)
+
+    private var colorSection: some View {
+        ColorSection(
+            color: card.color,
+            isArchived: isArchived,
+            onColorChange: onColorChange
         )
     }
 

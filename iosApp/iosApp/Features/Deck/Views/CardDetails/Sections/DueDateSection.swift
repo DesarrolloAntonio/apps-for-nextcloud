@@ -1,28 +1,80 @@
 import SwiftUI
 
+/// A card's due date. The chip is neutral here; proximity colouring lives on the board card.
 struct DueDateSection: View {
     let dueDate: String?
     let isArchived: Bool
     let onDueDateChange: (String?) -> Void
 
+    var body: some View {
+        CardDateSection(
+            title: "Due date",
+            headerSystemImage: "clock",
+            addLabel: "+ Add due date",
+            sheetTitle: "Due Date",
+            emptyText: "No due date set",
+            value: dueDate,
+            isArchived: isArchived,
+            onChange: onDueDateChange
+        )
+    }
+}
+
+/// A card's start date (Deck 1.18.0+).
+///
+/// Mirrors the Android `StartDateSection`: it is deliberately styled the same as the due date but
+/// carries no "overdue" semantics — a start date in the past just means the task has started.
+struct StartDateSection: View {
+    let startDate: String?
+    let isArchived: Bool
+    let onStartDateChange: (String?) -> Void
+
+    var body: some View {
+        CardDateSection(
+            title: "Start date",
+            headerSystemImage: "calendar.badge.clock",
+            addLabel: "+ Add start date",
+            sheetTitle: "Start Date",
+            emptyText: "No start date set",
+            value: startDate,
+            isArchived: isArchived,
+            onChange: onStartDateChange
+        )
+    }
+}
+
+/// Shared implementation for a card's date sections (due date / start date).
+///
+/// `onChange(nil)` clears the date. On the shared side that becomes `Patch.Set(null)`, which the
+/// repository distinguishes from "leave it alone" — see CARD-PUT-001.
+struct CardDateSection: View {
+    let title: String
+    let headerSystemImage: String
+    let addLabel: String
+    let sheetTitle: String
+    let emptyText: String
+    let value: String?
+    let isArchived: Bool
+    let onChange: (String?) -> Void
+
     @State private var showDatePicker = false
     @State private var selectedDate = Date()
 
     private var currentDate: Date? {
-        guard let dueDate = dueDate, !dueDate.isEmpty else { return nil }
+        guard let value = value, !value.isEmpty else { return nil }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: dueDate) {
+        if let date = formatter.date(from: value) {
             return date
         }
         formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: dueDate)
+        return formatter.date(from: value)
     }
 
     var body: some View {
         CardSection {
             HStack {
-                Label("Due date", systemImage: "clock")
+                Label(title, systemImage: headerSystemImage)
                     .font(.subheadline.bold())
 
                 Spacer()
@@ -40,7 +92,7 @@ struct DueDateSection: View {
                                 get: { date },
                                 set: { newDate in
                                     let formatter = ISO8601DateFormatter()
-                                    onDueDateChange(formatter.string(from: newDate))
+                                    onChange(formatter.string(from: newDate))
                                 }
                             ),
                             displayedComponents: [.date, .hourAndMinute]
@@ -55,7 +107,7 @@ struct DueDateSection: View {
 
                     if !isArchived {
                         Button {
-                            onDueDateChange(nil)
+                            onChange(nil)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(.secondary)
@@ -71,7 +123,7 @@ struct DueDateSection: View {
                     } label: {
                         HStack {
                             Image(systemName: "calendar.badge.plus")
-                            Text("+ Add due date")
+                            Text(addLabel)
                         }
                         .font(.subheadline)
                         .foregroundStyle(Color.nextcloudBlue)
@@ -81,7 +133,7 @@ struct DueDateSection: View {
                     NavigationStack {
                         VStack(spacing: 0) {
                             DatePicker(
-                                "Due date",
+                                sheetTitle,
                                 selection: $selectedDate,
                                 displayedComponents: [.date, .hourAndMinute]
                             )
@@ -91,7 +143,7 @@ struct DueDateSection: View {
 
                             Spacer()
                         }
-                        .navigationTitle("Due Date")
+                        .navigationTitle(sheetTitle)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
@@ -102,7 +154,7 @@ struct DueDateSection: View {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Save") {
                                     let formatter = ISO8601DateFormatter()
-                                    onDueDateChange(formatter.string(from: selectedDate))
+                                    onChange(formatter.string(from: selectedDate))
                                     showDatePicker = false
                                 }
                             }
@@ -111,7 +163,7 @@ struct DueDateSection: View {
                     .presentationDetents([.large])
                 }
             } else {
-                Text("No due date set")
+                Text(emptyText)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .italic()
