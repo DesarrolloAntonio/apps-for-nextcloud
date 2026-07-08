@@ -80,6 +80,8 @@ fun CardDetailsContent(
     onAssignUser: (Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
     onDueDateChange: (String?) -> Unit,
+    onStartDateChange: (String?) -> Unit,
+    onColorChange: (String) -> Unit,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
     onAddComment: (String, Int?) -> Unit,
@@ -181,7 +183,9 @@ fun CardDetailsContent(
                 onToggleLabel = onToggleLabel,
                 onAssignUser = onAssignUser,
                 onUnassignUser = onUnassignUser,
-                onDueDateChange = onDueDateChange
+                onDueDateChange = onDueDateChange,
+                onStartDateChange = onStartDateChange,
+                onColorChange = onColorChange
             )
             1 -> AttachmentsTabContent(
                 attachments = attachments,

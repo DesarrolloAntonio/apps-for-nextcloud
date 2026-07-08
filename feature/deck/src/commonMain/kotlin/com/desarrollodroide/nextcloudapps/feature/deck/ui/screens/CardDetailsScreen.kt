@@ -123,6 +123,12 @@ fun CardDetailsScreen(
         onDueDateChange = { dueDate ->
             viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
         },
+        onStartDateChange = { startDate ->
+            viewModel.updateCardStartDate(cardId, card.stackId, startDate)
+        },
+        onColorChange = { colorHex ->
+            viewModel.setCardColor(card, colorHex)
+        },
         onAddAttachment = { /* TODO: File picker */ },
         onDeleteAttachment = { attachmentId ->
             coroutineScope.launch {
@@ -216,6 +222,8 @@ internal fun CardDetailsScreenContent(
     onAssignUser: (com.desarrollodroide.nextcloudapps.model.deck.Owner) -> Unit,
     onUnassignUser: (String) -> Unit,
     onDueDateChange: (String?) -> Unit,
+    onStartDateChange: (String?) -> Unit,
+    onColorChange: (String) -> Unit,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
     onAddComment: (String, Int?) -> Unit,
@@ -303,6 +311,8 @@ internal fun CardDetailsScreenContent(
                     onAssignUser = onAssignUser,
                     onUnassignUser = onUnassignUser,
                     onDueDateChange = onDueDateChange,
+                    onStartDateChange = onStartDateChange,
+                    onColorChange = onColorChange,
                     onAddAttachment = onAddAttachment,
                     onDeleteAttachment = onDeleteAttachment,
                     onAddComment = onAddComment,
