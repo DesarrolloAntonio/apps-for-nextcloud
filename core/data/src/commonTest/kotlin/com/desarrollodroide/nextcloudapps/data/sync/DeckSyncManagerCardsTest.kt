@@ -364,7 +364,9 @@ class FakeCardDeckApi : DeckApi {
         order: Int?,
         duedate: String?,
         archived: Boolean?,
-        done: String?
+        done: String?,
+        color: String?,
+        startdate: String?
     ): CardDTO {
         lastUpdatedArchived = archived
         lastUpdatedDone = done != null

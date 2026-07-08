@@ -24,6 +24,8 @@ data class CardDTO(
     val archived: Boolean = false,
     val done: String? = null,
     val duedate: String? = null, // ISO-8601 format or null
+    val color: String? = null, // hex without '#'; server 1.18.0+ (null on older servers)
+    val startdate: String? = null, // ISO-8601 format or null (server 1.18.0+)
     val deletedAt: Int = 0,
     val commentsUnread: Int = 0,
     val commentsCount: Int = 0,
@@ -60,7 +62,9 @@ data class UpdateCardRequestDTO(
     val order: Int? = null,
     val duedate: String? = null, // ISO-8601 format
     val archived: Boolean? = null,
-    val done: String? = null
+    val done: String? = null,
+    val color: String? = null, // hex without '#'
+    val startdate: String? = null // ISO-8601 format
 )
 
 @Serializable

@@ -27,7 +27,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SessionResponse
 import com.desarrollodroide.nextcloudapps.model.deck.SyncSessionRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
-import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCommentRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateLabelRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
@@ -59,7 +58,6 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.SessionDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.SyncSessionRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCommentRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateStackRequestDTO
@@ -139,6 +137,8 @@ fun CardDTO.toDomain(): Card = Card(
     archived = archived,
     done = done,
     duedate = duedate,
+    color = color,
+    startdate = startdate,
     deletedAt = deletedAt,
     commentsUnread = commentsUnread,
     commentsCount = commentsCount,
@@ -261,16 +261,9 @@ fun CreateCardRequest.toDTO(): CreateCardRequestDTO = CreateCardRequestDTO(
     duedate = duedate
 )
 
-fun UpdateCardRequest.toDTO(): UpdateCardRequestDTO = UpdateCardRequestDTO(
-    title = title,
-    description = description,
-    type = type,
-    owner = owner,
-    order = order,
-    duedate = duedate,
-    archived = archived,
-    done = done
-)
+// NOTE: there is deliberately no `UpdateCardRequest.toDTO()`. `UpdateCardRequest` is a *patch*
+// (see model/deck/Patch.kt); it cannot be mapped field-for-field without the cached card, so the
+// merge lives in `CardRepositoryImpl.updateCard`, the single place that has it.
 
 fun ReorderCardRequest.toDTO(): ReorderCardRequestDTO = ReorderCardRequestDTO(
     order = order,

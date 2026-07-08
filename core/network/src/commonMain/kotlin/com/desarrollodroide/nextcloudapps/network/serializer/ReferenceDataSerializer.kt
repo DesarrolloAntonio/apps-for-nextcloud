@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Lenient serializer for `CardDTO.referenceData` and `ReorderCardResponseDTO.referenceData`.
+ * Lenient serializer for `CardDTO.referenceData`.
  *
  * Nextcloud Deck returns this field in three different shapes depending on the card:
  *  - `null` when the card has no reference

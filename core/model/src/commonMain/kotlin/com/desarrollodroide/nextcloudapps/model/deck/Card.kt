@@ -21,6 +21,8 @@ data class Card(
     val archived: Boolean = false,
     val done: String? = null,
     val duedate: String? = null, // ISO-8601 format or null
+    val color: String? = null, // hex without '#'; server 1.18.0+ (null on older servers)
+    val startdate: String? = null, // ISO-8601 format or null (server 1.18.0+)
     val deletedAt: Int = 0,
     val commentsUnread: Int = 0,
     val commentsCount: Int = 0,
@@ -45,16 +47,24 @@ data class CreateCardRequest(
     val duedate: String? = null // ISO-8601 format
 )
 
-@Serializable
+/**
+ * A partial update of a card. Every field defaults to [Patch.Unchanged]; `CardRepositoryImpl`
+ * fills the unchanged ones from the **cached card** before calling the API, because Deck's card
+ * `PUT` is a full replace and resets anything we omit (see [Patch] / `CARD-PUT-001`).
+ *
+ * `type` and `owner` are deliberately not modelled: the repository always supplies the card's
+ * current type and the session's username.
+ */
 data class UpdateCardRequest(
-    val title: String? = null,
-    val description: String? = null,
-    val type: String? = null,
-    val owner: String? = null,
-    val order: Int? = null,
-    val duedate: String? = null, // ISO-8601 format
-    val archived: Boolean? = null,
-    val done: String? = null
+    val title: Patch<String> = Patch.Unchanged,
+    val description: Patch<String?> = Patch.Unchanged,
+    val duedate: Patch<String?> = Patch.Unchanged, // ISO-8601; Set(null) clears it
+    val startdate: Patch<String?> = Patch.Unchanged, // ISO-8601; Set(null) clears it
+    val done: Patch<String?> = Patch.Unchanged,    // ISO-8601; Set(null) un-marks it
+    val color: Patch<String?> = Patch.Unchanged,   // hex without '#'
+    val order: Patch<Int> = Patch.Unchanged,
+    /** Guarded server-side, so it is only sent when explicitly patched. */
+    val archived: Patch<Boolean> = Patch.Unchanged
 )
 
 @Serializable

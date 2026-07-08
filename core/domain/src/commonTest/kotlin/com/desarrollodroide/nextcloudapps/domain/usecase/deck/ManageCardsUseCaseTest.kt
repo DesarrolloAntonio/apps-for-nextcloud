@@ -7,6 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import com.desarrollodroide.nextcloudapps.model.deck.Patch
+import com.desarrollodroide.nextcloudapps.model.deck.orNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ManageCardsUseCaseTest {
@@ -118,19 +120,19 @@ class ManageCardsUseCaseTest {
         cardRepository.updateCardResult = Result.success(testCard(title = "Updated"))
 
         val result = useCase.updateCard(
-            account, boardId = 1, stackId = 10, cardId = 5, title = "Updated"
+            account, boardId = 1, stackId = 10, cardId = 5, title = Patch.Set("Updated")
         )
 
         assertTrue(result.isSuccess)
         assertEquals(1, cardRepository.updateCardCalls.size)
         assertEquals(5, cardRepository.updateCardCalls[0].first)
-        assertEquals("Updated", cardRepository.updateCardCalls[0].second.title)
+        assertEquals(Patch.Set("Updated"), cardRepository.updateCardCalls[0].second.title)
     }
 
     @Test
     fun `updateCard with blank title returns failure`() = runTest {
         val result = useCase.updateCard(
-            account, boardId = 1, stackId = 10, cardId = 5, title = "  "
+            account, boardId = 1, stackId = 10, cardId = 5, title = Patch.Set("  ")
         )
 
         assertTrue(result.isFailure)
@@ -141,7 +143,7 @@ class ManageCardsUseCaseTest {
     @Test
     fun `updateCard with title exceeding 255 chars returns failure`() = runTest {
         val result = useCase.updateCard(
-            account, boardId = 1, stackId = 10, cardId = 5, title = "A".repeat(256)
+            account, boardId = 1, stackId = 10, cardId = 5, title = Patch.Set("A".repeat(256))
         )
 
         assertTrue(result.isFailure)
@@ -149,30 +151,37 @@ class ManageCardsUseCaseTest {
     }
 
     @Test
-    fun `updateCard with null title skips validation and calls repository`() = runTest {
+    fun `updateCard with unchanged title skips validation and calls repository`() = runTest {
         cardRepository.updateCardResult = Result.success(testCard())
 
         val result = useCase.updateCard(
             account, boardId = 1, stackId = 10, cardId = 5,
-            title = null, description = "Updated desc"
+            description = Patch.Set("Updated desc")
         )
 
         assertTrue(result.isSuccess)
         assertEquals(1, cardRepository.updateCardCalls.size)
         val request = cardRepository.updateCardCalls[0].second
-        assertEquals(null, request.title)
-        assertEquals("Updated desc", request.description)
+        assertTrue(request.title is Patch.Unchanged)
+        assertEquals("Updated desc", request.description.orNull())
     }
 
     @Test
-    fun `updateCard sets type to plain and owner to account username`() = runTest {
+    fun `updateCard leaves unpatched fields Unchanged so the repository can preserve them`() = runTest {
         cardRepository.updateCardResult = Result.success(testCard())
 
-        useCase.updateCard(account, boardId = 1, stackId = 10, cardId = 5, title = "Test")
+        useCase.updateCard(account, boardId = 1, stackId = 10, cardId = 5, title = Patch.Set("Test"))
 
+        // CARD-PUT-001: the use case must NOT invent values for fields the caller never touched.
+        // The repository merges those from the cached card; inventing them here is exactly what
+        // wiped done / duedate / order on unrelated edits.
         val request = cardRepository.updateCardCalls[0].second
-        assertEquals("plain", request.type)
-        assertEquals("testuser", request.owner)
+        assertTrue(request.description is Patch.Unchanged)
+        assertTrue(request.duedate is Patch.Unchanged)
+        assertTrue(request.done is Patch.Unchanged)
+        assertTrue(request.color is Patch.Unchanged)
+        assertTrue(request.order is Patch.Unchanged)
+        assertTrue(request.archived is Patch.Unchanged)
     }
 
     // ── deleteCard ───────────────────────────────────────────────────
@@ -240,56 +249,56 @@ class ManageCardsUseCaseTest {
         cardRepository.updateCardResult = Result.success(testCard(done = "2024-01-01T00:00:00Z"))
 
         val result = useCase.toggleCardDone(
-            account, boardId = 1, stackId = 10, cardId = 5,
-            isDone = false, currentTitle = "Card Title"
+            account, boardId = 1, stackId = 10, cardId = 5, isDone = false
         )
 
         assertTrue(result.isSuccess)
         val request = cardRepository.updateCardCalls[0].second
-        assertNotNull(request.done) // Should be a timestamp string
-        assertEquals("Card Title", request.title)
+        val done = request.done
+        assertTrue(done is Patch.Set<*>)
+        assertNotNull((done as Patch.Set<*>).value) // a timestamp string
+        // The title must NOT be patched — the repository preserves it (CARD-PUT-001).
+        assertTrue(request.title is Patch.Unchanged)
     }
 
     @Test
-    fun `toggleCardDone when isDone is true sets done to null`() = runTest {
+    fun `toggleCardDone when isDone is true clears done`() = runTest {
         cardRepository.updateCardResult = Result.success(testCard(done = null))
 
         val result = useCase.toggleCardDone(
-            account, boardId = 1, stackId = 10, cardId = 5,
-            isDone = true, currentTitle = "Card Title"
+            account, boardId = 1, stackId = 10, cardId = 5, isDone = true
         )
 
         assertTrue(result.isSuccess)
-        val request = cardRepository.updateCardCalls[0].second
-        assertEquals(null, request.done)
+        val done = cardRepository.updateCardCalls[0].second.done
+        // Explicitly Set(null) = "clear it", NOT Unchanged (which would preserve it).
+        assertTrue(done is Patch.Set<*>)
+        assertEquals(null, (done as Patch.Set<*>).value)
     }
 
     // ── archiveCard / unarchiveCard ──────────────────────────────────
 
     @Test
-    fun `archiveCard sets archived to true`() = runTest {
+    fun `archiveCard sets archived to true and patches nothing else`() = runTest {
         cardRepository.updateCardResult = Result.success(testCard(archived = true))
 
-        val result = useCase.archiveCard(
-            account, boardId = 1, stackId = 10, cardId = 5, currentTitle = "Card"
-        )
+        val result = useCase.archiveCard(account, boardId = 1, stackId = 10, cardId = 5)
 
         assertTrue(result.isSuccess)
         val request = cardRepository.updateCardCalls[0].second
-        assertEquals(true, request.archived)
+        assertEquals(Patch.Set(true), request.archived)
+        assertTrue(request.title is Patch.Unchanged)
+        assertTrue(request.done is Patch.Unchanged)
     }
 
     @Test
     fun `unarchiveCard sets archived to false`() = runTest {
         cardRepository.updateCardResult = Result.success(testCard(archived = false))
 
-        val result = useCase.unarchiveCard(
-            account, boardId = 1, stackId = 10, cardId = 5, currentTitle = "Card"
-        )
+        val result = useCase.unarchiveCard(account, boardId = 1, stackId = 10, cardId = 5)
 
         assertTrue(result.isSuccess)
-        val request = cardRepository.updateCardCalls[0].second
-        assertEquals(false, request.archived)
+        assertEquals(Patch.Set(false), cardRepository.updateCardCalls[0].second.archived)
     }
 
     // ── copyCardToBoard ──────────────────────────────────────────────

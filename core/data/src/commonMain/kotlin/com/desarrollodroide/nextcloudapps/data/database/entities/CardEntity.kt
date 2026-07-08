@@ -31,6 +31,8 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val archived: Boolean,
     val done: String?,
     val duedate: String?,
+    val color: String? = null,
+    val startdate: String? = null,
     val owner: String,
     val lastModified: Long, // Unix timestamp - actual last modification time
     val createdAt: Long, // Unix timestamp in seconds

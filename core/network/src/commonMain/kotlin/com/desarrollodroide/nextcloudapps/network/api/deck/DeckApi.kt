@@ -248,6 +248,12 @@ interface DeckApi {
      * @param duedate Due date in ISO-8601 format
      * @param archived Whether the card is archived
      * @param done Done status (ISO-8601 timestamp when marked as done, null for not done)
+     * @param color Card color (hex without '#'), server 1.18.0+. Always pass the card's current
+     *              color on non-color edits — the server wipes it when this is omitted/null.
+     * @param startdate Start date in ISO-8601, server 1.18.0+. Same wipe-on-omit rule as `color`.
+     *
+     * NOTE: this PUT is a FULL REPLACE (CARD-PUT-001). `CardRepositoryImpl.updateCard` is the only
+     * caller and always sends the cached card's complete state. Do not call it with partial data.
      */
     suspend fun updateCard(
         boardId: Int,
@@ -260,7 +266,9 @@ interface DeckApi {
         order: Int? = null,
         duedate: String? = null,
         archived: Boolean? = null,
-        done: String? = null
+        done: String? = null,
+        color: String? = null,
+        startdate: String? = null
     ): CardDTO
     
     /**

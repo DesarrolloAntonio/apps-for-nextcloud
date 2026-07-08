@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -669,19 +670,46 @@ class BoardContentViewModel(
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
+                    // Patch only the title — the repository preserves description / due date /
+                    // done / colour / order from the cached card (CARD-PUT-001).
                     manageCardsUseCase.updateCard(
                         account = account,
                         boardId = boardId,
                         stackId = card.stackId,
                         cardId = card.id,
-                        title = newTitle,
-                        description = card.description
+                        title = Patch.Set(newTitle)
                     )
                         .onSuccess {
                             _error.value = null
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error updating card title"
+                        }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun setCardColor(card: Card, colorHex: String) {
+        val boardId = _boardId.value ?: return
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    manageCardsUseCase.updateCard(
+                        account = account,
+                        boardId = boardId,
+                        stackId = card.stackId,
+                        cardId = card.id,
+                        color = Patch.Set(colorHex)
+                    )
+                        .onSuccess {
+                            _error.value = null
+                        }
+                        .onFailure { error ->
+                            _error.value = error.message ?: "Error updating card color"
                         }
                 }
             } catch (e: Exception) {
@@ -707,9 +735,7 @@ class BoardContentViewModel(
                             boardId = boardId,
                             stackId = stackId,
                             cardId = cardId,
-                            isDone = currentlyDone,
-                            currentTitle = card.title,
-                            currentDescription = card.description
+                            isDone = currentlyDone
                         )
                             .onSuccess {
                                 _error.value = null
@@ -743,9 +769,7 @@ class BoardContentViewModel(
                             account = account,
                             boardId = boardId,
                             stackId = stackId,
-                            cardId = cardId,
-                            currentTitle = card.title,
-                            currentDescription = card.description
+                            cardId = cardId
                         )
                             .onSuccess {
                                 _error.value = null
@@ -779,9 +803,7 @@ class BoardContentViewModel(
                             account = account,
                             boardId = boardId,
                             stackId = stackId,
-                            cardId = cardId,
-                            currentTitle = card.title,
-                            currentDescription = card.description
+                            cardId = cardId
                         )
                             .onSuccess {
                                 _error.value = null
@@ -979,9 +1001,7 @@ class BoardContentViewModel(
                                     account = account,
                                     boardId = boardId,
                                     stackId = stackId,
-                                    cardId = card.id,
-                                    currentTitle = card.title,
-                                    currentDescription = card.description
+                                    cardId = card.id
                                 )
                             }
                         }
@@ -1174,14 +1194,14 @@ class BoardContentViewModel(
                         .find { it.id == cardId }
 
                     if (card != null) {
+                        // Patch.Set(dueDate): a null here means "clear the due date", which the
+                        // repository must not confuse with "leave it alone".
                         manageCardsUseCase.updateCard(
                             account = account,
                             boardId = boardId,
                             stackId = stackId,
                             cardId = cardId,
-                            title = card.title,
-                            description = card.description,
-                            dueDate = dueDate
+                            dueDate = Patch.Set(dueDate)
                         )
                             .onSuccess {
                                 _error.value = null
@@ -1192,6 +1212,35 @@ class BoardContentViewModel(
                     } else {
                         _error.value = "Card not found"
                     }
+                }
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Unknown error"
+            }
+        }
+    }
+
+    fun updateCardStartDate(cardId: Int, stackId: Int, startDate: String?) {
+        val boardId = _boardId.value ?: return
+
+        viewModelScope.launch {
+            try {
+                val account = sessionUseCase.getCurrentSession()
+                if (account != null) {
+                    // Patch.Set(startDate): a null here means "clear the start date", which the
+                    // repository must not confuse with "leave it alone".
+                    manageCardsUseCase.updateCard(
+                        account = account,
+                        boardId = boardId,
+                        stackId = stackId,
+                        cardId = cardId,
+                        startDate = Patch.Set(startDate)
+                    )
+                        .onSuccess {
+                            _error.value = null
+                        }
+                        .onFailure { error ->
+                            _error.value = error.message ?: "Error updating start date"
+                        }
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
@@ -1216,8 +1265,7 @@ class BoardContentViewModel(
                             boardId = boardId,
                             stackId = stackId,
                             cardId = cardId,
-                            title = card.title,
-                            description = newDescription
+                            description = Patch.Set(newDescription)
                         )
                             .onSuccess {
                                 _error.value = null
