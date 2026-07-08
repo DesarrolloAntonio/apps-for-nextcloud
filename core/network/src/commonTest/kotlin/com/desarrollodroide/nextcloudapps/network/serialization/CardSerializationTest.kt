@@ -512,4 +512,51 @@ class CardSerializationTest {
         assertEquals("Test User", assignedUser.participant.displayname)
         assertEquals(100, assignedUser.cardId)
     }
+
+    /**
+     * Regression for the deleted `ReorderCardResponseDTO`.
+     *
+     * That DTO was a hand-maintained duplicate of [CardDTO], created only because the reorder
+     * endpoint returns `owner` as a bare string. It never declared `color`, and with
+     * `ignoreUnknownKeys = true` kotlinx silently dropped the field — so `reorderCard` wrote
+     * `color = null` for every card in the response, wiping the whole stack's colours in Room.
+     *
+     * `OwnerDTOSerializer` already handles the string form, so the reorder response decodes
+     * straight into [CardDTO]. Any field added to [CardDTO] is now preserved by construction.
+     */
+    @Test
+    fun `reorder response decodes as CardDTO preserving color, startdate and string owner`() {
+        val jsonString = """
+            [
+              {
+                "id": 602,
+                "title": "Librerias github iOS",
+                "stackId": 93,
+                "type": "plain",
+                "lastModified": 1,
+                "createdAt": 1,
+                "owner": "antonio",
+                "order": 2,
+                "archived": false,
+                "duedate": null,
+                "color": "CC317C",
+                "startdate": "2025-12-25T00:00:00+00:00",
+                "deletedAt": 0,
+                "commentsUnread": 0,
+                "commentsCount": 0,
+                "overdue": 0
+              }
+            ]
+        """.trimIndent()
+
+        val cards = json.decodeFromString<List<CardDTO>>(jsonString)
+
+        assertEquals(1, cards.size)
+        val card = cards[0]
+        assertEquals("CC317C", card.color)                          // the field the duplicate dropped
+        assertEquals("2025-12-25T00:00:00+00:00", card.startdate)
+        assertEquals(2, card.order)
+        assertEquals("antonio", card.owner.uid)                     // bare-string owner
+        assertEquals("antonio", card.owner.primaryKey)
+    }
 }

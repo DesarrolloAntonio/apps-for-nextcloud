@@ -19,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
@@ -241,8 +242,10 @@ class CardRepositoryImplTest {
     fun updateCard_success_callsApiAndUpdatesLocal() = runTest {
         val updatedDTO = createTestCardDTO(id = 10, title = "Updated Title", stackId = 1)
         fakeDeckApi.updateCardResult = updatedDTO
+        // updateCard now merges the patch onto the cached card (CARD-PUT-001), so it must exist.
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Original")
 
-        val request = UpdateCardRequest(title = "Updated Title")
+        val request = UpdateCardRequest(title = Patch.Set("Updated Title"))
         val result = repository.updateCard(
             account = testAccount,
             boardId = 1,
@@ -259,6 +262,79 @@ class CardRepositoryImplTest {
         // Verify card was updated in CardDao
         val storedCard = fakeCardDao.updatedCards.find { it.id == 10 }
         assertNotNull(storedCard)
+    }
+
+    // ── 3b. CARD-PUT-001: a partial update must not wipe untouched fields ──
+    //
+    // Deck's card PUT is a FULL REPLACE: title/stackId/type/order/duedate/startdate/color/
+    // description are applied unconditionally, and `done` is nulled when absent. Only `deletedAt`
+    // and `archived` are guarded. So the repository has to send the cached card's full state.
+
+    /** A cached card with every wipeable field populated. */
+    private fun seedRichCard(id: Int = 10) {
+        fakeCardDao.cards[id] = createTestCardEntity(id = id, stackId = 1, title = "Original", order = 7)
+            .copy(
+                duedate = "2026-01-01T00:00:00+00:00",
+                done = "2026-02-02T00:00:00+00:00",
+                color = "CC317C",
+                startdate = "2025-12-25T00:00:00+00:00"
+            )
+    }
+
+    @Test
+    fun updateCard_titleOnlyPatch_sendsCachedDuedateDoneColorOrderStartdate() = runTest {
+        seedRichCard()
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "New", stackId = 1)
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(title = Patch.Set("New")))
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals("New", sent.title)
+        assertEquals("2026-01-01T00:00:00+00:00", sent.duedate)  // else the server clears the due date
+        assertEquals("2026-02-02T00:00:00+00:00", sent.done)     // else the server un-marks it done
+        assertEquals("CC317C", sent.color)                       // else the server clears the colour
+        assertEquals("2025-12-25T00:00:00+00:00", sent.startdate)
+        assertEquals(7, sent.order)                              // else the server resets order to 0
+        assertEquals(null, sent.archived)                        // guarded: never auto-filled
+    }
+
+    @Test
+    fun updateCard_clearDueDate_sendsNullDuedateButKeepsDoneAndColor() = runTest {
+        seedRichCard()
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+
+        // Patch.Set(null) means "clear it" — distinct from Unchanged, which means "preserve it".
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(duedate = Patch.Set(null)))
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals(null, sent.duedate)
+        assertEquals("2026-02-02T00:00:00+00:00", sent.done)
+        assertEquals("CC317C", sent.color)
+        assertEquals("Original", sent.title)
+    }
+
+    @Test
+    fun updateCard_archivePatch_sendsArchivedTrueAndPreservesEverythingElse() = runTest {
+        seedRichCard()
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(archived = Patch.Set(true)))
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals(true, sent.archived)
+        assertEquals("2026-02-02T00:00:00+00:00", sent.done)
+        assertEquals("CC317C", sent.color)
+        assertEquals(7, sent.order)
+    }
+
+    @Test
+    fun updateCard_cardNotCached_failsInsteadOfSendingAPartialWipe() = runTest {
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 99, title = "X", stackId = 1)
+
+        val result = repository.updateCard(testAccount, 1, 1, 99, UpdateCardRequest(title = Patch.Set("X")))
+
+        assertTrue(result.isFailure)
+        assertEquals(null, fakeDeckApi.lastUpdateCardArgs) // must never reach the wire
     }
 
     // ── 4. deleteCard_success_callsApiAndDeletesLocal ──
@@ -496,10 +572,26 @@ class CardRepositoryImplTest {
 
 // ── Fake DeckApi ──
 
+/**
+ * Captures exactly what the repository put on the wire. This is the whole point of CARD-PUT-001:
+ * Deck's PUT is a full replace, so anything missing here is silently reset server-side.
+ */
+data class UpdateCardArgs(
+    val title: String?,
+    val description: String?,
+    val order: Int?,
+    val duedate: String?,
+    val done: String?,
+    val color: String?,
+    val startdate: String?,
+    val archived: Boolean?
+)
+
 class FakeCardDeckApi : DeckApi {
     var getCardResult: CardDTO? = null
     var createCardResult: CardDTO? = null
     var updateCardResult: CardDTO? = null
+    var lastUpdateCardArgs: UpdateCardArgs? = null
     var deleteCardSuccess: Boolean = false
     var reorderCardResult: List<CardDTO>? = null
     var assignUserResult: AssignedUserDTO? = null
@@ -536,8 +628,11 @@ class FakeCardDeckApi : DeckApi {
         order: Int?,
         duedate: String?,
         archived: Boolean?,
-        done: String?
+        done: String?,
+        color: String?,
+        startdate: String?
     ): CardDTO {
+        lastUpdateCardArgs = UpdateCardArgs(title, description, order, duedate, done, color, startdate, archived)
         return updateCardResult ?: throw RuntimeException("API error: updateCard")
     }
 

@@ -39,7 +39,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         AttachmentEntity::class,
         PendingCloneOpEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

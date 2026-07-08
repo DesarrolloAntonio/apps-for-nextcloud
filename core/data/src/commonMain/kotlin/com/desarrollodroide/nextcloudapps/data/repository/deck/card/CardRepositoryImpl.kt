@@ -12,6 +12,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.model.deck.orElse
+import com.desarrollodroide.nextcloudapps.model.deck.orNull
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.map
@@ -249,19 +251,35 @@ class CardRepositoryImpl(
         cardId: Int,
         request: UpdateCardRequest
     ): Result<Card> {
+        // CARD-PUT-001: Deck's card PUT is a FULL REPLACE, not a patch. `CardService::update`
+        // unconditionally sets title/stackId/type/order/duedate/startdate/color/description, and
+        // does `if ($done !== null) setDone(..) else setDone(null)`. Only `deletedAt` and
+        // `archived` are guarded. Because we serialise with explicitNulls=false, every field we
+        // omit is RESET server-side. So we send the cached card's complete current state, with
+        // only the caller's patches applied. This is the single merge point — no call site can
+        // forget a field.
+        val current = cardDao.getCardById(cardId)?.toDomain()
+            ?: return Result.failure(
+                IllegalStateException("Cannot update card $cardId: it is not in the local cache")
+            )
+
         return try {
             val card = deckApi.updateCard(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
-                title = request.title,
-                description = request.description,
-                type = request.type,
-                owner = request.owner,
-                order = request.order,
-                duedate = request.duedate,
-                archived = request.archived,
-                done = request.done
+                title = request.title.orElse(current.title),
+                description = request.description.orElse(current.description),
+                type = current.type,
+                owner = account.username,
+                order = request.order.orElse(current.order),
+                duedate = request.duedate.orElse(current.duedate),
+                done = request.done.orElse(current.done),
+                color = request.color.orElse(current.color),
+                startdate = request.startdate.orElse(current.startdate),
+                // Guarded server-side, so omitting it preserves it. Never auto-fill: sending
+                // archived=true for an already-archived card makes the server throw.
+                archived = request.archived.orNull()
             )
 
             // Update in database as synced
@@ -285,14 +303,17 @@ class CardRepositoryImpl(
                 } else {
                     SyncStatus.PENDING_UPDATE
                 }
+                // Same merge semantics as the online path: apply the patches on top of the cached
+                // row, leave everything else untouched. `type` is never patched.
                 val updatedCard = existingCard.copy(
-                    title = request.title ?: existingCard.title,
-                    description = request.description ?: existingCard.description,
-                    type = request.type ?: existingCard.type,
-                    order = request.order ?: existingCard.order,
-                    duedate = request.duedate ?: existingCard.duedate,
-                    archived = request.archived ?: existingCard.archived,
-                    done = request.done ?: existingCard.done,
+                    title = request.title.orElse(existingCard.title),
+                    description = request.description.orElse(existingCard.description),
+                    order = request.order.orElse(existingCard.order),
+                    duedate = request.duedate.orElse(existingCard.duedate),
+                    archived = request.archived.orElse(existingCard.archived),
+                    done = request.done.orElse(existingCard.done),
+                    color = request.color.orElse(existingCard.color),
+                    startdate = request.startdate.orElse(existingCard.startdate),
                     syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )

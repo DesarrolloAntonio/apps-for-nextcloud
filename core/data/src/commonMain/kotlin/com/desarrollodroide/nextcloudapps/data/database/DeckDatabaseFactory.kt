@@ -24,6 +24,28 @@ val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     }
 }
 
+/**
+ * v6 → v7: add the nullable `color` column to `cards` (per-card color, Deck 1.18.0+).
+ * Additive TEXT column — existing rows get NULL (no color).
+ */
+val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `color` TEXT")
+    }
+}
+
+/**
+ * v7 → v8: add the nullable `startdate` column to `cards` (Deck 1.18.0+).
+ *
+ * Not just a feature: the card PUT is a full replace, so without caching `startdate` we cannot
+ * send it back and every update silently clears the start date (CARD-PUT-001).
+ */
+val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `startdate` TEXT")
+    }
+}
+
 fun getRoomDatabase(
     builder: RoomDatabase.Builder<DeckDatabase>
 ): DeckDatabase {
@@ -34,7 +56,7 @@ fun getRoomDatabase(
         // No blanket destructive fallback: any future version bump (5→6…) MUST
         // ship a real Migration, or the app fails loud instead of silently
         // wiping offline/pending data.
-        .addMigrations(MIGRATION_5_6)
+        .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()

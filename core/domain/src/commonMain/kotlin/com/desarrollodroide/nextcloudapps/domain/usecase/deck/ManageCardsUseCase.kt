@@ -39,13 +39,15 @@ class ManageCardsUseCase(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        title: String? = null,
-        description: String? = null,
-        dueDate: String? = null,
-        archived: Boolean? = null,
-        done: String? = null
+        title: Patch<String> = Patch.Unchanged,
+        description: Patch<String?> = Patch.Unchanged,
+        dueDate: Patch<String?> = Patch.Unchanged,
+        startDate: Patch<String?> = Patch.Unchanged,
+        archived: Patch<Boolean> = Patch.Unchanged,
+        done: Patch<String?> = Patch.Unchanged,
+        color: Patch<String?> = Patch.Unchanged
     ): Result<Card> {
-        title?.let {
+        title.orNull()?.let {
             if (it.isBlank()) {
                 return Result.failure(IllegalArgumentException("Card title cannot be empty"))
             }
@@ -55,14 +57,16 @@ class ManageCardsUseCase(
         }
 
         
+        // Only the patched fields travel. CardRepositoryImpl fills everything else from the cached
+        // card, because Deck's card PUT is a full replace (CARD-PUT-001).
         val request = UpdateCardRequest(
             title = title,
             description = description,
-            type = "plain",
-            owner = account.username,
+            duedate = dueDate,
+            startdate = startDate,
             archived = archived,
             done = done,
-            duedate = dueDate
+            color = color
         )
 
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
@@ -142,19 +146,10 @@ class ManageCardsUseCase(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        isDone: Boolean,
-        currentTitle: String,
-        currentDescription: String? = null
+        isDone: Boolean
     ): Result<Card> {
         val doneValue = if (!isDone) getCurrentTimestamp() else null
-
-        val request = UpdateCardRequest(
-            title = currentTitle,
-            description = currentDescription,
-            type = "plain",
-            owner = account.username,
-            done = doneValue
-        )
+        val request = UpdateCardRequest(done = Patch.Set(doneValue))
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 
@@ -162,17 +157,9 @@ class ManageCardsUseCase(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int,
-        cardId: Int,
-        currentTitle: String,
-        currentDescription: String? = null
+        cardId: Int
     ): Result<Card> {
-        val request = UpdateCardRequest(
-            title = currentTitle,
-            description = currentDescription,
-            type = "plain",
-            owner = account.username,
-            archived = true
-        )
+        val request = UpdateCardRequest(archived = Patch.Set(true))
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 
@@ -180,17 +167,9 @@ class ManageCardsUseCase(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int,
-        cardId: Int,
-        currentTitle: String,
-        currentDescription: String? = null
+        cardId: Int
     ): Result<Card> {
-        val request = UpdateCardRequest(
-            title = currentTitle,
-            description = currentDescription,
-            type = "plain",
-            owner = account.username,
-            archived = false
-        )
+        val request = UpdateCardRequest(archived = Patch.Set(false))
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 

@@ -14,8 +14,6 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCardResponseDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.toCardDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
@@ -624,7 +622,9 @@ internal class KtorDeckApi(
         order: Int?,
         duedate: String?,
         archived: Boolean?,
-        done: String?
+        done: String?,
+        color: String?,
+        startdate: String?
     ): CardDTO {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
@@ -638,7 +638,9 @@ internal class KtorDeckApi(
             order = order,
             duedate = duedate,
             archived = archived,
-            done = done
+            done = done,
+            color = color,
+            startdate = startdate
         )
         
         logger.d { "📤 Request body: $requestBody" }
@@ -715,9 +717,12 @@ internal class KtorDeckApi(
             )
         }
         
-        val cards = json.decodeFromString<List<ReorderCardResponseDTO>>(responseText)
-        
-        return cards.map { it.toCardDTO() }
+        // Decode straight into CardDTO. The reorder endpoint returns `owner` as a plain string
+        // instead of an object, which `OwnerDTOSerializer` already handles transparently — so a
+        // separate response DTO is unnecessary, and keeping one only invited field drift: the
+        // duplicate silently dropped `color` (and would have dropped `startDate` next), nulling
+        // it for every card in the response when the repository wrote them back to Room.
+        return json.decodeFromString<List<CardDTO>>(responseText)
     }
     
     override suspend fun assignUser(

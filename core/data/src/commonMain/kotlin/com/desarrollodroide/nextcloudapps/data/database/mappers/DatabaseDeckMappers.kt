@@ -135,6 +135,8 @@ fun CardEntity.toDomain(): Card = Card(
     attachmentCount = attachmentCount,
     overdue = overdue,
     etag = etag,
+    color = color,
+    startdate = startdate,
     labels = null,
     assignedUsers = null,
     attachments = null
@@ -160,6 +162,8 @@ fun Card.toEntity(): CardEntity = CardEntity(
     attachmentCount = attachmentCount ?: 0,
     overdue = overdue,
     etag = etag,
+    color = color,
+    startdate = startdate,
     syncStatus = SyncStatus.SYNCED,
     cachedAt = Clock.System.now().toEpochMilliseconds()
 )
