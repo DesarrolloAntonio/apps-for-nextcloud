@@ -170,6 +170,7 @@ fun DeckAdaptiveScreen(
                     boards = uiState.boards,
                     searchQuery = uiState.searchQuery,
                     isLoading = uiState.isLoading,
+                    isRefreshing = uiState.isRefreshing,
                     error = uiState.error,
                     showArchived = uiState.showArchived,
                     pendingSyncCount = pendingSyncCount,
@@ -218,7 +219,7 @@ fun DeckAdaptiveScreen(
                     },
                     onSyncPendingClick = { showSheet -> /* handled internally */ },
                     onSyncAll = { boardsListViewModel.syncAll() },
-                    onRefresh = { boardsListViewModel.loadBoards() },
+                    onRefresh = { boardsListViewModel.refresh() },
                     onErrorShown = { boardsListViewModel.clearError() }
                 )
             }

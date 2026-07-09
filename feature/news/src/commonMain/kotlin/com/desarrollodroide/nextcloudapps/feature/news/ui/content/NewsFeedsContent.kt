@@ -13,6 +13,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,10 +77,23 @@ fun NewsFeedsContent(
 
     // Pull gesture always works; on tablet the spinning indicator is suppressed
     // (only the articles pane shows it) to avoid double indicators.
+    val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = isRefreshing && showRefreshIndicator,
         onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize()
+        state = pullToRefreshState,
+        modifier = modifier.fillMaxSize(),
+        // Push the spinner below the (blurred) top bar so it isn't
+        // hidden/blurred behind it while pulling.
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = isRefreshing && showRefreshIndicator,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding.calculateTopPadding())
+            )
+        }
     ) {
         NewsFeedsInnerContent(
             isLoading = isLoading,

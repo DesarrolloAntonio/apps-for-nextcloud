@@ -203,11 +203,18 @@ class BookmarksViewModel(
         }
         // Drain offline mutations first so the subsequent pull sees them on the server, then refresh.
         viewModelScope.launch {
-            syncPendingBookmarksUseCase.push(account)
-            loadBookmarks()
-            loadFolders()
-            loadTags()
-            loadBookmarkCounts()
+            _uiState.update { it.copy(isRefreshing = true) }
+            try {
+                syncPendingBookmarksUseCase.push(account)
+                loadBookmarks()
+                loadFolders()
+                loadTags()
+                loadBookmarkCounts()
+                // Keep the pull spinner up until the main list load actually finishes.
+                loadBookmarksJob?.join()
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 

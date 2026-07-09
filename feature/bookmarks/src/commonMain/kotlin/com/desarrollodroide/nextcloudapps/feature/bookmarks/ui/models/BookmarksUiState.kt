@@ -13,6 +13,9 @@ data class BookmarksUiState(
     val selectedTags: Set<String> = emptySet(),
     val searchQuery: String = "",
     val isLoading: Boolean = false,
+    /** True only during a pull-to-refresh — drives the pull spinner reliably
+     *  from the VM, separate from [isLoading] (full-screen loader). */
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     /** Number of bookmark mutations queued offline and waiting to sync (drives the sync badge). */
     val pendingSyncCount: Int = 0,

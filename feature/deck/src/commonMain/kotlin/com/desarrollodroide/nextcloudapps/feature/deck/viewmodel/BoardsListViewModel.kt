@@ -41,6 +41,7 @@ data class DeckUiState(
     val boards: List<Board> = emptyList(),
     val selectedBoard: Board? = null,
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     val searchQuery: String = "",
     val showArchived: Boolean = false,
@@ -71,6 +72,7 @@ class BoardsListViewModel(
     private val _showArchived = MutableStateFlow(false)
     private val _selectedBoard = MutableStateFlow<Board?>(null)
     private val _isLoading = MutableStateFlow(false)
+    private val _isRefreshing = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
     // Error from an explicit share/remove-user/permission action the user just
     // triggered — kept separate from the generic _error (which also collects
@@ -154,12 +156,14 @@ class BoardsListViewModel(
         },
         combine(_isLoading, _error, _searchedUsers, _isSearchingUsers) { isLoading, error, searchedUsers, isSearchingUsers ->
             Tuple4(isLoading, error, searchedUsers, isSearchingUsers)
-        }
-    ) { (boards, selectedBoard, searchQuery, showArchived), (isLoading, error, searchedUsers, isSearchingUsers) ->
+        },
+        _isRefreshing
+    ) { (boards, selectedBoard, searchQuery, showArchived), (isLoading, error, searchedUsers, isSearchingUsers), isRefreshing ->
         DeckUiState(
             boards = boards,
             selectedBoard = selectedBoard,
             isLoading = isLoading,
+            isRefreshing = isRefreshing,
             error = error,
             searchQuery = searchQuery,
             showArchived = showArchived,
@@ -177,6 +181,16 @@ class BoardsListViewModel(
      * Syncs once and then observes boards reactively
      */
     fun loadBoards() {
+        load(isRefresh = false)
+    }
+
+    /** Pull-to-refresh: drives [DeckUiState.isRefreshing] (pull spinner) instead of
+     *  [DeckUiState.isLoading] (full-screen loader). */
+    fun refresh() {
+        load(isRefresh = true)
+    }
+
+    private fun load(isRefresh: Boolean) {
         boardsObserveJob?.cancel()
         boardsObserveJob = viewModelScope.launch {
             _error.value = null
@@ -185,6 +199,7 @@ class BoardsListViewModel(
             if (account == null) {
                 _error.value = "No active account found. Please login first."
                 _isLoading.value = false
+                _isRefreshing.value = false
                 return@launch
             }
 
@@ -196,7 +211,7 @@ class BoardsListViewModel(
             }
 
             try {
-                _isLoading.value = true
+                if (isRefresh) _isRefreshing.value = true else _isLoading.value = true
                 val syncResult = manageBoardUseCase.syncBoards(account)
                 syncResult.onFailure { error ->
                     _error.value = error.message ?: "Error syncing boards"
@@ -204,7 +219,7 @@ class BoardsListViewModel(
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
             } finally {
-                _isLoading.value = false
+                if (isRefresh) _isRefreshing.value = false else _isLoading.value = false
             }
 
             observeJob.join()

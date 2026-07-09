@@ -37,6 +37,7 @@ fun BoardListPaneContent(
     boards: List<Board>,
     searchQuery: String,
     isLoading: Boolean,
+    isRefreshing: Boolean = false,
     error: String?,
     showArchived: Boolean,
     pendingSyncCount: Int,
@@ -68,16 +69,6 @@ fun BoardListPaneContent(
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
     var boardToDelete by remember { mutableStateOf<Board?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
-
-    // State for pull to refresh
-    var isRefreshing by remember { mutableStateOf(false) }
-
-    // Handle refresh completion
-    LaunchedEffect(isLoading) {
-        if (!isLoading) {
-            isRefreshing = false
-        }
-    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -203,10 +194,7 @@ fun BoardListPaneContent(
                     },
                     onUpcomingCardsClick = onUpcomingCardsClick,
                     onToggleShowArchived = onToggleShowArchived,
-                    onRefresh = {
-                        isRefreshing = true
-                        onRefresh()
-                    },
+                    onRefresh = onRefresh,
                     onAddBoardClick = { showCreateBoardDialog = true },
                     onRetry = onRefresh,
                     onErrorShown = onErrorShown,

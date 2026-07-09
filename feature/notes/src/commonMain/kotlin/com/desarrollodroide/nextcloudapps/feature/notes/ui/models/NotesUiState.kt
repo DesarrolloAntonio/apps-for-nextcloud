@@ -10,6 +10,10 @@ data class NotesUiState(
     val selectedCategory: String? = null,
     val searchQuery: String = "",
     val isLoading: Boolean = false,
+    /** True only during a pull-to-refresh, so the pull spinner is reliably
+     *  driven by the VM (separate from [isLoading], which shows the full-screen
+     *  loader on the initial/empty load). */
+    val isRefreshing: Boolean = false,
     val error: String? = null,
     val showFavoritesOnly: Boolean = false,
     val sortBy: NoteSortBy = NoteSortBy.LAST_MODIFIED,
