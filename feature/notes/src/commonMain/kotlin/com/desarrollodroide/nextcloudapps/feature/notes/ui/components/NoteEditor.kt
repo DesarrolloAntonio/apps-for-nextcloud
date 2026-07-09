@@ -35,7 +35,10 @@ fun NoteEditor(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onToggleFavorite: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    /** Hide the back arrow when the editor is a permanently-visible pane
+     *  (tablet 3-pane), where there is nothing to navigate back from. */
+    showBackButton: Boolean = true
 ) {
     var isPreviewMode by remember { mutableStateOf(false) }
 
@@ -55,17 +58,19 @@ fun NoteEditor(
                         scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
                     ),
                     navigationIcon = {
-                        FilledIconButton(
-                            onClick = onCancel,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Cancel"
-                            )
+                        if (showBackButton) {
+                            FilledIconButton(
+                                onClick = onCancel,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Cancel"
+                                )
+                            }
                         }
                     },
                     actions = {
