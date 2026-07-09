@@ -82,6 +82,7 @@ fun NewsArticlesPaneContent(
     onFeedChange: ((NewsFeed) -> Unit)? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
+    var showMarkAllReadDialog by remember { mutableStateOf(false) }
     val scrollScope = rememberCoroutineScope()
 
     val hasFeedOrFolder = selectedFeed != null || selectedFolder != null
@@ -347,7 +348,7 @@ fun NewsArticlesPaneContent(
                                 }
                             }
                             IconButton(
-                                onClick = onMarkAllRead,
+                                onClick = { showMarkAllReadDialog = true },
                                 enabled = displayedItems.isNotEmpty()
                             ) {
                                 Icon(
@@ -411,6 +412,36 @@ fun NewsArticlesPaneContent(
                 }
             }
         }
+    }
+
+    if (showMarkAllReadDialog) {
+        val scopeLabel = when {
+            selectedFeed != null -> selectedFeed.title
+            selectedFolder != null -> selectedFolder.name
+            currentFilter == NewsFilter.STARRED -> "Starred"
+            else -> "all feeds"
+        }
+        AlertDialog(
+            onDismissRequest = { showMarkAllReadDialog = false },
+            icon = { Icon(Icons.Outlined.DoneAll, contentDescription = null) },
+            title = { Text("Mark all as read?") },
+            text = { Text("This marks every article in \"$scopeLabel\" as read. This can't be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showMarkAllReadDialog = false
+                        onMarkAllRead()
+                    }
+                ) {
+                    Text("Mark all read")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMarkAllReadDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

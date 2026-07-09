@@ -140,6 +140,17 @@ struct NewsArticlesView: View {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
+    /// Human-readable scope for the "Mark all as read" confirmation.
+    /// A feed view marks only that feed; folder and global views call
+    /// `markAllRead()` (marks every feed), so the copy must say "all feeds".
+    private var markAllReadScope: String {
+        if let feed = feed {
+            return "\"\(feed.title)\""
+        } else {
+            return "all feeds"
+        }
+    }
+
     /// Folder name lookup: folderId → folder name (lowercased for sorting)
     private var folderNameMap: [Int64: String] {
         Dictionary(uniqueKeysWithValues: viewModel.folders.map { ($0.id, $0.name.lowercased()) })
@@ -314,7 +325,7 @@ struct NewsArticlesView: View {
                 }
             }
         } message: {
-            Text("This will mark all articles in this feed as read.")
+            Text("This marks every article in \(markAllReadScope) as read. This can't be undone.")
         }
         .task {
             displayedItems = computeDisplayedItems()
