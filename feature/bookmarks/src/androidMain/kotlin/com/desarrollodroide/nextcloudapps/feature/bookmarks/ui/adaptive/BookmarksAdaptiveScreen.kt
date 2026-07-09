@@ -94,8 +94,10 @@ fun BookmarksAdaptiveScreen(
     // navigates into the pane. Re-clear on every pane change instead.
     ClearFocusOnEntry(key = navigator.currentDestination)
 
+    // EXPANDED (840dp): only tablet landscape / desktop use dual pane; tablet
+    // portrait (~800dp) stays single-pane instead of auto-jumping to detail.
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
-        WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+        WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
     // Load data on first composition
