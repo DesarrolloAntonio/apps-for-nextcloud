@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
@@ -70,6 +71,7 @@ fun BookmarksContentPaneContent(
     sortBy: BookmarkSortBy,
     viewMode: BookmarkViewMode,
     isLoading: Boolean,
+    isRefreshing: Boolean,
     error: String?,
     /** Number of bookmark/folder mutations queued offline — drives the sync badge. */
     pendingSyncCount: Int = 0,
@@ -105,7 +107,6 @@ fun BookmarksContentPaneContent(
     var showSortMenu by remember { mutableStateOf(false) }
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }
-    var isRefreshing by remember { mutableStateOf(false) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
     val backdropBlur = rememberBackdropBlurState()
 
@@ -129,12 +130,6 @@ fun BookmarksContentPaneContent(
     // Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Handle refresh completion
-    LaunchedEffect(isLoading) {
-        if (!isLoading) {
-            isRefreshing = false
-        }
-    }
 
     val screenTitle = when {
         activeFilter == BookmarkFilter.RECENT -> "Recent"
@@ -517,12 +512,20 @@ fun BookmarksContentPaneContent(
 
                         PullToRefreshBox(
                             isRefreshing = isRefreshing,
-                            onRefresh = {
-                                isRefreshing = true
-                                onRefresh()
-                            },
+                            onRefresh = onRefresh,
                             state = pullToRefreshState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            // Push the spinner below the (blurred) top bar so it
+                            // isn't hidden/blurred behind it while pulling.
+                            indicator = {
+                                PullToRefreshDefaults.Indicator(
+                                    state = pullToRefreshState,
+                                    isRefreshing = isRefreshing,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = overlayTopPadding)
+                                )
+                            }
                         ) {
                             // Folder cards should only appear when we're genuinely browsing
                             // the folder tree (no tag/search filter applied), or on filters

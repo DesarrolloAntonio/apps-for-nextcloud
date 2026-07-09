@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ fun NotesContentPaneContent(
     selectedCategory: String?,
     showFavoritesOnly: Boolean,
     isLoading: Boolean,
+    isRefreshing: Boolean,
     error: String?,
     categories: List<String>,
     sortBy: NoteSortBy,
@@ -68,13 +70,6 @@ fun NotesContentPaneContent(
     ClearFocusOnEntry()
 
     var showSortMenu by remember { mutableStateOf(false) }
-    var isRefreshing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isLoading) {
-        if (!isLoading) {
-            isRefreshing = false
-        }
-    }
 
     val screenTitle = when {
         showFavoritesOnly -> "Favorites"
@@ -302,12 +297,18 @@ fun NotesContentPaneContent(
                         val emptyPullToRefreshState = rememberPullToRefreshState()
                         PullToRefreshBox(
                             isRefreshing = isRefreshing,
-                            onRefresh = {
-                                isRefreshing = true
-                                onRefresh()
-                            },
+                            onRefresh = onRefresh,
                             state = emptyPullToRefreshState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            indicator = {
+                                PullToRefreshDefaults.Indicator(
+                                    state = emptyPullToRefreshState,
+                                    isRefreshing = isRefreshing,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = overlayTopPadding)
+                                )
+                            }
                         ) {
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
                                 item {
@@ -333,12 +334,20 @@ fun NotesContentPaneContent(
 
                         PullToRefreshBox(
                             isRefreshing = isRefreshing,
-                            onRefresh = {
-                                isRefreshing = true
-                                onRefresh()
-                            },
+                            onRefresh = onRefresh,
                             state = pullToRefreshState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            // Push the spinner below the (blurred) top bar so it
+                            // isn't hidden/blurred behind it while pulling.
+                            indicator = {
+                                PullToRefreshDefaults.Indicator(
+                                    state = pullToRefreshState,
+                                    isRefreshing = isRefreshing,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = overlayTopPadding)
+                                )
+                            }
                         ) {
                             if (viewMode == NoteViewMode.GRID) {
                                 LazyVerticalGrid(

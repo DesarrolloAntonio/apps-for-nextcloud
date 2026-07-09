@@ -114,14 +114,23 @@ class NotesViewModel(
     }
 
     fun loadNotes() {
-        syncFromNetwork()
+        syncFromNetwork(isRefresh = false)
     }
 
-    private fun syncFromNetwork() {
+    /** Pull-to-refresh entry point: drives [NotesUiState.isRefreshing] instead of
+     *  [NotesUiState.isLoading], so the pull spinner (not the full-screen loader) shows. */
+    fun refresh() {
+        syncFromNetwork(isRefresh = true)
+    }
+
+    private fun syncFromNetwork(isRefresh: Boolean = false) {
         val account = currentAccount ?: return
         loadNotesJob?.cancel()
         loadNotesJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update {
+                if (isRefresh) it.copy(isRefreshing = true, error = null)
+                else it.copy(isLoading = true, error = null)
+            }
 
             // Offline-first: drain any queued create/update/delete first so the server has our
             // local changes before we read back the merged state.
@@ -129,7 +138,7 @@ class NotesViewModel(
 
             getNotesUseCase(account = account).onSuccess {
                 // Room observer will pick up the cached data automatically
-                _uiState.update { it.copy(isLoading = false) }
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }.onFailure { error ->
                 val hasCachedData = _uiState.value.allNotes.isNotEmpty()
                 if (hasCachedData) {
@@ -140,6 +149,7 @@ class NotesViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         error = if (hasCachedData) null
                             else (error.message ?: "Failed to load notes")
                     )

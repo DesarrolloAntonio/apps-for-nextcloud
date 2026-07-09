@@ -229,6 +229,7 @@ fun BookmarksAdaptiveScreen(
                             sortBy = uiState.sortBy,
                             viewMode = uiState.viewMode,
                             isLoading = uiState.isLoading,
+                            isRefreshing = uiState.isRefreshing,
                             error = uiState.error,
                             pendingSyncCount = uiState.pendingSyncCount,
                             isBulkMode = uiState.isBulkMode,

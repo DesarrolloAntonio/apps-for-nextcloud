@@ -238,6 +238,7 @@ fun NotesAdaptiveScreen(
                     selectedCategory = uiState.selectedCategory,
                     showFavoritesOnly = uiState.showFavoritesOnly,
                     isLoading = uiState.isLoading,
+                    isRefreshing = uiState.isRefreshing,
                     error = uiState.error,
                     categories = uiState.categories,
                     sortBy = uiState.sortBy,
@@ -265,7 +266,7 @@ fun NotesAdaptiveScreen(
                         viewModel.showCategoryDialog(true)
                     },
                     onNewNote = startNewNote,
-                    onRefresh = { viewModel.loadNotes() },
+                    onRefresh = { viewModel.refresh() },
                     onBackClick = if (isExpanded) null else {
                         {
                             viewModel.selectCategory(null)
