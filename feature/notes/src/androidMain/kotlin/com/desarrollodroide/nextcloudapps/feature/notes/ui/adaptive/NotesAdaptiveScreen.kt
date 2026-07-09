@@ -127,16 +127,33 @@ fun NotesAdaptiveScreen(
     // navigates into the pane. Re-clear on every pane change instead.
     ClearFocusOnEntry(key = navigator.currentDestination)
 
-    // Auto-navigate to detail pane on tablets when data is loaded
-    LaunchedEffect(isExpanded, uiState.isLoading) {
-        if (isExpanded &&
-            navigator.currentDestination?.contentKey == null &&
-            !uiState.isLoading
-        ) {
+    // Auto-open on tablet 3-pane (expanded): show the notes list in the Detail
+    // pane AND preselect the first note so the editor (Extra) pane isn't empty
+    // on entry. One-shot per entry; won't override a real user selection.
+    // Single-pane (phone / tablet portrait) stays list-first — no auto-open.
+    var hasAutoOpenedNote by remember { mutableStateOf(false) }
+    LaunchedEffect(isExpanded, uiState.notes) {
+        if (!isExpanded) return@LaunchedEffect
+        // Note: do NOT gate on uiState.isLoading — notes come from the Room
+        // cache instantly, while isLoading stays true during the background
+        // network sync (~2s). Waiting on it delays the auto-select noticeably.
+        // Establish the notes-list pane once.
+        if (navigator.currentDestination?.contentKey == null) {
             navigator.navigateTo(
                 ListDetailPaneScaffoldRole.Detail,
                 NotesDetailPaneContent.NotesList()
             )
+        }
+        // Preselect the first note (one-shot) once the list has content.
+        if (!hasAutoOpenedNote && uiState.selectedNote == null) {
+            uiState.notes.firstOrNull()?.let { firstNote ->
+                hasAutoOpenedNote = true
+                viewModel.startEditing(firstNote)
+                navigator.navigateTo(
+                    ListDetailPaneScaffoldRole.Extra,
+                    NotesDetailPaneContent.NoteDetail(firstNote.id)
+                )
+            }
         }
     }
 
@@ -292,7 +309,10 @@ fun NotesAdaptiveScreen(
                         },
                         onDelete = uiState.selectedNote?.let { note ->
                             { noteToDelete = note }
-                        }
+                        },
+                        // In the 3-pane tablet layout the editor is always visible,
+                        // so there is nothing to navigate back from.
+                        showBackButton = !isExpanded
                     )
                 } else if (isExpanded) {
                     EmptyNotesDetailPane()
