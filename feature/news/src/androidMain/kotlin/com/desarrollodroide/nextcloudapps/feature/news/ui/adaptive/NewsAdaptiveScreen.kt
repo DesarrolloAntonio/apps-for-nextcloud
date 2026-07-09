@@ -128,8 +128,11 @@ fun NewsAdaptiveScreen(
 
     // Check if we're in expanded mode (tablet) where both panes are visible
     // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
-    // MEDIUM breakpoint is 600dp - devices wider than this show dual pane
-    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    // EXPANDED breakpoint is 840dp — only truly wide windows (tablet landscape,
+    // desktop) use dual pane. Tablet portrait (~800dp) stays single-pane so we
+    // don't auto-jump straight to the detail. Matches the two-pane threshold of
+    // the default calculatePaneScaffoldDirective.
+    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     // State for expanded folders
     var expandedFolders by remember { mutableStateOf(setOf<Long>()) }

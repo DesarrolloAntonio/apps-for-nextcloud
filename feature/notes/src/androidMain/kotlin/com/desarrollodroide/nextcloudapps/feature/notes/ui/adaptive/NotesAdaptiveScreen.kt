@@ -94,8 +94,10 @@ fun NotesAdaptiveScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
 
+    // EXPANDED (840dp): only tablet landscape / desktop go multi-pane; tablet
+    // portrait (~800dp) stays single-pane (no 3-pane layout, no auto-jump to detail).
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
-        WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+        WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
     // 3-pane layout on tablet expanded: sidebar (categories) + list (notes) + extra (editor).
