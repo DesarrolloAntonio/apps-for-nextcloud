@@ -208,7 +208,9 @@ fun BookmarksAdaptiveScreen(
                     onMoveSelectedFolders = { showBulkFolderMoveDialog = true },
                     onRenameTag = { viewModel.showEditTag(it) },
                     onDeleteTag = { tagToDelete = it },
-                    onBackClick = onBackClick
+                    onBackClick = onBackClick,
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { viewModel.refreshBookmarks() }
                 )
             }
         },

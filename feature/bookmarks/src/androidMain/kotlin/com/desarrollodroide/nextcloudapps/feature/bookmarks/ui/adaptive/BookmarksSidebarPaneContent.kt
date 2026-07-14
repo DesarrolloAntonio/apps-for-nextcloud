@@ -14,6 +14,9 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +69,9 @@ fun BookmarksSidebarPaneContent(
     onBackClick: (() -> Unit)? = null,
     tagCounts: Map<String, Int> = emptyMap(),
     folderCounts: Map<Int, Int> = emptyMap(),
-    totalBookmarkCount: Int = 0
+    totalBookmarkCount: Int = 0,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     ClearFocusOnEntry()
 
@@ -129,11 +134,27 @@ fun BookmarksSidebarPaneContent(
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
-            Box(
+            val pullToRefreshState = rememberPullToRefreshState()
+            // The sidebar is the first screen (and the only one on a phone), so it
+            // needs its own pull-to-refresh. The gesture always works; on tablet the
+            // spinner is suppressed because the content pane already shows one.
+            PullToRefreshBox(
+                isRefreshing = isRefreshing && !isExpanded,
+                onRefresh = onRefresh,
+                state = pullToRefreshState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    .backdropBlurSource(backdropBlur)
+                    .backdropBlurSource(backdropBlur),
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullToRefreshState,
+                        isRefreshing = isRefreshing && !isExpanded,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)
+                    )
+                }
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
