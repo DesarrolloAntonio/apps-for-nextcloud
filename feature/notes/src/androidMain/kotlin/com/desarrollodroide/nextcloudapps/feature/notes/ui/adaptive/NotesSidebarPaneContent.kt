@@ -12,6 +12,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +50,9 @@ fun NotesSidebarPaneContent(
     pendingSyncCount: Int = 0,
     conflictCount: Int = 0,
     onSyncClick: () -> Unit = {},
-    onConflictsClick: () -> Unit = {}
+    onConflictsClick: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
@@ -146,11 +151,27 @@ fun NotesSidebarPaneContent(
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
-            Box(
+            val pullToRefreshState = rememberPullToRefreshState()
+            // The sidebar is the first screen (and the only one on a phone), so it
+            // needs its own pull-to-refresh. The gesture always works; on tablet the
+            // spinner is suppressed because the content pane already shows one.
+            PullToRefreshBox(
+                isRefreshing = isRefreshing && !isExpanded,
+                onRefresh = onRefresh,
+                state = pullToRefreshState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    .backdropBlurSource(backdropBlur)
+                    .backdropBlurSource(backdropBlur),
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullToRefreshState,
+                        isRefreshing = isRefreshing && !isExpanded,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)
+                    )
+                }
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

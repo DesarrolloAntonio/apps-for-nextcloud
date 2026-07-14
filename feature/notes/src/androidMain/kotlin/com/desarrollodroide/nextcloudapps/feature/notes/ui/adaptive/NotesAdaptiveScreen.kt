@@ -225,7 +225,9 @@ fun NotesAdaptiveScreen(
                     pendingSyncCount = uiState.pendingSyncCount,
                     conflictCount = uiState.conflictCount,
                     onSyncClick = { viewModel.loadNotes() },
-                    onConflictsClick = { showConflicts = true }
+                    onConflictsClick = { showConflicts = true },
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { viewModel.refresh() }
                 )
             }
         },
