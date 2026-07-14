@@ -15,7 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -153,11 +153,17 @@ fun NotesSidebarPaneContent(
             val topInset = paddingValues.calculateTopPadding()
             val pullToRefreshState = rememberPullToRefreshState()
             // The sidebar is the first screen (and the only one on a phone), so it
-            // needs its own pull-to-refresh. The gesture always works; on tablet the
-            // spinner is suppressed because the content pane already shows one.
+            // needs its own pull-to-refresh. Both panes share uiState.isRefreshing,
+            // so gate the spinner on whether the pull started HERE — otherwise on
+            // tablet it would jump to the content pane.
+            var refreshStartedHere by remember { mutableStateOf(false) }
+            LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
             PullToRefreshBox(
-                isRefreshing = isRefreshing && !isExpanded,
-                onRefresh = onRefresh,
+                isRefreshing = isRefreshing && refreshStartedHere,
+                onRefresh = {
+                    refreshStartedHere = true
+                    onRefresh()
+                },
                 state = pullToRefreshState,
                 modifier = Modifier
                     .fillMaxSize()
@@ -166,7 +172,7 @@ fun NotesSidebarPaneContent(
                 indicator = {
                     PullToRefreshDefaults.Indicator(
                         state = pullToRefreshState,
-                        isRefreshing = isRefreshing && !isExpanded,
+                        isRefreshing = isRefreshing && refreshStartedHere,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)

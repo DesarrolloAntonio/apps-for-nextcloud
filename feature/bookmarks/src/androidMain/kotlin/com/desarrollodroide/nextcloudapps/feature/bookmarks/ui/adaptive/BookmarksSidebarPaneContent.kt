@@ -136,11 +136,17 @@ fun BookmarksSidebarPaneContent(
             val topInset = paddingValues.calculateTopPadding()
             val pullToRefreshState = rememberPullToRefreshState()
             // The sidebar is the first screen (and the only one on a phone), so it
-            // needs its own pull-to-refresh. The gesture always works; on tablet the
-            // spinner is suppressed because the content pane already shows one.
+            // needs its own pull-to-refresh. Both panes share uiState.isRefreshing,
+            // so gate the spinner on whether the pull started HERE — otherwise on
+            // tablet it would jump to the content pane.
+            var refreshStartedHere by remember { mutableStateOf(false) }
+            LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
             PullToRefreshBox(
-                isRefreshing = isRefreshing && !isExpanded,
-                onRefresh = onRefresh,
+                isRefreshing = isRefreshing && refreshStartedHere,
+                onRefresh = {
+                    refreshStartedHere = true
+                    onRefresh()
+                },
                 state = pullToRefreshState,
                 modifier = Modifier
                     .fillMaxSize()
@@ -149,7 +155,7 @@ fun BookmarksSidebarPaneContent(
                 indicator = {
                     PullToRefreshDefaults.Indicator(
                         state = pullToRefreshState,
-                        isRefreshing = isRefreshing && !isExpanded,
+                        isRefreshing = isRefreshing && refreshStartedHere,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)
