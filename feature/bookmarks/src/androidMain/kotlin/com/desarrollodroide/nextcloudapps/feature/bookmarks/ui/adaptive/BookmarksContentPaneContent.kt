@@ -108,6 +108,10 @@ fun BookmarksContentPaneContent(
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
+    // Show the pull spinner only when the pull started in THIS pane — both panes
+    // share uiState.isRefreshing, so the sidebar pull must not light up the list.
+    var refreshStartedHere by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
     val backdropBlur = rememberBackdropBlurState()
 
     // While in bulk-selection mode, system back should exit selection first instead of
@@ -511,8 +515,11 @@ fun BookmarksContentPaneContent(
                         val pullToRefreshState = rememberPullToRefreshState()
 
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefresh,
+                            isRefreshing = isRefreshing && refreshStartedHere,
+                            onRefresh = {
+                                refreshStartedHere = true
+                                onRefresh()
+                            },
                             state = pullToRefreshState,
                             modifier = Modifier.fillMaxSize(),
                             // Push the spinner below the (blurred) top bar so it
@@ -520,7 +527,7 @@ fun BookmarksContentPaneContent(
                             indicator = {
                                 PullToRefreshDefaults.Indicator(
                                     state = pullToRefreshState,
-                                    isRefreshing = isRefreshing,
+                                    isRefreshing = isRefreshing && refreshStartedHere,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .padding(top = overlayTopPadding)

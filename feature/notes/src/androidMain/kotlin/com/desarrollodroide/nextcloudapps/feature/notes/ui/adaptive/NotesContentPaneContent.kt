@@ -70,6 +70,11 @@ fun NotesContentPaneContent(
     ClearFocusOnEntry()
 
     var showSortMenu by remember { mutableStateOf(false) }
+    // Show the pull spinner only when the pull started in THIS pane — both panes
+    // share uiState.isRefreshing, so without this the sidebar pull would light up
+    // the list pane's spinner on tablet.
+    var refreshStartedHere by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
 
     val screenTitle = when {
         showFavoritesOnly -> "Favorites"
@@ -296,14 +301,17 @@ fun NotesContentPaneContent(
                         // there's nothing to pull and the user must relaunch to sync).
                         val emptyPullToRefreshState = rememberPullToRefreshState()
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefresh,
+                            isRefreshing = isRefreshing && refreshStartedHere,
+                            onRefresh = {
+                                refreshStartedHere = true
+                                onRefresh()
+                            },
                             state = emptyPullToRefreshState,
                             modifier = Modifier.fillMaxSize(),
                             indicator = {
                                 PullToRefreshDefaults.Indicator(
                                     state = emptyPullToRefreshState,
-                                    isRefreshing = isRefreshing,
+                                    isRefreshing = isRefreshing && refreshStartedHere,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .padding(top = overlayTopPadding)
@@ -333,8 +341,11 @@ fun NotesContentPaneContent(
                         val pullToRefreshState = rememberPullToRefreshState()
 
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefresh,
+                            isRefreshing = isRefreshing && refreshStartedHere,
+                            onRefresh = {
+                                refreshStartedHere = true
+                                onRefresh()
+                            },
                             state = pullToRefreshState,
                             modifier = Modifier.fillMaxSize(),
                             // Push the spinner below the (blurred) top bar so it
@@ -342,7 +353,7 @@ fun NotesContentPaneContent(
                             indicator = {
                                 PullToRefreshDefaults.Indicator(
                                     state = pullToRefreshState,
-                                    isRefreshing = isRefreshing,
+                                    isRefreshing = isRefreshing && refreshStartedHere,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .padding(top = overlayTopPadding)
