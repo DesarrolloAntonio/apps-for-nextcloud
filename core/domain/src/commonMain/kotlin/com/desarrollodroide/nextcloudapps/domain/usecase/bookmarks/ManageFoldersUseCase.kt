@@ -188,4 +188,15 @@ class ManageFoldersUseCase(
     ): Result<String> {
         return bookmarksRepository.getFolderHash(account, folderId, fields)
     }
+
+    /**
+     * Root-folder hash saved after the last successful FULL sync (Option A change-detection), or null.
+     * Persisted per account, so reopening an unchanged account can skip the whole /bookmark download.
+     */
+    suspend fun getPersistedRootHash(account: NextcloudAccount): String? =
+        bookmarksRepository.getPersistedRootHash(account)
+
+    /** Persist the root-folder hash after a successful full sync. */
+    suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) =
+        bookmarksRepository.setPersistedRootHash(account, hash)
 }

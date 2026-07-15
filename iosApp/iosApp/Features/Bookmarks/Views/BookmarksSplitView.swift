@@ -18,6 +18,10 @@ struct BookmarksSplitView: View {
     /// back to .sidebar. Ignored on iPad (regular width).
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     @State private var showCreateSheet = false
+    /// When set, the create sheet hides its folder picker and saves into this folder (item 3).
+    @State private var lockedCreateFolder: Folder?
+    /// When true, the create sheet locks to root — from the "No folder" list's "+".
+    @State private var lockCreateToRoot = false
     @State private var editingBookmark: Bookmark?
     @State private var detailBookmark: Bookmark?
     @State private var showCreateFolderSheet = false
@@ -35,8 +39,19 @@ struct BookmarksSplitView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: $showCreateSheet) {
-            CreateBookmarkSheet { url, title, description, tags in
-                viewModel.createBookmark(url: url, title: title, description: description, tags: tags)
+            CreateBookmarkSheet(
+                folders: viewModel.folders,
+                initialFolderId: viewModel.selectedFolder?.id,
+                lockedFolder: lockedCreateFolder,
+                lockToRoot: lockCreateToRoot
+            ) { url, title, description, tags, folderId in
+                viewModel.createBookmark(
+                    url: url,
+                    title: title,
+                    description: description,
+                    tags: tags,
+                    folderIdOverride: folderId ?? -1
+                )
             }
         }
         .sheet(item: $editingBookmark) { bookmark in
@@ -82,121 +97,14 @@ struct BookmarksSplitView: View {
     // MARK: - Sidebar
 
     private var sidebarContent: some View {
-        List {
-            // Hero filter card (matches News/Deck pattern)
-            Section {
-                AppHeroFilterCard(
-                    title: "All bookmarks",
-                    subtitle: "Everything you've saved",
-                    icon: "bookmark.fill",
-                    tint: AppColors.nextcloudBlue,
-                    count: viewModel.totalBookmarkCount,
-                    isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil,
-                    showChevron: false
-                ) {
-                    viewModel.navigateToRoot()
-                    viewModel.selectFilter(.all)
-                    showListPane()
-                }
-            }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-
-            Section {
-                ForEach([
-                    BookmarkFilterOption.recent,
-                    .frequentlyClicked,
-                    .sharedWithYou,
-                    .duplicated,
-                    .brokenLinks,
-                    .trash
-                ], id: \.self) { option in
-                    AppSidebarFilterRow(
-                        icon: option.icon,
-                        title: option.displayName,
-                        isSelected: viewModel.activeFilter == option
-                    ) {
-                        viewModel.selectFilter(option)
-                        showListPane()
-                    }
-                }
-            } header: {
-                Text("Quick Access")
-            }
-
-            if !viewModel.folders.isEmpty {
-                Section {
-                    ForEach(viewModel.folders, id: \.id) { folder in
-                        BookmarksSidebarFolderRow(
-                            folder: folder,
-                            isSelected: viewModel.selectedFolder?.id == folder.id,
-                            count: viewModel.folderCounts[folder.id],
-                            onSelect: {
-                                viewModel.navigateToFolder(folder)
-                                showListPane()
-                            },
-                            onRename: { folderToRename = folder },
-                            onDelete: { viewModel.deleteFolder(folder) }
-                        )
-                    }
-                } header: {
-                    HStack {
-                        Text("Folders")
-                        Spacer()
-                        Button { showCreateFolderSheet = true } label: {
-                            Image(systemName: "folder.badge.plus")
-                                .font(.caption)
-                        }
-                    }
-                }
-            }
-
-            if !viewModel.tags.isEmpty {
-                Section {
-                    if viewModel.tags.count > 5 {
-                        sidebarTagSearchField
-                    }
-
-                    let filteredTags = tagSearchQuery.isEmpty
-                        ? viewModel.tags
-                        : viewModel.tags.filter { $0.localizedCaseInsensitiveContains(tagSearchQuery) }
-
-                    ForEach(filteredTags, id: \.self) { tag in
-                        BookmarksSidebarTagRow(
-                            tag: tag,
-                            isSelected: viewModel.selectedTags.contains(tag),
-                            count: viewModel.tagCounts[tag],
-                            onToggle: {
-                                viewModel.toggleTag(tag)
-                                showListPane()
-                            },
-                            onRename: { tagToRename = tag },
-                            onDelete: { viewModel.deleteTag(tag) }
-                        )
-                    }
-                } header: {
-                    Text("Tags")
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(AppBackgroundGradient())
-        .navigationTitle("Bookmarks")
-        .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $viewModel.searchQuery, prompt: "Search")
-        .onSubmit(of: .search) {
-            // Results render in the detail column; on iPhone navigate to them.
-            showListPane()
-        }
-        .onChange(of: viewModel.searchQuery) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
+        BookmarksSidebarContent(
+            viewModel: viewModel,
+            tagSearchQuery: $tagSearchQuery,
+            onNavigate: { showListPane() },
+            onRenameFolder: { folderToRename = $0 },
+            onRenameTag: { tagToRename = $0 }
+        )
         .toolbar { sidebarToolbarContent }
-        .refreshable {
-            await viewModel.refresh()
-        }
     }
 
     @ToolbarContentBuilder
@@ -214,6 +122,8 @@ struct BookmarksSplitView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
                 Button {
+                    lockedCreateFolder = nil
+                    lockCreateToRoot = false
                     showCreateSheet = true
                 } label: {
                     SwiftUI.Label("New bookmark", systemImage: "bookmark")
@@ -237,161 +147,23 @@ struct BookmarksSplitView: View {
         }
     }
 
-    private var sidebarTagSearchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TextField("Search tags...", text: $tagSearchQuery)
-                .font(.callout)
-            if !tagSearchQuery.isEmpty {
-                Button {
-                    tagSearchQuery = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
     // MARK: - Detail
 
     private var detailContent: some View {
         NavigationStack {
-            ZStack {
-                AppBackgroundGradient()
-
-                VStack(spacing: 0) {
-                    detailTagChips
-
-                    if viewModel.isLoading && viewModel.bookmarks.isEmpty {
-                        Spacer()
-                        AppLoadingView(message: AppStrings.loadingBookmarks)
-                        Spacer()
-                    } else if viewModel.bookmarks.isEmpty {
-                        Spacer()
-                        emptyStateView
-                        Spacer()
-                    } else {
-                        BookmarksListPane(
-                            viewModel: viewModel,
-                            editingBookmark: $editingBookmark,
-                            detailBookmark: $detailBookmark
-                        )
-                    }
-                }
-
-            }
-            .navigationTitle(viewModel.screenTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { detailToolbarContent }
+            BookmarksBookmarkListContent(
+                viewModel: viewModel,
+                editingBookmark: $editingBookmark,
+                detailBookmark: $detailBookmark,
+                onEmptyTrash: { showEmptyTrashConfirm = true },
+                onAddGeneral: { lockedCreateFolder = nil; lockCreateToRoot = false; showCreateSheet = true },
+                onAddInFolder: { folder in lockedCreateFolder = folder; lockCreateToRoot = false; showCreateSheet = true },
+                onAddInRoot: { lockedCreateFolder = nil; lockCreateToRoot = true; showCreateSheet = true }
+            )
             .navigationDestination(item: $detailBookmark) { bookmark in
                 BookmarkDetailView(bookmark: bookmark, viewModel: viewModel)
             }
         }
         .id(viewModel.selectedFolder?.id ?? Int32(0))
-    }
-
-    @ViewBuilder
-    private var detailTagChips: some View {
-        if viewModel.activeFilter == .all {
-            let displayTags = viewModel.selectedFolder != nil
-                ? viewModel.bookmarks.flatMap { Array($0.tags) }.uniqued().sorted()
-                : viewModel.tags
-
-            if !displayTags.isEmpty {
-                BookmarksTagsScrollView(
-                    tags: displayTags,
-                    selectedTags: viewModel.selectedTags,
-                    onToggle: { viewModel.toggleTag($0) }
-                )
-                .padding(.vertical, 8)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var emptyStateView: some View {
-        switch viewModel.activeFilter {
-        case .brokenLinks:
-            AppEmptyStateView(
-                icon: "link.badge.plus",
-                title: "No broken links",
-                description: "All your bookmarks are healthy"
-            )
-        case .sharedWithYou:
-            AppEmptyStateView(
-                icon: "person.2",
-                title: "Nothing shared yet",
-                description: "No bookmarks have been shared with you"
-            )
-        case .duplicated:
-            AppEmptyStateView(
-                icon: "doc.on.doc",
-                title: "No duplicated bookmarks",
-                description: "No bookmarks are in multiple folders"
-            )
-        case .trash:
-            AppEmptyStateView(
-                icon: "trash",
-                title: "Trash is empty",
-                description: "Deleted bookmarks land here for two months before being purged."
-            )
-        default:
-            if !viewModel.searchQuery.isEmpty {
-                AppEmptyStateView(
-                    icon: "magnifyingglass",
-                    title: "No results found",
-                    description: "Try a different search term"
-                )
-            } else {
-                AppEmptyStateView.noBookmarks {
-                    showCreateSheet = true
-                }
-            }
-        }
-    }
-
-    // MARK: - Toolbar
-
-    @ToolbarContentBuilder
-    private var detailToolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
-            if viewModel.isTrashFilter && !viewModel.bookmarks.isEmpty {
-                Button(role: .destructive) {
-                    showEmptyTrashConfirm = true
-                } label: {
-                    Image(systemName: "trash.slash")
-                }
-                .accessibilityLabel("Empty trash")
-            }
-
-            Button {
-                viewModel.toggleViewMode()
-            } label: {
-                Image(systemName: viewModel.isGridView ? "list.bullet" : "square.grid.2x2")
-            }
-            .accessibilityLabel(viewModel.isGridView ? "List view" : "Grid view")
-
-            Menu {
-                ForEach(BookmarkSortOption.allCases, id: \.self) { option in
-                    Button {
-                        viewModel.changeSortBy(option)
-                    } label: {
-                        HStack {
-                            Text(option.displayName)
-                            if viewModel.sortBy == option {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-            }
-            .accessibilityLabel("Sort")
-        }
     }
 }

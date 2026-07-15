@@ -49,9 +49,13 @@ fun BookmarksDialogs(
 ) {
     if (showCreateDialog) {
         CreateBookmarkDialog(
+            folders = uiState.folders,
+            // Preselect the folder the user is currently viewing (if any), like the iOS sheet.
+            initialFolderId = uiState.selectedFolder?.id,
             onDismiss = onDismissCreate,
-            onCreate = { url, title, description, tags ->
-                viewModel.createBookmark(url, title, description, tags)
+            onCreate = { url, title, description, tags, folderId ->
+                // folderId null = root ("No folder"); -1 tells the VM to force root explicitly.
+                viewModel.createBookmark(url, title, description, tags, folderIdOverride = folderId ?: -1)
                 onDismissCreate()
             }
         )

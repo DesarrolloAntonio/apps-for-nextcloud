@@ -1,16 +1,22 @@
 import SwiftUI
 import ComposeApp
 
-/// Root view for the Bookmarks feature.
-/// Uses a single adaptive BookmarksSplitView for both iPhone and iPad — the
-/// NavigationSplitView collapses to a stack on iPhone (gives folder navigation).
+/// Root view for the Bookmarks feature that switches between iPhone and iPad layouts.
+/// Mirrors DeckRootView / NewsRootView / NotesRootView:
+/// - iPhone (compact width): `BookmarksListView` — a plain view pushed into HomeView's
+///   NavigationStack (slides in from the right like the other apps).
+/// - iPad (regular width): `BookmarksSplitView` — a NavigationSplitView with sidebar + detail.
 struct BookmarksRootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        // Single adaptive view for both iPhone and iPad: the NavigationSplitView
-        // collapses to a stack on iPhone (sidebar → push), which also gives iPhone
-        // the hierarchical folder navigation it lacked with the old chip layout.
-        BookmarksSplitView(onDismiss: onDismiss)
+        if horizontalSizeClass == .regular {
+            // iPad: split view with sidebar
+            BookmarksSplitView(onDismiss: onDismiss)
+        } else {
+            // iPhone: pushable list (NavigationStack comes from HomeView)
+            BookmarksListView()
+        }
     }
 }

@@ -41,6 +41,29 @@ class BookmarksViewModel(
     private var currentAccount: NextcloudAccount? = null
     private var loadBookmarksJob: Job? = null
     private var loadFolderChildrenJob: Job? = null
+    private var observeBookmarksJob: Job? = null
+
+    /**
+     * Latest full snapshot of the VISIBLE bookmarks in Room (excludes offline-deleted rows).
+     * This is the single source of truth for the list on Room-SOT filters — the UI's
+     * [BookmarksUiState.bookmarks] is derived from it by [applyBookmarksFilter]. Not exposed in
+     * the UiState (that would change the shared data class shape and break Swift initializers);
+     * kept as internal VM plumbing, mirroring Notes' `allNotes` (which lives in its own UiState).
+     */
+    private var allBookmarks: List<Bookmark> = emptyList()
+
+    /**
+     * Option A change-detection: the root folder hash (`/folder/-1/hash`) as of the last successful
+     * FULL-account sync. Every Room-SOT view (ALL / folder / ROOT / RECENT / FREQUENTLY_CLICKED)
+     * derives its list LOCALLY from the full Room set, so one full sync serves them all — and if the
+     * server's current root hash matches this, nothing changed anywhere, so the sync skips the entire
+     * `/bookmark` listing download (Room drives the UI). Only ever written after a full paged sync
+     * succeeds (never after a partial/failed fetch), so the gate can never mark Room "fully synced"
+     * when it isn't. Seeded from disk on account load (persisted per account via
+     * ManageFoldersUseCase.getPersistedRootHash) so the baseline survives ViewModel recreation — a
+     * reopen of an unchanged account skips the /bookmark download, not just an in-session refresh.
+     */
+    private var lastRootHash: String? = null
 
     /**
      * Debounces the post-trash refresh burst. Each trash action (restore,
@@ -59,16 +82,26 @@ class BookmarksViewModel(
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
-                // Show cached data immediately (Room as source of truth)
+                // Seed the change-detection baseline from disk (persisted per account). This is what
+                // lets a reopen of an unchanged account skip the /bookmark download entirely — without
+                // it the in-memory hash would reset to null on every ViewModel recreation and the gate
+                // could never fire across entries.
+                lastRootHash = manageFoldersUseCase.getPersistedRootHash(account)
+                // 1. Observe Room (SOT) for the list — reactive; drives uiState.bookmarks via the
+                //    current view's filter (applyBookmarksFilter). Optimistic offline writes surface
+                //    here automatically, exactly like Notes/News.
+                observeBookmarksFromRoom(account)
+                // 2. Seed folders/tags from the cache immediately (those still load via network below).
                 loadCachedData(account)
-                // Keep the offline-sync badge live (consistent with Notes/News).
+                // 3. Keep the offline-sync badge live (consistent with Notes/News).
                 observePendingSync(account)
-                // Drain mutations queued while offline, then refresh from the network.
+                // 4. Drain mutations queued while offline, then refresh from the network into Room.
+                //    loadBookmarks() runs the single hash-gated full-account sync (which also feeds
+                //    the sidebar counts via the Room observer); folders/tags hit their own endpoints.
                 syncPendingBookmarksUseCase.push(account)
                 loadBookmarks()
                 loadFolders()
                 loadTags()
-                loadBookmarkCounts()
             } ?: run {
                 _uiState.update { it.copy(error = "No active session found") }
             }
@@ -84,20 +117,22 @@ class BookmarksViewModel(
         }
     }
 
+    /**
+     * Seeds folders/tags from the Room cache so the sidebar renders instantly on launch.
+     * Bookmarks are intentionally NOT seeded here — [observeBookmarksFromRoom] is the SOT for the
+     * list and emits the first snapshot on its own.
+     */
     private suspend fun loadCachedData(account: NextcloudAccount) {
         try {
-            val cachedBookmarks = getBookmarksUseCase.observeBookmarks(account)
-                .firstOrNull() ?: emptyList()
             val cachedFolders = manageFoldersUseCase.observeFolders(account)
                 .firstOrNull() ?: emptyList()
             val cachedTags = manageTagsUseCase.observeTags(account)
                 .firstOrNull() ?: emptyList()
 
-            if (cachedBookmarks.isNotEmpty() || cachedFolders.isNotEmpty()) {
-                logger.d { "Loaded cached data: ${cachedBookmarks.size} bookmarks, ${cachedFolders.size} folders, ${cachedTags.size} tags" }
+            if (cachedFolders.isNotEmpty() || cachedTags.isNotEmpty()) {
+                logger.d { "Loaded cached sidebar data: ${cachedFolders.size} folders, ${cachedTags.size} tags" }
                 _uiState.update {
                     it.copy(
-                        bookmarks = cachedBookmarks,
                         folders = cachedFolders,
                         currentFolderChildren = cachedFolders,
                         tags = cachedTags
@@ -109,42 +144,189 @@ class BookmarksViewModel(
         }
     }
 
+    /**
+     * Observes Room (source of truth) and re-derives the visible list on every change.
+     * Mirrors NotesViewModel.observeNotesFromRoom: the collected snapshot is stored in
+     * [allBookmarks] and [applyBookmarksFilter] projects the CURRENT view's filter/folder/tags/
+     * search/sort onto it. Re-runs on every Room emission; the filter setters call
+     * [applyBookmarksFilter] directly so a filter/sort/search change re-derives without a network
+     * round-trip.
+     */
+    private fun observeBookmarksFromRoom(account: NextcloudAccount) {
+        observeBookmarksJob?.cancel()
+        observeBookmarksJob = viewModelScope.launch {
+            getBookmarksUseCase.observeBookmarks(account).collect { cached ->
+                logger.d { "Room emitted ${cached.size} bookmarks" }
+                allBookmarks = cached
+                applyBookmarksFilter()
+                // Sidebar counts are derived from the Room set (NOT a dedicated network paging), so
+                // they stay live on optimistic offline writes (create/delete surface here at once).
+                applyBookmarkCounts(cached)
+            }
+        }
+    }
+
+    /**
+     * Projects the current view onto [allBookmarks] to produce [BookmarksUiState.bookmarks].
+     *
+     * Only runs for Room-SOT filters ([ROOM_SOT_FILTERS]). Direct-network filters
+     * (SHARED_WITH_YOU, DUPLICATED, BROKEN_LINKS, TRASH) manage `uiState.bookmarks` themselves via
+     * [loadDirectNetworkFilter]; this self-guards and returns early so a Room emission from an
+     * unrelated upsert never clobbers, say, the trash list.
+     *
+     * Folder scoping / tags / search / sort are all applied LOCALLY here.
+     */
+    private fun applyBookmarksFilter() {
+        val state = _uiState.value
+        if (state.activeFilter !in ROOM_SOT_FILTERS) return
+
+        var list = allBookmarks
+
+        // Folder scoping.
+        val folder = state.selectedFolder
+        when {
+            folder != null -> list = list.filter { folder.id in it.folders }
+            // ROOT ("No folder"): root bookmarks carry `folders: [-1]` per the Bookmarks API.
+            state.activeFilter == BookmarkFilter.ROOT -> list = list.filter { -1 in it.folders }
+            // ALL / RECENT / FREQUENTLY_CLICKED with no folder selected → the whole set.
+        }
+
+        // Tag selection (AND semantics: a bookmark must carry all selected tags).
+        if (state.selectedTags.isNotEmpty()) {
+            list = list.filter { bm -> state.selectedTags.all { it in bm.tags } }
+        }
+
+        // Local search over title + url.
+        val query = state.searchQuery
+        if (query.isNotBlank()) {
+            list = list.filter {
+                it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
+            }
+        }
+
+        // Sort. RECENT/FREQUENTLY_CLICKED are fixed-order views; the rest honour the sort picker.
+        val sorted = when (state.activeFilter) {
+            BookmarkFilter.RECENT -> list.sortedByDescending { it.added }
+            BookmarkFilter.FREQUENTLY_CLICKED -> list.sortedByDescending { it.clickcount }
+            else -> sortedForCache(list, state.sortBy)
+        }
+        _uiState.update { it.copy(bookmarks = sorted) }
+    }
+
     // region Bookmarks loading
 
+    /**
+     * Triggers the appropriate list load for the active filter.
+     *
+     * Room-SOT filters ([ROOM_SOT_FILTERS]) → a BACKGROUND network refresh that writes into Room;
+     * the Room observer + [applyBookmarksFilter] drive `uiState.bookmarks` (the network result is
+     * NOT written into the UI state directly anymore). Direct-network filters (SHARED_WITH_YOU,
+     * DUPLICATED, BROKEN_LINKS, TRASH) are server-computed and not derivable from the local cache,
+     * so they still fetch straight into `uiState.bookmarks`.
+     */
     fun loadBookmarks() {
         val account = currentAccount ?: return
+        if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) {
+            refreshRoomBackedBookmarks(account)
+        } else {
+            loadDirectNetworkFilter(account)
+        }
+    }
+
+    /**
+     * The single, hash-gated FULL-account sync for every Room-SOT view (ALL / folder / ROOT /
+     * RECENT / FREQUENTLY_CLICKED). Each of those views derives its list LOCALLY from the full Room
+     * set ([applyBookmarksFilter]), so one full sync serves them all — there is no per-view subset
+     * fetch anymore, and this loop also replaces the old dedicated count-only paging.
+     *
+     * Flow:
+     *  1. Fingerprint the account with the root folder hash (`/folder/-1/hash`). If it matches the
+     *     last successful full sync AND we already have a populated cache → nothing changed anywhere
+     *     → skip the entire `/bookmark` download (Room drives the list, the observer keeps counts).
+     *  2. Otherwise page the WHOLE account (folder=-1 returns every bookmark; the repository upserts
+     *     each page into Room, so the Room observer surfaces the merged set and re-derives the list).
+     *  3. On success, recompute counts from the fetched set and remember the fingerprint. The hash is
+     *     saved ONLY here — after a complete paged sync — so it can never mark Room "fully synced"
+     *     off a partial/failed fetch.
+     *
+     * Search/tags/folder/sort are NEVER sent to the server; they are applied locally by
+     * [applyBookmarksFilter]. Never writes the fetched list into `uiState.bookmarks` directly.
+     */
+    private fun refreshRoomBackedBookmarks(account: NextcloudAccount) {
+        loadBookmarksJob?.cancel()
+        loadBookmarksJob = viewModelScope.launch {
+            // Only show the full-screen loader when we have nothing to show yet.
+            val hasCache = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
+            _uiState.update { it.copy(isLoading = !hasCache, error = null) }
+
+            // Change-detection gate (applies to ALL Room-SOT views now that they all derive from the
+            // full Room set). If the fingerprint is unchanged and we have a populated cache, skip the
+            // network entirely — the sidebar counts already reflect Room via the observer.
+            val rootHash = manageFoldersUseCase.getFolderHash(account, folderId = -1).getOrNull()
+            if (hasCache && rootHash != null && rootHash == lastRootHash) {
+                logger.d { "Root hash unchanged ($rootHash) — skipping bookmark download" }
+                _uiState.update { it.copy(isLoading = false, error = null) }
+                return@launch
+            }
+
+            // Page through the ENTIRE account. The hard page cap guards against a server that ignores
+            // pagination; the short-page check ends the loop as soon as a page comes back under-full.
+            val pageSize = 200
+            val maxPages = 50 // ~10k bookmarks ceiling
+            val pagedBookmarks = mutableListOf<Bookmark>()
+            var page = 0
+            var errorMessage: String? = null
+            var errored = false
+            while (page < maxPages) {
+                val result = getBookmarksUseCase(account = account, page = page, limit = pageSize)
+                val pageItems = result.getOrNull()
+                if (pageItems == null) {
+                    errorMessage = result.exceptionOrNull()?.message
+                    errored = true
+                    break
+                }
+                pagedBookmarks += pageItems
+                if (pageItems.size < pageSize) break
+                page++
+            }
+
+            if (errored) {
+                // Offline / server error: the Room observer keeps whatever is cached on screen (and
+                // has already recomputed counts from it). Only surface an error when there is
+                // genuinely nothing to show; do NOT save the hash (Room is not fully synced).
+                val hasData = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
+                _uiState.update {
+                    it.copy(isLoading = false, error = if (hasData) null else errorMessage)
+                }
+                if (hasData) logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
+                return@launch
+            }
+
+            // Successful FULL sync: recompute counts from the fetched set (authoritative for accounts
+            // >100) and remember the fingerprint so unchanged re-syncs can skip the download.
+            applyBookmarkCounts(pagedBookmarks)
+            lastRootHash = rootHash
+            // Persist the fingerprint so a later ViewModel (reopen) can skip the download when the
+            // account is unchanged. Only when the hash was actually fetched (null = hash call failed,
+            // sync still succeeded → keep whatever baseline was on disk).
+            rootHash?.let { manageFoldersUseCase.setPersistedRootHash(account, it) }
+            _uiState.update { it.copy(isLoading = false, error = null) }
+        }
+    }
+
+    /**
+     * Direct network fetch for server-computed filters that can't be derived from Room. Writes the
+     * result straight into `uiState.bookmarks` (unchanged from the pre-Room-SOT behaviour).
+     */
+    private fun loadDirectNetworkFilter(account: NextcloudAccount) {
         loadBookmarksJob?.cancel()
         loadBookmarksJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
-            val state = _uiState.value
-            val searchQuery = state.searchQuery.ifEmpty { null }
-
-            val result = when (state.activeFilter) {
-                BookmarkFilter.ALL -> getBookmarksUseCase(
-                    account = account,
-                    folder = state.selectedFolder?.id ?: -1,
-                    tags = state.selectedTags.toList(),
-                    search = searchQuery,
-                    limit = 100,
-                    sortBy = state.sortBy.apiValue
-                )
-                BookmarkFilter.RECENT -> getBookmarksUseCase(
-                    account = account,
-                    sortBy = "added",
-                    limit = 50,
-                    search = searchQuery
-                )
-                BookmarkFilter.FREQUENTLY_CLICKED -> getBookmarksUseCase(
-                    account = account,
-                    sortBy = "clickcount",
-                    limit = 50,
-                    search = searchQuery
-                )
+            val result = when (_uiState.value.activeFilter) {
                 BookmarkFilter.SHARED_WITH_YOU -> {
-                    // Shared with you shows the shared folders as cards (handled by
-                    // loadSharedFolders()); bookmarks list stays empty — a user opens
-                    // one of those folders to see the bookmarks inside.
+                    // Shows the shared folders as cards (loadSharedFolders()); the bookmark list
+                    // stays empty — the user opens one of those folders to see the bookmarks inside.
                     Result.success(emptyList())
                 }
                 BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(
@@ -156,36 +338,19 @@ class BookmarksViewModel(
                     limit = 100
                 )
                 BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
+                else -> Result.success(emptyList()) // unreachable: Room-SOT filters route elsewhere
             }
 
             result.fold(
                 onSuccess = { bookmarks ->
-                    _uiState.update {
-                        it.copy(
-                            bookmarks = bookmarks,
-                            isLoading = false
-                        )
-                    }
+                    _uiState.update { it.copy(bookmarks = bookmarks, isLoading = false) }
                 },
                 onFailure = { exception ->
-                    // Offline-first: fall back to the Room cache (which includes optimistic offline
-                    // edits) for cache-backed filters so create/update/delete stay visible without a
-                    // network round-trip. `pendingSyncCount > 0` lets an empty cache win over a stale
-                    // in-memory list (e.g. deleting the last bookmark offline).
-                    val cached = loadCachedBookmarksForCurrentView(account)
-                    val hasPending = _uiState.value.pendingSyncCount > 0
-                    when {
-                        cached != null && (cached.isNotEmpty() || hasPending) -> {
-                            _uiState.update { it.copy(bookmarks = cached, error = null, isLoading = false) }
-                            logger.d { "Network failed, showing ${cached.size} cached bookmarks" }
-                        }
-                        _uiState.value.bookmarks.isNotEmpty() -> {
-                            _uiState.update { it.copy(error = null, isLoading = false) }
-                            logger.d { "Network failed, keeping current bookmarks" }
-                        }
-                        else -> {
-                            _uiState.update { it.copy(error = exception.message, isLoading = false) }
-                        }
+                    if (_uiState.value.bookmarks.isNotEmpty()) {
+                        _uiState.update { it.copy(error = null, isLoading = false) }
+                        logger.d { "Network failed, keeping current bookmarks" }
+                    } else {
+                        _uiState.update { it.copy(error = exception.message, isLoading = false) }
                     }
                 }
             )
@@ -198,7 +363,6 @@ class BookmarksViewModel(
             loadBookmarks()
             loadFolders()
             loadTags()
-            loadBookmarkCounts()
             return
         }
         // Drain offline mutations first so the subsequent pull sees them on the server, then refresh.
@@ -206,52 +370,15 @@ class BookmarksViewModel(
             _uiState.update { it.copy(isRefreshing = true) }
             try {
                 syncPendingBookmarksUseCase.push(account)
+                // Single hash-gated sync (also refreshes counts); folders/tags hit their own endpoints.
                 loadBookmarks()
                 loadFolders()
                 loadTags()
-                loadBookmarkCounts()
                 // Keep the pull spinner up until the main list load actually finishes.
                 loadBookmarksJob?.join()
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
             }
-        }
-    }
-
-    private fun loadBookmarkCounts() {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            // Page through ALL bookmarks to compute accurate sidebar counts. A single
-            // capped request (limit=500) silently undercounted accounts with >500
-            // bookmarks. The hard page cap guards against a server that ignores pagination.
-            val pageSize = 200
-            val maxPages = 50 // ~10k bookmarks ceiling
-            val allBookmarks = mutableListOf<Bookmark>()
-            var page = 0
-            var errored = false
-            while (page < maxPages) {
-                val pageItems = getBookmarksUseCase(
-                    account = account,
-                    page = page,
-                    limit = pageSize
-                ).getOrNull()
-                if (pageItems == null) {
-                    errored = true
-                    break
-                }
-                allBookmarks += pageItems
-                if (pageItems.size < pageSize) break
-                page++
-            }
-            if (errored) {
-                // Offline: recompute from the Room cache so counts reflect optimistic offline edits
-                // (create/delete). If the cache is empty too, keep the previous counts rather than
-                // clobbering them with zeros.
-                val cached = getBookmarksUseCase.observeBookmarks(account).firstOrNull()
-                if (!cached.isNullOrEmpty()) applyBookmarkCounts(cached)
-                return@launch
-            }
-            applyBookmarkCounts(allBookmarks)
         }
     }
 
@@ -273,39 +400,6 @@ class BookmarksViewModel(
                 tagCounts = tagCountsMap,
                 folderCounts = folderCountsMap
             )
-        }
-    }
-
-    /**
-     * Reads the Room bookmark cache for the current view when the network is unavailable, so
-     * offline edits stay visible. Only for filters representable from the local cache
-     * ([CACHE_BACKED_FILTERS]); returns null for server-only filters (TRASH, DUPLICATED,
-     * BROKEN_LINKS, SHARED_WITH_YOU) whose data can't be served offline.
-     */
-    private suspend fun loadCachedBookmarksForCurrentView(account: NextcloudAccount): List<Bookmark>? {
-        val state = _uiState.value
-        if (state.activeFilter !in CACHE_BACKED_FILTERS) return null
-        val all = try {
-            getBookmarksUseCase.observeBookmarks(account).firstOrNull() ?: emptyList()
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to read bookmark cache for offline fallback" }
-            return null
-        }
-        var list = all
-        state.selectedFolder?.let { folder -> list = list.filter { folder.id in it.folders } }
-        if (state.selectedTags.isNotEmpty()) {
-            list = list.filter { bm -> state.selectedTags.all { it in bm.tags } }
-        }
-        val query = state.searchQuery
-        if (query.isNotBlank()) {
-            list = list.filter {
-                it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
-            }
-        }
-        return when (state.activeFilter) {
-            BookmarkFilter.RECENT -> list.sortedByDescending { it.added }
-            BookmarkFilter.FREQUENTLY_CLICKED -> list.sortedByDescending { it.clickcount }
-            else -> sortedForCache(list, state.sortBy)
         }
     }
 
@@ -364,6 +458,8 @@ class BookmarksViewModel(
                 currentFolderChildren = emptyList()
             )
         }
+        // Instant: project the folder scope onto the cached set, then refresh in the background.
+        applyBookmarksFilter()
         loadBookmarks()
         loadFolderChildren(folder.id)
     }
@@ -390,6 +486,7 @@ class BookmarksViewModel(
                         currentFolderChildren = emptyList()
                     )
                 }
+                applyBookmarksFilter()
                 loadBookmarks()
                 if (entryFilter == BookmarkFilter.SHARED_WITH_YOU) {
                     loadSharedFolders()
@@ -410,6 +507,7 @@ class BookmarksViewModel(
                 currentFolderChildren = emptyList()
             )
         }
+        applyBookmarksFilter()
         loadBookmarks()
         loadFolderChildren(parentFolder.id)
         return true
@@ -424,6 +522,7 @@ class BookmarksViewModel(
                 activeFilter = BookmarkFilter.ALL
             )
         }
+        applyBookmarksFilter()
         loadBookmarks()
         loadFolderChildren(-1)
     }
@@ -798,7 +897,6 @@ class BookmarksViewModel(
                     }
                     loadTags()
                     loadBookmarks()
-                    loadBookmarkCounts()
                     showSnackbar("Tag renamed")
                 },
                 onFailure = { e ->
@@ -820,7 +918,6 @@ class BookmarksViewModel(
                     }
                     loadTags()
                     loadBookmarks()
-                    loadBookmarkCounts()
                     showSnackbar("Tag deleted")
                 },
                 onFailure = { e ->
@@ -850,13 +947,26 @@ class BookmarksViewModel(
 
     // region Bookmark CRUD
 
+    /**
+     * @param folderIdOverride explicit destination folder chosen by the user.
+     *   `null` = keep the legacy behaviour (create in the currently-selected folder,
+     *   or root if none). `-1` = force root ("No folder"). `>= 0` = that folder id.
+     */
     fun createBookmark(
         url: String,
         title: String,
         description: String = "",
-        tags: List<String> = emptyList()
+        tags: List<String> = emptyList(),
+        folderIdOverride: Int? = null
     ) {
         val account = currentAccount ?: return
+
+        val folders: List<Int> = when {
+            folderIdOverride == null ->
+                _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
+            folderIdOverride < 0 -> emptyList()          // explicit root ("No folder")
+            else -> listOf(folderIdOverride)
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -867,14 +977,15 @@ class BookmarksViewModel(
                 title = title,
                 description = description,
                 tags = tags,
-                folders = _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
+                folders = folders
             ).fold(
                 onSuccess = {
-                    // Reload the list first and *wait* for the new bookmarks to land in
-                    // state; otherwise the scroll-to-top event fires against the stale
-                    // list and has no visible effect once the new items arrive.
+                    // The repository already inserted an optimistic PENDING_CREATE row in Room, so
+                    // the Room observer surfaces the new bookmark at the top of the list without a
+                    // network round-trip. Just clear the loader, kick a background refresh, and
+                    // bump the scroll-to-top event.
+                    _uiState.update { it.copy(isLoading = false) }
                     loadBookmarks()
-                    loadBookmarksJob?.join()
                     showSnackbar("Bookmark created")
                     _uiState.update { it.copy(scrollToTopEvent = it.scrollToTopEvent + 1) }
                 },
@@ -997,9 +1108,9 @@ class BookmarksViewModel(
         trashRefreshJob?.cancel()
         trashRefreshJob = viewModelScope.launch {
             delay(TRASH_REFRESH_DEBOUNCE_MS)
+            // loadBookmarks() re-syncs the account (counts follow via the Room observer).
             loadBookmarks()
             loadDeletedFolders()
-            loadBookmarkCounts()
             if (refreshFolders) loadFolders()
         }
     }
@@ -1144,7 +1255,6 @@ class BookmarksViewModel(
             }
             loadBookmarks()
             loadDeletedFolders()
-            loadBookmarkCounts()
             if (foldersToDelete.isNotEmpty()) loadFolders()
             if (failed == 0) {
                 showSnackbar("Trash emptied")
@@ -1166,26 +1276,13 @@ class BookmarksViewModel(
 
     // region Filters & sorting
 
-    private var searchDebounceJob: Job? = null
-
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        when {
-            // Clearing should feel instant — no debounce.
-            query.isEmpty() -> {
-                searchDebounceJob?.cancel()
-                loadBookmarks()
-            }
-            // B10: typing fired one request per keystroke (each cancelling the
-            // previous one mid-flight). Wait for a short pause instead.
-            query.length >= 2 -> {
-                searchDebounceJob?.cancel()
-                searchDebounceJob = viewModelScope.launch {
-                    delay(300)
-                    loadBookmarks()
-                }
-            }
-        }
+        // Room-SOT: search is now a LOCAL filter over the cached set — instant, no network,
+        // no debounce (the per-keystroke request storm this used to cause is gone).
+        // For direct-network filters applyBookmarksFilter self-guards (no-op); those filters
+        // don't expose a search box.
+        applyBookmarksFilter()
     }
 
     fun toggleTag(tag: String) {
@@ -1195,11 +1292,10 @@ class BookmarksViewModel(
             } else {
                 state.selectedTags + tag
             }
-            // Clear current list so the user sees a loading state instead of the
-            // previous tag/filter's stale bookmarks until the new query returns.
-            state.copy(selectedTags = newTags, bookmarks = emptyList())
+            state.copy(selectedTags = newTags)
         }
-        loadBookmarks()
+        // Local recompute over the Room cache — instant.
+        applyBookmarksFilter()
     }
 
     fun selectFilter(filter: BookmarkFilter) {
@@ -1216,6 +1312,10 @@ class BookmarksViewModel(
                 currentFolderChildren = emptyList()
             )
         }
+        // Room-SOT filters repopulate instantly from the cache; then loadBookmarks() refreshes
+        // in the background. Direct-network filters wait on loadBookmarks() (applyBookmarksFilter
+        // is a no-op for them).
+        applyBookmarksFilter()
         loadBookmarks()
         // For filters other than ALL the sidebar/quick-access entries don't show folders,
         // except SHARED_WITH_YOU (folders shared with me) and TRASH (deleted folders) which
@@ -1229,7 +1329,8 @@ class BookmarksViewModel(
 
     fun changeSortBy(sortBy: BookmarkSortBy) {
         _uiState.update { it.copy(sortBy = sortBy) }
-        loadBookmarks()
+        // Sort is applied locally over the Room cache — instant, no re-fetch.
+        applyBookmarksFilter()
     }
 
     fun changeViewMode(viewMode: BookmarkViewMode) {
@@ -1378,20 +1479,16 @@ class BookmarksViewModel(
          */
         private const val TRASH_REFRESH_DEBOUNCE_MS = 300L
 
-        /** Filters whose bookmark list can be served from the local Room cache when offline. */
-        private val CACHE_BACKED_FILTERS = setOf(
+        /**
+         * Filters whose list is derived from Room (the SOT). The network is only a background
+         * refresh for these. Every other filter (SHARED_WITH_YOU, DUPLICATED, BROKEN_LINKS, TRASH)
+         * is server-computed and fetched directly into the UI state.
+         */
+        private val ROOM_SOT_FILTERS = setOf(
             BookmarkFilter.ALL,
+            BookmarkFilter.ROOT,
             BookmarkFilter.RECENT,
             BookmarkFilter.FREQUENTLY_CLICKED
         )
     }
 }
-
-private val BookmarkSortBy.apiValue: String
-    get() = when (this) {
-        BookmarkSortBy.LAST_MODIFIED -> "lastmodified"
-        BookmarkSortBy.TITLE -> "title"
-        BookmarkSortBy.URL -> "url"
-        BookmarkSortBy.CLICK_COUNT -> "clickcount"
-        BookmarkSortBy.ADDED -> "added"
-    }

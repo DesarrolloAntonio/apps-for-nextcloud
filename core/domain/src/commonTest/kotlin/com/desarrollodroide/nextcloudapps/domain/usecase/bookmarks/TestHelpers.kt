@@ -192,7 +192,7 @@ class FakeBookmarksRepository : BookmarksRepository {
         url: String?, page: Int, limit: Int, sortBy: String,
         search: List<String>, conjunction: String,
         unavailable: Boolean?, archived: Boolean?,
-        untagged: Boolean?, duplicated: Boolean?
+        untagged: Boolean?, duplicated: Boolean?, rootOnly: Boolean
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(GetBookmarksCall(account, tags, folder, page, limit, sortBy, search, conjunction, unavailable, archived, untagged, duplicated))
         return getBookmarksResult
@@ -309,6 +309,12 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>): Result<String> {
         getFolderHashCalls.add(Unit)
         return getFolderHashResult
+    }
+
+    var persistedRootHash: String? = null
+    override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash
+    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) {
+        persistedRootHash = hash
     }
 
     override suspend fun getTags(account: NextcloudAccount): Result<List<String>> {

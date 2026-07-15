@@ -26,6 +26,8 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            // MapSettings (in-memory Settings) for BookmarksRepositoryImpl tests.
+            implementation(libs.multiplatform.settings.test)
         }
         androidInstrumentedTest.dependencies {
             implementation(libs.androidx.test.junit)

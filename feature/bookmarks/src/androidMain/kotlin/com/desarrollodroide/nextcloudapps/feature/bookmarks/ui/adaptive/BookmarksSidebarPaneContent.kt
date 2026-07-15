@@ -52,6 +52,7 @@ fun BookmarksSidebarPaneContent(
     onFilterSelected: (BookmarkFilter) -> Unit,
     onTagToggled: (String) -> Unit,
     onNavigateToRoot: () -> Unit,
+    onAddBookmark: () -> Unit,
     onCreateFolder: () -> Unit,
     onEditFolder: (Folder) -> Unit,
     onDeleteFolder: (Folder) -> Unit,
@@ -111,18 +112,47 @@ fun BookmarksSidebarPaneContent(
                         }
                     },
                     actions = {
-                        // Create folder button
-                        FilledIconButton(
-                            onClick = onCreateFolder,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CreateNewFolder,
-                                contentDescription = "Create folder"
-                            )
+                        // "+" menu with two options — New bookmark / New folder — to match the iOS
+                        // sidebar toolbar (was a single "create folder" button before).
+                        var showAddMenu by remember { mutableStateOf(false) }
+                        Box {
+                            FilledIconButton(
+                                onClick = { showAddMenu = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showAddMenu,
+                                onDismissRequest = { showAddMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("New bookmark") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Bookmark, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showAddMenu = false
+                                        onAddBookmark()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("New folder") },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        showAddMenu = false
+                                        onCreateFolder()
+                                    }
+                                )
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -254,65 +284,83 @@ fun BookmarksSidebarPaneContent(
                         )
                     }
 
-                    // Folders section
-                    if (folders.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            if (isFolderSelectionMode) {
-                                // Selection toolbar
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = MaterialTheme.shapes.medium
+                    // Folders section — always shown so the "No folder" (root) entry is
+                    // reachable even for accounts that only have root bookmarks and no folders.
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        if (isFolderSelectionMode) {
+                            // Selection toolbar
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "${selectedFolders.size} selected",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.weight(1f)
+                                    Text(
+                                        text = "${selectedFolders.size} selected",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(onClick = onMoveSelectedFolders) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.DriveFileMove,
+                                            contentDescription = "Move",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
-                                        IconButton(onClick = onMoveSelectedFolders) {
-                                            Icon(
-                                                Icons.AutoMirrored.Filled.DriveFileMove,
-                                                contentDescription = "Move",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
-                                        IconButton(onClick = onDeleteSelectedFolders) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Delete",
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
-                                        }
-                                        IconButton(onClick = onClearFolderSelection) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = "Cancel",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
+                                    }
+                                    IconButton(onClick = onDeleteSelectedFolders) {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "Delete",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    IconButton(onClick = onClearFolderSelection) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Cancel",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
                                     }
                                 }
-                            } else {
-                                Text(
-                                    text = "Folders",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
                             }
+                        } else {
+                            Text(
+                                text = "Folders",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
                         }
+                    }
 
+                    // "No folder" pseudo-folder: root-only bookmarks. Sits at the top of the
+                    // Folders group and selects BookmarkFilter.ROOT.
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.FolderOff,
+                            title = "No folder",
+                            isSelected = activeFilter == BookmarkFilter.ROOT,
+                            onClick = { onFilterSelected(BookmarkFilter.ROOT) },
+                            // Root-only bookmarks carry folder id -1 in the Bookmarks API, so the
+                            // count for "No folder" is the -1 bucket of the folder counts.
+                            count = folderCounts[-1],
+                            shape = connectedListItemShape(
+                                if (folders.isEmpty()) ListGroupPosition.Single else ListGroupPosition.Top
+                            )
+                        )
+                    }
+
+                    if (folders.isNotEmpty()) {
                         itemsIndexed(folders, key = { _, f -> "folder_${f.id}" }) { index, folder ->
+                            // The "No folder" row above is the group's Top, so folders are
+                            // Middle except the last one which closes the group (Bottom).
                             val position = when {
-                                folders.size == 1 -> ListGroupPosition.Single
-                                index == 0 -> ListGroupPosition.Top
                                 index == folders.lastIndex -> ListGroupPosition.Bottom
                                 else -> ListGroupPosition.Middle
                             }

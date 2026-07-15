@@ -136,6 +136,7 @@ fun BookmarksContentPaneContent(
 
 
     val screenTitle = when {
+        activeFilter == BookmarkFilter.ROOT -> "No folder"
         activeFilter == BookmarkFilter.RECENT -> "Recent"
         activeFilter == BookmarkFilter.FREQUENTLY_CLICKED -> "Frequently Clicked"
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Shared with You"

@@ -37,17 +37,27 @@ internal class KtorBookmarksApi(
         unavailable: Boolean?,
         archived: Boolean?,
         untagged: Boolean?,
-        duplicated: Boolean?
+        duplicated: Boolean?,
+        rootOnly: Boolean
     ): BookmarkResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark"
         logger.d { "🌐 API Request - GET $requestUrl" }
-        
+
         val response = httpClient.get(requestUrl) {
             nextcloudHeaders(session)
-            
+
             tags.forEach { parameter("tags[]", it) }
-            if (folder != -1) parameter("folder", folder)
+            // VERIFY (NAS): sending `folder=-1` explicitly is expected to filter to root-only
+            // bookmarks ("No folder"). This is UNVERIFIED against the server — historically the
+            // client OMITTED the param for -1 (meaning "all"). If the NAS returns ALL bookmarks
+            // for folder=-1, the fallback is to filter locally by `bookmark.folders.contains(-1)`
+            // (see BookmarksViewModel.applyBookmarksFilter for the local ROOT variant).
+            if (rootOnly) {
+                parameter("folder", -1)
+            } else if (folder != -1) {
+                parameter("folder", folder)
+            }
             url?.let { parameter("url", it) }
             parameter("page", page)
             parameter("limit", limit)

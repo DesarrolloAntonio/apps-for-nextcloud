@@ -1,0 +1,339 @@
+import SwiftUI
+import ComposeApp
+
+/// Sidebar + bookmark-list building blocks shared by the iPad `BookmarksSplitView`
+/// and the iPhone `BookmarksListView`. Keeping them here means the two layouts share
+/// the exact same sections, tag chips, empty states and toolbars — only the
+/// navigation container differs (NavigationSplitView on iPad, a pushed stack on iPhone).
+
+// MARK: - Sidebar
+
+/// The Bookmarks sidebar List (Quick Access + Folders + Tags).
+///
+/// Sidebar rows are Buttons, so selecting one only mutates the ViewModel; the parent
+/// decides what "navigate" means via `onNavigate` — flip the split's detail column on
+/// iPad, push the list on iPhone. Sheets/toolbars stay with the parent so each layout
+/// can present them in its own hierarchy.
+struct BookmarksSidebarContent: View {
+    @ObservedObject var viewModel: BookmarksViewModelWrapper
+    @Binding var tagSearchQuery: String
+    /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
+    let onNavigate: () -> Void
+    let onRenameFolder: (Folder) -> Void
+    let onRenameTag: (String) -> Void
+
+    var body: some View {
+        List {
+            // Hero filter card (matches News/Deck pattern)
+            Section {
+                AppHeroFilterCard(
+                    title: "All bookmarks",
+                    subtitle: "Everything you've saved",
+                    icon: "bookmark.fill",
+                    tint: AppColors.nextcloudBlue,
+                    count: viewModel.totalBookmarkCount,
+                    isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil,
+                    showChevron: false
+                ) {
+                    viewModel.navigateToRoot()
+                    viewModel.selectFilter(.all)
+                    onNavigate()
+                }
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+
+            Section {
+                ForEach([
+                    BookmarkFilterOption.recent,
+                    .frequentlyClicked,
+                    .sharedWithYou,
+                    .duplicated,
+                    .brokenLinks,
+                    .trash
+                ], id: \.self) { option in
+                    AppSidebarFilterRow(
+                        icon: option.icon,
+                        title: option.displayName,
+                        isSelected: viewModel.activeFilter == option
+                    ) {
+                        viewModel.selectFilter(option)
+                        onNavigate()
+                    }
+                }
+            } header: {
+                Text("Quick Access")
+            }
+
+            // Folders section — always shown so the "No folder" (root-only) entry is
+            // reachable even for accounts with no folders.
+            Section {
+                // "No folder": bookmarks that live in root only (BookmarkFilter.ROOT).
+                AppSidebarFilterRow(
+                    icon: BookmarkFilterOption.noFolder.icon,
+                    title: BookmarkFilterOption.noFolder.displayName,
+                    isSelected: viewModel.activeFilter == .noFolder
+                ) {
+                    viewModel.selectFilter(.noFolder)
+                    onNavigate()
+                }
+
+                ForEach(viewModel.folders, id: \.id) { folder in
+                    BookmarksSidebarFolderRow(
+                        folder: folder,
+                        isSelected: viewModel.selectedFolder?.id == folder.id,
+                        count: viewModel.folderCounts[folder.id],
+                        onSelect: {
+                            viewModel.navigateToFolder(folder)
+                            onNavigate()
+                        },
+                        onRename: { onRenameFolder(folder) },
+                        onDelete: { viewModel.deleteFolder(folder) }
+                    )
+                }
+            } header: {
+                Text("Folders")
+            }
+
+            if !viewModel.tags.isEmpty {
+                Section {
+                    if viewModel.tags.count > 5 {
+                        sidebarTagSearchField
+                    }
+
+                    let filteredTags = tagSearchQuery.isEmpty
+                        ? viewModel.tags
+                        : viewModel.tags.filter { $0.localizedCaseInsensitiveContains(tagSearchQuery) }
+
+                    ForEach(filteredTags, id: \.self) { tag in
+                        BookmarksSidebarTagRow(
+                            tag: tag,
+                            isSelected: viewModel.selectedTags.contains(tag),
+                            count: viewModel.tagCounts[tag],
+                            onToggle: {
+                                viewModel.toggleTag(tag)
+                                onNavigate()
+                            },
+                            onRename: { onRenameTag(tag) },
+                            onDelete: { viewModel.deleteTag(tag) }
+                        )
+                    }
+                } header: {
+                    Text("Tags")
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(AppBackgroundGradient())
+        .navigationTitle("Bookmarks")
+        .navigationBarTitleDisplayMode(.large)
+        .searchable(text: $viewModel.searchQuery, prompt: "Search")
+        .onSubmit(of: .search) {
+            // Results render in the list; reveal it on submit.
+            onNavigate()
+        }
+        .onChange(of: viewModel.searchQuery) { _, newValue in
+            viewModel.updateSearchQuery(newValue)
+        }
+        .refreshable {
+            await viewModel.refresh()
+        }
+    }
+
+    private var sidebarTagSearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField("Search tags...", text: $tagSearchQuery)
+                .font(.callout)
+            if !tagSearchQuery.isEmpty {
+                Button {
+                    tagSearchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Bookmark list content
+
+/// The bookmark list surface (tag chips + loading/empty/list + toolbar) shown in the
+/// detail pane on iPad and pushed on iPhone. The caller wraps it in the appropriate
+/// navigation container and attaches the `detailBookmark` destination.
+struct BookmarksBookmarkListContent: View {
+    @ObservedObject var viewModel: BookmarksViewModelWrapper
+    @Binding var editingBookmark: Bookmark?
+    @Binding var detailBookmark: Bookmark?
+    /// Asks the parent to confirm emptying the trash (parent owns the alert).
+    let onEmptyTrash: () -> Void
+    /// Create a bookmark with the folder picker visible (destination chosen in the sheet).
+    let onAddGeneral: () -> Void
+    /// Create a bookmark locked to the given folder (no picker — item 2/3).
+    let onAddInFolder: (Folder) -> Void
+    /// Create a bookmark in root (no picker), used from the "No folder" list.
+    let onAddInRoot: () -> Void
+
+    var body: some View {
+        ZStack {
+            AppBackgroundGradient()
+
+            VStack(spacing: 0) {
+                tagChips
+
+                if viewModel.isLoading && viewModel.bookmarks.isEmpty {
+                    Spacer()
+                    AppLoadingView(message: AppStrings.loadingBookmarks)
+                    Spacer()
+                } else if viewModel.bookmarks.isEmpty {
+                    Spacer()
+                    emptyStateView
+                    Spacer()
+                } else {
+                    BookmarksListPane(
+                        viewModel: viewModel,
+                        editingBookmark: $editingBookmark,
+                        detailBookmark: $detailBookmark
+                    )
+                }
+            }
+        }
+        .navigationTitle(viewModel.screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbarContent }
+    }
+
+    @ViewBuilder
+    private var tagChips: some View {
+        if viewModel.activeFilter == .all {
+            let displayTags = viewModel.selectedFolder != nil
+                ? viewModel.bookmarks.flatMap { Array($0.tags) }.uniqued().sorted()
+                : viewModel.tags
+
+            if !displayTags.isEmpty {
+                BookmarksTagsScrollView(
+                    tags: displayTags,
+                    selectedTags: viewModel.selectedTags,
+                    onToggle: { viewModel.toggleTag($0) }
+                )
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var emptyStateView: some View {
+        switch viewModel.activeFilter {
+        case .brokenLinks:
+            AppEmptyStateView(
+                icon: "link.badge.plus",
+                title: "No broken links",
+                description: "All your bookmarks are healthy"
+            )
+        case .sharedWithYou:
+            AppEmptyStateView(
+                icon: "person.2",
+                title: "Nothing shared yet",
+                description: "No bookmarks have been shared with you"
+            )
+        case .duplicated:
+            AppEmptyStateView(
+                icon: "doc.on.doc",
+                title: "No duplicated bookmarks",
+                description: "No bookmarks are in multiple folders"
+            )
+        case .trash:
+            AppEmptyStateView(
+                icon: "trash",
+                title: "Trash is empty",
+                description: "Deleted bookmarks land here for two months before being purged."
+            )
+        default:
+            if !viewModel.searchQuery.isEmpty {
+                AppEmptyStateView(
+                    icon: "magnifyingglass",
+                    title: "No results found",
+                    description: "Try a different search term"
+                )
+            } else {
+                AppEmptyStateView.noBookmarks {
+                    addBookmark()
+                }
+            }
+        }
+    }
+
+    /// Adds into the current folder when one is open, otherwise opens the general sheet.
+    private func addBookmark() {
+        if let folder = viewModel.selectedFolder {
+            onAddInFolder(folder)
+        } else if viewModel.activeFilter == .noFolder {
+            onAddInRoot()
+        } else {
+            onAddGeneral()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            // Item 2: quick "+" that adds straight into the folder being viewed,
+            // or into root when the "No folder" list is open.
+            if let folder = viewModel.selectedFolder {
+                Button {
+                    onAddInFolder(folder)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New bookmark in folder")
+            } else if viewModel.activeFilter == .noFolder {
+                Button {
+                    onAddInRoot()
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New bookmark in root")
+            }
+
+            if viewModel.isTrashFilter && !viewModel.bookmarks.isEmpty {
+                Button(role: .destructive) {
+                    onEmptyTrash()
+                } label: {
+                    Image(systemName: "trash.slash")
+                }
+                .accessibilityLabel("Empty trash")
+            }
+
+            Button {
+                viewModel.toggleViewMode()
+            } label: {
+                Image(systemName: viewModel.isGridView ? "list.bullet" : "square.grid.2x2")
+            }
+            .accessibilityLabel(viewModel.isGridView ? "List view" : "Grid view")
+
+            Menu {
+                ForEach(BookmarkSortOption.allCases, id: \.self) { option in
+                    Button {
+                        viewModel.changeSortBy(option)
+                    } label: {
+                        HStack {
+                            Text(option.displayName)
+                            if viewModel.sortBy == option {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+            .accessibilityLabel("Sort")
+        }
+    }
+}

@@ -82,6 +82,8 @@ enum class BookmarkViewMode {
 
 enum class BookmarkFilter {
     ALL,
+    /** Bookmarks in the root ("No folder") — not filed under any folder. */
+    ROOT,
     RECENT,
     FREQUENTLY_CLICKED,
     SHARED_WITH_YOU,

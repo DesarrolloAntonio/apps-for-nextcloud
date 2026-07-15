@@ -6,22 +6,30 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateBookmarkDialog(
+    folders: List<BookmarkFolder>,
+    initialFolderId: Int? = null,
     onDismiss: () -> Unit,
-    onCreate: (url: String, title: String, description: String, tags: List<String>) -> Unit
+    onCreate: (url: String, title: String, description: String, tags: List<String>, folderId: Int?) -> Unit
 ) {
     var url by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var tagsText by remember { mutableStateOf("") }
     var urlError by remember { mutableStateOf(false) }
+    // Selected destination folder. null = root ("No folder"), matching the iOS "Save to" picker.
+    var selectedFolderId by remember { mutableStateOf(initialFolderId) }
+    var folderMenuExpanded by remember { mutableStateOf(false) }
     
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -106,6 +114,56 @@ fun CreateBookmarkDialog(
                         }
                     }
                 }
+
+                // Destination folder picker ("Save to") — matches the iOS create sheet. null = root.
+                ExposedDropdownMenuBox(
+                    expanded = folderMenuExpanded,
+                    onExpandedChange = { folderMenuExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = folders.firstOrNull { it.id == selectedFolderId }?.title
+                            ?: "No folder (root)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Save to") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (selectedFolderId == null) Icons.Default.FolderOff
+                                else Icons.Default.Folder,
+                                contentDescription = null
+                            )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = folderMenuExpanded)
+                        },
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = folderMenuExpanded,
+                        onDismissRequest = { folderMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("No folder (root)") },
+                            leadingIcon = { Icon(Icons.Default.FolderOff, contentDescription = null) },
+                            onClick = {
+                                selectedFolderId = null
+                                folderMenuExpanded = false
+                            }
+                        )
+                        folders.forEach { folder ->
+                            DropdownMenuItem(
+                                text = { Text(folder.title) },
+                                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                                onClick = {
+                                    selectedFolderId = folder.id
+                                    folderMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -128,7 +186,8 @@ fun CreateBookmarkDialog(
                             normalized,
                             title.ifEmpty { normalized },
                             description,
-                            tags
+                            tags,
+                            selectedFolderId
                         )
                     }
                 }

@@ -90,26 +90,35 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `clearing the search loads immediately without debounce`() = runTest {
+    fun `clearing the search re-derives the full list locally without a network fetch`() = runTest {
+        // Room-SOT: search is a LOCAL projection over the cached set now — no debounce, no network.
+        bookmarksRepo.observeBookmarksResult = listOf(
+            testBookmark(id = 1, title = "Kotlin guide"),
+            testBookmark(id = 2, title = "Android docs")
+        )
         val viewModel = createViewModel()
         advanceUntilIdle()
-        val base = bookmarksRepo.getBookmarksCalls.size
 
+        // Narrowing the query filters the cached set instantly.
+        viewModel.updateSearchQuery("kotlin")
+        assertEquals(listOf(1), viewModel.uiState.value.bookmarks.map { it.id })
+        val callsAfterSearch = bookmarksRepo.getBookmarksCalls.size
+
+        // Clearing restores the whole cached set immediately and hits no network.
         viewModel.updateSearchQuery("")
-
-        // No advanceUntilIdle: the empty-query path must not be debounced.
-        assertTrue(bookmarksRepo.getBookmarksCalls.size > base)
+        assertEquals(listOf(1, 2), viewModel.uiState.value.bookmarks.map { it.id })
+        assertEquals(callsAfterSearch, bookmarksRepo.getBookmarksCalls.size)
     }
 
     // MARK: - Init behavior
 
     @Test
     fun `init with valid session loads bookmarks`() = runTest {
-        bookmarksRepo.getBookmarksResult = Result.success(
-            listOf(testBookmark(id = 1), testBookmark(id = 2))
-        )
+        // Room is the SOT now: the list is derived from the Room observer, not the network fetch.
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = 2))
 
         val viewModel = createViewModel()
+        advanceUntilIdle()
 
         assertEquals(2, viewModel.uiState.value.bookmarks.size)
         assertFalse(viewModel.uiState.value.isLoading)
@@ -169,9 +178,12 @@ class BookmarksViewModelTest {
     @Test
     fun `refreshBookmarks reloads bookmarks`() = runTest {
         val viewModel = createViewModel()
-        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 5)))
+        // The refresh writes the network result into Room; here we model that by seeding the Room
+        // cache the observer reads from (the list is Room-driven now, not the fetch's return value).
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 5))
 
         viewModel.refreshBookmarks()
+        advanceUntilIdle()
 
         assertEquals(1, viewModel.uiState.value.bookmarks.size)
         assertEquals(5, viewModel.uiState.value.bookmarks.first().id)
@@ -326,8 +338,9 @@ class BookmarksViewModelTest {
     @Test
     fun `clickBookmark increments local click count`() = runTest {
         val bookmark = testBookmark(id = 1, clickcount = 5)
-        bookmarksRepo.getBookmarksResult = Result.success(listOf(bookmark))
+        bookmarksRepo.observeBookmarksResult = listOf(bookmark)
         val viewModel = createViewModel()
+        advanceUntilIdle()
 
         viewModel.clickBookmark(bookmark)
 
@@ -436,22 +449,19 @@ class BookmarksViewModelTest {
 
     @Test
     fun `emptyTrash deletes every bookmark and folder currently in state`() = runTest {
-        // Seed the VM state by pointing getBookmarksResult at the "trashed"
-        // items — the VM picks up whatever is in uiState.bookmarks when the
-        // user presses Empty Trash.
+        // Seed the VM state via the Room cache (the SOT) — emptyTrash picks up whatever is in
+        // uiState.bookmarks, which is derived from the Room observer, when the user presses Empty Trash.
         val trashedBookmarks = listOf(
             testBookmark(id = 1, folders = listOf(2)),
             testBookmark(id = 2, folders = emptyList()) // root
         )
-        bookmarksRepo.getBookmarksResult = Result.success(trashedBookmarks)
+        bookmarksRepo.observeBookmarksResult = trashedBookmarks
 
         val viewModel = createViewModel()
-        // With the `UnconfinedTestDispatcher` installed in @BeforeTest,
-        // `viewModelScope.launch { ... }` bodies execute synchronously up to
-        // their first real suspension, so `init` has already populated
-        // `uiState.bookmarks` by the time createViewModel returns.
+        advanceUntilIdle()
 
         viewModel.emptyTrash()
+        advanceUntilIdle()
 
         // Both bookmarks should have been permanently deleted. Bookmark 1
         // tries folder 2 first; bookmark 2 falls back to -1.
