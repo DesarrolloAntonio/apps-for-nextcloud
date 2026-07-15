@@ -100,10 +100,11 @@ fun BookmarksAdaptiveScreen(
         WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
-    // Load data on first composition
-    LaunchedEffect(Unit) {
-        viewModel.refreshBookmarks()
-    }
+    // No entry refresh here: the ViewModel's init (loadCurrentAccount) already runs the
+    // full load — push pending → hash-gated bookmark sync → folders → tags — exactly once.
+    // Adding a LaunchedEffect(Unit) { refreshBookmarks() } here fired a SECOND identical wave
+    // (~0.5s later, cancelling the first mid-flight), doubling every request on open. Notes/News
+    // don't do it either; pull-to-refresh (onRefresh below) is the only manual trigger.
 
     // Auto-navigate to detail pane on tablets when data is loaded
     LaunchedEffect(isExpanded, uiState.isLoading) {
@@ -194,6 +195,7 @@ fun BookmarksAdaptiveScreen(
                             }
                         }
                     },
+                    onAddBookmark = { showCreateDialog = true },
                     onCreateFolder = { viewModel.showCreateFolderDialog() },
                     onEditFolder = { viewModel.showEditFolder(it) },
                     onDeleteFolder = { viewModel.showDeleteFolder(it) },

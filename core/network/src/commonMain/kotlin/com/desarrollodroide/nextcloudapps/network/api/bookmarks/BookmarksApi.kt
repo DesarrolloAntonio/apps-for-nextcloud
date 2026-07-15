@@ -17,7 +17,13 @@ interface BookmarksApi {
         unavailable: Boolean? = null,
         archived: Boolean? = null,
         untagged: Boolean? = null,
-        duplicated: Boolean? = null
+        duplicated: Boolean? = null,
+        /**
+         * When true, request ONLY bookmarks in the root ("No folder"), by sending
+         * `folder=-1` explicitly to the server. Normally `folder == -1` means "no
+         * filter → all bookmarks", so this flag distinguishes "root-only" from "all".
+         */
+        rootOnly: Boolean = false
     ): BookmarkResponseDTO
     
     suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO

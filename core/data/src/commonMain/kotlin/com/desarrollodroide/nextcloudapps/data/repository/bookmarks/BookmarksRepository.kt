@@ -19,9 +19,11 @@ interface BookmarksRepository {
         unavailable: Boolean? = null,
         archived: Boolean? = null,
         untagged: Boolean? = null,
-        duplicated: Boolean? = null
+        duplicated: Boolean? = null,
+        /** When true, request ONLY root ("No folder") bookmarks via an explicit `folder=-1` query. */
+        rootOnly: Boolean = false
     ): Result<List<Bookmark>>
-    
+
     suspend fun createBookmark(
         account: NextcloudAccount,
         url: String,
@@ -150,7 +152,16 @@ interface BookmarksRepository {
         folderId: Int,
         fields: List<String> = listOf("title", "url")
     ): Result<String>
-    
+
+    /**
+     * The root-folder hash saved after the last successful FULL sync (Option A change-detection),
+     * or null if none. Persisted per account so the baseline survives ViewModel recreation.
+     */
+    suspend fun getPersistedRootHash(account: NextcloudAccount): String?
+
+    /** Persist the root-folder hash after a successful full sync. */
+    suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String)
+
     // Tag operations
     suspend fun getTags(
         account: NextcloudAccount

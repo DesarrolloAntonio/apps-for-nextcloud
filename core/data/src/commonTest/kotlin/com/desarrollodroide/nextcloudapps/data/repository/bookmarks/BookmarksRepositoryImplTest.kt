@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -40,7 +41,8 @@ class BookmarksRepositoryImplTest {
             bookmarkDao = NoopBookmarkDao(),
             bookmarkFolderDao = NoopBookmarkFolderDao(),
             // Stateful tag DAO: getTags() now returns the reconciled Room view, so it must persist.
-            bookmarkTagDao = FakeBookmarkTagDao()
+            bookmarkTagDao = FakeBookmarkTagDao(),
+            settings = MapSettings()
         )
     }
 
@@ -299,7 +301,8 @@ class FakeBookmarksApi : BookmarksApi {
         unavailable: Boolean?,
         archived: Boolean?,
         untagged: Boolean?,
-        duplicated: Boolean?
+        duplicated: Boolean?,
+        rootOnly: Boolean
     ): BookmarkResponseDTO = checkFail {
         calledMethods.add("getBookmarks")
         bookmarkResponse

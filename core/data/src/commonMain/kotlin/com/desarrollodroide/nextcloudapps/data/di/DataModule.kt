@@ -154,7 +154,8 @@ val dataModule = module {
             bookmarksApi = get(),
             bookmarkDao = get(),
             bookmarkFolderDao = get(),
-            bookmarkTagDao = get()
+            bookmarkTagDao = get(),
+            settings = get()
         )
     }
 

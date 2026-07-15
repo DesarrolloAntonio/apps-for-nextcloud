@@ -67,6 +67,7 @@ class NotesViewModelWrapper: ObservableObject {
             selectedCategory: nil,
             searchQuery: "",
             isLoading: true,
+            isRefreshing: false,
             error: nil,
             showFavoritesOnly: false,
             sortBy: .lastModified,

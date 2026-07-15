@@ -17,6 +17,9 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.*
+import com.russhwolf.settings.Settings
+import com.russhwolf.settings.get
+import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -26,7 +29,8 @@ class BookmarksRepositoryImpl(
     private val bookmarksApi: BookmarksApi,
     private val bookmarkDao: BookmarkDao,
     private val bookmarkFolderDao: BookmarkFolderDao,
-    private val bookmarkTagDao: BookmarkTagDao
+    private val bookmarkTagDao: BookmarkTagDao,
+    private val settings: Settings
 ) : BookmarksRepository {
 
     private val logger = Logger.withTag("BookmarksRepository")
@@ -102,7 +106,8 @@ class BookmarksRepositoryImpl(
         unavailable: Boolean?,
         archived: Boolean?,
         untagged: Boolean?,
-        duplicated: Boolean?
+        duplicated: Boolean?,
+        rootOnly: Boolean
     ): Result<List<Bookmark>> {
         return try {
             val response = bookmarksApi.getBookmarks(
@@ -117,7 +122,8 @@ class BookmarksRepositoryImpl(
                 unavailable = unavailable,
                 archived = archived,
                 untagged = untagged,
-                duplicated = duplicated
+                duplicated = duplicated,
+                rootOnly = rootOnly
             )
             val bookmarks = response.data?.map { it.toDomain() } ?: emptyList()
 
@@ -631,6 +637,22 @@ class BookmarksRepositoryImpl(
             Result.failure(e)
         }
     }
+
+    // Root-hash persistence (Option A change-detection). Keyed per account so the change-detection
+    // baseline survives ViewModel recreation — reopening an unchanged account can then skip the whole
+    // /bookmark download. Mirrors Deck's KEY_BOARDS_SYNC_NOT_MODIFIED pattern (multiplatform-settings),
+    // no Room migration involved.
+    override suspend fun getPersistedRootHash(account: NextcloudAccount): String? {
+        val stored = settings.get(rootHashKey(account), "")
+        return stored.ifBlank { null }
+    }
+
+    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) {
+        settings[rootHashKey(account)] = hash
+    }
+
+    private fun rootHashKey(account: NextcloudAccount): String =
+        "bookmarks_root_hash_${accountId(account)}"
 
     // Tag operations
     override suspend fun getTags(

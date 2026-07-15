@@ -27,6 +27,8 @@ enum BookmarkSortOption: String, CaseIterable {
 /// Swift-side mirror of the Kotlin `BookmarkFilter` enum.
 enum BookmarkFilterOption: String, CaseIterable {
     case all = "ALL"
+    /// Bookmarks in the root ("No folder") — not filed under any folder.
+    case noFolder = "ROOT"
     case recent = "RECENT"
     case frequentlyClicked = "FREQUENTLY_CLICKED"
     case sharedWithYou = "SHARED_WITH_YOU"
@@ -37,6 +39,7 @@ enum BookmarkFilterOption: String, CaseIterable {
     var displayName: String {
         switch self {
         case .all: return "All"
+        case .noFolder: return "No folder"
         case .recent: return "Recent"
         case .frequentlyClicked: return "Frequently Clicked"
         case .sharedWithYou: return "Shared with You"
@@ -50,6 +53,7 @@ enum BookmarkFilterOption: String, CaseIterable {
     var icon: String {
         switch self {
         case .all: return "bookmark.fill"
+        case .noFolder: return "folder.badge.minus"
         case .recent: return "clock.fill"
         case .frequentlyClicked: return "chart.line.uptrend.xyaxis"
         case .sharedWithYou: return "person.2.fill"

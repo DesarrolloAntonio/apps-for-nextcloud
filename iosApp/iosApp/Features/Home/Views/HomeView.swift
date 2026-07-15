@@ -123,21 +123,21 @@ struct HomeView: View {
 
     // MARK: - Size-class-aware presentation routing
 
-    /// iPhone push: compact width, EXCEPT Bookmarks — it's a NavigationSplitView,
-    /// so it must be presented as a cover, never pushed into the home's
-    /// NavigationStack (that would nest navigation).
+    /// iPhone push: compact width pushes the selected app onto the home stack, so every
+    /// app (Deck/Bookmarks/News/Notes) slides in from the right. Each app's RootView
+    /// renders a plain pushable view on iPhone (no nested NavigationStack of its own).
     private var pushBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { (horizontalSizeClass == .regular || selectedApp == .bookmarks) ? nil : selectedApp },
+            get: { horizontalSizeClass == .regular ? nil : selectedApp },
             set: { selectedApp = $0 }
         )
     }
 
-    /// Cover: iPad always, plus Bookmarks on iPhone (its split collapses to a
-    /// stack and brings the folder navigation the iPhone layout lacked).
+    /// Cover: iPad presents the app full-screen in its own hierarchy so its
+    /// NavigationSplitView is not nested inside the home's NavigationStack.
     private var coverBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { (horizontalSizeClass == .regular || selectedApp == .bookmarks) ? selectedApp : nil },
+            get: { horizontalSizeClass == .regular ? selectedApp : nil },
             set: { selectedApp = $0 }
         )
     }

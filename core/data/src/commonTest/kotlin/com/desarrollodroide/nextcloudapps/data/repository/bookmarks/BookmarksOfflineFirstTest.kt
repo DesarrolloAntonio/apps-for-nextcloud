@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.Bookm
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderResponseDTO
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -59,7 +60,8 @@ class BookmarksOfflineFirstTest {
             bookmarksApi = fakeApi,
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
-            bookmarkTagDao = tagDao
+            bookmarkTagDao = tagDao,
+            settings = MapSettings()
         )
     }
 

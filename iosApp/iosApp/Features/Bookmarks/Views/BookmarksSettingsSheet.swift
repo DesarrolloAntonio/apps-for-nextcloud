@@ -6,7 +6,6 @@ import ComposeApp
 /// Currently exposes:
 /// - Default view (list / grid) — persisted via the Kotlin ViewModel
 /// - Default sort — persisted via the Kotlin ViewModel
-/// - About section
 ///
 /// Mirrors the structure of `NewsSettingsSheet`.
 struct BookmarksSettingsSheet: View {
@@ -18,7 +17,6 @@ struct BookmarksSettingsSheet: View {
             Form {
                 displaySection
                 sortingSection
-                aboutSection
             }
             .navigationTitle("Bookmarks Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -76,31 +74,6 @@ struct BookmarksSettingsSheet: View {
             SwiftUI.Label("Sorting", systemImage: "arrow.up.arrow.down.square")
         } footer: {
             Text("Default ordering applied to your bookmarks list.")
-        }
-    }
-
-    // MARK: - About
-
-    private var aboutSection: some View {
-        Section {
-            HStack {
-                Text("Version")
-                Spacer()
-                Text("1.0.0")
-                    .foregroundStyle(.secondary)
-            }
-
-            Link(destination: URL(string: "https://apps.nextcloud.com/apps/bookmarks")!) {
-                HStack {
-                    Text("Nextcloud Bookmarks")
-                    Spacer()
-                    Image(systemName: "arrow.up.right.square")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .foregroundStyle(.primary)
-        } header: {
-            SwiftUI.Label("About", systemImage: "info.circle")
         }
     }
 }

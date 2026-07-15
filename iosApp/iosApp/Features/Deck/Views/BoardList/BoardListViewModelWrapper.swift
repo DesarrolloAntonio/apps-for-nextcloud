@@ -48,6 +48,7 @@ class BoardListViewModelWrapper: ObservableObject {
             boards: [],
             selectedBoard: nil,
             isLoading: true,
+            isRefreshing: false,
             error: nil,
             searchQuery: "",
             showArchived: false,

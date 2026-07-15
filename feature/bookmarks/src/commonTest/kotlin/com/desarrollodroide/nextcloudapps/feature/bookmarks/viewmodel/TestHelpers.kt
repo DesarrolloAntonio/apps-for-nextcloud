@@ -131,7 +131,7 @@ class FakeBookmarksRepository : BookmarksRepository {
         url: String?, page: Int, limit: Int, sortBy: String,
         search: List<String>, conjunction: String,
         unavailable: Boolean?, archived: Boolean?,
-        untagged: Boolean?, duplicated: Boolean?
+        untagged: Boolean?, duplicated: Boolean?, rootOnly: Boolean
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(sortBy)
         getBookmarksPages?.let { pages -> return Result.success(pages.getOrElse(page) { emptyList() }) }
@@ -185,6 +185,10 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun deleteFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success(Unit)
     override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>) = Result.success("hash")
 
+    private var persistedRootHash: String? = null
+    override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash
+    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) { persistedRootHash = hash }
+
     override suspend fun getTags(account: NextcloudAccount) = getTagsResult
     override suspend fun deleteTag(account: NextcloudAccount, tag: String) = Result.success(Unit)
     override suspend fun renameTag(account: NextcloudAccount, oldTag: String, newTag: String) = Result.success(Unit)
@@ -195,9 +199,16 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun updateShare(account: NextcloudAccount, shareId: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())
     override suspend fun deleteShare(account: NextcloudAccount, shareId: Int) = Result.success(Unit)
 
-    /** Backing list for [observeBookmarks] — set to simulate the Room cache for offline tests. */
-    var observeBookmarksResult: List<Bookmark> = emptyList()
-    override fun observeBookmarks(account: NextcloudAccount, folder: Int) = flowOf(observeBookmarksResult)
+    /**
+     * Backing list for [observeBookmarks] — simulates the Room cache (the SOT). Backed by a
+     * MutableStateFlow so tests can seed it either BEFORE or AFTER the ViewModel is created and the
+     * observer re-emits reactively (mirrors real Room invalidation). Setting it pushes the new value.
+     */
+    private val observeBookmarksFlow = MutableStateFlow<List<Bookmark>>(emptyList())
+    var observeBookmarksResult: List<Bookmark>
+        get() = observeBookmarksFlow.value
+        set(value) { observeBookmarksFlow.value = value }
+    override fun observeBookmarks(account: NextcloudAccount, folder: Int): Flow<List<Bookmark>> = observeBookmarksFlow
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<Folder>())
     override fun observeTags(account: NextcloudAccount) = flowOf(emptyList<String>())
     override suspend fun searchBookmarks(account: NextcloudAccount, query: String, tags: List<String>, folder: Int) = Result.success(emptyList<Bookmark>())

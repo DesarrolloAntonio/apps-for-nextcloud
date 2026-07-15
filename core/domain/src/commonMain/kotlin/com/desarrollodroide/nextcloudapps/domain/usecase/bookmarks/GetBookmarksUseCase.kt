@@ -96,6 +96,32 @@ class GetBookmarksUseCase(
         )
     }
 
+    /**
+     * Bookmarks in the root ("No folder") — i.e. not filed under any folder.
+     *
+     * Uses an explicit `folder=-1` server query (via [rootOnly]) instead of the historical
+     * "omit -1 = all" behaviour.
+     *
+     * VERIFY (NAS): `?folder=-1` returning root-only is UNVERIFIED against the server. If the
+     * NAS returns ALL bookmarks for folder=-1, switch to filtering locally here with
+     * `it.folders.contains(-1)` (root bookmarks carry `folders: [-1]` per the Bookmarks API).
+     */
+    suspend fun getRootBookmarks(
+        account: NextcloudAccount,
+        limit: Int = 100,
+        sortBy: String = "lastmodified",
+        search: String? = null
+    ): Result<List<Bookmark>> {
+        val searchTerms = search?.split(" ")?.filter { it.isNotBlank() } ?: emptyList()
+        return bookmarksRepository.getBookmarks(
+            account = account,
+            rootOnly = true,
+            limit = limit,
+            sortBy = sortBy,
+            search = searchTerms
+        )
+    }
+
     /** Folders shared with the current user by other accounts. */
     suspend fun getSharedWithMeFolders(
         account: NextcloudAccount

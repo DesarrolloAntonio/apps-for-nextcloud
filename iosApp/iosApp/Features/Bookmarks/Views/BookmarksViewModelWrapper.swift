@@ -67,6 +67,7 @@ class BookmarksViewModelWrapper: ObservableObject {
     var activeFilter: BookmarkFilterOption {
         switch uiState.activeFilter {
         case .all: return .all
+        case .root: return .noFolder
         case .recent: return .recent
         case .frequentlyClicked: return .frequentlyClicked
         case .sharedWithYou: return .sharedWithYou
@@ -95,6 +96,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         }
         switch activeFilter {
         case .all: return "Bookmarks"
+        case .noFolder: return "No folder"
         case .recent: return "Recent"
         case .frequentlyClicked: return "Frequently Clicked"
         case .sharedWithYou: return "Shared with You"
@@ -120,6 +122,7 @@ class BookmarksViewModelWrapper: ObservableObject {
             selectedTags: Set(),
             searchQuery: "",
             isLoading: true,
+            isRefreshing: false,
             error: nil,
             pendingSyncCount: 0,
             activeFilter: .all,
@@ -201,6 +204,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         let kotlinFilter: BookmarkFilter
         switch filter {
         case .all: kotlinFilter = .all
+        case .noFolder: kotlinFilter = .root
         case .recent: kotlinFilter = .recent
         case .frequentlyClicked: kotlinFilter = .frequentlyClicked
         case .sharedWithYou: kotlinFilter = .sharedWithYou
@@ -211,8 +215,16 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.selectFilter(filter: kotlinFilter)
     }
 
-    func createBookmark(url: String, title: String, description: String, tags: [String]) {
-        viewModel.createBookmark(url: url, title: title, description: description, tags: tags)
+    /// - Parameter folderIdOverride: destination folder chosen in the sheet.
+    ///   `-1` = root ("No folder"); `>= 0` = that folder id.
+    func createBookmark(url: String, title: String, description: String, tags: [String], folderIdOverride: Int32) {
+        viewModel.createBookmark(
+            url: url,
+            title: title,
+            description: description,
+            tags: tags,
+            folderIdOverride: KotlinInt(int: folderIdOverride)
+        )
     }
 
     func updateBookmark(bookmark: Bookmark, title: String, description: String, tags: [String], url: String) {
