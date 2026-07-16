@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.KtorNSURLSessionDelegate
 import kotlinx.serialization.json.Json
+import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSession
 
 /**
@@ -51,6 +52,20 @@ actual fun createPlatformHttpClient(json: Json): HttpClient {
                 usePreconfiguredSession(session, delegate)
             }
             // If no custom session, Darwin engine creates its own (default behavior)
+
+            // NSURLSession honours HTTP response caching by default (shared NSURLCache) —
+            // Android's engine does not. A cached `/folder` or `/folder/-1/hash` response makes
+            // pull-to-refresh a no-op on iOS: the hash gate reads its own stale cache and skips
+            // the sync (bug found 2026-07-16). API responses must always be fresh — the app has
+            // its own change detection. Bypass the URL cache at both levels; Swift-side image
+            // loading (`/core/preview`) uses its own URLSession and keeps its cache.
+            configureRequest {
+                setCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
+            }
+            configureSession {
+                requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
+                URLCache = null
+            }
         }
 
         configureCommonPlugins(json)
