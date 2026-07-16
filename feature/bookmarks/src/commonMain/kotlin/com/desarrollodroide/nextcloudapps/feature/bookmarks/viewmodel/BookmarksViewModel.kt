@@ -302,8 +302,13 @@ class BookmarksViewModel(
                 return@launch
             }
 
-            // Successful FULL sync: recompute counts from the fetched set (authoritative for accounts
-            // >100) and remember the fingerprint so unchanged re-syncs can skip the download.
+            // Successful FULL sync. Prune first: this was a complete paged fetch, so any SYNCED row
+            // NOT in it was removed on the server (web / another device) and must be dropped locally —
+            // otherwise it lingers as a "ghost" now that Room is the SOT. Offline-pending rows are
+            // never pruned. The delete re-emits through the Room observer, so the list self-corrects.
+            getBookmarksUseCase.pruneBookmarksNotIn(account, pagedBookmarks.map { it.id })
+            // Recompute counts from the fetched set (authoritative for accounts >100) and remember the
+            // fingerprint so unchanged re-syncs can skip the download.
             applyBookmarkCounts(pagedBookmarks)
             lastRootHash = rootHash
             // Persist the fingerprint so a later ViewModel (reopen) can skip the download when the
@@ -329,6 +334,10 @@ class BookmarksViewModel(
                     // stays empty — the user opens one of those folders to see the bookmarks inside.
                     Result.success(emptyList())
                 }
+                BookmarkFilter.ARCHIVED -> getBookmarksUseCase.getArchivedBookmarks(
+                    account = account,
+                    limit = 100
+                )
                 BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(
                     account = account,
                     limit = 100

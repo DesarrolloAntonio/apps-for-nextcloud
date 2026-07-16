@@ -20,7 +20,17 @@ data class Bookmark(
     val folders: List<Int> = emptyList(),
     val htmlContent: String? = null,
     val textContent: String? = null
-)
+) {
+    /**
+     * Swift-safe alias for [description].
+     *
+     * On iOS this is a Kotlin `data class`, so Kotlin/Native exports its generated `toString()`
+     * under the Obj-C `description` selector. That shadows the `description` PROPERTY: reading
+     * `bookmark.description` from Swift returns the whole `Bookmark(...)` dump, not this field.
+     * Swift must read [descriptionText] instead. (No-op on Android/Kotlin, which reads `description`.)
+     */
+    val descriptionText: String get() = description
+}
 
 @Serializable
 data class CreateBookmarkRequest(

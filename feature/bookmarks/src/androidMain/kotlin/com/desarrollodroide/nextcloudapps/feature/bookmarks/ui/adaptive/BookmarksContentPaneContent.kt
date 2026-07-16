@@ -140,6 +140,7 @@ fun BookmarksContentPaneContent(
         activeFilter == BookmarkFilter.RECENT -> "Recent"
         activeFilter == BookmarkFilter.FREQUENTLY_CLICKED -> "Frequently Clicked"
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Shared with You"
+        activeFilter == BookmarkFilter.ARCHIVED -> "Archived"
         activeFilter == BookmarkFilter.DUPLICATED -> "Duplicated"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "Broken Links"
         activeFilter == BookmarkFilter.TRASH -> "Trash"
@@ -541,14 +542,22 @@ fun BookmarksContentPaneContent(
                             //  - SHARED_WITH_YOU → folders other users shared with me
                             //  - TRASH → deleted folders awaiting restore/permanent delete
                             // On tablet the sidebar already shows folders, so the detail pane omits them.
-                            val showFolders = !isExpanded &&
-                                currentFolderChildren.isNotEmpty() && (
-                                    (activeFilter == BookmarkFilter.ALL &&
-                                        selectedTags.isEmpty() &&
-                                        searchQuery.isEmpty()) ||
-                                    activeFilter == BookmarkFilter.SHARED_WITH_YOU ||
-                                    activeFilter == BookmarkFilter.TRASH
-                                )
+                            val showFolders = currentFolderChildren.isNotEmpty() && when (activeFilter) {
+                                // Shared / Trash folders don't appear in the sidebar, so they must
+                                // render here on EVERY layout — including tablet/expanded, where the
+                                // detail pane otherwise omits folders. (This was the "Shared with you
+                                // is empty on tablet" bug.)
+                                BookmarkFilter.SHARED_WITH_YOU,
+                                BookmarkFilter.TRASH -> true
+                                // Browsing INSIDE a folder shows its subfolders as cards on EVERY
+                                // layout (phone AND tablet — iOS parity, pedido 2026-07-16). The flat
+                                // "All bookmarks" root still omits them (redundant with the sidebar +
+                                // the flat list already includes their bookmarks).
+                                BookmarkFilter.ALL -> selectedFolder != null &&
+                                    selectedTags.isEmpty() &&
+                                    searchQuery.isEmpty()
+                                else -> false
+                            }
                             if (viewMode == BookmarkViewMode.GRID) {
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = 160.dp),

@@ -129,7 +129,9 @@ struct EditBookmarkSheet: View {
         self.bookmark = bookmark
         self.onSave = onSave
         _title = State(initialValue: bookmark.title)
-        _description = State(initialValue: bookmark.description)
+        // `descriptionText`, NOT `.description` (which returns the Kotlin object's toString dump —
+        // pre-filling with that would let a save overwrite the real description). See Bookmark.kt.
+        _description = State(initialValue: bookmark.descriptionText)
         _url = State(initialValue: bookmark.url)
         _tagsText = State(initialValue: bookmark.tags.joined(separator: ", "))
     }
@@ -212,6 +214,111 @@ struct FolderNameSheet: View {
                         dismiss()
                     }
                     .disabled(name.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Folder details
+
+/// Read-only info sheet for a folder (Android-parity "Details" action).
+struct FolderDetailsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let folder: Folder
+    /// Direct bookmark count — same map that feeds the sidebar badges.
+    let count: Int?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Folder") {
+                    LabeledContent("Name", value: folder.title)
+                    if let owner = folder.userDisplayName ?? folder.userId, !owner.isEmpty {
+                        LabeledContent("Owner", value: owner)
+                    }
+                }
+                Section("Contents") {
+                    LabeledContent("Bookmarks", value: "\(count ?? 0)")
+                    LabeledContent("Subfolders", value: "\(folder.children?.count ?? 0)")
+                }
+            }
+            .navigationTitle("Folder details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Move folder
+
+/// Destination picker to move a folder (Android-parity "Move" action).
+/// Excludes the folder itself and its whole subtree (a folder can't move into itself).
+struct MoveFolderSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let folder: Folder
+    let allFolders: [Folder]
+    /// Called with the destination folder id (`-1` = root).
+    let onMove: (Int32) -> Void
+
+    private struct Destination: Identifiable {
+        let id: Int32
+        let title: String
+        let level: Int
+    }
+
+    private var destinations: [Destination] {
+        var forbidden: Set<Int32> = [folder.id]
+        func markSubtree(_ f: Folder) {
+            for child in f.children ?? [] {
+                forbidden.insert(child.id)
+                markSubtree(child)
+            }
+        }
+        markSubtree(folder)
+
+        var out: [Destination] = []
+        func visit(_ list: [Folder], _ level: Int) {
+            for f in list where !forbidden.contains(f.id) {
+                out.append(Destination(id: f.id, title: f.title, level: level))
+                visit(f.children ?? [], level + 1)
+            }
+        }
+        visit(allFolders, 0)
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button {
+                    onMove(-1)
+                    dismiss()
+                } label: {
+                    SwiftUI.Label("No folder (root)", systemImage: "folder.badge.minus")
+                }
+                ForEach(destinations) { dest in
+                    Button {
+                        onMove(dest.id)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Image(systemName: "folder")
+                            Text(dest.title)
+                        }
+                        .padding(.leading, CGFloat(dest.level) * 16)
+                    }
+                }
+            }
+            .navigationTitle("Move \"\(folder.title)\"")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
             }
         }

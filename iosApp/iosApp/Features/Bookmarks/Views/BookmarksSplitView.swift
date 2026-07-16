@@ -26,6 +26,8 @@ struct BookmarksSplitView: View {
     @State private var detailBookmark: Bookmark?
     @State private var showCreateFolderSheet = false
     @State private var folderToRename: Folder?
+    @State private var folderDetails: Folder?
+    @State private var folderToMove: Folder?
     @State private var tagToRename: String?
     @State private var tagSearchQuery = ""
     @State private var showSettings = false
@@ -38,6 +40,14 @@ struct BookmarksSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        // Compact-width back-to-sidebar never told the ViewModel — `selectedFolder` stayed
+        // set, silently scoping search/refresh/move to the old folder (bug 2026-07-16).
+        // On regular width the detail stays visible, so the selection is legitimately kept.
+        .onChange(of: preferredCompactColumn) { _, column in
+            if column == .sidebar && viewModel.selectedFolder != nil {
+                viewModel.navigateToRoot()
+            }
+        }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
                 folders: viewModel.folders,
@@ -75,6 +85,14 @@ struct BookmarksSplitView: View {
                 viewModel.renameFolder(folder, newTitle: name)
             }
         }
+        .sheet(item: $folderDetails) { folder in
+            FolderDetailsSheet(folder: folder, count: viewModel.folderCounts[folder.id])
+        }
+        .sheet(item: $folderToMove) { folder in
+            MoveFolderSheet(folder: folder, allFolders: viewModel.folders) { targetId in
+                viewModel.moveFolder(folder, targetFolderId: targetId)
+            }
+        }
         .sheet(isPresented: $showSettings) {
             BookmarksSettingsSheet(viewModel: viewModel)
         }
@@ -102,7 +120,9 @@ struct BookmarksSplitView: View {
             tagSearchQuery: $tagSearchQuery,
             onNavigate: { showListPane() },
             onRenameFolder: { folderToRename = $0 },
-            onRenameTag: { tagToRename = $0 }
+            onRenameTag: { tagToRename = $0 },
+            onFolderDetails: { folderDetails = $0 },
+            onMoveFolder: { folderToMove = $0 }
         )
         .toolbar { sidebarToolbarContent }
     }

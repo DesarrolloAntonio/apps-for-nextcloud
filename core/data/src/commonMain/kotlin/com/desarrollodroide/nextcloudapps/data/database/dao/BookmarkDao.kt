@@ -75,4 +75,16 @@ interface BookmarkDao {
     /** Mark a pushed bookmark SYNCED (blind push, plan §5 — bookmarks carry no If-Match etag). */
     @Query("UPDATE bookmarks SET syncStatus = 'SYNCED' WHERE id = :bookmarkId AND accountId = :accountId")
     suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String)
+
+    /**
+     * Ids of the account's SYNCED bookmarks. Used by the prune step to find rows that no longer
+     * exist on the server. Only SYNCED rows are returned so offline-pending edits
+     * (PENDING_CREATE / PENDING_UPDATE / PENDING_DELETE) are never eligible for pruning.
+     */
+    @Query("SELECT id FROM bookmarks WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
+    suspend fun getSyncedBookmarkIds(accountId: String): List<Int>
+
+    /** Deletes the given bookmarks by id for one account (used to prune server-removed rows). */
+    @Query("DELETE FROM bookmarks WHERE accountId = :accountId AND id IN (:ids)")
+    suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>)
 }

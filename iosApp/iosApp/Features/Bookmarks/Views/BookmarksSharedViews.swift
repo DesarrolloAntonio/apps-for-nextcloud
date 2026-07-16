@@ -21,6 +21,13 @@ struct BookmarksSidebarContent: View {
     let onNavigate: () -> Void
     let onRenameFolder: (Folder) -> Void
     let onRenameTag: (String) -> Void
+    /// Present the folder-details sheet (parent owns it, like the rename sheet).
+    var onFolderDetails: (Folder) -> Void = { _ in }
+    /// Present the move-folder picker (parent owns it).
+    var onMoveFolder: (Folder) -> Void = { _ in }
+    /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
+    /// so it survives navigation pushes — Android parity (`rememberSaveable`).
+    @State private var expandedFolderIds: Set<Int32> = []
 
     var body: some View {
         List {
@@ -49,6 +56,7 @@ struct BookmarksSidebarContent: View {
                     BookmarkFilterOption.recent,
                     .frequentlyClicked,
                     .sharedWithYou,
+                    .archived,
                     .duplicated,
                     .brokenLinks,
                     .trash
@@ -73,23 +81,23 @@ struct BookmarksSidebarContent: View {
                 AppSidebarFilterRow(
                     icon: BookmarkFilterOption.noFolder.icon,
                     title: BookmarkFilterOption.noFolder.displayName,
-                    isSelected: viewModel.activeFilter == .noFolder
+                    isSelected: viewModel.activeFilter == .noFolder,
+                    count: viewModel.folderCounts[-1]
                 ) {
                     viewModel.selectFilter(.noFolder)
                     onNavigate()
                 }
 
                 ForEach(viewModel.folders, id: \.id) { folder in
-                    BookmarksSidebarFolderRow(
+                    BookmarksSidebarFolderTree(
                         folder: folder,
-                        isSelected: viewModel.selectedFolder?.id == folder.id,
-                        count: viewModel.folderCounts[folder.id],
-                        onSelect: {
-                            viewModel.navigateToFolder(folder)
-                            onNavigate()
-                        },
-                        onRename: { onRenameFolder(folder) },
-                        onDelete: { viewModel.deleteFolder(folder) }
+                        level: 0,
+                        expandedIds: $expandedFolderIds,
+                        viewModel: viewModel,
+                        onNavigate: onNavigate,
+                        onRenameFolder: onRenameFolder,
+                        onFolderDetails: onFolderDetails,
+                        onMoveFolder: onMoveFolder
                     )
                 }
             } header: {
@@ -187,11 +195,17 @@ struct BookmarksBookmarkListContent: View {
             VStack(spacing: 0) {
                 tagChips
 
-                if viewModel.isLoading && viewModel.bookmarks.isEmpty {
+                // "Shared with You" and Trash surface folders (shared-with-me / deleted) that live
+                // in `currentFolderChildren`, not `bookmarks`. Render them as cards above the list;
+                // for other views this is always empty.
+                let folderCards = folderCardsForActiveFilter
+                let hasContent = !viewModel.bookmarks.isEmpty || !folderCards.isEmpty
+
+                if viewModel.isLoading && !hasContent {
                     Spacer()
                     AppLoadingView(message: AppStrings.loadingBookmarks)
                     Spacer()
-                } else if viewModel.bookmarks.isEmpty {
+                } else if !hasContent {
                     Spacer()
                     emptyStateView
                     Spacer()
@@ -199,7 +213,8 @@ struct BookmarksBookmarkListContent: View {
                     BookmarksListPane(
                         viewModel: viewModel,
                         editingBookmark: $editingBookmark,
-                        detailBookmark: $detailBookmark
+                        detailBookmark: $detailBookmark,
+                        folders: folderCards
                     )
                 }
             }
@@ -207,6 +222,24 @@ struct BookmarksBookmarkListContent: View {
         .navigationTitle(viewModel.screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
+    }
+
+    /// Folders to render as cards in the content pane:
+    /// - "Shared with You" (folders shared with me) and Trash (deleted folders), whose folders
+    ///   only exist in `currentFolderChildren`.
+    /// - Browsing INSIDE a folder (`selectedFolder != nil`, filter is ALL): its subfolders —
+    ///   the sidebar only lists top-level folders, so without these cards nested folders are
+    ///   unreachable on iOS (parity with Android's in-folder folder cards).
+    /// Root "All bookmarks" stays card-free (the sidebar already lists the root folders).
+    private var folderCardsForActiveFilter: [Folder] {
+        switch viewModel.activeFilter {
+        case .sharedWithYou, .trash:
+            return viewModel.currentFolderChildren
+        case .all where viewModel.selectedFolder != nil:
+            return viewModel.currentFolderChildren
+        default:
+            return []
+        }
     }
 
     @ViewBuilder
@@ -241,6 +274,12 @@ struct BookmarksBookmarkListContent: View {
                 icon: "person.2",
                 title: "Nothing shared yet",
                 description: "No bookmarks have been shared with you"
+            )
+        case .archived:
+            AppEmptyStateView(
+                icon: "archivebox",
+                title: "No archived bookmarks",
+                description: "Bookmarks with a saved page archive show up here"
             )
         case .duplicated:
             AppEmptyStateView(

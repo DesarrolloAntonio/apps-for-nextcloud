@@ -410,6 +410,36 @@ class BookmarksOfflineFirstTest {
         assertEquals(BookmarksSyncStatus.PENDING_DELETE, tagDao.getTagByName("old", accId)!!.syncStatus)
         assertNotNull(tagDao.getTagByName("work", accId))
     }
+
+    // ==================== prune (sync reconciliation) ====================
+
+    @Test
+    fun pruneBookmarksNotIn_dropsServerRemovedSyncedRows_keepsPendingAndPresent() = runTest {
+        // Local cache: 5,6 still on server; 7 removed on the server (web/other device);
+        // -500 created offline (PENDING_CREATE); 8 edited offline (PENDING_UPDATE, still on server).
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 6, accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 7, accountId = accId, title = "gone-on-server"))
+        dao.stored.add(bookmarkEntity(id = -500, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
+        dao.stored.add(bookmarkEntity(id = 8, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_UPDATE))
+
+        // A complete full fetch returned 5, 6, 8.
+        val result = repository.pruneBookmarksNotIn(account, serverIds = listOf(5, 6, 8))
+
+        assertTrue(result.isSuccess)
+        // Only 7 (SYNCED, absent from the server) is pruned. Pending rows are never touched.
+        assertEquals(setOf(5, 6, -500, 8), dao.getAllBookmarks(accId).map { it.id }.toSet())
+    }
+
+    @Test
+    fun pruneBookmarksNotIn_deletesNothingWhenServerSetMatches() = runTest {
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 6, accountId = accId))
+
+        repository.pruneBookmarksNotIn(account, serverIds = listOf(5, 6))
+
+        assertEquals(setOf(5, 6), dao.getAllBookmarks(accId).map { it.id }.toSet())
+    }
 }
 
 // ==================== Shared offline-first test fakes ====================
@@ -532,6 +562,14 @@ class FakeBookmarkDao : BookmarkDao {
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) {
         val i = stored.indexOfFirst { it.id == bookmarkId && it.accountId == accountId }
         if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED)
+    }
+
+    override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> =
+        stored.filter { it.accountId == accountId && it.syncStatus == BookmarksSyncStatus.SYNCED }
+            .map { it.id }
+
+    override suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>) {
+        stored.removeAll { it.accountId == accountId && it.id in ids }
     }
 }
 

@@ -71,6 +71,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .recent: return .recent
         case .frequentlyClicked: return .frequentlyClicked
         case .sharedWithYou: return .sharedWithYou
+        case .archived: return .archived
         case .duplicated: return .duplicated
         case .brokenLinks: return .brokenLinks
         case .trash: return .trash
@@ -100,6 +101,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .recent: return "Recent"
         case .frequentlyClicked: return "Frequently Clicked"
         case .sharedWithYou: return "Shared with You"
+        case .archived: return "Archived"
         case .duplicated: return "Duplicated"
         case .brokenLinks: return "Broken Links"
         case .trash: return "Trash"
@@ -208,6 +210,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .recent: kotlinFilter = .recent
         case .frequentlyClicked: kotlinFilter = .frequentlyClicked
         case .sharedWithYou: kotlinFilter = .sharedWithYou
+        case .archived: kotlinFilter = .archived
         case .duplicated: kotlinFilter = .duplicated
         case .brokenLinks: kotlinFilter = .brokenLinks
         case .trash: kotlinFilter = .trash
@@ -308,6 +311,16 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func deleteFolder(_ folder: Folder) {
         viewModel.deleteFolder(folder: folder)
+    }
+
+    /// Restore a trashed folder back to its original parent (Trash view).
+    func restoreTrashedFolder(_ folder: Folder) {
+        viewModel.restoreTrashedFolder(folder: folder)
+    }
+
+    /// Permanently delete a folder already in trash — cannot be undone (Trash view).
+    func permanentlyDeleteFolder(_ folder: Folder) {
+        viewModel.permanentlyDeleteFolder(folder: folder)
     }
 
     func showMoveFolderPicker(_ folder: Folder) {
