@@ -37,6 +37,18 @@ class GetBookmarksUseCase(
     ): Flow<List<Bookmark>> {
         return bookmarksRepository.observeBookmarks(account, folder)
     }
+
+    /**
+     * Prune step of the sync: after a COMPLETE successful full fetch, drop SYNCED bookmarks that are
+     * no longer on the server (removed on the web / another device). [serverIds] must be the ids from
+     * the whole paged fetch — never a partial page. Offline-pending rows are preserved.
+     */
+    suspend fun pruneBookmarksNotIn(
+        account: NextcloudAccount,
+        serverIds: List<Int>
+    ): Result<Unit> {
+        return bookmarksRepository.pruneBookmarksNotIn(account, serverIds)
+    }
     
     suspend fun searchBookmarks(
         account: NextcloudAccount,

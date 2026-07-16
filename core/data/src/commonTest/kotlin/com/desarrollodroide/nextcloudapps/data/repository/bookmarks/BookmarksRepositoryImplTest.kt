@@ -529,6 +529,8 @@ private class NoopBookmarkDao : BookmarkDao {
     override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) = Unit
+    override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> = emptyList()
+    override suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>) = Unit
 }
 
 private class NoopBookmarkFolderDao : BookmarkFolderDao {

@@ -3,15 +3,26 @@ import ComposeApp
 
 // MARK: - Sidebar Folder Row
 
-/// Single row in the iPad sidebar for a folder. Includes context menu for rename/delete.
+/// Single row in the sidebar for a folder. Includes context menu for rename/delete.
+///
+/// Supports tree rendering (Android parity): `level` indents the row, and when
+/// `isExpanded` is non-nil a chevron to the LEFT of the folder icon toggles the
+/// children (nil = leaf folder, no chevron).
 struct BookmarksSidebarFolderRow: View {
     let folder: Folder
     let isSelected: Bool
     /// Optional bookmark count for this folder. Hidden when nil or 0.
     var count: Int? = nil
+    /// Tree depth (0 = top level). Indents the row.
+    var level: Int = 0
+    /// nil = no subfolders (no chevron). true/false = expanded state of the chevron.
+    var isExpanded: Bool? = nil
+    var onToggleExpand: () -> Void = {}
     let onSelect: () -> Void
     let onRename: () -> Void
     let onDelete: () -> Void
+    var onDetails: () -> Void = {}
+    var onMove: () -> Void = {}
 
     var body: some View {
         Button(action: onSelect) {
@@ -27,17 +38,107 @@ struct BookmarksSidebarFolderRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                // Trailing expand/collapse — a leading chevron shifts the row's content and
+                // makes top-level folders LOOK nested (decisión final 2026-07-16).
+                if let isExpanded {
+                    Button(action: onToggleExpand) {
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
+                    }
+                    .buttonStyle(.borderless)
+                }
+                // Visible actions menu (long-press is not discoverable — Android kebab parity).
+                Menu {
+                    folderActions
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20)
+                }
+                .buttonStyle(.borderless)
             }
+            .padding(.leading, CGFloat(level) * 16)
         }
         .listRowBackground(
             isSelected ? Color.nextcloudBlue.opacity(0.1) : Color.clear
         )
         .contextMenu {
-            Button(action: onRename) {
-                SwiftUI.Label("Rename", systemImage: "pencil")
-            }
-            Button(role: .destructive, action: onDelete) {
-                SwiftUI.Label("Delete", systemImage: "trash")
+            folderActions
+        }
+    }
+
+    /// Shared action list — shown both in the visible ⋮ menu and on long-press.
+    @ViewBuilder
+    private var folderActions: some View {
+        Button(action: onDetails) {
+            SwiftUI.Label("Details", systemImage: "info.circle")
+        }
+        Button(action: onRename) {
+            SwiftUI.Label("Rename", systemImage: "pencil")
+        }
+        Button(action: onMove) {
+            SwiftUI.Label("Move", systemImage: "folder")
+        }
+        Divider()
+        Button(role: .destructive, action: onDelete) {
+            SwiftUI.Label("Delete", systemImage: "trash")
+        }
+    }
+}
+
+/// Recursive tree renderer: the folder's row plus, when expanded, its children —
+/// mirrors Android's `SidebarFolderTreeItem`. Expansion state lives in the parent
+/// (`expandedIds`) so it survives navigation pushes.
+struct BookmarksSidebarFolderTree: View {
+    let folder: Folder
+    let level: Int
+    @Binding var expandedIds: Set<Int32>
+    @ObservedObject var viewModel: BookmarksViewModelWrapper
+    let onNavigate: () -> Void
+    let onRenameFolder: (Folder) -> Void
+    let onFolderDetails: (Folder) -> Void
+    let onMoveFolder: (Folder) -> Void
+
+    var body: some View {
+        let children = folder.children ?? []
+        BookmarksSidebarFolderRow(
+            folder: folder,
+            isSelected: viewModel.selectedFolder?.id == folder.id,
+            count: viewModel.folderCounts[folder.id],
+            level: level,
+            isExpanded: children.isEmpty ? nil : expandedIds.contains(folder.id),
+            onToggleExpand: {
+                if expandedIds.contains(folder.id) {
+                    expandedIds.remove(folder.id)
+                } else {
+                    expandedIds.insert(folder.id)
+                }
+            },
+            onSelect: {
+                viewModel.navigateToFolder(folder)
+                onNavigate()
+            },
+            onRename: { onRenameFolder(folder) },
+            onDelete: { viewModel.deleteFolder(folder) },
+            onDetails: { onFolderDetails(folder) },
+            onMove: { onMoveFolder(folder) }
+        )
+
+        if !children.isEmpty && expandedIds.contains(folder.id) {
+            ForEach(children, id: \.id) { child in
+                BookmarksSidebarFolderTree(
+                    folder: child,
+                    level: level + 1,
+                    expandedIds: $expandedIds,
+                    viewModel: viewModel,
+                    onNavigate: onNavigate,
+                    onRenameFolder: onRenameFolder,
+                    onFolderDetails: onFolderDetails,
+                    onMoveFolder: onMoveFolder
+                )
             }
         }
     }

@@ -18,6 +18,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -250,6 +251,16 @@ fun BookmarksSidebarPaneContent(
                             title = "Shared with you",
                             isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
                             onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                        )
+                    }
+
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.Archive,
+                            title = "Archived",
+                            isSelected = activeFilter == BookmarkFilter.ARCHIVED,
+                            onClick = { onFilterSelected(BookmarkFilter.ARCHIVED) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
                         )
                     }
@@ -597,7 +608,9 @@ private fun SidebarFolderTreeItem(
     isFolderSelectionMode: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    // Saveable + keyed by folder id: a plain `remember` dies when the sidebar pane is
+    // disposed (e.g. navigating into a folder on phone), losing the expanded state on return.
+    var expanded by rememberSaveable(key = "bm_folder_expanded_${folder.id}") { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val hasChildren = !folder.children.isNullOrEmpty()
 
@@ -630,25 +643,8 @@ private fun SidebarFolderTreeItem(
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
-            if (hasChildren) {
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandMore
-                        else Icons.Default.ChevronRight,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
-                        modifier = Modifier.size(18.dp),
-                        tint = if (isSelected)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-
+            // No leading chevron: it shifted expandable rows right, making them LOOK nested
+            // (the expand control lives at the trailing edge instead — decisión final 2026-07-16).
             Icon(
                 imageVector = if (expanded && hasChildren) Icons.Default.FolderOpen
                 else Icons.Default.Folder,
@@ -672,6 +668,26 @@ private fun SidebarFolderTreeItem(
                     MaterialTheme.colorScheme.onSurface
                 }
             )
+
+            // Trailing expand/collapse control — keeps every row's leading edge aligned.
+            if (hasChildren) {
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandMore
+                        else Icons.Default.ChevronRight,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        modifier = Modifier.size(18.dp),
+                        tint = if (isSelected)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+            }
 
             val count = folderCounts[folder.id]
             if (count != null && count > 0) {

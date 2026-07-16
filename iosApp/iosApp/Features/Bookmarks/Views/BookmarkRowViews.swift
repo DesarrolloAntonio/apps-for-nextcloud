@@ -86,6 +86,10 @@ struct BookmarkGridCard: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+                    if bookmark.archivedFile != nil {
+                        Image(systemName: "archivebox")
+                            .font(.caption)
+                    }
                 }
                 .foregroundStyle(.secondary)
             }
@@ -211,6 +215,18 @@ struct BookmarkListRow: View {
                 }
 
                 Spacer()
+
+                // Row-level status icons (Android parity: LinkOff + Archive on the card).
+                if !bookmark.available {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+                if bookmark.archivedFile != nil {
+                    Image(systemName: "archivebox")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 HStack(spacing: 4) {
                     Image(systemName: "hand.tap")

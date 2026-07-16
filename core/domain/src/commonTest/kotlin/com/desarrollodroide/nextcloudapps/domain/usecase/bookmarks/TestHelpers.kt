@@ -198,6 +198,12 @@ class FakeBookmarksRepository : BookmarksRepository {
         return getBookmarksResult
     }
 
+    val prunedServerIds = mutableListOf<List<Int>>()
+    override suspend fun pruneBookmarksNotIn(account: NextcloudAccount, serverIds: List<Int>): Result<Unit> {
+        prunedServerIds.add(serverIds)
+        return Result.success(Unit)
+    }
+
     override suspend fun createBookmark(
         account: NextcloudAccount, url: String, title: String?,
         description: String?, tags: List<String>, folders: List<Int>

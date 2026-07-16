@@ -148,6 +148,28 @@ class BookmarksRepositoryImpl(
         }
     }
 
+    override suspend fun pruneBookmarksNotIn(
+        account: NextcloudAccount,
+        serverIds: List<Int>
+    ): Result<Unit> {
+        return try {
+            val accId = accountId(account)
+            val serverIdSet = serverIds.toHashSet()
+            // Only SYNCED rows are candidates, so offline-pending edits are preserved. Compute the
+            // small "gone from the server" set in memory and delete just those — avoids passing the
+            // whole account into an IN() clause (SQLite variable-count limit) on large accounts.
+            val stale = bookmarkDao.getSyncedBookmarkIds(accId).filterNot { it in serverIdSet }
+            if (stale.isNotEmpty()) {
+                bookmarkDao.deleteBookmarksByIds(accId, stale)
+                logger.d { "Pruned ${stale.size} bookmark(s) removed on the server: $stale" }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            logger.w(e) { "Failed to prune bookmarks" }
+            Result.failure(e)
+        }
+    }
+
     @OptIn(ExperimentalTime::class)
     override suspend fun createBookmark(
         account: NextcloudAccount,

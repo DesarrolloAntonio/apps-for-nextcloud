@@ -35,9 +35,12 @@ struct BookmarkDetailView: View {
                 headerSection
                 actionButtons
 
-                if !currentBookmark.description.isEmpty {
+                // Use `descriptionText`, NOT `.description`: the Kotlin data class exports its
+                // toString() under the Obj-C `description` selector, so `.description` returns the
+                // whole object dump instead of this field.
+                if !currentBookmark.descriptionText.isEmpty {
                     sectionCard(title: "Description", icon: "text.alignleft") {
-                        Text(currentBookmark.description)
+                        Text(currentBookmark.descriptionText)
                             .font(.body)
                             .foregroundStyle(.primary)
                     }

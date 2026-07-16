@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.ContentCopy
@@ -28,6 +29,7 @@ fun EmptyBookmarksContent(
         isSearching -> Icons.Default.SearchOff
         activeFilter == BookmarkFilter.BROKEN_LINKS -> Icons.Default.BrokenImage
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> Icons.Default.PeopleOutline
+        activeFilter == BookmarkFilter.ARCHIVED -> Icons.Default.Archive
         activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
         else -> Icons.Default.BookmarkBorder
     }
@@ -35,6 +37,7 @@ fun EmptyBookmarksContent(
         isSearching -> "No results found"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "No broken links"
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Nothing shared yet"
+        activeFilter == BookmarkFilter.ARCHIVED -> "No archived bookmarks"
         activeFilter == BookmarkFilter.DUPLICATED -> "No duplicated bookmarks"
         else -> "No bookmarks yet"
     }
@@ -42,12 +45,14 @@ fun EmptyBookmarksContent(
         isSearching -> "Try a different search term"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "All your bookmarks are healthy"
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "No bookmarks have been shared with you"
+        activeFilter == BookmarkFilter.ARCHIVED -> "Bookmarks with a saved page archive show up here"
         activeFilter == BookmarkFilter.DUPLICATED -> "No bookmarks are in multiple folders"
         else -> "Start saving your favorite websites and articles"
     }
     val showAddButton = !isSearching &&
             activeFilter != BookmarkFilter.BROKEN_LINKS &&
             activeFilter != BookmarkFilter.SHARED_WITH_YOU &&
+            activeFilter != BookmarkFilter.ARCHIVED &&
             activeFilter != BookmarkFilter.DUPLICATED
 
     Box(

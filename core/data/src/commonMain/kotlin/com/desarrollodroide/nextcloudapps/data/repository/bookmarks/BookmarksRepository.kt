@@ -24,6 +24,17 @@ interface BookmarksRepository {
         rootOnly: Boolean = false
     ): Result<List<Bookmark>>
 
+    /**
+     * Prunes the local cache after a COMPLETE full sync: deletes SYNCED bookmarks whose id is not in
+     * [serverIds] (i.e. removed on the server / another device). Offline-pending rows are never
+     * touched. Callers MUST pass the id set from a full, successful paged fetch — never a partial one,
+     * or live bookmarks would be wrongly deleted.
+     */
+    suspend fun pruneBookmarksNotIn(
+        account: NextcloudAccount,
+        serverIds: List<Int>
+    ): Result<Unit>
+
     suspend fun createBookmark(
         account: NextcloudAccount,
         url: String,
