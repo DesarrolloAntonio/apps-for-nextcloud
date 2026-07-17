@@ -56,6 +56,14 @@ class BookmarksViewModelWrapper: ObservableObject {
         }
         return result
     }
+    var currentUserId: String? { uiState.currentUserId }
+    /// A folder is "mine" if it has no owner set or its owner is the logged-in user.
+    /// Foreign folders (shared WITH me) can't be shared/moved/renamed/deleted by me.
+    func isOwnFolder(_ folder: Folder) -> Bool {
+        guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty else { return true }
+        return owner == me
+    }
+
     var isBulkMode: Bool { uiState.isBulkMode }
     var selectedBookmarks: Set<Int32> { (uiState.selectedBookmarks as? Set<Int32>) ?? Set() }
     var selectedBookmark: Bookmark? { uiState.selectedBookmark }
@@ -152,7 +160,8 @@ class BookmarksViewModelWrapper: ObservableObject {
             sharingFolder: nil,
             folderShares: [],
             folderPublicLink: nil,
-            isLoadingShares: false
+            isLoadingShares: false,
+            currentUserId: nil
         )
         self.viewModel = KoinHelper.shared.getBookmarksViewModel()
         observeState()
@@ -311,6 +320,58 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func deleteFolder(_ folder: Folder) {
         viewModel.deleteFolder(folder: folder)
+    }
+
+    // MARK: Folder bulk selection (Android parity: mode auto-activates while selection non-empty)
+
+    var isFolderSelectionMode: Bool { uiState.isFolderSelectionMode }
+    var selectedFolderIds: Set<Int32> { (uiState.selectedFolders as? Set<Int32>) ?? Set() }
+
+    func toggleFolderSelection(_ folderId: Int32) {
+        viewModel.toggleFolderSelection(folderId: folderId)
+    }
+
+    func clearFolderSelection() {
+        viewModel.clearFolderSelection()
+    }
+
+    func deleteSelectedFolders() {
+        viewModel.deleteSelectedFolders()
+    }
+
+    func moveSelectedFolders(targetFolderId: Int32) {
+        viewModel.moveSelectedFolders(targetFolderId: targetFolderId)
+    }
+
+    // MARK: Folder sharing (state lives in the shared VM; the sheet reads it live)
+
+    var folderShares: [Share] { Array(uiState.folderShares) }
+    var folderPublicLink: String? { uiState.folderPublicLink }
+    var isLoadingShares: Bool { uiState.isLoadingShares }
+
+    /// Loads shares + public link for the folder and marks it as the sharing target.
+    func showShareFolder(_ folder: Folder) {
+        viewModel.showShareFolder(folder: folder)
+    }
+
+    func dismissShareFolder() {
+        viewModel.dismissShareFolder()
+    }
+
+    func shareWithUser(_ username: String, canWrite: Bool, canShare: Bool) {
+        viewModel.shareWithUser(username: username, canWrite: canWrite, canShare: canShare)
+    }
+
+    func updateSharePermissions(shareId: Int32, canWrite: Bool, canShare: Bool) {
+        viewModel.updateSharePermissions(shareId: shareId, canWrite: canWrite, canShare: canShare)
+    }
+
+    func deleteShare(shareId: Int32) {
+        viewModel.deleteShare(shareId: shareId)
+    }
+
+    func togglePublicLink() {
+        viewModel.togglePublicLink()
     }
 
     /// Restore a trashed folder back to its original parent (Trash view).

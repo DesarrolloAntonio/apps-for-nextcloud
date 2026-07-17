@@ -11,6 +11,9 @@ struct BookmarksListPane: View {
     /// views, whose folders live in `currentFolderChildren` (not `bookmarks`). Tapping one
     /// opens it. Empty for every other view.
     var folders: [Folder] = []
+    /// Set when the user asks to permanently delete a trashed bookmark — drives the confirm
+    /// alert (irreversible action was firing with no prompt, reported 2026-07-17).
+    @State private var bookmarkToPurge: Bookmark?
 
     var body: some View {
         ScrollView {
@@ -37,6 +40,18 @@ struct BookmarksListPane: View {
         .padding(.bottom, 80)
         .refreshable {
             await viewModel.refresh()
+        }
+        .alert("Delete permanently?", isPresented: Binding(
+            get: { bookmarkToPurge != nil },
+            set: { if !$0 { bookmarkToPurge = nil } }
+        ), presenting: bookmarkToPurge) { bm in
+            Button("Delete", role: .destructive) {
+                viewModel.permanentlyDeleteBookmark(bm)
+                bookmarkToPurge = nil
+            }
+            Button("Cancel", role: .cancel) { bookmarkToPurge = nil }
+        } message: { bm in
+            Text("\"\(bm.title.isEmpty ? bm.url : bm.title)\" will be permanently deleted. This action cannot be undone.")
         }
     }
 
@@ -81,7 +96,8 @@ struct BookmarksListPane: View {
 
     private func handleDelete(_ bookmark: Bookmark) {
         if viewModel.isTrashFilter {
-            viewModel.permanentlyDeleteBookmark(bookmark)
+            // Permanent → confirm first (irreversible).
+            bookmarkToPurge = bookmark
         } else {
             viewModel.deleteBookmark(bookmarkId: bookmark.id)
         }

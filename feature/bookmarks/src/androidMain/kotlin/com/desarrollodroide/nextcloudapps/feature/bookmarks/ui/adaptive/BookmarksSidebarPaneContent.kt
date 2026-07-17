@@ -63,6 +63,7 @@ fun BookmarksSidebarPaneContent(
     onShareFolder: (Folder) -> Unit = {},
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
+    currentUserId: String? = null,
     onClearFolderSelection: () -> Unit = {},
     onDeleteSelectedFolders: () -> Unit = {},
     onMoveSelectedFolders: () -> Unit = {},
@@ -403,7 +404,8 @@ fun BookmarksSidebarPaneContent(
                                 selectedFolderId = selectedFolder?.id,
                                 folderCounts = folderCounts,
                                 selectedFolders = selectedFolders,
-                                isFolderSelectionMode = isFolderSelectionMode
+                                isFolderSelectionMode = isFolderSelectionMode,
+                                currentUserId = currentUserId
                             )
                         }
                     }
@@ -606,8 +608,11 @@ private fun SidebarFolderTreeItem(
     folderCounts: Map<Int, Int> = emptyMap(),
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
+    currentUserId: String? = null,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
+    // Foreign folders (shared WITH me) can't be managed by me — only Details.
+    val isOwnFolder = folder.userId == null || folder.userId == currentUserId
     // Saveable + keyed by folder id: a plain `remember` dies when the sidebar pane is
     // disposed (e.g. navigating into a folder on phone), losing the expanded state on return.
     var expanded by rememberSaveable(key = "bm_folder_expanded_${folder.id}") { mutableStateOf(false) }
@@ -638,7 +643,9 @@ private fun SidebarFolderTreeItem(
                 Checkbox(
                     checked = isFolderSelected,
                     onCheckedChange = { onSelect() },
-                    modifier = Modifier.size(24.dp)
+                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
+                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    modifier = Modifier.size(40.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -673,7 +680,9 @@ private fun SidebarFolderTreeItem(
             if (hasChildren) {
                 IconButton(
                     onClick = { expanded = !expanded },
-                    modifier = Modifier.size(24.dp)
+                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
+                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = if (expanded) Icons.Default.ExpandMore
@@ -716,7 +725,9 @@ private fun SidebarFolderTreeItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    modifier = Modifier.size(24.dp)
+                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
+                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
@@ -743,6 +754,7 @@ private fun SidebarFolderTreeItem(
                             Icon(Icons.Default.Info, contentDescription = null)
                         }
                     )
+                    if (isOwnFolder) {
                     DropdownMenuItem(
                         text = { Text("Select") },
                         onClick = {
@@ -804,6 +816,7 @@ private fun SidebarFolderTreeItem(
                             )
                         }
                     )
+                    } // end if (isOwnFolder)
                 }
             }
         }
@@ -840,7 +853,8 @@ private fun SidebarFolderTreeItem(
                     selectedFolderId = selectedFolderId,
                     folderCounts = folderCounts,
                     selectedFolders = selectedFolders,
-                    isFolderSelectionMode = isFolderSelectionMode
+                    isFolderSelectionMode = isFolderSelectionMode,
+                    currentUserId = currentUserId
                 )
             }
         }
@@ -926,7 +940,9 @@ private fun SidebarTagItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    modifier = Modifier.size(24.dp)
+                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
+                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,

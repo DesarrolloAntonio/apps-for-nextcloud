@@ -19,6 +19,8 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFold
 fun CreateBookmarkDialog(
     folders: List<BookmarkFolder>,
     initialFolderId: Int? = null,
+    /** Logged-in username — folders owned by someone else (shared WITH me) aren't valid create destinations. */
+    currentUserId: String? = null,
     onDismiss: () -> Unit,
     onCreate: (url: String, title: String, description: String, tags: List<String>, folderId: Int?) -> Unit
 ) {
@@ -152,7 +154,8 @@ fun CreateBookmarkDialog(
                                 folderMenuExpanded = false
                             }
                         )
-                        folders.forEach { folder ->
+                        // Skip folders owned by someone else — the server won't let me create in them.
+                        folders.filter { it.userId == null || it.userId == currentUserId }.forEach { folder ->
                             DropdownMenuItem(
                                 text = { Text(folder.title) },
                                 leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },

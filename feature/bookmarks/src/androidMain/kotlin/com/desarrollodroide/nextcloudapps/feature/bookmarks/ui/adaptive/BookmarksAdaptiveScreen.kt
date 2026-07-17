@@ -4,6 +4,13 @@ import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -120,6 +127,7 @@ fun BookmarksAdaptiveScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingBookmark by remember { mutableStateOf<Bookmark?>(null) }
     var bookmarkToDelete by remember { mutableStateOf<Bookmark?>(null) }
+    var bookmarkToPermanentlyDelete by remember { mutableStateOf<Bookmark?>(null) }
     var bookmarkToMove by remember { mutableStateOf<Bookmark?>(null) }
     var showBulkTagDialog by remember { mutableStateOf(false) }
     var showBulkMoveDialog by remember { mutableStateOf(false) }
@@ -205,6 +213,7 @@ fun BookmarksAdaptiveScreen(
                     onShareFolder = { viewModel.showShareFolder(it) },
                     selectedFolders = uiState.selectedFolders,
                     isFolderSelectionMode = uiState.isFolderSelectionMode,
+                    currentUserId = uiState.currentUserId,
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
                     onDeleteSelectedFolders = { viewModel.deleteSelectedFolders() },
                     onMoveSelectedFolders = { showBulkFolderMoveDialog = true },
@@ -279,7 +288,8 @@ fun BookmarksAdaptiveScreen(
                                     onDelete = { bookmarkToDelete = it },
                                     onMove = { bookmarkToMove = it },
                                     onOpenUrl = onBookmarkClick,
-                                    onShowDetail = { viewModel.selectBookmark(it) }
+                                    onShowDetail = { viewModel.selectBookmark(it) },
+                                    onDeletePermanently = { bookmarkToPermanentlyDelete = it }
                                 )
                             },
                             onRestoreFolder = { viewModel.restoreTrashedFolder(it) },
@@ -321,6 +331,37 @@ fun BookmarksAdaptiveScreen(
         onDismissBulkFolderMove = { showBulkFolderMoveDialog = false },
         onBookmarkClick = onBookmarkClick
     )
+
+    // Permanent-delete confirmation (irreversible — was deleting with no prompt, reported 2026-07-17).
+    bookmarkToPermanentlyDelete?.let { bm ->
+        AlertDialog(
+            onDismissRequest = { bookmarkToPermanentlyDelete = null },
+            icon = {
+                Icon(
+                    Icons.Default.DeleteForever,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete permanently?") },
+            text = {
+                Text("\"${bm.title.ifBlank { bm.url }}\" will be permanently deleted. This action cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.permanentlyDeleteBookmark(bm)
+                        bookmarkToPermanentlyDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bookmarkToPermanentlyDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
     // endregion
 }
 
@@ -333,7 +374,8 @@ private fun handleAction(
     onDelete: (Bookmark) -> Unit,
     onMove: (Bookmark) -> Unit,
     onOpenUrl: (Bookmark) -> Unit,
-    onShowDetail: (Bookmark) -> Unit
+    onShowDetail: (Bookmark) -> Unit,
+    onDeletePermanently: (Bookmark) -> Unit
 ) {
     when (action) {
         is BookmarkAction.Edit -> onEdit(action.bookmark)
@@ -353,6 +395,7 @@ private fun handleAction(
         is BookmarkAction.MoveToFolder -> onMove(action.bookmark)
         is BookmarkAction.Details -> onShowDetail(action.bookmark)
         is BookmarkAction.Restore -> viewModel.restoreBookmark(action.bookmark)
-        is BookmarkAction.DeletePermanently -> viewModel.permanentlyDeleteBookmark(action.bookmark)
+        // Irreversible → confirm first (was deleting silently, reported 2026-07-17).
+        is BookmarkAction.DeletePermanently -> onDeletePermanently(action.bookmark)
     }
 }

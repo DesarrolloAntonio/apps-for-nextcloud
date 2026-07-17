@@ -23,10 +23,21 @@ struct BookmarksSidebarFolderRow: View {
     let onDelete: () -> Void
     var onDetails: () -> Void = {}
     var onMove: () -> Void = {}
+    var onShare: () -> Void = {}
+    /// Bulk-selection mode: row shows a checkmark and taps toggle instead of navigating.
+    var isSelectionMode: Bool = false
+    var isChecked: Bool = false
+    var onToggleSelection: () -> Void = {}
+    /// Foreign folders (shared WITH me) only get read-only actions (Details).
+    var isOwnFolder: Bool = true
 
     var body: some View {
-        Button(action: onSelect) {
+        Button(action: isSelectionMode ? onToggleSelection : onSelect) {
             HStack {
+                if isSelectionMode {
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isChecked ? Color.nextcloudBlue : .secondary)
+                }
                 Image(systemName: "folder.fill")
                     .foregroundStyle(isSelected ? Color.nextcloudBlue : .secondary)
                     .frame(width: 24)
@@ -45,7 +56,9 @@ struct BookmarksSidebarFolderRow: View {
                         Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 20)
+                            // 36pt touch target (20 was nearly impossible to hit by finger).
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                 }
@@ -56,7 +69,9 @@ struct BookmarksSidebarFolderRow: View {
                     Image(systemName: "ellipsis")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 20)
+                        // 36pt touch target (20 was nearly impossible to hit by finger).
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
             }
@@ -76,15 +91,24 @@ struct BookmarksSidebarFolderRow: View {
         Button(action: onDetails) {
             SwiftUI.Label("Details", systemImage: "info.circle")
         }
-        Button(action: onRename) {
-            SwiftUI.Label("Rename", systemImage: "pencil")
-        }
-        Button(action: onMove) {
-            SwiftUI.Label("Move", systemImage: "folder")
-        }
-        Divider()
-        Button(role: .destructive, action: onDelete) {
-            SwiftUI.Label("Delete", systemImage: "trash")
+        // Foreign folders (shared with me) — the server won't let me manage them, so only Details.
+        if isOwnFolder {
+            Button(action: onToggleSelection) {
+                SwiftUI.Label("Select", systemImage: "checkmark.circle")
+            }
+            Button(action: onShare) {
+                SwiftUI.Label("Share", systemImage: "square.and.arrow.up")
+            }
+            Button(action: onRename) {
+                SwiftUI.Label("Rename", systemImage: "pencil")
+            }
+            Button(action: onMove) {
+                SwiftUI.Label("Move", systemImage: "folder")
+            }
+            Divider()
+            Button(role: .destructive, action: onDelete) {
+                SwiftUI.Label("Delete", systemImage: "trash")
+            }
         }
     }
 }
@@ -101,6 +125,7 @@ struct BookmarksSidebarFolderTree: View {
     let onRenameFolder: (Folder) -> Void
     let onFolderDetails: (Folder) -> Void
     let onMoveFolder: (Folder) -> Void
+    let onShareFolder: (Folder) -> Void
 
     var body: some View {
         let children = folder.children ?? []
@@ -124,7 +149,12 @@ struct BookmarksSidebarFolderTree: View {
             onRename: { onRenameFolder(folder) },
             onDelete: { viewModel.deleteFolder(folder) },
             onDetails: { onFolderDetails(folder) },
-            onMove: { onMoveFolder(folder) }
+            onMove: { onMoveFolder(folder) },
+            onShare: { onShareFolder(folder) },
+            isSelectionMode: viewModel.isFolderSelectionMode,
+            isChecked: viewModel.selectedFolderIds.contains(folder.id),
+            onToggleSelection: { viewModel.toggleFolderSelection(folder.id) },
+            isOwnFolder: viewModel.isOwnFolder(folder)
         )
 
         if !children.isEmpty && expandedIds.contains(folder.id) {
@@ -137,7 +167,8 @@ struct BookmarksSidebarFolderTree: View {
                     onNavigate: onNavigate,
                     onRenameFolder: onRenameFolder,
                     onFolderDetails: onFolderDetails,
-                    onMoveFolder: onMoveFolder
+                    onMoveFolder: onMoveFolder,
+                    onShareFolder: onShareFolder
                 )
             }
         }

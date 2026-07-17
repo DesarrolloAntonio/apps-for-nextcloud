@@ -82,6 +82,9 @@ class BookmarksViewModel(
         viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
+                // Expose the logged-in username so the UI can tell own folders from ones shared
+                // WITH me (foreign folders get a limited action set — no Share/Move/Rename/Delete).
+                _uiState.update { it.copy(currentUserId = account.username) }
                 // Seed the change-detection baseline from disk (persisted per account). This is what
                 // lets a reopen of an unchanged account skip the /bookmark download entirely — without
                 // it the in-memory hash would reset to null on every ViewModel recreation and the gate
@@ -377,6 +380,7 @@ class BookmarksViewModel(
         // Drain offline mutations first so the subsequent pull sees them on the server, then refresh.
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
+            val pendingBefore = _uiState.value.pendingSyncCount
             try {
                 syncPendingBookmarksUseCase.push(account)
                 // Single hash-gated sync (also refreshes counts); folders/tags hit their own endpoints.
@@ -385,6 +389,17 @@ class BookmarksViewModel(
                 loadTags()
                 // Keep the pull spinner up until the main list load actually finishes.
                 loadBookmarksJob?.join()
+                // If the user had queued changes and some are STILL pending after a manual drain,
+                // tell them — otherwise a failed push (e.g. a 429 rate-limit) looks like "nothing
+                // happened" (reported 2026-07-16). push() logs per-item failures but returns the
+                // success count, so we read the residual count instead.
+                if (pendingBefore > 0) {
+                    val stillPending = syncPendingBookmarksUseCase
+                        .observePendingSyncCount(account).firstOrNull() ?: 0
+                    if (stillPending > 0) {
+                        showSnackbar("$stillPending change(s) couldn't sync yet — will retry")
+                    }
+                }
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
             }
@@ -758,14 +773,22 @@ class BookmarksViewModel(
         val selected = _uiState.value.selectedFolders.toList()
         viewModelScope.launch {
             var successCount = 0
+            var lastError: String? = null
             selected.forEach { folderId ->
                 manageFoldersUseCase.moveFolder(account, folderId, targetFolderId)
                     .onSuccess { successCount++ }
+                    .onFailure { lastError = it.message }
             }
             clearFolderSelection()
             loadFolders()
             loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-            showSnackbar("$successCount folders moved")
+            val failed = selected.size - successCount
+            // Surface failures — e.g. folders inside a folder SHARED WITH you belong to the
+            // owner's tree and the server refuses to move them out (reported 2026-07-16).
+            showSnackbar(
+                if (failed == 0) "$successCount folders moved"
+                else "$successCount moved, $failed failed" + (lastError?.let { ": $it" } ?: "")
+            )
         }
     }
 
