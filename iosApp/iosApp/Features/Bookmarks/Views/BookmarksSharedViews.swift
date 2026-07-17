@@ -25,6 +25,10 @@ struct BookmarksSidebarContent: View {
     var onFolderDetails: (Folder) -> Void = { _ in }
     /// Present the move-folder picker (parent owns it).
     var onMoveFolder: (Folder) -> Void = { _ in }
+    /// Present the share-folder sheet (parent owns it).
+    var onShareFolder: (Folder) -> Void = { _ in }
+    /// Present the bulk-move destination picker (parent owns it).
+    var onBulkMoveFolders: () -> Void = {}
     /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
     /// so it survives navigation pushes — Android parity (`rememberSaveable`).
     @State private var expandedFolderIds: Set<Int32> = []
@@ -76,6 +80,38 @@ struct BookmarksSidebarContent: View {
 
             // Folders section — always shown so the "No folder" (root-only) entry is
             // reachable even for accounts with no folders.
+            // Bulk-selection action bar (Android parity) — appears while folders are selected.
+            if viewModel.isFolderSelectionMode {
+                Section {
+                    HStack(spacing: 0) {
+                        Text("\(viewModel.selectedFolderIds.count) selected")
+                            .font(.subheadline).fontWeight(.medium)
+                        Spacer()
+                        // Icon buttons (Android parity: DriveFileMove / Delete / Close), 44pt targets.
+                        Button { onBulkMoveFolders() } label: {
+                            Image(systemName: "folder")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Move")
+                        Button(role: .destructive) { viewModel.deleteSelectedFolders() } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Delete")
+                        Button { viewModel.clearFolderSelection() } label: {
+                            Image(systemName: "xmark")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Cancel")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+
             Section {
                 // "No folder": bookmarks that live in root only (BookmarkFilter.ROOT).
                 AppSidebarFilterRow(
@@ -97,7 +133,8 @@ struct BookmarksSidebarContent: View {
                         onNavigate: onNavigate,
                         onRenameFolder: onRenameFolder,
                         onFolderDetails: onFolderDetails,
-                        onMoveFolder: onMoveFolder
+                        onMoveFolder: onMoveFolder,
+                        onShareFolder: onShareFolder
                     )
                 }
             } header: {

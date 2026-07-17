@@ -50,6 +50,7 @@ fun BookmarksDialogs(
     if (showCreateDialog) {
         CreateBookmarkDialog(
             folders = uiState.folders,
+            currentUserId = uiState.currentUserId,
             // Preselect the folder the user is currently viewing (if any), like the iOS sheet.
             initialFolderId = uiState.selectedFolder?.id,
             onDismiss = onDismissCreate,
@@ -87,6 +88,7 @@ fun BookmarksDialogs(
         FolderPickerDialog(
             title = "Move bookmark",
             folders = uiState.folders,
+            currentUserId = uiState.currentUserId,
             onDismiss = onDismissMove,
             onFolderSelected = { folderId ->
                 viewModel.moveBookmarkToFolder(bookmark, folderId)
@@ -124,6 +126,7 @@ fun BookmarksDialogs(
             FolderPickerDialog(
                 title = "Move folder",
                 folders = uiState.folders,
+            currentUserId = uiState.currentUserId,
                 excludeFolderId = folder.id,
                 onDismiss = { viewModel.dismissMoveFolderPicker() },
                 onFolderSelected = { targetId ->
@@ -260,6 +263,7 @@ fun BookmarksDialogs(
         FolderPickerDialog(
             title = "Move ${uiState.selectedBookmarks.size} bookmarks",
             folders = uiState.folders,
+            currentUserId = uiState.currentUserId,
             onDismiss = onDismissBulkMove,
             onFolderSelected = { folderId ->
                 viewModel.moveSelectedToFolder(folderId)
@@ -272,6 +276,8 @@ fun BookmarksDialogs(
         FolderPickerDialog(
             title = "Move ${uiState.selectedFolders.size} folders",
             folders = uiState.folders,
+            currentUserId = uiState.currentUserId,
+            excludeFolderIds = uiState.selectedFolders,
             onDismiss = onDismissBulkFolderMove,
             onFolderSelected = { folderId ->
                 viewModel.moveSelectedFolders(folderId)

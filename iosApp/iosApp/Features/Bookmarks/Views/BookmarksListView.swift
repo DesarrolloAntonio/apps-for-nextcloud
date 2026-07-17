@@ -25,6 +25,8 @@ struct BookmarksListView: View {
     @State private var folderToRename: Folder?
     @State private var folderDetails: Folder?
     @State private var folderToMove: Folder?
+    @State private var folderToShare: Folder?
+    @State private var showBulkMoveSheet = false
     @State private var tagToRename: String?
     @State private var tagSearchQuery = ""
     @State private var showSettings = false
@@ -38,7 +40,12 @@ struct BookmarksListView: View {
             onRenameFolder: { folderToRename = $0 },
             onRenameTag: { tagToRename = $0 },
             onFolderDetails: { folderDetails = $0 },
-            onMoveFolder: { folderToMove = $0 }
+            onMoveFolder: { folderToMove = $0 },
+            onShareFolder: { folder in
+                viewModel.showShareFolder(folder)
+                folderToShare = folder
+            },
+            onBulkMoveFolders: { showBulkMoveSheet = true }
         )
         .toolbar { sidebarToolbarContent }
         // System Back pops the list view but never tells the ViewModel — `selectedFolder`
@@ -65,7 +72,8 @@ struct BookmarksListView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
-                folders: viewModel.folders,
+                // Only own folders are valid create destinations (foreign ones are read-only).
+                folders: viewModel.folders.filter { viewModel.isOwnFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
                 lockToRoot: lockCreateToRoot
@@ -104,8 +112,23 @@ struct BookmarksListView: View {
             FolderDetailsSheet(folder: folder, count: viewModel.folderCounts[folder.id])
         }
         .sheet(item: $folderToMove) { folder in
-            MoveFolderSheet(folder: folder, allFolders: viewModel.folders) { targetId in
+            MoveFolderSheet(folder: folder, allFolders: viewModel.folders,
+                            currentUserId: viewModel.currentUserId) { targetId in
                 viewModel.moveFolder(folder, targetFolderId: targetId)
+            }
+        }
+        .sheet(item: $folderToShare, onDismiss: { viewModel.dismissShareFolder() }) { folder in
+            ShareFolderSheet(viewModel: viewModel, folder: folder) {
+                folderToShare = nil
+            }
+        }
+        .sheet(isPresented: $showBulkMoveSheet) {
+            BulkMoveFolderSheet(
+                allFolders: viewModel.folders,
+                excludedIds: viewModel.selectedFolderIds,
+                currentUserId: viewModel.currentUserId
+            ) { targetId in
+                viewModel.moveSelectedFolders(targetFolderId: targetId)
             }
         }
         .sheet(isPresented: $showSettings) {

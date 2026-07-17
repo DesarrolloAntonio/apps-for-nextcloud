@@ -262,8 +262,15 @@ struct MoveFolderSheet: View {
     @Environment(\.dismiss) private var dismiss
     let folder: Folder
     let allFolders: [Folder]
+    /// Logged-in username — foreign folders (owner != me) are not valid destinations.
+    var currentUserId: String? = nil
     /// Called with the destination folder id (`-1` = root).
     let onMove: (Int32) -> Void
+
+    private func isForeign(_ f: Folder) -> Bool {
+        guard let owner = f.userId, let me = currentUserId, !me.isEmpty else { return false }
+        return owner != me
+    }
 
     private struct Destination: Identifiable {
         let id: Int32
@@ -283,7 +290,7 @@ struct MoveFolderSheet: View {
 
         var out: [Destination] = []
         func visit(_ list: [Folder], _ level: Int) {
-            for f in list where !forbidden.contains(f.id) {
+            for f in list where !forbidden.contains(f.id) && !isForeign(f) {
                 out.append(Destination(id: f.id, title: f.title, level: level))
                 visit(f.children ?? [], level + 1)
             }
@@ -315,6 +322,173 @@ struct MoveFolderSheet: View {
                 }
             }
             .navigationTitle("Move \"\(folder.title)\"")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Share folder
+
+/// Folder sharing sheet (Android's ShareFolderDialog parity): public link toggle + copy,
+/// participant list with edit/reshare permissions and delete, and add-user field.
+/// State lives in the shared ViewModel (`showShareFolder` loads it; this view reads it live).
+struct ShareFolderSheet: View {
+    @ObservedObject var viewModel: BookmarksViewModelWrapper
+    let folder: Folder
+    let onDismiss: () -> Void
+
+    @State private var newUsername = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Public link") {
+                    Toggle("Anyone with the link", isOn: Binding(
+                        get: { viewModel.folderPublicLink != nil },
+                        set: { _ in viewModel.togglePublicLink() }
+                    ))
+                    if let link = viewModel.folderPublicLink {
+                        HStack {
+                            Text(link)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer()
+                            Button {
+                                URLUtils.copyToClipboard(link)
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+
+                Section("Shared with") {
+                    if viewModel.isLoadingShares {
+                        HStack {
+                            ProgressView()
+                            Text("Loading…").foregroundStyle(.secondary)
+                        }
+                    } else if viewModel.folderShares.isEmpty {
+                        Text("Not shared with anyone yet")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(viewModel.folderShares, id: \.id) { share in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(share.participant)
+                                    .fontWeight(.medium)
+                                Toggle("Can edit", isOn: Binding(
+                                    get: { share.canWrite },
+                                    set: { viewModel.updateSharePermissions(
+                                        shareId: share.id, canWrite: $0, canShare: share.canShare) }
+                                ))
+                                Toggle("Can reshare", isOn: Binding(
+                                    get: { share.canShare },
+                                    set: { viewModel.updateSharePermissions(
+                                        shareId: share.id, canWrite: share.canWrite, canShare: $0) }
+                                ))
+                            }
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    viewModel.deleteShare(shareId: share.id)
+                                } label: {
+                                    SwiftUI.Label("Remove", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("Add person") {
+                    HStack {
+                        TextField("Username", text: $newUsername)
+                            .autocapitalization(.none)
+                            .autocorrectionDisabled()
+                        Button("Add") {
+                            viewModel.shareWithUser(
+                                newUsername.trimmingCharacters(in: .whitespaces),
+                                canWrite: false, canShare: false)
+                            newUsername = ""
+                        }
+                        .disabled(newUsername.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .navigationTitle("Share \"\(folder.title)\"")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { onDismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Bulk move folders
+
+/// Destination picker for moving the bulk-selected folders (excludes the selected
+/// folders and their subtrees). Same shape as MoveFolderSheet.
+struct BulkMoveFolderSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let allFolders: [Folder]
+    let excludedIds: Set<Int32>
+    var currentUserId: String? = nil
+    let onMove: (Int32) -> Void
+
+    private func isForeign(_ f: Folder) -> Bool {
+        guard let owner = f.userId, let me = currentUserId, !me.isEmpty else { return false }
+        return owner != me
+    }
+
+    private struct Destination: Identifiable {
+        let id: Int32
+        let title: String
+        let level: Int
+    }
+
+    private var destinations: [Destination] {
+        var out: [Destination] = []
+        func visit(_ list: [Folder], _ level: Int) {
+            for f in list where !excludedIds.contains(f.id) && !isForeign(f) {
+                out.append(Destination(id: f.id, title: f.title, level: level))
+                visit(f.children ?? [], level + 1)
+            }
+        }
+        visit(allFolders, 0)
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button {
+                    onMove(-1)
+                    dismiss()
+                } label: {
+                    SwiftUI.Label("No folder (root)", systemImage: "folder.badge.minus")
+                }
+                ForEach(destinations) { dest in
+                    Button {
+                        onMove(dest.id)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Image(systemName: "folder")
+                            Text(dest.title)
+                        }
+                        .padding(.leading, CGFloat(dest.level) * 16)
+                    }
+                }
+            }
+            .navigationTitle("Move selected folders")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

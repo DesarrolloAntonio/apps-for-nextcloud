@@ -64,7 +64,10 @@ data class BookmarksUiState(
     val sharingFolder: Folder? = null,
     val folderShares: List<com.desarrollodroide.nextcloudapps.model.bookmarks.Share> = emptyList(),
     val folderPublicLink: String? = null,
-    val isLoadingShares: Boolean = false
+    val isLoadingShares: Boolean = false,
+    // Current account's username, to tell own folders from ones shared WITH me
+    // (folder.userId == currentUserId → mine; different → foreign, limited actions).
+    val currentUserId: String? = null
 )
 
 enum class BookmarkSortBy {

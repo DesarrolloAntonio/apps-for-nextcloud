@@ -163,7 +163,9 @@ struct BookmarkGridCard: View {
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
+                // 44pt touch target (24 was hard to hit by finger — reported 2026-07-16).
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
     }
 }
@@ -294,6 +296,9 @@ struct BookmarkListRow: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(.secondary)
+                        // 44pt touch target (small icon was hard to hit by finger).
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
             }
             .padding(12)

@@ -24,16 +24,25 @@ fun FolderPickerDialog(
     title: String = "Move to folder",
     folders: List<Folder>,
     excludeFolderId: Int? = null,
+    /** Extra exclusions (e.g. the bulk-selected folders being moved — a folder can't be its own destination). */
+    excludeFolderIds: Set<Int> = emptySet(),
+    /** Logged-in username — folders owned by someone else (shared WITH me) are not valid destinations. */
+    currentUserId: String? = null,
     onDismiss: () -> Unit,
     onFolderSelected: (Int) -> Unit
 ) {
     var currentParent by remember { mutableStateOf<Folder?>(null) }
     var navigationStack by remember { mutableStateOf(listOf<Folder>()) }
 
+    fun Folder.isForeign(): Boolean =
+        userId != null && currentUserId != null && userId != currentUserId
+
     val displayFolders = if (currentParent == null) {
-        folders.filter { it.id != excludeFolderId }
+        folders.filter { it.id != excludeFolderId && it.id !in excludeFolderIds && !it.isForeign() }
     } else {
-        currentParent?.children?.filter { it.id != excludeFolderId } ?: emptyList()
+        currentParent?.children?.filter {
+            it.id != excludeFolderId && it.id !in excludeFolderIds && !it.isForeign()
+        } ?: emptyList()
     }
 
     AlertDialog(
