@@ -227,7 +227,13 @@ class CardRepositoryImpl(
                 order = null,
                 duedate = op.restoreDuedate,
                 archived = null,
-                done = null
+                done = null,
+                // DATA-4 / CARD-PUT-001: el PUT de Deck es un REEMPLAZO TOTAL, así que todo campo
+                // omitido se RESETEA en el servidor. Este call site esquiva el merge point de
+                // updateCard() y ya se acordaba de title/description/type/owner, pero no de color
+                // ni startdate: restaurar la fecha del clon borraba su color y su fecha de inicio.
+                color = serverClone.color,
+                startdate = serverClone.startdate
             )
             // Reflect the due date locally WITHOUT re-deriving the label relations. The clone
             // response carried the resolved labels (replacePendingCard saved them above), but the

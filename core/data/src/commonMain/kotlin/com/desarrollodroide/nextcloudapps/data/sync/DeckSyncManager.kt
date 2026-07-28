@@ -359,7 +359,13 @@ class DeckSyncManager(
                     order = card.order,
                     duedate = card.duedate,
                     archived = card.archived,
-                    done = card.done
+                    done = card.done,
+                    // DATA-4 / CARD-PUT-001: el PUT de Deck reemplaza la tarjeta entera. Sin estos
+                    // dos campos, drenar una edición offline SUBÍA la tarjeta sin color y sin
+                    // fecha de inicio, borrándoselos en el servidor a algo que el usuario no había
+                    // tocado. Se envían desde la fila local, que es el estado que se está subiendo.
+                    color = card.color,
+                    startdate = card.startdate
                 )
                 cardRepository.markCardAsSynced(card.id)
                 synced++
