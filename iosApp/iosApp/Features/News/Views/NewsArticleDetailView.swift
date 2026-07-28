@@ -192,18 +192,17 @@ struct NewsArticleDetailView: View {
                 .disabled(article.url == nil)
             }
         }
-        .onAppear {
-            // Mark as read when viewing
-            if article.unread {
-                viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
-            }
-        }
-        .onChange(of: article.id) { _, _ in
-            // Mark as read when navigating to another article
-            if article.unread {
-                viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
-            }
-        }
+        .onAppear { markReadIfEnabled() }
+        .onChange(of: article.id) { _, _ in markReadIfEnabled() }
+    }
+
+    /// IOS-10: aquí se marcaba leído SIEMPRE, sin mirar el ajuste. «Mark as read when opened»
+    /// estaba en pantalla, se guardaba y era completamente inerte en iOS —en Android sí funciona—,
+    /// así que las dos plataformas divergían sobre los mismos datos y quien apagaba el ajuste veía
+    /// cómo se le vaciaba el no-leído igualmente.
+    private func markReadIfEnabled() {
+        guard viewModel.settings.markReadOnOpen, article.unread else { return }
+        viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
     }
 
     private func formatDate(_ timestamp: Int64) -> String {

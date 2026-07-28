@@ -282,6 +282,37 @@ class NotesViewModelTest {
     }
 
 
+    @Test
+    fun `selecting another note while editing moves the editor to it and saves the old one`() = runTest {
+        // IOS-2: en el iPad la lista y el editor están vivos a la vez; esto dejaba la lista
+        // marcando B y el editor con el texto de A.
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5, title = "A", content = "texto de A"))
+        viewModel.updateEditContent("texto de A editado")
+
+        viewModel.selectNote(testNote(id = 9, title = "B", content = "texto de B"))
+
+        val state = viewModel.uiState.value
+        assertEquals(9, state.editingNoteId)
+        assertEquals("texto de B", state.editContent)
+        // Y lo de A no se ha perdido por el camino.
+        assertEquals("texto de A editado", notesRepo.updateNoteCalls.single { it.noteId == 5 }.content)
+    }
+
+    @Test
+    fun `selecting a note without an open editor is just a read-only selection`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.selectNote(testNote(id = 5))
+
+        val state = viewModel.uiState.value
+        assertEquals(5, state.selectedNote?.id)
+        assertFalse(state.isEditing)
+        assertTrue(notesRepo.updateNoteCalls.isEmpty())
+    }
+
     // --- COMMON-5: autoguardado por inactividad -------------------------------------------------
 
     @Test
