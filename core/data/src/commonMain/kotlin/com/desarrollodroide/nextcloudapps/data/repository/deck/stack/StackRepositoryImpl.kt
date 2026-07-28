@@ -484,8 +484,25 @@ class StackRepositoryImpl(
                 // (attachments, comments, etc. that have CASCADE delete on CardEntity)
                 val insertResult = cardDao.insertCardIfNotExists(card.toEntity())
                 if (insertResult == -1L) {
-                    // Card already exists, update it (preserves attachments/comments)
-                    cardDao.updateCard(card.toEntity())
+                    // DATA-3: anti-clobber. `Card.toEntity()` escribe syncStatus = SYNCED
+                    // incondicionalmente (DatabaseDeckMappers.kt:167), así que sobrescribir aquí
+                    // una fila con edición offline pendiente la borraba de la pantalla Y perdía el
+                    // estado que el sync necesita para subirla. Peor con PENDING_DELETE: la
+                    // tarjeta borrada sin red RESUCITABA al abrir el tablero.
+                    //
+                    // Es el mismo criterio que ya se aplica a los stacks en
+                    // handleStackInBothPlaces (PENDING_UPDATE/PENDING_DELETE → gana lo local);
+                    // las cards se habían quedado sin él.
+                    val existing = cardDao.getCardById(card.id)
+                    if (existing != null && existing.syncStatus != SyncStatus.SYNCED) {
+                        logger.d {
+                            "⏭️ Card ${card.id} tiene cambios locales (${existing.syncStatus}); " +
+                                "no se pisa con la versión del servidor"
+                        }
+                    } else {
+                        // Card already exists, update it (preserves attachments/comments)
+                        cardDao.updateCard(card.toEntity())
+                    }
                 }
                 labelDao.deleteCardLabelsByCardId(card.id)
 

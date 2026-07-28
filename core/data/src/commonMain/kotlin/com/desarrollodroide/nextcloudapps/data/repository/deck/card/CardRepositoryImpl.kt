@@ -422,7 +422,18 @@ class CardRepositoryImpl(
             // Server responded: update Room with authoritative data
             val domainCards = cards.map { it.toDomain() }
             domainCards.forEach { card ->
-                cardDao.updateCard(card.toEntity())
+                // DATA-3: mismo anti-clobber que en saveCardsWithRelationsInTransaction. El
+                // reorder devuelve TODAS las cards del stack, no solo la movida, así que sin este
+                // guard una edición offline de cualquier OTRA tarjeta del mismo stack se perdía
+                // por el simple hecho de arrastrar una card. `Card.toEntity()` fuerza SYNCED.
+                val existing = cardDao.getCardById(card.id)
+                if (existing != null && existing.syncStatus != SyncStatus.SYNCED &&
+                    card.id != cardId
+                ) {
+                    logger.d { "⏭️ Card ${card.id} pendiente de sync; no se pisa al reordenar" }
+                } else {
+                    cardDao.updateCard(card.toEntity())
+                }
                 // Save label relationships
                 saveCardLabelRelations(card, boardId)
             }
