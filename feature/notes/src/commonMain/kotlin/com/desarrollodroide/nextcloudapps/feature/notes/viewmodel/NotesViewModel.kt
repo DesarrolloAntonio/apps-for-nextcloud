@@ -17,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,9 @@ class NotesViewModel(
 
     /** Serializa las operaciones del editor: guardar, autoguardar y cambiar de nota. */
     private val editorMutex = Mutex()
+
+    /** Autoguardado por inactividad (COMMON-5). Se reprograma con cada tecla. */
+    private var autosaveJob: Job? = null
 
     private val _uiState = MutableStateFlow(NotesUiState())
     val uiState: StateFlow<NotesUiState> = _uiState.asStateFlow()
@@ -295,6 +299,7 @@ class NotesViewModel(
     }
 
     fun startEditing(note: Note) {
+        autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
                 val state = _uiState.value
@@ -321,6 +326,7 @@ class NotesViewModel(
     }
 
     fun startNewNote() {
+        autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
                 commitDraftIfDirty()
@@ -340,17 +346,73 @@ class NotesViewModel(
 
     fun updateEditTitle(title: String) {
         _uiState.update { it.copy(editTitle = title) }
+        scheduleAutosave()
     }
 
     fun updateEditContent(content: String) {
         _uiState.update { it.copy(editContent = content) }
+        scheduleAutosave()
     }
 
     fun updateEditCategory(category: String) {
         _uiState.update { it.copy(editCategory = category) }
+        scheduleAutosave()
+    }
+
+    /**
+     * COMMON-5: autoguardar tras [AUTOSAVE_DEBOUNCE_MS] sin escribir.
+     *
+     * Hasta ahora el borrador solo existía en memoria: si el sistema mataba el proceso —y en
+     * Android lo hace en cuanto la app pasa a segundo plano con poca RAM— se perdía todo lo escrito
+     * desde la última pulsación de «guardar». El autoguardado al cambiar de nota (AND-3) no cubría
+     * ese caso porque nadie cambiaba de nota.
+     *
+     * Escribir es barato y funciona sin red: el repositorio es offline-first, así que esto es un
+     * `upsert` local + un push que ya se encola solo.
+     */
+    private fun scheduleAutosave() {
+        autosaveJob?.cancel()
+        autosaveJob = viewModelScope.launch {
+            delay(AUTOSAVE_DEBOUNCE_MS)
+            editorMutex.withLock { autosaveNow() }
+        }
+    }
+
+    /**
+     * Un ciclo de autoguardado. Corre bajo [editorMutex].
+     *
+     * Lo delicado es la nota NUEVA: el primer autoguardado la CREA, y si no adoptamos el id que
+     * devuelve el servidor el siguiente ciclo volvería a crearla, y el siguiente otra vez — una nota
+     * duplicada por cada pausa al escribir. Por eso el resultado se fija en `editingNoteId`, y solo
+     * si el usuario sigue en esa misma nota nueva (si mientras tanto cambió de nota o cerró el
+     * editor, el estado ya no es nuestro y no se toca).
+     */
+    private suspend fun autosaveNow() {
+        val state = _uiState.value
+        if (!state.hasUnsavedChanges()) return
+        persistDraft(state).fold(
+            onSuccess = { savedNote ->
+                if (state.editingNoteId == null) {
+                    _uiState.update {
+                        if (it.isEditing && it.editingNoteId == null) {
+                            it.copy(editingNoteId = savedNote.id, selectedNote = savedNote)
+                        } else {
+                            it
+                        }
+                    }
+                }
+            },
+            onFailure = { error ->
+                // En silencio: el autoguardado no debe interrumpir a quien está escribiendo. Lo que
+                // no se pudo escribir sigue en el buffer y se reintenta al siguiente cambio, al
+                // cambiar de nota o al pulsar guardar, que ahí sí avisa.
+                logger.w(error) { "Autoguardado fallido; el borrador sigue en el editor" }
+            }
+        )
     }
 
     fun cancelEditing() {
+        autosaveJob?.cancel()
         _uiState.update {
             it.copy(
                 isEditing = false,
@@ -391,6 +453,7 @@ class NotesViewModel(
 
     fun saveNote() {
         if (currentAccount == null) return
+        autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
                 val state = _uiState.value
@@ -490,4 +553,14 @@ class NotesViewModel(
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
     }
+
+    private companion object {
+        /**
+         * Pausa al escribir que dispara el autoguardado. 2 s es lo que usan Nextcloud Notes y
+         * Google Keep: lo bastante corto para que una muerte del proceso pierda como mucho una
+         * frase, lo bastante largo para no escribir en disco en cada tecla.
+         */
+        const val AUTOSAVE_DEBOUNCE_MS = 2_000L
+    }
+
 }
