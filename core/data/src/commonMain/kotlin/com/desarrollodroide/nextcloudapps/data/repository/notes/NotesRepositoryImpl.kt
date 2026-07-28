@@ -127,6 +127,23 @@ class NotesRepositoryImpl(
             try {
                 val protected = protectedIds(id)
                 noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })
+
+                // DATA-8: Notes no podaba NUNCA. Una nota borrada desde la web o desde otro
+                // dispositivo se quedaba en Room para siempre: seguía apareciendo en la lista, en
+                // la búsqueda y en los contadores de categoría, y solo desaparecía al hacer logout.
+                //
+                // Solo se poda en la consulta COMPLETA (category == null): una respuesta filtrada
+                // por categoría no dice nada sobre las notas de las demás, y usarla para podar
+                // borraría casi toda la caché. Tampoco se llega aquí en un 304, que va por su
+                // propia rama sin tocar la base.
+                if (category == null) {
+                    val serverIds = notes.map { it.id }.toHashSet()
+                    val stale = noteDao.getSyncedNoteIds(id).filterNot { it in serverIds }
+                    if (stale.isNotEmpty()) {
+                        noteDao.deleteNotesByIds(id, stale)
+                        logger.d { "Podadas ${stale.size} nota(s) que ya no están en el servidor: $stale" }
+                    }
+                }
             } catch (e: Exception) {
                 logger.w(e) { "Failed to cache notes" }
             }
