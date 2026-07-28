@@ -268,6 +268,9 @@ class BookmarksRepositoryImplTest {
 // ==================== Fake Implementation ====================
 
 class FakeBookmarksApi : BookmarksApi {
+
+    var emptyTrashCalls = 0
+    override suspend fun emptyTrash() { emptyTrashCalls++ }
     var shouldFail = false
     var bookmarkResponse = BookmarkResponseDTO(status = "success")
     var folderResponse = FolderResponseDTO(status = "success")

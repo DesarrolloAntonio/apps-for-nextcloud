@@ -446,10 +446,21 @@ class BookmarksViewModel(
             val rootId = _uiState.value.selectedFolder?.id ?: -1
             manageFoldersUseCase.getFolderHierarchy(account, root = rootId).fold(
                 onSuccess = { folders ->
-                    if (rootId == -1) {
-                        _uiState.update { it.copy(folders = folders) }
+                    _uiState.update { state ->
+                        // The live sidebar tree always refreshes.
+                        val next = if (rootId == -1) state.copy(folders = folders) else state
+                        // ...but `currentFolderChildren` is an OVERLOADED field: under TRASH it
+                        // holds the deleted folders and under SHARED_WITH_YOU the shared ones
+                        // (see loadDeletedFolders / loadSharedFolders). Writing the LIVE
+                        // hierarchy into it while one of those filters is active is how a
+                        // destructive action could end up aimed at folders that were never in
+                        // the trash — both "Empty trash" and the per-row "delete permanently"
+                        // act on whatever this list contains. Never clobber it from here.
+                        // (O5/COMMON-1, auditoría 2026-07-27.)
+                        val filterOwnsTheList = next.activeFilter == BookmarkFilter.TRASH ||
+                            next.activeFilter == BookmarkFilter.SHARED_WITH_YOU
+                        if (filterOwnsTheList) next else next.copy(currentFolderChildren = folders)
                     }
-                    _uiState.update { it.copy(currentFolderChildren = folders) }
                 },
                 onFailure = { error ->
                     logger.d { "Network failed for folders, using cached data" }
@@ -1242,6 +1253,19 @@ class BookmarksViewModel(
                 .onSuccess { return null }
                 .onFailure { lastError = it }
         }
+        // KNOWN GAP — purgar un bookmark que YA está en la papelera no funciona hoy.
+        //
+        // `GET /bookmark/deleted` no devuelve los `folders` de un bookmark borrado, así que para
+        // cualquier cosa de la papelera el bucle de arriba solo llega a probar raíz (-1), y el
+        // servidor la rechaza porque el bookmark ya no está en raíz. Verificado en device
+        // 2026-07-27: `DELETE /folder/-1/bookmarks/8?hardDelete=true` → 400 Bad request. Ese es el
+        // motivo de que "Empty trash" purgue las carpetas y deje TODOS los bookmarks.
+        //
+        // Se probó `DELETE /bookmark/{id}` como último recurso (KtorBookmarksApi.kt:159, hoy sin
+        // llamadores): responde **200 OK pero NO purga** — tras refrescar contra el servidor el
+        // bookmark sigue en la papelera. Se revirtió a propósito: un 200 mentiroso convertiría este
+        // fallo visible en un no-op silencioso y "Empty trash" diría que ha vaciado sin hacerlo.
+        // Falta averiguar qué endpoint espera realmente la API (los docs no cubren la papelera).
         return lastError ?: IllegalStateException("No folder candidates to delete from")
     }
 
@@ -1260,38 +1284,61 @@ class BookmarksViewModel(
     }
 
     /**
-     * Empty the trash: permanently deletes every bookmark and folder currently in trash.
-     * Destructive and irreversible.
+     * Empty the trash: permanently deletes every bookmark and folder in it. Irreversible.
      *
-     * This one doesn't go through [scheduleTrashRefresh] — we already waited for every
-     * per-item delete to complete, so the refresh should happen immediately, not after
-     * a debounce delay.
+     * Una sola llamada al servidor (`DELETE /folder/deleted`), que es exactamente lo que hace el
+     * cliente web de Nextcloud Bookmarks en su acción `EMPTY_TRASHBIN`.
+     *
+     * O5/COMMON-1 (auditoría 2026-07-27) — por qué NO se itera en el cliente:
+     *  1. Antes esto recorría `_uiState.value.bookmarks` y `currentFolderChildren`, dos campos
+     *     sobrecargados que, según qué se hubiera cargado por última vez, podían contener
+     *     elementos VIVOS: "vaciar la papelera" llegaba a **destruir carpetas que nunca estuvieron
+     *     borradas**. Delegando en el servidor, el cliente ya no elige el objetivo y esa clase de
+     *     fallo desaparece entera.
+     *  2. Cierra el truncado histórico (P1-45): se vacía la papelera COMPLETA, no solo lo que la UI
+     *     tuviera cargado.
+     *  3. El purgado item a item de un bookmark en papelera **no funciona**: `GET /bookmark/deleted`
+     *     no devuelve sus `folders`, así que `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true`
+     *     no tiene padre válido al que apuntar y el servidor responde 400 (verificado en device
+     *     2026-07-27; ver el KNOWN GAP en [tryHardDeleteBookmark]).
+     *
+     * No pasa por [scheduleTrashRefresh]: la llamada ya ha terminado, así que el refresco es
+     * inmediato en vez de esperar al debounce.
      */
     fun emptyTrash() {
         val account = currentAccount ?: return
         // Cancel any pending debounced refresh — the explicit refresh below supersedes it.
         trashRefreshJob?.cancel()
         viewModelScope.launch {
-            val bookmarksToDelete = _uiState.value.bookmarks.toList()
-            val foldersToDelete = _uiState.value.currentFolderChildren.toList()
-            var failed = 0
-            for (bm in bookmarksToDelete) {
-                // Same multi-parent handling as [permanentlyDeleteBookmark]: try every
-                // known folder plus root until one accepts the delete.
-                val folderIds = (bm.folders + listOf(-1)).distinct()
-                if (tryHardDeleteBookmark(account, bm.id, folderIds) != null) failed++
-            }
-            for (fd in foldersToDelete) {
-                manageFoldersUseCase.permanentlyDeleteFolder(account, fd.id)
-                    .onFailure { failed++ }
-            }
+            val error = manageBookmarksUseCase.emptyTrash(account)
+                .onFailure { logger.w(it) { "emptyTrash failed" } }
+                .exceptionOrNull()
+            // Refresca en ambos casos: si el servidor falló a medias, la UI debe reflejar lo que
+            // realmente quedó en la papelera, no lo que había antes de intentarlo.
             loadBookmarks()
             loadDeletedFolders()
-            if (foldersToDelete.isNotEmpty()) loadFolders()
-            if (failed == 0) {
-                showSnackbar("Trash emptied")
+            loadFolders()
+
+            if (error != null) {
+                showSnackbar("Failed to empty trash: ${error.message}")
+                return@launch
+            }
+
+            // NO dar por bueno el 200: verificar que la papelera quedó vacía DE VERDAD.
+            //
+            // Verificado contra un NAS real el 2026-07-27: `DELETE /folder/deleted` responde
+            // 200 OK y **no purga nada** — los items siguen ahí al releer. Lo mismo con
+            // `DELETE /bookmark/{id}` y con el propio botón "Vaciar la papelera" de la web de
+            // Nextcloud, así que es una limitación del servidor, no del cliente (el aviso de la
+            // web dice que el borrado real ocurre "después de dos meses", vía cron).
+            //
+            // Sin esta comprobación la app diría "Trash emptied" y el usuario volvería a ver
+            // todo intacto al refrescar, que es exactamente la confusión que provoca la web.
+            val leftovers = getBookmarksUseCase.getDeletedBookmarks(account).getOrNull()?.size ?: 0
+            if (leftovers > 0) {
+                showSnackbar("The server kept $leftovers item(s) in the trash")
             } else {
-                showSnackbar("Trash emptied with $failed error(s)")
+                showSnackbar("Trash emptied")
             }
         }
     }

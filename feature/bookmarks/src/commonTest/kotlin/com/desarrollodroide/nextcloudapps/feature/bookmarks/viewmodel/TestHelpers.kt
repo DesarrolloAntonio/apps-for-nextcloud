@@ -69,6 +69,14 @@ fun testFolder(
 
 class FakeBookmarksRepository : BookmarksRepository {
 
+    /** Veces que se llamó a [emptyTrash] (el purgado bulk server-side). */
+    var emptyTrashCalls = 0
+    var emptyTrashResult: Result<Unit> = Result.success(Unit)
+    override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
+        emptyTrashCalls++
+        return emptyTrashResult
+    }
+
     var getBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
     /** If set, getBookmarks returns the page at the requested index (for pagination tests). */
     var getBookmarksPages: List<List<Bookmark>>? = null

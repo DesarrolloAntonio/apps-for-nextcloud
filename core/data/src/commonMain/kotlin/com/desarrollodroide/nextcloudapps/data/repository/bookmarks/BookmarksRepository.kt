@@ -283,6 +283,16 @@ interface BookmarksRepository {
         folderId: Int
     ): Result<Unit>
 
+    /**
+     * Empties the whole trash in a single server-side call (`DELETE /folder/deleted`), the same way
+     * the Nextcloud Bookmarks web client does it.
+     *
+     * Preferred over looping [permanentlyDeleteBookmark] / [permanentlyDeleteFolder] over a list
+     * built on the client: the server decides what is in the trash, so the purge can't be aimed at
+     * anything else, and it isn't limited to whatever the UI happens to have loaded.
+     */
+    suspend fun emptyTrash(account: NextcloudAccount): Result<Unit>
+
     /** Permanently delete a bookmark that is already in trash. */
     suspend fun permanentlyDeleteBookmark(
         account: NextcloudAccount,
