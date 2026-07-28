@@ -575,7 +575,17 @@ class FakeBookmarkDao : BookmarkDao {
 
 /** Stateful in-memory [BookmarkFolderDao] for offline-first folder tests (F3.2). */
 class FakeBookmarkFolderDao : BookmarkFolderDao {
+
     val stored = mutableListOf<BookmarkFolderEntity>()
+
+    /** DATA-8: poda de carpetas que ya no están en el servidor. */
+    override suspend fun getSyncedFolderIds(accountId: String): List<Int> =
+        stored.filter { it.accountId == accountId && it.syncStatus == BookmarksSyncStatus.SYNCED }
+            .map { it.id }
+
+    override suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>) {
+        stored.removeAll { it.accountId == accountId && it.id in ids }
+    }
 
     override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> =
         flowOf(stored.filter { it.accountId == accountId })

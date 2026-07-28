@@ -399,9 +399,26 @@ class BookmarksRepositoryImpl(
                 try {
                     val accId = accountId(account)
                     val protected = protectedFolderIds(accId)
-                    bookmarkFolderDao.upsertFolders(
-                        folders.flattenToEntities(accId).filter { it.id !in protected }
-                    )
+                    val flattened = folders.flattenToEntities(accId)
+                    bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected })
+
+                    // DATA-8: las carpetas tampoco podaban (los bookmarks sí, desde F3). Una
+                    // carpeta borrada desde la web se quedaba en el sidebar para siempre, con su
+                    // contador, y al tocarla salía vacía.
+                    //
+                    // Solo se poda el árbol COMPLETO: con `layers` la respuesta viene truncada en
+                    // profundidad, así que las carpetas hondas no aparecerían en `flattened` y
+                    // podarlas las borraría estando vivas. Y solo filas SYNCED, para no tirar
+                    // creaciones/renombrados/borrados hechos sin red.
+                    if (layers == null) {
+                        val serverIds = flattened.map { it.id }.toHashSet()
+                        val stale = bookmarkFolderDao.getSyncedFolderIds(accId)
+                            .filterNot { it in serverIds }
+                        if (stale.isNotEmpty()) {
+                            bookmarkFolderDao.deleteFoldersByIds(accId, stale)
+                            logger.d { "Podadas ${stale.size} carpeta(s) que ya no están en el servidor: $stale" }
+                        }
+                    }
                 } catch (e: Exception) {
                     logger.w(e) { "Failed to cache folders" }
                 }

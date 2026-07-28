@@ -26,6 +26,19 @@ interface BookmarkFolderDao {
     @Query("SELECT * FROM bookmark_folders WHERE accountId = :accountId ORDER BY title ASC")
     suspend fun getFolders(accountId: String): List<BookmarkFolderEntity>
 
+    /**
+     * Ids de las carpetas SINCRONIZADAS de una cuenta: las únicas podables.
+     *
+     * DATA-8. Una carpeta con mutación local pendiente (creada, renombrada o borrada sin red)
+     * nunca es candidata: podarla destruiría trabajo que aún no ha llegado al servidor.
+     */
+    @Query("SELECT id FROM bookmark_folders WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
+    suspend fun getSyncedFolderIds(accountId: String): List<Int>
+
+    /** Borra las carpetas indicadas de una cuenta (poda de lo que ya no existe en el servidor). */
+    @Query("DELETE FROM bookmark_folders WHERE accountId = :accountId AND id IN (:ids)")
+    suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>)
+
     @Query("SELECT * FROM bookmark_folders WHERE id = :folderId AND accountId = :accountId")
     suspend fun getFolderById(folderId: Int, accountId: String): BookmarkFolderEntity?
 
