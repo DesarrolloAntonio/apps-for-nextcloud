@@ -226,7 +226,34 @@ class NotesViewModel(
     }
 
     fun selectNote(note: Note?) {
-        _uiState.update { it.copy(selectedNote = note) }
+        // IOS-2: con el editor ABIERTO, esto solo movía `selectedNote`. En el iPad las tres
+        // columnas están vivas a la vez, así que tocar otra fila dejaba la lista marcando B, el
+        // NavigationStack recreado para B y el editor mostrando el texto de A: el usuario creía
+        // estar editando B. (Que además se GUARDARA sobre B ya lo cerró COMMON-6, que ramifica por
+        // `editingNoteId`; esto es lo que quedaba, que la pantalla dijera la verdad.)
+        //
+        // Editando, cambiar de nota se comporta como en Android: autoguarda y lleva el editor a la
+        // nota nueva. Sin editor abierto, es la selección de lectura de siempre.
+        val editing = _uiState.value.isEditing
+        when {
+            !editing -> _uiState.update { it.copy(selectedNote = note) }
+            note != null -> startEditing(note)
+            else -> viewModelScope.launch {
+                editorMutex.withLock {
+                    commitDraftIfDirty()
+                    _uiState.update {
+                        it.copy(
+                            isEditing = false,
+                            selectedNote = null,
+                            editingNoteId = null,
+                            editTitle = "",
+                            editContent = "",
+                            editCategory = ""
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun selectCategory(category: String?) {
