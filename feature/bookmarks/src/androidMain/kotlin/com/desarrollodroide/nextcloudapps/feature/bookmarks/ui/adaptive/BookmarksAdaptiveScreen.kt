@@ -294,6 +294,8 @@ fun BookmarksAdaptiveScreen(
                             },
                             onRestoreFolder = { viewModel.restoreTrashedFolder(it) },
                             onEmptyTrash = { viewModel.emptyTrash() },
+                            snackbarMessage = uiState.snackbarMessage,
+                            onSnackbarShown = { viewModel.clearSnackbar() },
                             scrollToTopEvent = uiState.scrollToTopEvent
                         )
                     }

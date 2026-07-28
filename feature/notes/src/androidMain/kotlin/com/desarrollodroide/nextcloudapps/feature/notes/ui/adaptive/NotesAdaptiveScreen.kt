@@ -298,7 +298,9 @@ fun NotesAdaptiveScreen(
                 onConflictsClick = { showConflicts = true },
                 // In Compact this list is the entry screen → offer the "switch to Sidebar"
                 // toggle. Null in the tablet Detail pane (showChips = false) so it hides.
-                onToggleListStyle = if (showChips) onToggleListStyle else null
+                onToggleListStyle = if (showChips) onToggleListStyle else null,
+                snackbarMessage = uiState.snackbarMessage,
+                onSnackbarShown = { viewModel.clearSnackbar() }
             )
         }
 
