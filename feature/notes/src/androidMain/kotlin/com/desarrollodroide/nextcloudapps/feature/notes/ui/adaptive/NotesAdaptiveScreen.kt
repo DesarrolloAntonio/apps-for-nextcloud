@@ -151,6 +151,40 @@ fun NotesAdaptiveScreen(
             if (!isExpanded) navigator.navigateBack()
         }
     }
+    // AND-2: el scaffold guarda su destino, el ViewModel no.
+    //
+    // `NotesDetailPaneContent.NoteDetail` es Parcelable y el navigator lo restaura tal cual tras
+    // una muerte del proceso (Android mata la app en cuanto pasa a segundo plano con poca RAM).
+    // El ViewModel, en cambio, vuelve de cero con `isEditing = false`, así que el usuario aterrizaba
+    // en el pane del editor SIN editor: un pane en blanco del que solo se salía con el botón atrás.
+    // El `noteId` estaba ahí guardado desde el principio; simplemente nadie lo leía.
+    //
+    // Se hace una sola vez por composición (`remember`, NO `rememberSaveable`: tras la muerte del
+    // proceso tiene que volver a valer `false` o no restauraría nada) y solo si NO se está editando,
+    // para no pelearse con la vuelta atrás que dispara un guardado correcto.
+    var hasRestoredEditor by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.allNotes) {
+        if (hasRestoredEditor) return@LaunchedEffect
+        if (uiState.isEditing) {
+            hasRestoredEditor = true
+            return@LaunchedEffect
+        }
+        val restored = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
+            ?: return@LaunchedEffect
+        // Esperar a que Room haya emitido: con la lista vacía no se puede saber todavía si la nota
+        // existe, y darla por perdida aquí cerraría el editor de una nota que sí está.
+        if (uiState.allNotes.isEmpty()) return@LaunchedEffect
+        hasRestoredEditor = true
+        val note = uiState.allNotes.firstOrNull { it.id == restored.noteId }
+        if (note != null) {
+            viewModel.startEditing(note)
+        } else if (!isExpanded) {
+            // La nota ya no existe (borrada en otro sitio), o era una nota nueva sin guardar
+            // (`noteId = -1`), cuyo borrador murió con el proceso. Volver a la lista.
+            navigator.navigateBack()
+        }
+    }
+
     LaunchedEffect(isExpanded, uiState.notes) {
         if (!isExpanded) return@LaunchedEffect
         // Note: do NOT gate on uiState.isLoading — notes come from the Room
@@ -260,7 +294,11 @@ fun NotesAdaptiveScreen(
                 // so there is nothing to navigate back from.
                 showBackButton = !isExpanded
             )
-        } else if (isExpanded) {
+        } else {
+            // Red de seguridad de AND-2: si por lo que sea se llega aquí sin editor —el estado
+            // llega un frame tarde, la nota se borró desde otro dispositivo, una restauración que
+            // no cuadró— se pinta el estado vacío. Antes esta rama no existía fuera de tablet y el
+            // pane se quedaba literalmente en blanco, que es indistinguible de una app rota.
             EmptyNotesDetailPane()
         }
     }
