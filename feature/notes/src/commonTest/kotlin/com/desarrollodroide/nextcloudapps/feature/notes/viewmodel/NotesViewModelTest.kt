@@ -427,4 +427,85 @@ class NotesViewModelTest {
         assertEquals(1, notesRepo.createNoteCalls.size)
         assertTrue(notesRepo.updateNoteCalls.isEmpty())
     }
+
+    // MARK: - AND-3: cambiar de nota AUTOGUARDA el borrador
+
+    @Test
+    fun `switching to another note autosaves the pending draft`() = runTest {
+        // Antes startEditing pisaba el buffer sin mirar si había una edición en curso: tocar otra
+        // nota en la lista descartaba lo escrito, sin aviso y sin forma de recuperarlo.
+        setupSession()
+        val original = testNote(id = 1, title = "Uno", content = "contenido uno")
+        notesRepo.notesFlow.value = listOf(original, testNote(id = 2, title = "Dos"))
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(original)
+        viewModel.updateEditContent("editado sin guardar")
+        viewModel.startEditing(testNote(id = 2, title = "Dos"))
+
+        assertEquals(
+            listOf(1), notesRepo.updateNoteCalls.map { it.noteId },
+            "el borrador se perdió al cambiar de nota"
+        )
+        assertEquals("editado sin guardar", notesRepo.updateNoteCalls.first().content)
+    }
+
+    @Test
+    fun `switching notes without touching anything does not save`() = runTest {
+        // Solo navegar entre notas no debe generar escrituras ni marcarlas como modificadas.
+        setupSession()
+        val a = testNote(id = 1, title = "Uno", content = "c1")
+        notesRepo.notesFlow.value = listOf(a, testNote(id = 2, title = "Dos", content = "c2"))
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(a)
+        viewModel.startEditing(testNote(id = 2, title = "Dos", content = "c2"))
+
+        assertTrue(notesRepo.updateNoteCalls.isEmpty(), "se guardó una nota que nadie tocó")
+        assertTrue(notesRepo.createNoteCalls.isEmpty())
+    }
+
+    @Test
+    fun `re-entering the SAME note keeps the unsaved draft`() = runTest {
+        // Volver a tocar la nota que ya se está editando no puede recargarla desde disco.
+        setupSession()
+        val note = testNote(id = 3, title = "Tres", content = "original")
+        notesRepo.notesFlow.value = listOf(note)
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(note)
+        viewModel.updateEditContent("a medio escribir")
+        viewModel.startEditing(note)
+
+        assertEquals("a medio escribir", viewModel.uiState.value.editContent)
+        assertTrue(notesRepo.updateNoteCalls.isEmpty())
+    }
+
+    @Test
+    fun `starting a new note autosaves the draft in progress`() = runTest {
+        setupSession()
+        val note = testNote(id = 4, title = "Cuatro", content = "c")
+        notesRepo.notesFlow.value = listOf(note)
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(note)
+        viewModel.updateEditTitle("Cuatro editado")
+        viewModel.startNewNote()
+
+        assertEquals(listOf(4), notesRepo.updateNoteCalls.map { it.noteId })
+        assertEquals("", viewModel.uiState.value.editTitle)
+    }
+
+    @Test
+    fun `an empty new note is not autosaved when switching away`() = runTest {
+        // El servidor rechaza notas con título y contenido vacíos: no hay nada que guardar.
+        setupSession()
+        notesRepo.notesFlow.value = listOf(testNote(id = 5, title = "Cinco"))
+        val viewModel = createViewModel()
+
+        viewModel.startNewNote()
+        viewModel.startEditing(testNote(id = 5, title = "Cinco"))
+
+        assertTrue(notesRepo.createNoteCalls.isEmpty(), "se creó una nota vacía al cambiar")
+    }
 }

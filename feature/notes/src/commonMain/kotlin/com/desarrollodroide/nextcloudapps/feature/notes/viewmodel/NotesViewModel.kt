@@ -17,6 +17,8 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,9 @@ class NotesViewModel(
 ) : ViewModel() {
 
     private val logger = Logger.withTag("NotesViewModel")
+
+    /** Serializa las operaciones del editor: guardar, autoguardar y cambiar de nota. */
+    private val editorMutex = Mutex()
 
     private val _uiState = MutableStateFlow(NotesUiState())
     val uiState: StateFlow<NotesUiState> = _uiState.asStateFlow()
@@ -247,31 +252,89 @@ class NotesViewModel(
         applyFilters()
     }
 
+    /**
+     * ¿El buffer del editor tiene cambios sin guardar?
+     *
+     * Para una nota existente, comparado con lo que hay en [allNotes]. Para una nota nueva, solo si
+     * el usuario ha escrito algo: si no, no hay nada que guardar y además el servidor rechaza las
+     * notas con título y contenido vacíos.
+     */
+    private fun NotesUiState.hasUnsavedChanges(): Boolean {
+        if (!isEditing) return false
+        val original = editingNoteId?.let { id -> allNotes.firstOrNull { it.id == id } }
+        return if (original == null) {
+            editTitle.isNotBlank() || editContent.isNotBlank()
+        } else {
+            editTitle != original.title ||
+                editContent != original.content ||
+                editCategory != original.category
+        }
+    }
+
+    /**
+     * AND-3: cambiar de nota AUTOGUARDA el borrador en vez de tirarlo.
+     *
+     * `startEditing` pisaba editTitle/editContent sin mirar si había una edición en curso, así que
+     * tocar otra nota en la lista descartaba lo escrito sin avisar. Se decidió autoguardar (y no
+     * preguntar) porque el repositorio ya es offline-first —guardar es barato y funciona sin red—,
+     * es lo que hacen Nextcloud Notes y Apple Notes, y en el 3-pane de tablet la lista está siempre
+     * visible: un diálogo por cada cambio de nota sería insufrible.
+     *
+     * El [editorMutex] serializa esto con el resto de operaciones del editor para que un cambio
+     * rápido de nota no adelante al guardado que acaba de disparar.
+     */
+    private suspend fun commitDraftIfDirty() {
+        val state = _uiState.value
+        if (!state.hasUnsavedChanges()) return
+        persistDraft(state).onFailure { error ->
+            logger.w(error) { "No se pudo autoguardar el borrador al cambiar de nota" }
+            _uiState.update {
+                it.copy(snackbarMessage = "Couldn't save your changes: ${error.message}")
+            }
+        }
+    }
+
     fun startEditing(note: Note) {
-        _uiState.update {
-            it.copy(
-                isEditing = true,
-                selectedNote = note,
-                // COMMON-6: la identidad de lo que se edita se fija AQUÍ y no vuelve a deducirse
-                // de selectedNote, que cambia con la selección de la lista.
-                editingNoteId = note.id,
-                editTitle = note.title,
-                editContent = note.content,
-                editCategory = note.category
-            )
+        viewModelScope.launch {
+            editorMutex.withLock {
+                val state = _uiState.value
+                // Re-entrar en la MISMA nota no debe pisar lo que ya se estaba escribiendo.
+                if (state.isEditing && state.editingNoteId == note.id) {
+                    _uiState.update { it.copy(selectedNote = note) }
+                    return@withLock
+                }
+                commitDraftIfDirty()
+                _uiState.update {
+                    it.copy(
+                        isEditing = true,
+                        selectedNote = note,
+                        // COMMON-6: la identidad de lo que se edita se fija AQUÍ y no vuelve a
+                        // deducirse de selectedNote, que cambia con la selección de la lista.
+                        editingNoteId = note.id,
+                        editTitle = note.title,
+                        editContent = note.content,
+                        editCategory = note.category
+                    )
+                }
+            }
         }
     }
 
     fun startNewNote() {
-        _uiState.update {
-            it.copy(
-                isEditing = true,
-                selectedNote = null,
-                editingNoteId = null,
-                editTitle = "",
-                editContent = "",
-                editCategory = it.selectedCategory ?: ""
-            )
+        viewModelScope.launch {
+            editorMutex.withLock {
+                commitDraftIfDirty()
+                _uiState.update {
+                    it.copy(
+                        isEditing = true,
+                        selectedNote = null,
+                        editingNoteId = null,
+                        editTitle = "",
+                        editContent = "",
+                        editCategory = it.selectedCategory ?: ""
+                    )
+                }
+            }
         }
     }
 
@@ -299,57 +362,69 @@ class NotesViewModel(
         }
     }
 
+    /**
+     * Escribe el buffer del editor en el repositorio. Es la ÚNICA ruta de escritura del editor: la
+     * usan tanto el botón de guardar como el autoguardado al cambiar de nota, para que las dos se
+     * comporten igual (COMMON-6: ramifica por `editingNoteId`, nunca por `selectedNote`).
+     */
+    private suspend fun persistDraft(state: NotesUiState): Result<Note> {
+        val account = currentAccount
+            ?: return Result.failure(IllegalStateException("No active session"))
+        val editingId = state.editingNoteId
+        return if (editingId != null) {
+            manageNotesUseCase.updateNote(
+                account = account,
+                noteId = editingId,
+                title = state.editTitle,
+                content = state.editContent,
+                category = state.editCategory
+            )
+        } else {
+            manageNotesUseCase.createNote(
+                account = account,
+                title = state.editTitle,
+                content = state.editContent,
+                category = state.editCategory
+            )
+        }
+    }
+
     fun saveNote() {
-        val account = currentAccount ?: return
-        val state = _uiState.value
-
+        if (currentAccount == null) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            editorMutex.withLock {
+                val state = _uiState.value
+                _uiState.update { it.copy(isLoading = true) }
 
-            // COMMON-6: se ramifica por editingNoteId, NO por selectedNote.
-            val editingId = state.editingNoteId
-            val result = if (editingId != null) {
-                manageNotesUseCase.updateNote(
-                    account = account,
-                    noteId = editingId,
-                    title = state.editTitle,
-                    content = state.editContent,
-                    category = state.editCategory
-                )
-            } else {
-                manageNotesUseCase.createNote(
-                    account = account,
-                    title = state.editTitle,
-                    content = state.editContent,
-                    category = state.editCategory
-                )
-            }
-
-            result.onSuccess { savedNote ->
-                _uiState.update {
-                    it.copy(
-                        isEditing = false,
-                        selectedNote = savedNote,
-                        editingNoteId = null,
-                        editTitle = "",
-                        editContent = "",
-                        editCategory = "",
-                        isLoading = false,
-                        snackbarMessage = if (editingId != null) {
-                            "Note updated"
-                        } else {
-                            "Note created"
-                        }
-                    )
-                }
-                // Room observer will pick up the change automatically
-            }.onFailure { error ->
-                logger.e(error) { "Failed to save note" }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        snackbarMessage = error.message ?: "Failed to save note"
-                    )
+                persistDraft(state).onSuccess { savedNote ->
+                    _uiState.update {
+                        it.copy(
+                            isEditing = false,
+                            selectedNote = savedNote,
+                            editingNoteId = null,
+                            editTitle = "",
+                            editContent = "",
+                            editCategory = "",
+                            isLoading = false,
+                            snackbarMessage = if (state.editingNoteId != null) {
+                                "Note updated"
+                            } else {
+                                "Note created"
+                            }
+                        )
+                    }
+                    // Room observer will pick up the change automatically
+                }.onFailure { error ->
+                    logger.e(error) { "Failed to save note" }
+                    // AND-3: isEditing se queda TRUE a propósito. La pantalla usa esa transición
+                    // para decidir si navega atrás, así que en el camino de error el editor sigue
+                    // abierto con lo escrito en vez de perderlo.
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            snackbarMessage = error.message ?: "Failed to save note"
+                        )
+                    }
                 }
             }
         }
