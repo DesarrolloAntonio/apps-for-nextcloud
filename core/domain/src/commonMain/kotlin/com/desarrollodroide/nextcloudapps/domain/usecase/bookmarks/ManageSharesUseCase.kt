@@ -83,25 +83,23 @@ class ManageSharesUseCase(
         return bookmarksRepository.deleteShare(account, shareId)
     }
     
+    /**
+     * Lee el enlace público EXISTENTE de una carpeta. Nunca crea uno.
+     *
+     * COMMON-10: antes, cualquier fallo al consultar el token —un timeout, un 500, un 401, no solo
+     * el 404 de "no hay enlace"— caía en `createPublicLink` y **publicaba la carpeta**. Y el único
+     * llamador es `loadPublicLink`, que se dispara al ABRIR el diálogo de compartir: bastaba un
+     * hipo de red mientras mirabas los permisos de una carpeta para dejarla accesible por URL.
+     *
+     * Crear un enlace es una acción destructiva de privacidad y tiene que ser explícita: eso ya lo
+     * hace [createPublicLink], que es lo que invoca el usuario desde el toggle.
+     */
     suspend fun getPublicLink(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<String> {
-        return try {
-            // Try to get existing token first
-            val result = bookmarksRepository.getFolderPublicToken(account, folderId)
-            if (result.isSuccess) {
-                val token = result.getOrNull()!!
-                Result.success(buildPublicUrl(account, token))
-            } else {
-                // If no token exists, create one
-                createPublicLink(account, folderId)
-            }
-        } catch (e: Exception) {
-            // If getting token fails (404), create a new one
-            createPublicLink(account, folderId)
-        }
-    }
+    ): Result<String> =
+        bookmarksRepository.getFolderPublicToken(account, folderId)
+            .map { token -> buildPublicUrl(account, token) }
     
     suspend fun createPublicLink(
         account: NextcloudAccount,
