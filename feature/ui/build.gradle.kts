@@ -15,7 +15,6 @@ kotlin {
             implementation(libs.coil.network.ktor)
         }
         androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
             api(libs.haze)
             api(libs.haze.materials)
         }
