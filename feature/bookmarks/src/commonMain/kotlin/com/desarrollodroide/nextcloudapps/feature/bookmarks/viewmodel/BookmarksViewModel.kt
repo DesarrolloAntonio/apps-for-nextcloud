@@ -280,6 +280,9 @@ class BookmarksViewModel(
             var page = 0
             var errorMessage: String? = null
             var errored = false
+            // COMMON-4: la única señal de que el recorrido llegó al FINAL es una página corta.
+            // Salir por agotar `maxPages` significa que quedaban bookmarks sin descargar.
+            var reachedEnd = false
             while (page < maxPages) {
                 val result = getBookmarksUseCase(account = account, page = page, limit = pageSize)
                 val pageItems = result.getOrNull()
@@ -289,7 +292,10 @@ class BookmarksViewModel(
                     break
                 }
                 pagedBookmarks += pageItems
-                if (pageItems.size < pageSize) break
+                if (pageItems.size < pageSize) {
+                    reachedEnd = true
+                    break
+                }
                 page++
             }
 
@@ -302,6 +308,23 @@ class BookmarksViewModel(
                     it.copy(isLoading = false, error = if (hasData) null else errorMessage)
                 }
                 if (hasData) logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
+                return@launch
+            }
+
+            // COMMON-4: si el bucle salió por el tope de páginas y no por una página corta, el
+            // recorrido está INCOMPLETO. Podar con esa lista borraría de Room todo lo que hay más
+            // allá del tope (>10k bookmarks), y sellar el hash haría que el siguiente arranque se
+            // saltara la descarga por "no ha cambiado nada": la pérdida quedaría congelada.
+            //
+            // `pruneBookmarksNotIn` ya documenta esta precondición ("callers MUST pass the id set
+            // from a full, successful paged fetch"); simplemente no se estaba comprobando.
+            if (!reachedEnd) {
+                logger.w {
+                    "Paginado incompleto: se alcanzó el tope de $maxPages páginas. " +
+                        "No se poda ni se sella el hash para no perder lo que falta por descargar."
+                }
+                applyBookmarkCounts(pagedBookmarks)
+                _uiState.update { it.copy(isLoading = false, error = null) }
                 return@launch
             }
 
