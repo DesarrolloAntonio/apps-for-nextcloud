@@ -635,4 +635,44 @@ class BookmarksViewModelTest {
             "se quitó de la carpeta destino: el bookmark desaparecería"
         )
     }
+
+    // MARK: - COMMON-4: no podar sobre un paginado incompleto
+
+    @Test
+    fun `an incomplete paged sync does not prune and does not seal the hash`() = runTest {
+        // 50 páginas LLENAS = se agotó el tope sin llegar al final. Podar con esa lista borraría
+        // de Room todo lo que hay más allá, y sellar el hash haría que el siguiente arranque se
+        // saltara la descarga: la pérdida quedaría congelada.
+        bookmarksRepo.getBookmarksPages = (0 until 50).map { page ->
+            (1..200).map { testBookmark(id = page * 200 + it) }
+        }
+
+        val viewModel = createViewModel()
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+
+        assertTrue(
+            bookmarksRepo.prunedServerIds.isEmpty(),
+            "se podó Room con un recorrido incompleto"
+        )
+        assertTrue(
+            bookmarksRepo.setPersistedRootHashCalls.isEmpty(),
+            "se selló el hash con un recorrido incompleto: la pérdida no se recuperaría sola"
+        )
+    }
+
+    @Test
+    fun `a complete paged sync does prune`() = runTest {
+        // Página corta = se llegó al final; aquí podar sí es correcto.
+        bookmarksRepo.getBookmarksPages = listOf((1..10).map { testBookmark(id = it) })
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val before = bookmarksRepo.prunedServerIds.size
+
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+
+        assertEquals(before + 1, bookmarksRepo.prunedServerIds.size)
+    }
 }

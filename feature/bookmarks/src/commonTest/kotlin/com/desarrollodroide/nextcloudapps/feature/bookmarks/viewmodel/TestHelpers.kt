@@ -213,8 +213,15 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>) = Result.success("hash")
 
     private var persistedRootHash: String? = null
+
+    /** COMMON-4: hashes sellados. Sellar tras un paginado incompleto congela la pérdida. */
+    val setPersistedRootHashCalls = mutableListOf<String>()
+
     override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash
-    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) { persistedRootHash = hash }
+    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) {
+        persistedRootHash = hash
+        setPersistedRootHashCalls.add(hash)
+    }
 
     override suspend fun getTags(account: NextcloudAccount) = getTagsResult
     override suspend fun deleteTag(account: NextcloudAccount, tag: String) = Result.success(Unit)
