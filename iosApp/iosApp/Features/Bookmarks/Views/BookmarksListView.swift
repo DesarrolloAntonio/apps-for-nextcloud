@@ -27,18 +27,24 @@ struct BookmarksListView: View {
     @State private var folderToMove: Folder?
     @State private var folderToShare: Folder?
     @State private var showBulkMoveSheet = false
-    @State private var tagToRename: String?
     @State private var tagSearchQuery = ""
     @State private var showSettings = false
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
+        // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
+        // vista lo leía. Ver `AppSnackbar`.
+        snackbarContent
+            .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
+    }
+
+    @ViewBuilder
+    private var snackbarContent: some View {
         BookmarksSidebarContent(
             viewModel: viewModel,
             tagSearchQuery: $tagSearchQuery,
             onNavigate: { showList = true },
             onRenameFolder: { folderToRename = $0 },
-            onRenameTag: { tagToRename = $0 },
             onFolderDetails: { folderDetails = $0 },
             onMoveFolder: { folderToMove = $0 },
             onShareFolder: { folder in

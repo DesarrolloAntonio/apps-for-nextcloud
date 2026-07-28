@@ -20,7 +20,6 @@ struct BookmarksSidebarContent: View {
     /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
     let onNavigate: () -> Void
     let onRenameFolder: (Folder) -> Void
-    let onRenameTag: (String) -> Void
     /// Present the folder-details sheet (parent owns it, like the rename sheet).
     var onFolderDetails: (Folder) -> Void = { _ in }
     /// Present the move-folder picker (parent owns it).
@@ -32,6 +31,14 @@ struct BookmarksSidebarContent: View {
     /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
     /// so it survives navigation pushes — Android parity (`rememberSaveable`).
     @State private var expandedFolderIds: Set<Int32> = []
+    /// IOS-11: Rename escribía en un `@State tagToRename` de los padres que no tenía ningún
+    /// `.sheet` ni `.alert` detrás — el botón no hacía absolutamente nada — y Delete iba directo al
+    /// ViewModel sin confirmar, mientras Android avisa de que el tag se quita de TODOS los
+    /// bookmarks. El usuario intentaba renombrar, no pasaba nada, reintentaba y rozaba «Delete».
+    /// Las dos cosas viven ahora aquí, que es donde están cableadas las filas.
+    @State private var tagBeingRenamed: String?
+    @State private var renamedTagText: String = ""
+    @State private var tagToDelete: String?
 
     var body: some View {
         List {
@@ -160,8 +167,11 @@ struct BookmarksSidebarContent: View {
                                 viewModel.toggleTag(tag)
                                 onNavigate()
                             },
-                            onRename: { onRenameTag(tag) },
-                            onDelete: { viewModel.deleteTag(tag) }
+                            onRename: {
+                                renamedTagText = tag
+                                tagBeingRenamed = tag
+                            },
+                            onDelete: { tagToDelete = tag }
                         )
                     }
                 } header: {
@@ -184,6 +194,44 @@ struct BookmarksSidebarContent: View {
         }
         .refreshable {
             await viewModel.refresh()
+        }
+        .alert(
+            "Rename tag",
+            isPresented: Binding(
+                get: { tagBeingRenamed != nil },
+                set: { if !$0 { tagBeingRenamed = nil } }
+            ),
+            presenting: tagBeingRenamed
+        ) { oldTag in
+            TextField("Tag name", text: $renamedTagText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Cancel", role: .cancel) { tagBeingRenamed = nil }
+            Button("Rename") {
+                let newTag = renamedTagText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !newTag.isEmpty && newTag != oldTag {
+                    viewModel.renameTag(oldTag: oldTag, newTag: newTag)
+                }
+                tagBeingRenamed = nil
+            }
+        } message: { _ in
+            Text("The new name applies to every bookmark with this tag.")
+        }
+        .alert(
+            "Delete tag",
+            isPresented: Binding(
+                get: { tagToDelete != nil },
+                set: { if !$0 { tagToDelete = nil } }
+            ),
+            presenting: tagToDelete
+        ) { tag in
+            Button("Cancel", role: .cancel) { tagToDelete = nil }
+            Button("Delete", role: .destructive) {
+                viewModel.deleteTag(tag)
+                tagToDelete = nil
+            }
+        } message: { tag in
+            Text("\"\(tag)\" will be removed from all bookmarks. This can't be undone.")
         }
     }
 

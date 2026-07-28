@@ -13,6 +13,14 @@ struct NotesSplitView: View {
     @State private var showConflicts: Bool = false
 
     var body: some View {
+        // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
+        // vista lo leía. Ver `AppSnackbar`.
+        snackbarContent
+            .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
+    }
+
+    @ViewBuilder
+    private var snackbarContent: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
         } content: {

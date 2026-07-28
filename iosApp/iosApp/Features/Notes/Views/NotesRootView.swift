@@ -37,5 +37,7 @@ private struct NotesPhoneRootView: View {
                 )
             }
         }
+        // IOS-4: ver `AppSnackbar`.
+        .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
 }
