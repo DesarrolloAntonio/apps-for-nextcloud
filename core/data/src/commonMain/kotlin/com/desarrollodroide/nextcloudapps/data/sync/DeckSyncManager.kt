@@ -208,7 +208,25 @@ class DeckSyncManager(
                         boardRepository.markBoardAsSynced(localBoard.id)
                         val index = serverBoards.indexOfFirst { it.id == localBoard.id }
                         if (index >= 0) {
-                            serverBoards[index] = localBoard
+                            // O5-P0-2: NO metas `localBoard` en el snapshot del servidor.
+                            //
+                            // `localBoard` viene de Room vía BoardEntity.toDomain(), que devuelve
+                            // labels/acl/stacks VACÍOS (DatabaseDeckMappers.kt:53-54) porque esas
+                            // relaciones viven en otras tablas. Este snapshot se pasa después a
+                            // mergeAndSaveBoards, que interpreta "vacío" como "el servidor ya no
+                            // los tiene" y los BORRA: ACL y labels en saveBoardWithDetails, y los
+                            // stacks —con sus cards por cascade— en el barrido de huérfanos.
+                            // Resultado: renombrar un tablero sin cobertura lo dejaba VACÍO al
+                            // reconectar.
+                            //
+                            // Solo se transfieren los campos que la edición local cambió, que son
+                            // exactamente los que se acaban de subir con updateBoard() arriba. El
+                            // resto del tablero se conserva tal y como lo describe el servidor.
+                            serverBoards[index] = serverBoard.copy(
+                                title = localBoard.title,
+                                color = localBoard.color,
+                                archived = localBoard.archived
+                            )
                         }
                         synced++
                     }

@@ -186,13 +186,31 @@ class BoardRepositoryImpl(
 
             mergedBoards.forEach { boardEntity ->
                 val serverBoard = serverBoardsById[boardEntity.id]
-                val aclToSave = serverBoard?.acl?.map { it.toEntity() } ?: emptyList()
-                val labelsToSave = serverBoard?.labels ?: emptyList()
-                
+
+                // O5-P0-2, defensa en profundidad: AUSENCIA DE DATOS ≠ DATOS VACÍOS.
+                //
+                // Si este tablero no viene en el snapshot del servidor, no sabemos nada de sus
+                // stacks, labels ni ACL — y antes eso se traducía en `emptyList()`, que aguas abajo
+                // significa "el servidor los ha borrado": saveBoardWithDetails borra ACL y labels
+                // incondicionalmente (:89, :95) y el barrido de huérfanos se llevaba todos los
+                // stacks, con sus cards por cascade. Un tablero que simplemente no venía en la
+                // respuesta quedaba vaciado.
+                //
+                // Sin información del servidor, lo único correcto es guardar el tablero y NO tocar
+                // sus relaciones.
+                if (serverBoard == null) {
+                    logger.d { "Board ${boardEntity.id} not in server snapshot: saving it without touching its stacks/labels/ACL" }
+                    upsertBoard(boardEntity)
+                    return@forEach
+                }
+
+                val aclToSave = serverBoard.acl.map { it.toEntity() }
+                val labelsToSave = serverBoard.labels
+
                 saveBoardWithDetails(boardEntity, aclToSave, labelsToSave)
-                
+
                 // Sync stacks for this board: upsert from server + delete orphans
-                val serverStacks = serverBoard?.stacks ?: emptyList()
+                val serverStacks = serverBoard.stacks
                 val localStacks = stackDao.getStacksByBoardId(boardEntity.id)
 
                 // Delete local stacks not present in server response (excluding pending creates)
