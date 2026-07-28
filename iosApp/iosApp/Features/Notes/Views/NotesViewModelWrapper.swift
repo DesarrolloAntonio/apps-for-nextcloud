@@ -76,6 +76,10 @@ class NotesViewModelWrapper: ObservableObject {
             sortBy: .lastModified,
             viewMode: .list,
             isEditing: false,
+            // COMMON-6: id de la nota en edición, independiente de selectedNote. Los valores por
+            // defecto de Kotlin no cruzan a Obj-C, así que este init hay que mantenerlo a mano
+            // cada vez que NotesUiState gana un campo.
+            editingNoteId: nil,
             editTitle: "",
             editContent: "",
             editCategory: "",

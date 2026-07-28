@@ -372,4 +372,59 @@ class NotesViewModelTest {
         assertEquals("", state.editContent)
         assertEquals("", state.editCategory)
     }
+
+    // MARK: - COMMON-6: la edición no se convierte en una nota nueva
+
+    @Test
+    fun `saving after tapping a sidebar category still UPDATES the note being edited`() = runTest {
+        // En el 3-pane de tablet la sidebar está visible a la vez que el editor, así que tocar una
+        // categoría mientras se edita es un clic normal. Antes eso ponía selectedNote = null
+        // dejando isEditing y el buffer intactos, y saveNote ramificaba por selectedNote: se creaba
+        // una nota NUEVA y la original se quedaba con el contenido viejo.
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(testNote(id = 42, title = "Original"))
+        viewModel.updateEditTitle("Editado")
+        viewModel.selectCategory("Trabajo")   // <- limpia selectedNote
+        viewModel.saveNote()
+
+        assertEquals(
+            listOf(42), notesRepo.updateNoteCalls.map { it.noteId },
+            "no se actualizó la nota que se estaba editando"
+        )
+        assertTrue(
+            notesRepo.createNoteCalls.isEmpty(),
+            "se creó una nota NUEVA: la edición se duplicó y la original quedó sin cambios"
+        )
+    }
+
+    @Test
+    fun `saving after toggling the favorites filter still UPDATES the note being edited`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.startEditing(testNote(id = 7, title = "Original"))
+        viewModel.updateEditContent("nuevo contenido")
+        viewModel.toggleFavoritesFilter()
+        viewModel.saveNote()
+
+        assertEquals(listOf(7), notesRepo.updateNoteCalls.map { it.noteId })
+        assertTrue(notesRepo.createNoteCalls.isEmpty())
+    }
+
+    @Test
+    fun `startNewNote still creates, it does not update the previously selected note`() = runTest {
+        // La otra cara: una nota nueva NO debe convertirse en un update por tener algo seleccionado.
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.selectNote(testNote(id = 99))
+        viewModel.startNewNote()
+        viewModel.updateEditTitle("Nueva")
+        viewModel.saveNote()
+
+        assertEquals(1, notesRepo.createNoteCalls.size)
+        assertTrue(notesRepo.updateNoteCalls.isEmpty())
+    }
 }

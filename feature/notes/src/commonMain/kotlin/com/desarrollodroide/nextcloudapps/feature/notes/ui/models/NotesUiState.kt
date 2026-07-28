@@ -20,6 +20,20 @@ data class NotesUiState(
     val sortBy: NoteSortBy = NoteSortBy.LAST_MODIFIED,
     val viewMode: NoteViewMode = NoteViewMode.LIST,
     val isEditing: Boolean = false,
+    /**
+     * Id de la nota que el editor está editando, o null si es una nota nueva.
+     *
+     * COMMON-6: antes esto se deducía de [selectedNote], que además hace de "qué fila está
+     * resaltada en la lista". Cualquier cosa que limpiase la selección —tocar una categoría en la
+     * sidebar, el filtro de favoritos— dejaba `isEditing` y el buffer del editor intactos pero
+     * `selectedNote` a null, y al guardar se creaba una nota NUEVA mientras la original conservaba
+     * el contenido viejo. En el 3-pane de tablet la sidebar está visible A LA VEZ que el editor,
+     * así que era un clic normal, no un caso raro.
+     *
+     * Separar las dos cosas hace que el guardado sea correcto venga de donde venga la limpieza de
+     * la selección.
+     */
+    val editingNoteId: Int? = null,
     val editTitle: String = "",
     val editContent: String = "",
     val editCategory: String = "",
