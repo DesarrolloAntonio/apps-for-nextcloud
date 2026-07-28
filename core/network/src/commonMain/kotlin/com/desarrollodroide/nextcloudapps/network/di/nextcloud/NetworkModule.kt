@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
+import io.ktor.http.HttpMethod
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpRequestRetry
@@ -55,8 +56,24 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
     }
 
     install(HttpRequestRetry) {
-        // Retry on 500/502/503/504 and on I/O exceptions (timeouts, connection resets).
-        retryOnServerErrors(maxRetries = MAX_RETRIES)
+        // DATA-6: la política estaba mal en los dos sentidos.
+        //
+        // (a) `retryOnServerErrors` reintenta CUALQUIER método, POST incluido. Un POST que llega
+        //     al servidor y cuya respuesta se pierde acaba ejecutándose dos o tres veces: bookmarks,
+        //     tarjetas, notas y comentarios DUPLICADOS. Solo se reintentan los métodos idempotentes;
+        //     un POST fallido lo decide quien llama, no el cliente HTTP.
+        //
+        // (b) NO se reintentaba el 429. El NAS de este proyecto rate-limitea de verdad (incidente
+        //     del 2026-07-16: 429 a las 12 operaciones encoladas, todas perdidas), y ese es
+        //     justamente el caso en el que esperar y repetir funciona. `exponentialDelay` respeta
+        //     la cabecera `Retry-After` por defecto, así que se honra lo que pida el servidor.
+        val idempotentMethods: Set<HttpMethod> = setOf(
+            HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete
+        )
+        retryIf(maxRetries = MAX_RETRIES) { request, response ->
+            if (request.method !in idempotentMethods) return@retryIf false
+            response.status.value in 500..599 || response.status.value == 429
+        }
         retryOnExceptionIf(maxRetries = MAX_RETRIES) { _, cause ->
             // Don't retry on cancellation or client-side programming errors.
             if (cause is kotlinx.coroutines.CancellationException) return@retryOnExceptionIf false
