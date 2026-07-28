@@ -56,6 +56,9 @@ class NotesViewModelWrapper: ObservableObject {
     var conflictCount: Int { Int(uiState.conflictCount) }
     var conflicts: [Note] { Array(uiState.conflicts) }
 
+    /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
+    var listStyle: NotesListStyle { uiState.listStyle }
+
     // MARK: - Init
 
     init() {
@@ -81,7 +84,10 @@ class NotesViewModelWrapper: ObservableObject {
             snackbarMessage: nil,
             pendingSyncCount: 0,
             conflictCount: 0,
-            conflicts: []
+            conflicts: [],
+            // iOS only ships the Compact style today (F3 = iOS Sidebar is pending); the
+            // field exists because it's shared state, but iOS ignores it.
+            listStyle: NotesListStyle.compact
         )
         self.uiState = initialState
         self.viewModel = KoinHelper.shared.getNotesViewModel()
@@ -153,6 +159,13 @@ class NotesViewModelWrapper: ObservableObject {
 
     func toggleFavorite(_ note: Note) {
         viewModel.toggleFavorite(note: note)
+    }
+
+    /// Flip the persisted phone list style (Compact <-> Sidebar). The state observer
+    /// updates `listStyle`, which re-routes NotesPhoneRootView.
+    func toggleListStyle() {
+        let next: NotesListStyle = (uiState.listStyle == .compact) ? .sidebar : .compact
+        viewModel.setNotesListStyle(style: next)
     }
 
     // MARK: - Editing

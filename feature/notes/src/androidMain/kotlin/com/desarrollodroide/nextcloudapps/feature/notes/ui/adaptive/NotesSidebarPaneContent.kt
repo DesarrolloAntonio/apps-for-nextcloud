@@ -52,7 +52,9 @@ fun NotesSidebarPaneContent(
     onSyncClick: () -> Unit = {},
     onConflictsClick: () -> Unit = {},
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    // Non-null on phone only → renders a "switch to Compact style" button in the top bar.
+    onToggleListStyle: (() -> Unit)? = null
 ) {
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
@@ -93,6 +95,23 @@ fun NotesSidebarPaneContent(
                         }
                     },
                     actions = {
+                        // List-style toggle (Sidebar → Compact). Phone only — the parent
+                        // passes null on tablet, where the 3-pane layout always wins.
+                        onToggleListStyle?.let { toggle ->
+                            FilledIconButton(
+                                onClick = toggle,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ViewAgenda,
+                                    contentDescription = "Switch to compact view"
+                                )
+                            }
+                        }
+
                         // Offline-first: global sync/conflict indicators live on the home/sidebar
                         // (always visible on tablet, uncrowded), not buried in a category's list.
                         if (pendingSyncCount > 0) {

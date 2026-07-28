@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Root view for Notes feature.
-/// Routes between iPhone (NotesListView) and iPad (NotesSplitView)
-/// based on horizontal size class. Mirrors DeckRootView / NewsRootView / BookmarksRootView.
+/// Routes between iPhone (NotesPhoneRootView) and iPad (NotesSplitView) based on
+/// horizontal size class. Mirrors DeckRootView / NewsRootView / BookmarksRootView.
 struct NotesRootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var onDismiss: (() -> Void)?
@@ -11,7 +11,31 @@ struct NotesRootView: View {
         if horizontalSizeClass == .regular {
             NotesSplitView(onDismiss: onDismiss)
         } else {
-            NotesListView()
+            NotesPhoneRootView()
+        }
+    }
+}
+
+/// iPhone container that owns the shared Notes VM and switches between the Compact
+/// (chips) and Sidebar (categories) styles based on the persisted `listStyle` setting.
+/// One VM instance is shared by whichever style is active and by its drill-in list.
+private struct NotesPhoneRootView: View {
+    @StateObject private var viewModel = NotesViewModelWrapper()
+
+    var body: some View {
+        Group {
+            if viewModel.listStyle == .sidebar {
+                NotesSidebarListView(
+                    viewModel: viewModel,
+                    onToggleStyle: { viewModel.toggleListStyle() }
+                )
+            } else {
+                NotesListView(
+                    viewModel: viewModel,
+                    showChips: true,
+                    onToggleStyle: { viewModel.toggleListStyle() }
+                )
+            }
         }
     }
 }

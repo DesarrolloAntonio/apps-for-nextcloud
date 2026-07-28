@@ -12,7 +12,8 @@ val notesFeatureModule = module {
             manageNotesUseCase = get(),
             syncNotesUseCase = get(),
             resolveNoteConflictUseCase = get(),
-            sessionUseCase = get()
+            sessionUseCase = get(),
+            settingsRepository = get()
         )
     }
 }

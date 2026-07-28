@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.models
 
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
 data class NotesUiState(
@@ -28,7 +29,9 @@ data class NotesUiState(
     // Offline-first (F2): notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,
     val conflictCount: Int = 0,
-    val conflicts: List<Note> = emptyList()
+    val conflicts: List<Note> = emptyList(),
+    // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.
+    val listStyle: NotesListStyle = NotesListStyle.COMPACT
 )
 
 enum class NoteSortBy {

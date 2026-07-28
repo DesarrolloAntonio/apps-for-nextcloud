@@ -4,7 +4,11 @@ import ComposeApp
 /// iPhone-sized Notes list. Category chips on top + the shared `NotesListPane`.
 /// Tapping a note pushes a `NoteEditorView` onto the navigation stack.
 struct NotesListView: View {
-    @StateObject private var viewModel = NotesViewModelWrapper()
+    @ObservedObject var viewModel: NotesViewModelWrapper
+    /// Compact entry shows the category chips; the Sidebar drill-in hides them.
+    var showChips: Bool = true
+    /// Set on the Compact entry screen only → renders a "switch to Sidebar" toolbar button.
+    var onToggleStyle: (() -> Void)? = nil
     @State private var pushEditor: Bool = false
     @State private var showConflicts: Bool = false
 
@@ -13,7 +17,7 @@ struct NotesListView: View {
             AppBackgroundGradient()
 
             VStack(spacing: 0) {
-                if !viewModel.categories.isEmpty {
+                if showChips && !viewModel.categories.isEmpty {
                     categoryChips
                         .padding(.top, 12)
                 }
@@ -151,6 +155,16 @@ struct NotesListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            // List-style toggle (Compact -> Sidebar). Only on the Compact entry screen.
+            if let onToggleStyle {
+                Button {
+                    onToggleStyle()
+                } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .accessibilityLabel("Switch to sidebar view")
+            }
+
             // Offline-first (F2): global sync + conflict indicators on the home toolbar,
             // matching iOS News and the Android Notes home.
             if viewModel.pendingSyncCount > 0 {

@@ -199,17 +199,23 @@ struct NoteEditorView: View {
                         .foregroundStyle(note.favorite ? .yellow : .primary)
                 }
 
+                // Edit — enters edit mode (markdown toolbar + typing), matching Android.
                 Button {
-                    showPreview.toggle()
+                    viewModel.startEditing(note)
                 } label: {
-                    Image(systemName: showPreview ? "pencil" : "eye")
+                    Image(systemName: "square.and.pencil")
                 }
+                .accessibilityLabel("Edit note")
 
                 Menu {
+                    // Peek at the raw markdown vs the formatted preview (both read-only).
                     Button {
-                        viewModel.startEditing(note)
+                        showPreview.toggle()
                     } label: {
-                        SwiftUI.Label("Edit", systemImage: "pencil")
+                        SwiftUI.Label(
+                            showPreview ? "View source" : "View formatted",
+                            systemImage: showPreview ? "chevron.left.forwardslash.chevron.right" : "doc.richtext"
+                        )
                     }
                     Button(role: .destructive) {
                         viewModel.showDeleteDialog(true)
