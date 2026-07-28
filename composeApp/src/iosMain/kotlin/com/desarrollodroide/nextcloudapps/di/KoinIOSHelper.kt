@@ -48,14 +48,60 @@ class KoinIOSHelper : KoinComponent {
 
     // MARK: - Cached ViewModels (lazy to ensure single instance per helper)
 
+    // Login y Settings sobreviven a la sesión a propósito: son los que conducen el propio logout
+    // y la vuelta a la pantalla de login.
     private val loginViewModel: LoginViewModel by lazy { get() }
     private val settingsViewModel: SettingsViewModel by lazy { get() }
-    private val boardsListViewModel: BoardsListViewModel by lazy { get() }
-    private val boardContentViewModel: BoardContentViewModel by lazy { get() }
-    private val upcomingCardsViewModel: UpcomingCardsViewModel by lazy { get() }
-    private val bookmarksViewModel: BookmarksViewModel by lazy { get() }
-    private val newsViewModel: NewsViewModel by lazy { get() }
-    private val notesViewModel: NotesViewModel by lazy { get() }
+
+    // IOS-3: los de features NO pueden ser `by lazy`.
+    //
+    // Este helper es un singleton de proceso y cada VM captura la cuenta en su `init` sin volver a
+    // leerla. Con `by lazy` no había forma de tirarlos: cerrar sesión y entrar con otra cuenta del
+    // mismo servidor —sin matar la app— dejaba a Bookmarks decidiendo qué carpetas son «mías» y
+    // calculando las escrituras contra el usuario ANTERIOR. Ahora se pueden soltar; ver
+    // [resetFeatureViewModels], que se llama cuando el logout ha terminado de verdad.
+    private var boardsListViewModelRef: BoardsListViewModel? = null
+    private var boardContentViewModelRef: BoardContentViewModel? = null
+    private var upcomingCardsViewModelRef: UpcomingCardsViewModel? = null
+    private var bookmarksViewModelRef: BookmarksViewModel? = null
+    private var newsViewModelRef: NewsViewModel? = null
+    private var notesViewModelRef: NotesViewModel? = null
+
+    private val boardsListViewModel: BoardsListViewModel
+        get() = boardsListViewModelRef ?: get<BoardsListViewModel>().also { boardsListViewModelRef = it }
+    private val boardContentViewModel: BoardContentViewModel
+        get() = boardContentViewModelRef ?: get<BoardContentViewModel>().also { boardContentViewModelRef = it }
+    private val upcomingCardsViewModel: UpcomingCardsViewModel
+        get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
+    private val bookmarksViewModel: BookmarksViewModel
+        get() = bookmarksViewModelRef ?: get<BookmarksViewModel>().also { bookmarksViewModelRef = it }
+    private val newsViewModel: NewsViewModel
+        get() = newsViewModelRef ?: get<NewsViewModel>().also { newsViewModelRef = it }
+    private val notesViewModel: NotesViewModel
+        get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
+
+    /**
+     * IOS-3: suelta los ViewModels de features para que la siguiente sesión los cree de cero.
+     *
+     * Se llama desde Swift cuando el logout YA ha terminado (`shouldNavigateToLogin`), no al
+     * dispararlo: cancelar por el camino dejaría el logout a medias, que es justo lo que arregló
+     * COMMON-7.
+     *
+     * LÍMITE CONOCIDO: solo se sueltan las referencias. `ViewModel.clear()` —lo único que cancela
+     * el `viewModelScope`— es `internal` en androidx.lifecycle, así que desde aquí no hay forma de
+     * pararles las corrutinas: los VM viejos siguen observando Room hasta que los recoja el GC.
+     * No es grave porque el logout ya ha vaciado esas tablas y nadie mira su estado, pero mientras
+     * tanto son trabajo desperdiciado. Cerrarlo del todo pide que los VM expongan su propio
+     * `dispose()`, y eso toca los 6 y sus dos plataformas.
+     */
+    fun resetFeatureViewModels() {
+        boardsListViewModelRef = null
+        boardContentViewModelRef = null
+        upcomingCardsViewModelRef = null
+        bookmarksViewModelRef = null
+        newsViewModelRef = null
+        notesViewModelRef = null
+    }
 
     // MARK: - ViewModels (return cached instances)
 
