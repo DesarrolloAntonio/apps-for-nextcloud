@@ -234,6 +234,10 @@ class FakeBoardRepository : BoardRepository {
 // =============================================================================
 
 class FakeStackRepository : StackRepository {
+
+    /** COMMON-8: contador del barrido de ETag de stacks que hace el logout. */
+    var clearAllStacksEtagsCalls = 0
+    override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     val stacksFlow = MutableStateFlow<List<Stack>>(emptyList())
     var getStacksResult: Result<List<Stack>> = Result.success(emptyList())
     var createStackResult: Result<Stack> = Result.success(testStack())

@@ -78,6 +78,17 @@ interface StackRepository {
      */
     suspend fun clearStacksCache(boardId: Int)
 
+    /**
+     * Borra los ETag de stacks de TODOS los tableros (`deck_stacks_etag_*`).
+     *
+     * COMMON-8: esos ETag viven en Settings, no en Room, así que `clearLocalCache()` vacía la base
+     * de datos y los deja intactos. Tras un logout + login, el cliente sigue mandando el
+     * `If-None-Match` de la sesión anterior, el servidor responde 304 y los tableros se ven VACÍOS
+     * hasta que algo invalide la caché. [clearStacksCache] no sirve aquí porque necesita el id de
+     * cada tablero y para entonces la tabla de boards ya está borrada.
+     */
+    suspend fun clearAllStacksEtags()
+
     suspend fun hasLocalCards(boardId: Int): Boolean
 
     /**

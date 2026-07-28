@@ -26,7 +26,8 @@ val nextcloudDomainModule = module {
             boardRepository = get(),
             newsRepository = get(),
             notesRepository = get(),
-            bookmarksRepository = get()
+            bookmarksRepository = get(),
+            stackRepository = get()
         )
     }
     

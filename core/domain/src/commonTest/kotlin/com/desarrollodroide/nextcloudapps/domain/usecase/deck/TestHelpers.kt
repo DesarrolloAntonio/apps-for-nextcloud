@@ -348,6 +348,10 @@ class FakeBoardRepository : BoardRepository {
 // ── Fake StackRepository ─────────────────────────────────────────────
 
 class FakeStackRepository : StackRepository {
+
+    /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
+    var clearAllStacksEtagsCalls = 0
+    override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     var getStacksResult: Result<List<Stack>> = Result.success(emptyList())
     var createStackResult: Result<Stack> = Result.success(testStack())
     var updateStackResult: Result<Stack> = Result.success(testStack())

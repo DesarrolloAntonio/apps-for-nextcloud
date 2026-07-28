@@ -276,6 +276,10 @@ open class BaseFakeBoardRepository : BoardRepository {
 }
 
 open class BaseFakeStackRepository : StackRepository {
+
+    /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
+    var clearAllStacksEtagsCalls = 0
+    override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     val pendingCreateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
     val pendingUpdateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
     val pendingDeleteStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()

@@ -160,7 +160,12 @@ class FakeBoardRepository : BoardRepository {
     val clearLocalCacheCalls = mutableListOf<Unit>()
     val clearBoardsCacheCalls = mutableListOf<Unit>()
 
-    override suspend fun clearLocalCache() { clearLocalCacheCalls.add(Unit) }
+    /** COMMON-7: permite simular que un paso del logout revienta. */
+    var clearLocalCacheThrows = false
+    override suspend fun clearLocalCache() {
+        clearLocalCacheCalls.add(Unit)
+        if (clearLocalCacheThrows) throw RuntimeException("boom")
+    }
     override suspend fun clearBoardsCache() { clearBoardsCacheCalls.add(Unit) }
 
     // Stubs for interface compliance
