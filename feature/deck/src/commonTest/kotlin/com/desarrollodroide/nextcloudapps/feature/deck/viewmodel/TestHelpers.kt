@@ -372,6 +372,9 @@ class FakeUserRepository : UserRepository {
 class FakeSyncManager : SyncManager {
     var syncResult: Result<Int> = Result.success(0)
     private val _pendingCount = MutableStateFlow(0)
+
+    /** DATA-2: cuántas operaciones quedan pendientes DESPUÉS del drenaje. */
+    fun setPendingCount(value: Int) { _pendingCount.value = value }
     private val _pendingItems = MutableStateFlow<List<PendingSyncOperation>>(emptyList())
 
     override suspend fun syncPendingOperations(account: NextcloudAccount, serverBoards: MutableList<Board>?) = syncResult

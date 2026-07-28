@@ -385,4 +385,43 @@ class BoardsListViewModelTest {
             assertNull(viewModel.uiState.value.error)
         }
     }
+
+    // MARK: - DATA-2: un sync que no drena nada no puede decir que fue bien
+
+    @Test
+    fun `syncAll reports the operations that stayed queued`() = runTest {
+        // El drenaje captura la excepción de cada sub-operación y sigue, así que devuelve
+        // Result.success aunque no haya subido NADA (incidente real 2026-07-16: el NAS contestó
+        // 429 a las 12 operaciones y el diálogo se cerró sin un solo aviso).
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        syncManager.syncResult = Result.success(0)
+        syncManager.setPendingCount(12)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.syncAll()
+            val error = viewModel.uiState.value.error
+            assertTrue(
+                error != null && error.contains("12"),
+                "un sync que dejó 12 operaciones sin subir se anunció como correcto: $error"
+            )
+        }
+    }
+
+    @Test
+    fun `syncAll stays silent when everything drained`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        syncManager.syncResult = Result.success(3)
+        syncManager.setPendingCount(0)
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.syncAll()
+            assertNull(viewModel.uiState.value.error)
+        }
+    }
 }

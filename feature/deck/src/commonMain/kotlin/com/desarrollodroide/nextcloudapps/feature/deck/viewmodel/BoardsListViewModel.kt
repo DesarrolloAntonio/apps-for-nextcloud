@@ -467,6 +467,20 @@ class BoardsListViewModel(
 
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
+                            // DATA-2: el drenaje captura la excepción de cada sub-operación con
+                            // un logger.e y sigue, así que syncPendingOperations devuelve
+                            // Result.success aunque hayan fallado TODAS. El contador `synced` se
+                            // queda a 0 y nadie se entera: el usuario cierra el diálogo creyendo
+                            // que ha sincronizado. Pasó de verdad el 2026-07-16, con el NAS
+                            // devolviendo 429 a las 12 operaciones encoladas.
+                            //
+                            // Se comprueba lo único que no miente: cuántas quedan pendientes
+                            // después. Es el mismo criterio que ya usa Bookmarks.
+                            val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
+                            if (leftover > 0) {
+                                _error.value =
+                                    "$leftover change(s) could not be synced. They are still queued."
+                            }
                             // Reload boards after sync
                             manageBoardUseCase.syncBoards(account)
                         }
