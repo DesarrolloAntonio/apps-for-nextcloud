@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalTime::class)
 class LoginViewModel(
     private val loginUseCase: LoginUseCase,
     private val sessionUseCase: SessionUseCase
@@ -37,6 +40,19 @@ class LoginViewModel(
 
     companion object {
         private const val POLL_DELAY = 3000L
+
+        /**
+         * DATA-12: tope del polling del Login Flow v2.
+         *
+         * `pollLoginFlow` devuelve null tanto para "el usuario aún no ha terminado" (404) como
+         * para un 500, un DNS caído o un timeout. El bucle no distinguía, no tenía tope y no
+         * tenía deadline: ante un servidor mal configurado giraba PARA SIEMPRE, una petición cada
+         * 3 s, hasta que el usuario matara la app — machacando de paso al servidor.
+         *
+         * El token del flujo de login de Nextcloud caduca a los 20 minutos, así que pasado ese
+         * rato seguir preguntando no puede tener éxito ni aunque el servidor conteste.
+         */
+        private const val POLL_TIMEOUT_MS = 20 * 60 * 1000L
 
         /**
          * How long to wait after the user stops typing before hitting the
@@ -456,7 +472,22 @@ class LoginViewModel(
         token: String,
         serverUrl: String
     ) {
+        val deadline = Clock.System.now().toEpochMilliseconds() + POLL_TIMEOUT_MS
+
         while (_loginFormState.value.isPolling) {
+            // DATA-12: sin este corte, un servidor que nunca completa el flujo deja el login
+            // girando indefinidamente y sin un solo mensaje.
+            if (Clock.System.now().toEpochMilliseconds() > deadline) {
+                logger.w { "Login flow polling agotó el tiempo tras ${POLL_TIMEOUT_MS / 60_000} minutos" }
+                _uiState.update {
+                    LoginUiState.Error(
+                        "The login didn't complete in time. Check the server and try again."
+                    )
+                }
+                _loginFormState.update { it.copy(isPolling = false) }
+                return
+            }
+
             val response = loginUseCase.pollLoginFlow(pollEndpoint, token)
 
             if (response != null) {
