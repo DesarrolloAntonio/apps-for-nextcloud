@@ -344,6 +344,11 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
     }
 
+    /** IOS-7: reordenar un stack entero en una sola pasada secuencial. */
+    fun deckReorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
+        getBoardContentViewModel().reorderCardsInStack(stackId, orderedCardIds)
+    }
+
     fun newsMarkFolderRead(folderId: Long, newestItemId: Long) {
         getNewsViewModel().onAction(NewsUiAction.MarkFolderRead(folderId, newestItemId))
     }

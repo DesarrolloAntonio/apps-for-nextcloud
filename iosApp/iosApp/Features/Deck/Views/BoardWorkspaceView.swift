@@ -91,8 +91,8 @@ struct BoardWorkspaceView: View {
             }
         }
         .sheet(item: $stackToReorder) { stack in
-            ReorderCardsSheet(stack: stack) { card, newIndex in
-                viewModel.reorderCard(card: card, stackId: stack.id, newIndex: newIndex)
+            ReorderCardsSheet(stack: stack) { orderedCardIds in
+                viewModel.reorderCardsInStack(stackId: stack.id, orderedCardIds: orderedCardIds)
             }
         }
         .sheet(isPresented: Binding(
@@ -1232,12 +1232,14 @@ struct RenameStackSheet: View {
 struct ReorderCardsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let stack: Stack
-    let onReorder: (Card, Int32) -> Void
+    /// IOS-7: el orden FINAL completo, en una sola llamada. Antes era `(Card, Int32) -> Void`
+    /// disparado una vez por carta movida, y cada una abría su propia corrutina.
+    let onReorder: ([Int32]) -> Void
 
     @State private var cards: [Card]
     @State private var hasChanges = false
 
-    init(stack: Stack, onReorder: @escaping (Card, Int32) -> Void) {
+    init(stack: Stack, onReorder: @escaping ([Int32]) -> Void) {
         self.stack = stack
         self.onReorder = onReorder
         _cards = State(initialValue: Array(stack.cards))
@@ -1292,13 +1294,9 @@ struct ReorderCardsSheet: View {
     }
 
     private func saveReorderedCards() {
-        // Find cards that changed position and update them
-        for (newIndex, card) in cards.enumerated() {
-            let originalIndex = Array(stack.cards).firstIndex { $0.id == card.id } ?? newIndex
-            if originalIndex != newIndex {
-                onReorder(card, Int32(newIndex))
-            }
-        }
+        // IOS-7: una sola llamada con el orden final. Antes se emitía una por carta movida y las
+        // N corrutinas resultantes se pisaban en Room, cada una re-numerando el stack entero.
+        onReorder(cards.map { $0.id })
     }
 }
 
@@ -1823,12 +1821,11 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     }
 
     /// Reorder a card within its stack (same stack move)
-    func reorderCard(card: Card, stackId: Int32, newIndex: Int32) {
-        viewModel.moveCard(
-            card: card,
-            fromStackId: stackId,
-            toStackId: stackId,
-            newIndex: newIndex
+    /// IOS-7: el reorden va en bloque y secuencial en el ViewModel compartido.
+    func reorderCardsInStack(stackId: Int32, orderedCardIds: [Int32]) {
+        KoinIOSHelperKt.koinHelper.deckReorderCardsInStack(
+            stackId: stackId,
+            orderedCardIds: orderedCardIds.map { KotlinInt(value: $0) }
         )
     }
 
