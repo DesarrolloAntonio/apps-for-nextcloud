@@ -45,6 +45,19 @@ interface NoteDao {
     @Query("DELETE FROM notes")
     suspend fun deleteAll()
 
+    /**
+     * Ids de las notas SINCRONIZADAS de una cuenta: las únicas que se pueden podar.
+     *
+     * DATA-8. Las que tienen una mutación local pendiente (o un conflicto sin resolver) nunca son
+     * candidatas: podarlas destruiría trabajo del usuario que aún no ha llegado al servidor.
+     */
+    @Query("SELECT id FROM notes WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
+    suspend fun getSyncedNoteIds(accountId: String): List<Int>
+
+    /** Borra las notas indicadas de una cuenta (poda de lo que ya no existe en el servidor). */
+    @Query("DELETE FROM notes WHERE accountId = :accountId AND id IN (:ids)")
+    suspend fun deleteNotesByIds(accountId: String, ids: List<Int>)
+
     // ── Offline-first sync (F2) ──
 
     /** All notes with a pending mutation queued for the sync drain (excludes CONFLICT). */

@@ -367,6 +367,52 @@ class NotesRepositoryImplTest {
 
     // ==================== Fixtures ====================
 
+    // ==================== DATA-8: poda de notas borradas en el servidor ====================
+
+    @Test
+    fun getNotes_prunesSyncedNotesTheServerNoLongerReturns() = runTest {
+        // Antes Notes no podaba NUNCA: una nota borrada desde la web o desde otro dispositivo
+        // seguía en la lista, en la búsqueda y en los contadores de categoría hasta el logout.
+        fakeDao.stored += entity(id = 1, accountId = accountAId)
+        fakeDao.stored += entity(id = 2, accountId = accountAId)
+        fakeApi.notesToReturn = listOf(dto(id = 1))
+
+        repository.getNotes(accountA)
+
+        assertEquals(listOf(1), fakeDao.stored.filter { it.accountId == accountAId }.map { it.id })
+    }
+
+    @Test
+    fun getNotes_neverPrunesNotesWithPendingLocalChanges() = runTest {
+        fakeDao.stored += entity(id = 1, accountId = accountAId)
+        fakeDao.stored += entity(id = 2, accountId = accountAId)
+            .copy(syncStatus = NotesSyncStatus.PENDING_UPDATE)
+        fakeApi.notesToReturn = emptyList()
+
+        repository.getNotes(accountA)
+
+        assertTrue(
+            fakeDao.stored.any { it.id == 2 },
+            "se podó una nota con cambios locales sin subir"
+        )
+    }
+
+    @Test
+    fun getNotes_categoryQueryPrunesNothing() = runTest {
+        // Una respuesta filtrada por categoría no dice nada de las notas de las demás: usarla
+        // para podar borraría casi toda la caché.
+        fakeDao.stored += entity(id = 1, accountId = accountAId)
+        fakeDao.stored += entity(id = 2, accountId = accountAId)
+        fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
+
+        repository.getNotes(accountA, category = "work")
+
+        assertEquals(
+            2, fakeDao.stored.count { it.accountId == accountAId },
+            "una consulta por categoría podó la caché entera"
+        )
+    }
+
     private fun dto(id: Int, category: String = "", etag: String = "e$id") = NoteDTO(
         id = id,
         title = "Note $id",
@@ -486,9 +532,19 @@ private class FakeNotesApi : NotesApi {
     override suspend fun updateSettings(settings: NotesSettingsDTO): NotesSettingsDTO = settings
 }
 
+
 private class FakeNoteDao : NoteDao {
 
     val stored = mutableListOf<NoteEntity>()
+
+    /** DATA-8: poda de notas que ya no están en el servidor. */
+    override suspend fun getSyncedNoteIds(accountId: String): List<Int> =
+        stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.SYNCED }
+            .map { it.id }
+
+    override suspend fun deleteNotesByIds(accountId: String, ids: List<Int>) {
+        stored.removeAll { it.accountId == accountId && it.id in ids }
+    }
 
     override fun observeAllNotes(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId })
