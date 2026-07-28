@@ -537,6 +537,9 @@ private class NoopBookmarkDao : BookmarkDao {
 }
 
 private class NoopBookmarkFolderDao : BookmarkFolderDao {
+
+    override suspend fun getSyncedFolderIds(accountId: String): List<Int> = emptyList()
+    override suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>) {}
     override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
     override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
     override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
