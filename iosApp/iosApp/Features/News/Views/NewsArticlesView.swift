@@ -140,12 +140,14 @@ struct NewsArticlesView: View {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
-    /// Human-readable scope for the "Mark all as read" confirmation.
-    /// A feed view marks only that feed; folder and global views call
-    /// `markAllRead()` (marks every feed), so the copy must say "all feeds".
+    /// Human-readable scope for the "Mark all as read" confirmation. Tiene que decir la verdad:
+    /// desde un feed marca ese feed, desde una carpeta marca esa carpeta (IOS-9), y solo la vista
+    /// global marca todo.
     private var markAllReadScope: String {
         if let feed = feed {
             return "\"\(feed.title)\""
+        } else if let folder = folder {
+            return "\"\(folder.name)\""
         } else {
             return "all feeds"
         }
@@ -319,8 +321,11 @@ struct NewsArticlesView: View {
             Button("Mark All Read", role: .destructive) {
                 if let feed = feed {
                     viewModel.markFeedRead(feedId: feed.id)
+                } else if let folder = folder {
+                    // IOS-9: antes esto caía en markAllRead() y se llevaba por delante el
+                    // no-leído de TODA la cuenta.
+                    viewModel.markFolderRead(folderId: folder.id)
                 } else {
-                    // For folders, mark all read globally (or implement folder-specific later)
                     viewModel.markAllRead()
                 }
             }

@@ -298,6 +298,10 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
     }
 
+    fun newsMarkFolderRead(folderId: Long, newestItemId: Long) {
+        getNewsViewModel().onAction(NewsUiAction.MarkFolderRead(folderId, newestItemId))
+    }
+
     fun newsUpdateSettings(settings: NewsSettings) {
         getNewsViewModel().onAction(NewsUiAction.UpdateSettings(settings))
     }

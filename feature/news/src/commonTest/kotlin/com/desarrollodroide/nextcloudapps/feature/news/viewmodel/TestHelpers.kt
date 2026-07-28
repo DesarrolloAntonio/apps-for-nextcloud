@@ -217,6 +217,7 @@ class FakeNewsRepository : NewsRepository {
     val markItemUnstarredCalls = mutableListOf<Long>()
     val markAllItemsReadCalls = mutableListOf<Long>()
     val markFeedReadCalls = mutableListOf<Pair<Long, Long>>()
+    val markFolderReadCalls = mutableListOf<Pair<Long, Long>>()
     val createFeedCalls = mutableListOf<Pair<String, Long?>>()
     val deleteFeedCalls = mutableListOf<Long>()
     val renameFeedCalls = mutableListOf<Pair<Long, String>>()
@@ -238,7 +239,14 @@ class FakeNewsRepository : NewsRepository {
         renameFolderCalls.add(folderId to name)
         return renameFolderResult
     }
-    override suspend fun markFolderRead(account: NextcloudAccount, folderId: Long, newestItemId: Long) = Result.success(Unit)
+    override suspend fun markFolderRead(
+        account: NextcloudAccount,
+        folderId: Long,
+        newestItemId: Long
+    ): Result<Unit> {
+        markFolderReadCalls.add(folderId to newestItemId)
+        return Result.success(Unit)
+    }
 
     // Feed operations
     override suspend fun getFeeds(account: NextcloudAccount) = Result.success(feedsFlow.value)

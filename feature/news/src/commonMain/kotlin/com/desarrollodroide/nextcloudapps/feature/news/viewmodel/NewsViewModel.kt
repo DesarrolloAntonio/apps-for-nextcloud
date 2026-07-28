@@ -173,6 +173,7 @@ class NewsViewModel(
             is NewsUiAction.ToggleItemStarred -> toggleItemStarred(action.itemId, action.isCurrentlyStarred)
             is NewsUiAction.MarkAllRead -> markAllRead(action.newestItemId)
             is NewsUiAction.MarkFeedRead -> markFeedRead(action.feedId, action.newestItemId)
+            is NewsUiAction.MarkFolderRead -> markFolderRead(action.folderId, action.newestItemId)
             is NewsUiAction.UpdateSearchQuery -> updateSearchQuery(action.query)
             is NewsUiAction.UpdateFilter -> updateFilter(action.filter)
             is NewsUiAction.CreateFeed -> createFeed(action.url, action.folderId)
@@ -564,6 +565,27 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(error = "Failed to mark feed as read: ${exception.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * IOS-9: marcar leída UNA carpeta. La cadena `markFolderRead` estaba completa de la API al
+     * repositorio (`NewsRepositoryImpl:393`) y no la llamaba nadie: las dos plataformas caían en
+     * `markAllRead`, que corta por id sobre toda la cuenta. Pulsar «mark all as read» dentro de una
+     * carpeta dejaba leída la cuenta entera, sin deshacer.
+     */
+    private fun markFolderRead(folderId: Long, newestItemId: Long) {
+        val account = currentAccount ?: return
+
+        viewModelScope.launch {
+            manageNewsFoldersUseCase.markFolderRead(account, folderId, newestItemId).fold(
+                onSuccess = { pushPendingSilently() },
+                onFailure = { exception ->
+                    _uiState.update {
+                        it.copy(error = "Failed to mark folder as read: ${exception.message}")
                     }
                 }
             )

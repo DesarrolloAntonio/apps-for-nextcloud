@@ -250,6 +250,13 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
     }
 
+    /// IOS-9: marcar leída UNA carpeta. Antes esta rama llamaba a `markAllRead()`, que corta por
+    /// id sobre toda la cuenta: pulsarlo dentro de una carpeta dejaba leída la cuenta entera.
+    func markFolderRead(folderId: Int64) {
+        guard let newestId = items.map({ $0.id }).max() else { return }
+        helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)
+    }
+
     func markItemsAsReadOnScroll(itemIds: [Int64]) {
         guard !itemIds.isEmpty else { return }
         helper.newsMarkItemsAsReadOnScroll(itemIds: itemIds.map { KotlinLong(value: $0) })

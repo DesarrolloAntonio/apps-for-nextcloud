@@ -397,12 +397,22 @@ fun NewsAdaptiveScreen(
                                 val newestId = sortedItems.maxOfOrNull { it.id }
                                 if (newestId != null) {
                                     // Mark only the current feed as read, not all feeds
+                                    // IOS-9: la rama de carpeta caía en MarkAllRead, que corta
+                                    // por id sobre TODA la cuenta: marcar una carpeta de 20
+                                    // artículos dejaba leída la cuenta entera, sin deshacer.
                                     val selectedFeed = uiState.selectedFeed
-                                    if (selectedFeed != null) {
-                                        viewModel.onAction(NewsUiAction.MarkFeedRead(selectedFeed.id, newestId))
-                                    } else {
-                                        // For folders or filters, mark all as read
-                                        viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
+                                    val selectedFolder = uiState.selectedFolder
+                                    when {
+                                        selectedFeed != null ->
+                                            viewModel.onAction(
+                                                NewsUiAction.MarkFeedRead(selectedFeed.id, newestId)
+                                            )
+                                        selectedFolder != null ->
+                                            viewModel.onAction(
+                                                NewsUiAction.MarkFolderRead(selectedFolder.id, newestId)
+                                            )
+                                        else ->
+                                            viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
                                     }
                                 }
                             },

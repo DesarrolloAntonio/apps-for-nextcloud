@@ -329,6 +329,20 @@ class NewsViewModelTest {
         assertTrue(newsRepo.markFeedReadCalls.contains(5L to 200L))
     }
 
+    // MARK: - MarkFolderRead
+
+    @Test
+    fun `markFolderRead marks only that folder and never the whole account`() = runTest {
+        // IOS-9: la rama de carpeta caía en markAllRead, que corta por id sobre TODA la cuenta.
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkFolderRead(folderId = 7, newestItemId = 200))
+
+        assertTrue(newsRepo.markFolderReadCalls.contains(7L to 200L))
+        assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
+    }
+
     // MARK: - UpdateSearchQuery
 
     @Test

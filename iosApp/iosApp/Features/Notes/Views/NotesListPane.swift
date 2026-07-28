@@ -11,7 +11,33 @@ struct NotesListPane: View {
     /// Invoked by the empty-state "create note" action.
     var onCreateNote: () -> Void
 
+    /// IOS-5: borrar desde la fila no pedía confirmación. El propio editor sí confirma
+    /// (`NoteEditorView`) y Android confirma en las dos entradas; aquí un roce en el último ítem
+    /// del menú borraba la nota en el servidor al siguiente push, sin deshacer y sin papelera.
+    @State private var noteToDelete: Note?
+
     var body: some View {
+        content
+            .alert(
+                "Delete note",
+                isPresented: Binding(
+                    get: { noteToDelete != nil },
+                    set: { if !$0 { noteToDelete = nil } }
+                ),
+                presenting: noteToDelete
+            ) { note in
+                Button("Cancel", role: .cancel) { noteToDelete = nil }
+                Button("Delete", role: .destructive) {
+                    viewModel.deleteNote(note)
+                    noteToDelete = nil
+                }
+            } message: { note in
+                Text("\"\(note.title)\" will be permanently deleted. This can't be undone.")
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if viewModel.isLoading && viewModel.allNotes.isEmpty {
             VStack {
                 Spacer()
@@ -66,7 +92,7 @@ struct NotesListPane: View {
                             onTap: { viewModel.selectNote(note) },
                             onToggleFavorite: { viewModel.toggleFavorite(note) },
                             onEdit: { viewModel.startEditing(note) },
-                            onDelete: { viewModel.deleteNote(note) },
+                            onDelete: { noteToDelete = note },
                             onChangeCategory: {
                                 viewModel.selectNote(note)
                                 viewModel.startEditing(note)
@@ -86,7 +112,7 @@ struct NotesListPane: View {
                             onTap: { viewModel.selectNote(note) },
                             onToggleFavorite: { viewModel.toggleFavorite(note) },
                             onEdit: { viewModel.startEditing(note) },
-                            onDelete: { viewModel.deleteNote(note) },
+                            onDelete: { noteToDelete = note },
                             onChangeCategory: {
                                 viewModel.selectNote(note)
                                 viewModel.startEditing(note)

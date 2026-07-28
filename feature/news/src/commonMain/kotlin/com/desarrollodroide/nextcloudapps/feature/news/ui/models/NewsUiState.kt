@@ -88,6 +88,15 @@ sealed class NewsUiAction {
     data class ToggleItemStarred(val itemId: Long, val isCurrentlyStarred: Boolean) : NewsUiAction()
     data class MarkAllRead(val newestItemId: Long) : NewsUiAction()
     data class MarkFeedRead(val feedId: Long, val newestItemId: Long) : NewsUiAction()
+
+    /**
+     * «Marcar todo como leído» con una CARPETA seleccionada.
+     *
+     * Existía el hueco: sin esta acción, las dos plataformas caían en [MarkAllRead], que corta por
+     * id sobre **toda la cuenta**. Marcar una carpeta de 20 artículos dejaba leída la cuenta entera,
+     * y el estado de no-leído no se puede recuperar.
+     */
+    data class MarkFolderRead(val folderId: Long, val newestItemId: Long) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()
