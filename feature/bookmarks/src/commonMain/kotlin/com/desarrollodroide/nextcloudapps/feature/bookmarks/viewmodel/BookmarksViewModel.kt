@@ -1119,19 +1119,55 @@ class BookmarksViewModel(
         }
     }
 
+    /**
+     * MUEVE un bookmark a [targetFolderId]: lo añade al destino y lo quita de sus carpetas actuales.
+     *
+     * COMMON-2: antes solo hacía el "añadir". En Bookmarks un marcador puede pertenecer a VARIAS
+     * carpetas, así que añadir no es mover: el bookmark se quedaba también en el origen y el usuario
+     * veía un duplicado, con el agravante de que la UI decía "Bookmark moved".
+     *
+     * El orden importa: primero añadir y solo después quitar. Si se quitase antes y fallara el
+     * añadido, el bookmark se quedaría sin carpeta. Si falla el quitado, acaba en las dos —
+     * molesto pero no destructivo— y se avisa.
+     */
     fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId).fold(
-                onSuccess = {
-                    loadBookmarks()
-                    showSnackbar("Bookmark moved")
-                },
-                onFailure = { e ->
-                    showSnackbar("Failed to move bookmark: ${e.message}")
-                }
-            )
+            val added = manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId)
+            if (added.isFailure) {
+                showSnackbar("Failed to move bookmark: ${added.exceptionOrNull()?.message}")
+                return@launch
+            }
+            val leftBehind = removeFromOtherFolders(account, bookmark, targetFolderId)
+            loadBookmarks()
+            if (leftBehind == 0) {
+                showSnackbar("Bookmark moved")
+            } else {
+                showSnackbar("Copied, but couldn't remove it from $leftBehind folder(s)")
+            }
         }
+    }
+
+    /**
+     * Quita [bookmark] de todas sus carpetas menos [keepFolderId]. Devuelve cuántas fallaron.
+     * La raíz (-1) también cuenta: si no, mover un bookmark de raíz a una carpeta lo dejaría
+     * visible en "No folder" además de en el destino.
+     */
+    private suspend fun removeFromOtherFolders(
+        account: NextcloudAccount,
+        bookmark: Bookmark,
+        keepFolderId: Int
+    ): Int {
+        val sources = (bookmark.folders.ifEmpty { listOf(-1) }).distinct().filter { it != keepFolderId }
+        var failed = 0
+        sources.forEach { sourceId ->
+            manageBookmarksUseCase.removeBookmarkFromFolder(account, bookmark.id, sourceId)
+                .onFailure { e ->
+                    failed++
+                    logger.w(e) { "No se pudo quitar el bookmark ${bookmark.id} de la carpeta $sourceId" }
+                }
+        }
+        return failed
     }
 
     // Trash operations ---------------------------------------------------
@@ -1499,20 +1535,46 @@ class BookmarksViewModel(
         }
     }
 
+    /** Versión masiva de [moveBookmarkToFolder]. Mismas reglas: añadir primero, quitar después. */
     fun moveSelectedToFolder(targetFolderId: Int) {
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedBookmarks.toList()
+        // Se necesita el bookmark completo, no solo el id: sus `folders` son el origen del que hay
+        // que sacarlo. Los que no estén en el estado se omiten en vez de moverse a medias.
+        val byId = _uiState.value.bookmarks.associateBy { it.id }
         viewModelScope.launch {
-            var successCount = 0
+            var moved = 0
+            var failed = 0
+            var leftBehind = 0
             selected.forEach { bookmarkId ->
+                val bookmark = byId[bookmarkId]
+                if (bookmark == null) {
+                    failed++
+                    return@forEach
+                }
                 manageBookmarksUseCase.addBookmarkToFolder(account, bookmarkId, targetFolderId).fold(
-                    onSuccess = { successCount++ },
-                    onFailure = { }
+                    onSuccess = {
+                        moved++
+                        leftBehind += removeFromOtherFolders(account, bookmark, targetFolderId)
+                    },
+                    // COMMON-2: antes esto era `onFailure = { }` y el mensaje decía siempre
+                    // "N bookmarks moved" contando solo los éxitos, así que un fallo total se
+                    // anunciaba como "0 bookmarks moved" y pasaba por normal.
+                    onFailure = { e ->
+                        failed++
+                        logger.w(e) { "No se pudo mover el bookmark $bookmarkId" }
+                    }
                 )
             }
             clearSelection()
             loadBookmarks()
-            showSnackbar("$successCount bookmarks moved")
+            showSnackbar(
+                when {
+                    failed > 0 -> "$moved moved, $failed failed"
+                    leftBehind > 0 -> "$moved moved, but $leftBehind folder link(s) couldn't be removed"
+                    else -> "$moved bookmark(s) moved"
+                }
+            )
         }
     }
 

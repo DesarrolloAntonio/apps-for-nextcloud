@@ -147,4 +147,30 @@ class LoadBoardUseCaseTest {
 
         assertTrue(result.isFailure)
     }
+
+    // MARK: - COMMON-9: el fallo de getStacks ya no se traga
+
+    @Test
+    fun `invoke propagates the getStacks failure when there is no local cache`() = runTest {
+        // Antes esto devolvía SIEMPRE éxito: abrir un tablero sin red daba pantalla vacía y sin
+        // aviso, y el .onFailure del ViewModel era código muerto.
+        stackRepository.hasLocalCardsResult = false
+        stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
+
+        val result = useCase(boardId = 1, forceRefresh = true)
+
+        assertTrue(result.isFailure, "el fallo de red se tragó y no hay nada que mostrar")
+        assertEquals("offline", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `invoke stays successful when getStacks fails but there IS a local cache`() = runTest {
+        // Offline-first: con datos en Room, un fallo de red no es un error para el usuario.
+        stackRepository.hasLocalCardsResult = true
+        stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
+
+        val result = useCase(boardId = 1, forceRefresh = true)
+
+        assertTrue(result.isSuccess, "un fallo de red rompió el modo offline habiendo caché")
+    }
 }

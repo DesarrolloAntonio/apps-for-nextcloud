@@ -41,10 +41,11 @@ class LoadBoardUseCase(
         // Mark board as offline
         preferencesRepository.addOfflineBoard(boardId)
 
-        if (!forceRefresh) {
-            // Check if we already have cards locally
-            val hasLocalCards = stackRepository.hasLocalCards(boardId)
+        // Se calcula SIEMPRE (no solo en la rama de caché): abajo decide si un fallo de red debe
+        // propagarse o si hay datos locales con los que seguir funcionando.
+        val hasLocalCards = stackRepository.hasLocalCards(boardId)
 
+        if (!forceRefresh) {
             // Check if we recently got a 304 from syncBoards
             val lastNotModified = preferencesRepository.getLastBoardsSyncNotModified()
             val currentTime = Clock.System.now().epochSeconds
@@ -69,9 +70,27 @@ class LoadBoardUseCase(
             logger.d { "🔄 Force-refreshing stacks for board $boardId" }
         }
 
-        stackRepository.getStacks(account, boardId)
+        val fetch = stackRepository.getStacks(account, boardId)
 
-        return Result.success(Unit)
+        // COMMON-9: antes el Result se descartaba y esto devolvía SIEMPRE éxito, así que abrir un
+        // tablero sin red mostraba una pantalla vacía sin un solo aviso — y el `.onFailure` del
+        // ViewModel era código muerto.
+        //
+        // El matiz importa: si hay cards en Room, un fallo de red NO es un error para el usuario;
+        // es el comportamiento offline-first, y propagarlo convertiría un tablero perfectamente
+        // usable en una pantalla de error. Solo se propaga cuando no hay nada que mostrar.
+        return fetch.fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { error ->
+                if (hasLocalCards) {
+                    logger.d { "getStacks falló para el board $boardId pero hay caché local; se sigue offline: ${error.message}" }
+                    Result.success(Unit)
+                } else {
+                    logger.w(error) { "getStacks falló para el board $boardId y no hay caché local" }
+                    Result.failure(error)
+                }
+            }
+        )
     }
 
     /**

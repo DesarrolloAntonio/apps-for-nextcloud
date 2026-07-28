@@ -192,8 +192,21 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolderBookmarkCount(account: NextcloudAccount, folderId: Int) = Result.success(0)
     override suspend fun getFolderChildOrder(account: NextcloudAccount, folderId: Int, layers: Int) = Result.success(emptyList<FolderChildOrder>())
     override suspend fun setFolderChildOrder(account: NextcloudAccount, folderId: Int, order: List<FolderChildOrder>) = Result.success(Unit)
-    override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int) = Result.success(Unit)
-    override suspend fun removeBookmarkFromFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int) = Result.success(Unit)
+    /** Pares (folderId, bookmarkId) pasados a [addBookmarkToFolder]. */
+    val addBookmarkToFolderCalls = mutableListOf<Pair<Int, Int>>()
+
+    /** Pares (folderId, bookmarkId) pasados a [removeBookmarkFromFolder]. */
+    val removeBookmarkFromFolderCalls = mutableListOf<Pair<Int, Int>>()
+
+    override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
+        addBookmarkToFolderCalls.add(folderId to bookmarkId)
+        return Result.success(Unit)
+    }
+
+    override suspend fun removeBookmarkFromFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
+        removeBookmarkFromFolderCalls.add(folderId to bookmarkId)
+        return Result.success(Unit)
+    }
     override suspend fun getFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun createFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun deleteFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success(Unit)

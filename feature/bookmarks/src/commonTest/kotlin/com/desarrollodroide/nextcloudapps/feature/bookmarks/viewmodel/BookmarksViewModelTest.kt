@@ -588,4 +588,51 @@ class BookmarksViewModelTest {
         assertEquals(2, viewModel.uiState.value.tagCounts["work"])
         assertEquals(2, viewModel.uiState.value.folderCounts[7])
     }
+
+    // MARK: - COMMON-2: "Move to folder" mueve de verdad
+
+    @Test
+    fun `moveBookmarkToFolder removes the bookmark from its source folders`() = runTest {
+        // Antes solo llamaba a addBookmarkToFolder: en Bookmarks un marcador puede estar en varias
+        // carpetas, así que se quedaba también en el origen y la UI decía "Bookmark moved".
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val bookmark = testBookmark(id = 7, folders = listOf(2, 3))
+
+        viewModel.moveBookmarkToFolder(bookmark, targetFolderId = 9)
+        advanceUntilIdle()
+
+        assertEquals(listOf(9 to 7), bookmarksRepo.addBookmarkToFolderCalls)
+        assertEquals(
+            listOf(2 to 7, 3 to 7),
+            bookmarksRepo.removeBookmarkFromFolderCalls,
+            "no se quitó del origen: el bookmark queda duplicado"
+        )
+    }
+
+    @Test
+    fun `moveBookmarkToFolder from root removes the root link too`() = runTest {
+        // Sin folders, el origen es la raíz (-1); si no se quita, sigue saliendo en "No folder".
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.moveBookmarkToFolder(testBookmark(id = 8, folders = emptyList()), targetFolderId = 4)
+        advanceUntilIdle()
+
+        assertEquals(listOf(-1 to 8), bookmarksRepo.removeBookmarkFromFolderCalls)
+    }
+
+    @Test
+    fun `moveBookmarkToFolder does not remove the target folder itself`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.moveBookmarkToFolder(testBookmark(id = 9, folders = listOf(5)), targetFolderId = 5)
+        advanceUntilIdle()
+
+        assertTrue(
+            bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(),
+            "se quitó de la carpeta destino: el bookmark desaparecería"
+        )
+    }
 }
