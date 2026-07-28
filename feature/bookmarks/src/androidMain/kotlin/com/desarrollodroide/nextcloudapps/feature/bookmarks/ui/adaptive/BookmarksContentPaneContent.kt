@@ -99,6 +99,10 @@ fun BookmarksContentPaneContent(
     onRestoreFolder: (Folder) -> Unit = {},
     /** Invoked when the user confirms emptying the trash. */
     onEmptyTrash: () -> Unit = {},
+    /** Mensaje pendiente de mostrar en el snackbar, o null. Ver [onSnackbarShown]. */
+    snackbarMessage: String? = null,
+    /** Se invoca cuando el snackbar ya se ha mostrado, para que el VM limpie el mensaje. */
+    onSnackbarShown: () -> Unit = {},
     /** Monotonic counter; when it changes, the list scrolls to the first item. */
     scrollToTopEvent: Int = 0
 ) {
@@ -133,6 +137,17 @@ fun BookmarksContentPaneContent(
 
     // Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // AND-4: el SnackbarHost estaba montado pero NADIE lo alimentaba, así que los 46
+    // showSnackbar() del BookmarksViewModel —incluidos todos los errores de acción y el aviso
+    // de que el servidor no vació la papelera— no llegaban nunca al usuario en Android.
+    // clearSnackbar() existía en el VM y no lo llamaba nadie.
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            onSnackbarShown()
+        }
+    }
 
 
     val screenTitle = when {

@@ -14,6 +14,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -81,7 +83,11 @@ fun NotesContentPaneContent(
     onSyncClick: () -> Unit = {},
     onConflictsClick: () -> Unit = {},
     // Non-null in Compact only → renders a "switch to Sidebar style" button in the top bar.
-    onToggleListStyle: (() -> Unit)? = null
+    onToggleListStyle: (() -> Unit)? = null,
+    /** Mensaje pendiente de mostrar en el snackbar, o null. Ver [onSnackbarShown]. */
+    snackbarMessage: String? = null,
+    /** Se invoca cuando el snackbar ya se ha mostrado, para que el VM limpie el mensaje. */
+    onSnackbarShown: () -> Unit = {}
 ) {
     ClearFocusOnEntry()
 
@@ -101,6 +107,18 @@ fun NotesContentPaneContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
+    // AND-4: androidMain de Notes no tenía snackbar NINGUNO, así que los 7 mensajes del
+    // NotesViewModel (guardado, borrado, conflicto resuelto y sus errores) se perdían por
+    // completo. El único consumidor era NotesListScreen, que en Android no se usa: la ruta
+    // adaptativa pasa por aquí. clearSnackbar() existía en el VM y no lo llamaba nadie.
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            onSnackbarShown()
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -108,6 +126,7 @@ fun NotesContentPaneContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
