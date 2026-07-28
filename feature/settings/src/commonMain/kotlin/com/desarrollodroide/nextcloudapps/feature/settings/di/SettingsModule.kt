@@ -8,7 +8,10 @@ val settingsModule = module {
     viewModel { 
         SettingsViewModel(
             settingsRepository = get(),
-            sessionUseCase = get()
+            sessionUseCase = get(),
+            syncNotesUseCase = get(),
+            syncPendingBookmarksUseCase = get(),
+            syncPendingOperationsUseCase = get()
         )
     }
 }
