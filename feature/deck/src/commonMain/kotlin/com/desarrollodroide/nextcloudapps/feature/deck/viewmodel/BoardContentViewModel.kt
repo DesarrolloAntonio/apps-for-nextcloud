@@ -534,6 +534,47 @@ class BoardContentViewModel(
         }
     }
 
+    /**
+     * IOS-7: reordenar una lista entera en UNA sola pasada, secuencial.
+     *
+     * La hoja de reordenar de iOS disparaba un `moveCard` por cada carta cuyo índice cambiaba, y
+     * cada uno abre su propia corrutina. El repositorio re-numera el stack COMPLETO en cada
+     * llamada (`CardRepositoryImpl.reorderCard`) leyendo un estado que las otras están mutando a
+     * la vez, y además emite un PUT por carta sin orden garantizado: con `[A,B,C,D,E]`, mover A al
+     * final eran 5 escrituras en paralelo y un resultado distinto en cada intento.
+     *
+     * Aquí se aplican una a una y **esperando** a la anterior. Cada paso ve el estado ya
+     * actualizado por el anterior, así que recorrer los índices de destino en orden ascendente
+     * converge al orden pedido en vez de a una carrera. Un fallo intermedio corta: seguir
+     * colocando cartas sobre un stack que ya no es el que creíamos deja algo peor que parar.
+     */
+    fun reorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
+        val boardId = _boardId.value ?: return
+        if (orderedCardIds.isEmpty()) return
+
+        viewModelScope.launch {
+            val account = sessionUseCase.getCurrentSession() ?: return@launch
+            orderedCardIds.forEachIndexed { targetIndex, cardId ->
+                val result = manageCardsUseCase.moveCard(
+                    account = account,
+                    boardId = boardId,
+                    stackId = stackId,
+                    cardId = cardId,
+                    newStackId = stackId,
+                    position = targetIndex
+                )
+                if (result.isFailure) {
+                    logger.w {
+                        "Reorder interrumpido en la posición $targetIndex (card $cardId): " +
+                            "${result.exceptionOrNull()?.message}"
+                    }
+                    return@launch
+                }
+            }
+            _error.value = null
+        }
+    }
+
     fun deleteCard(cardId: Int, stackId: Int) {
         val boardId = _boardId.value ?: return
 
