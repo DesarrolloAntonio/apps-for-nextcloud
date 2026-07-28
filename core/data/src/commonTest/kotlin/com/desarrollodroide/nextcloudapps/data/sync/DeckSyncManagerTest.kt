@@ -491,6 +491,10 @@ class FakeMainBoardRepository : BoardRepository {
 
 // Fake Stack Repository
 class FakeMainStackRepository : StackRepository {
+
+    /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
+    var clearAllStacksEtagsCalls = 0
+    override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = Result.success(emptyList<Stack>())
     override fun observeStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)

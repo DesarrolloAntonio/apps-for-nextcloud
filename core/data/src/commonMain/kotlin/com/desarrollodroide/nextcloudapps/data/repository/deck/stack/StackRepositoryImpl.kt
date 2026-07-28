@@ -608,6 +608,15 @@ class StackRepositoryImpl(
         saveStacksEtag(boardId, null)
     }
 
+    override suspend fun clearAllStacksEtags() {
+        // Se barre por prefijo porque hay una clave por tablero y, cuando esto se llama desde el
+        // logout, la tabla de boards ya está vacía: no queda de dónde sacar los ids.
+        val prefix = getStacksEtagKey(0).removeSuffix("0")
+        val stale = settings.keys.filter { it.startsWith(prefix) }
+        stale.forEach { settings.remove(it) }
+        logger.d { "🧹 Cleared ${stale.size} per-board stacks ETag(s)" }
+    }
+
     override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> {
         return try {
             val archivedStacks = deckApi.getArchivedStacks(boardId)

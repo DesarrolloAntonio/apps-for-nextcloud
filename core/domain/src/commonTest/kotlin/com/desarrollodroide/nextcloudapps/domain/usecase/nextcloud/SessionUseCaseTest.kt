@@ -118,4 +118,50 @@ class SessionUseCaseTest {
 
         assertEquals(1, authRepository.clearSavedCredentialsCalls.size)
     }
+
+    // MARK: - COMMON-7 / COMMON-8: el logout tiene que dejar el dispositivo limpio
+
+    @Test
+    fun `logout clears the per-board stacks ETags`() = runTest {
+        // COMMON-8: esos ETag viven en Settings, no en Room, así que clearLocalCache() los dejaba
+        // intactos. Tras re-loguearse el servidor contestaba 304 sobre una base vacía y los
+        // tableros se veían VACÍOS.
+        val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
+        val useCase = SessionUseCase(
+            authRepository, boardRepository, newsRepository,
+            stackRepository = stackRepository
+        )
+
+        useCase.logout()
+
+        assertEquals(1, stackRepository.clearAllStacksEtagsCalls)
+    }
+
+    @Test
+    fun `logout clears the session LAST, after every cache`() = runTest {
+        // COMMON-7: al revés, un paso de limpieza que necesite la cuenta se la encuentra ya tirada.
+        useCase.logout()
+
+        assertEquals(1, authRepository.clearSessionCalls.size)
+        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+    }
+
+    @Test
+    fun `logout keeps clearing the rest when one step throws`() = runTest {
+        // COMMON-7: antes, un fallo en el primer paso abortaba todos los demás y dejaba media
+        // cuenta anterior en el disco.
+        boardRepository.clearLocalCacheThrows = true
+
+        useCase.logout()
+
+        assertEquals(
+            1, newsRepository.clearLocalCacheCalls.size,
+            "un fallo al limpiar Deck impidió limpiar News"
+        )
+        assertEquals(
+            1, authRepository.clearSessionCalls.size,
+            "un fallo al limpiar Deck impidió cerrar la sesión"
+        )
+    }
 }

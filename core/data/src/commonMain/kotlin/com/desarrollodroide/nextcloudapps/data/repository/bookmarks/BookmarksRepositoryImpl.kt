@@ -997,6 +997,13 @@ class BookmarksRepositoryImpl(
         bookmarkDao.deleteAll()
         bookmarkFolderDao.deleteAll()
         bookmarkTagDao.deleteAll()
+        // COMMON-8: el hash raíz vive en Settings, no en Room, así que sin esto sobrevivía al
+        // logout. Con la caché vacía y el hash de la sesión anterior intacto, el gate de
+        // change-detection decide que "no ha cambiado nada" y no repuebla: bookmarks vacíos.
+        // Se barre por prefijo porque hay una clave por cuenta.
+        val stale = settings.keys.filter { it.startsWith("bookmarks_root_hash_") }
+        stale.forEach { settings.remove(it) }
+        logger.d { "Cleared ${stale.size} persisted root hash(es)" }
     }
 
     override suspend fun getSharedWithMeFolders(
