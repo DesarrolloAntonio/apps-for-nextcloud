@@ -26,7 +26,6 @@ kotlin {
         }
 
         androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
             // Google Maps Compose
             implementation("com.google.maps.android:maps-compose:6.4.1")
             implementation("com.google.android.gms:play-services-maps:19.1.0")

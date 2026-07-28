@@ -29,7 +29,6 @@ kotlin {
         }
 
         androidMain.dependencies {
-            implementation(libs.androidx.ui.tooling)
             implementation(libs.androidx.activity.compose)
             // Adaptive layouts for tablets
             implementation(libs.compose.material3.adaptive)
