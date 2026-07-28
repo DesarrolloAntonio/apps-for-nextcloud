@@ -131,6 +131,7 @@ fun SettingsScreen(
 
     if (showLogoutDialog) {
         LogoutConfirmationDialog(
+            pendingOfflineChanges = state.pendingOfflineChanges,
             onConfirm = {
                 showLogoutDialog = false
                 viewModel.logout()
@@ -477,6 +478,7 @@ fun AboutCard(
 
 @Composable
 fun LogoutConfirmationDialog(
+    pendingOfflineChanges: Int = 0,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -506,8 +508,18 @@ fun LogoutConfirmationDialog(
             )
         },
         text = { 
+            // COMMON-7: el logout borra las bases de datos locales. Si hay cambios hechos sin
+            // red esperando a subir, se van con ellas y no hay forma de recuperarlos, así que se
+            // dice cuántos son y qué hacer antes de seguir.
             Text(
-                text = "Are you sure you want to logout from Nextcloud? You will need to login again to access your apps.",
+                text = if (pendingOfflineChanges > 0) {
+                    "You have $pendingOfflineChanges change(s) made offline that haven't reached " +
+                        "the server yet. Logging out deletes them for good. Connect and let them " +
+                        "sync first, or log out and lose them."
+                } else {
+                    "Are you sure you want to logout from Nextcloud? You will need to login " +
+                        "again to access your apps."
+                },
                 style = MaterialTheme.typography.bodyMedium
             )
         },
@@ -516,7 +528,7 @@ fun LogoutConfirmationDialog(
                 onClick = onConfirm
             ) {
                 Text(
-                    "Logout",
+                    if (pendingOfflineChanges > 0) "Log out and lose them" else "Logout",
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -544,5 +556,10 @@ data class SettingsState(
     val useDynamicColors: Boolean = true,
     val seedColor: Int? = null,
     val isLoading: Boolean = false,
-    val shouldNavigateToLogin: Boolean = false
+    val shouldNavigateToLogin: Boolean = false,
+    /**
+     * Cambios hechos sin red que aún no han llegado al servidor (Deck + Notes + Bookmarks).
+     * El logout borra las bases de datos locales, así que estos se pierden: hay que avisar.
+     */
+    val pendingOfflineChanges: Int = 0
 )
