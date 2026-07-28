@@ -15,6 +15,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.orElse
 import com.desarrollodroide.nextcloudapps.model.deck.orNull
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -291,8 +292,20 @@ class CardRepositoryImpl(
 
             Result.success(domainCard)
         } catch (e: Exception) {
+            // DATA-5: no todo fallo es "estoy sin red".
+            //
+            // Antes, CUALQUIER excepción —incluido un 403 por haber perdido el permiso de
+            // escritura en un tablero compartido, o un 400 por payload inválido— escribía la fila
+            // como PENDING_UPDATE y devolvía Result.success: la app decía "guardado" y mostraba el
+            // badge de pendiente. Encolar algo que el servidor RECHAZA no lo va a arreglar, solo
+            // difiere el problema y hace creer al usuario que su texto está a salvo.
+            if (e.isServerRejection()) {
+                logger.w(e) { "El servidor rechazó la actualización de la card $cardId; no se encola" }
+                return Result.failure(e)
+            }
+
             logger.w(e) { "Failed to update card on server, updating locally" }
-            
+
             // If network fails, update locally with pending status
             val existingCard = cardDao.getCardById(cardId)
             if (existingCard != null) {
@@ -730,4 +743,19 @@ class CardRepositoryImpl(
     override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {
         assignedUserDao.deleteAssignedUser(cardId, participantUid)
     }
+}
+
+/**
+ * ¿El servidor RECHAZÓ la petición, en vez de no haber podido llegar a él?
+ *
+ * DATA-5. Un rechazo del cliente (4xx) no se arregla reintentando: encolarlo como cambio pendiente
+ * solo sirve para decirle al usuario "guardado" sobre algo que nunca se va a guardar. Se excluyen
+ * el 408 y el 429, que sí son transitorios y merecen la cola offline igual que un fallo de red.
+ *
+ * Los 5xx también se encolan: el servidor está mal en ese momento, pero la petición era válida.
+ */
+private fun Throwable.isServerRejection(): Boolean {
+    val http = this as? HttpException ?: return false
+    if (http.statusCode == 408 || http.statusCode == 429) return false
+    return http.statusCode in 400..499
 }
