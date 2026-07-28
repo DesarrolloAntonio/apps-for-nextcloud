@@ -364,14 +364,23 @@ class DeckSyncManager(
                 cardRepository.markCardAsSynced(card.id)
                 synced++
             } catch (e: HttpException) {
-                // For UPDATE operations: 404 means card was deleted on server
-                // 403 could mean permission issue OR card doesn't exist (Deck API returns 403 for missing cards)
-                // We delete locally because the card definitely doesn't exist anymore
-                if (e.statusCode == 403 || e.statusCode == 404) {
-                    logger.d { "Card ${card.id} no longer exists on server (${e.statusCode}), removing locally" }
+                // DATA-5: SOLO el 404 borra. Antes el 403 también, "porque el API de Deck
+                // devuelve 403 para tarjetas que no existen" — pero un 403 es igual de probable
+                // que sea una pérdida de permiso de escritura en un tablero compartido, y
+                // entonces esto BORRA del móvil la tarjeta con el texto que el usuario acababa de
+                // escribir, después de que la app le dijera "guardado".
+                //
+                // La rama de CREATE de este mismo fichero ya lo hace bien y lo dice literalmente:
+                // "Keep the card for 403 (might be temporary permission issue) so user can retry".
+                // No hay motivo para que UPDATE sea más destructivo que CREATE.
+                //
+                // Ante la duda, se conserva: una tarjeta que ya no existe en el servidor acabará
+                // limpiándose en el siguiente refresco, mientras que el texto perdido no vuelve.
+                if (e.statusCode == 404) {
+                    logger.d { "Card ${card.id} no longer exists on server (404), removing locally" }
                     cardRepository.deletePendingCard(card.id)
                 } else {
-                    logger.e("Failed to update card ${card.id}", e)
+                    logger.e("Failed to update card ${card.id} (${e.statusCode}); se conserva pendiente", e)
                 }
             } catch (e: Exception) {
                 logger.e("Failed to update card ${card.id}", e)
