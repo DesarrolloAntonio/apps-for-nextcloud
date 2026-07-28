@@ -88,6 +88,14 @@ fun testShare(
 
 class FakeBookmarksRepository : BookmarksRepository {
 
+    /** Veces que se llamó a [emptyTrash] (el purgado bulk server-side). */
+    var emptyTrashCalls = 0
+    var emptyTrashResult: Result<Unit> = Result.success(Unit)
+    override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
+        emptyTrashCalls++
+        return emptyTrashResult
+    }
+
     // --- Configurable results ---
     var getBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
     var createBookmarkResult: Result<Bookmark> = Result.success(testBookmark())

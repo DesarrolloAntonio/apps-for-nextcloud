@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageSharesU
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageTagsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.SyncPendingBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
 import kotlinx.coroutines.Dispatchers
@@ -448,14 +449,14 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `emptyTrash deletes every bookmark and folder currently in state`() = runTest {
-        // Seed the VM state via the Room cache (the SOT) — emptyTrash picks up whatever is in
-        // uiState.bookmarks, which is derived from the Room observer, when the user presses Empty Trash.
-        val trashedBookmarks = listOf(
-            testBookmark(id = 1, folders = listOf(2)),
-            testBookmark(id = 2, folders = emptyList()) // root
+    fun `emptyTrash delegates to the server and never iterates over what the UI has loaded`() = runTest {
+        // O5/COMMON-1. Este test antes aseveraba lo contrario —que emptyTrash borrase lo que
+        // hubiera en uiState.bookmarks— y con ello consagraba el bug: esos campos podían contener
+        // elementos VIVOS. Ahora es una sola llamada bulk (`DELETE /folder/deleted`, igual que el
+        // cliente web), así que el cliente ni siquiera elige el objetivo.
+        bookmarksRepo.observeBookmarksResult = listOf(
+            testBookmark(id = 500, folders = listOf(9)) // VIVO: visible en la lista, NO en la papelera
         )
-        bookmarksRepo.observeBookmarksResult = trashedBookmarks
 
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -463,12 +464,70 @@ class BookmarksViewModelTest {
         viewModel.emptyTrash()
         advanceUntilIdle()
 
-        // Both bookmarks should have been permanently deleted. Bookmark 1
-        // tries folder 2 first; bookmark 2 falls back to -1.
-        assertEquals(
-            listOf(2 to 1, -1 to 2),
-            bookmarksRepo.permanentDeleteBookmarkCalls
+        assertEquals(1, bookmarksRepo.emptyTrashCalls)
+        assertTrue(
+            bookmarksRepo.permanentDeleteBookmarkCalls.isEmpty(),
+            "emptyTrash volvió a borrar item por item desde el estado de la UI"
         )
+        assertTrue(
+            bookmarksRepo.permanentDeleteFolderCalls.isEmpty(),
+            "emptyTrash volvió a borrar carpetas item por item desde el estado de la UI"
+        )
+    }
+
+    @Test
+    fun `loadFolders does not overwrite the trashed-folder list while the TRASH filter is active`() = runTest {
+        // O5/COMMON-1, el mecanismo exacto de la pérdida de datos:
+        // `currentFolderChildren` es un campo sobrecargado (bajo TRASH = carpetas borradas,
+        // bajo SHARED_WITH_YOU = compartidas, si no = jerarquía viva). scheduleTrashRefresh
+        // llamaba a loadDeletedFolders() y DESPUÉS a loadFolders(), que metía las carpetas
+        // VIVAS en ese mismo campo. A partir de ahí, cualquier acción destructiva de la
+        // pantalla de papelera apuntaba a carpetas que nunca estuvieron borradas.
+        val trashedFolder = testFolder(id = 77)
+        val liveFolder = testFolder(id = 3)
+        bookmarksRepo.deletedFoldersResult = Result.success(listOf(trashedFolder))
+        bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(liveFolder))
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        advanceUntilIdle()
+        assertEquals(listOf(77), viewModel.uiState.value.currentFolderChildren.map { it.id })
+
+        // Esto es lo que hace scheduleTrashRefresh(refreshFolders = true) tras borrar una carpeta.
+        viewModel.loadFolders()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(77),
+            viewModel.uiState.value.currentFolderChildren.map { it.id },
+            "loadFolders metió la jerarquía VIVA en la lista de la papelera"
+        )
+        // El árbol vivo del sidebar sí debe haberse refrescado.
+        assertEquals(listOf(3), viewModel.uiState.value.folders.map { it.id })
+    }
+
+    @Test
+    fun `emptyTrash surfaces the error and refreshes when the server rejects it`() = runTest {
+        bookmarksRepo.emptyTrashResult = Result.failure(RuntimeException("offline"))
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val loadsBefore = bookmarksRepo.getBookmarksCalls.size
+
+        viewModel.emptyTrash()
+        advanceUntilIdle()
+
+        assertEquals(1, bookmarksRepo.emptyTrashCalls)
+        // El fallo no puede quedar mudo: antes se contaba en `failed` y se mostraba igualmente
+        // "Trash emptied", que es cómo un borrado a medias pasaba por bueno.
+        assertTrue(
+            viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
+            "el fallo de emptyTrash no llegó al usuario: ${viewModel.uiState.value.snackbarMessage}"
+        )
+        // Y se refresca de todas formas, para reflejar lo que quedó de verdad en la papelera.
+        assertTrue(bookmarksRepo.getBookmarksCalls.size > loadsBefore)
     }
 
     // ========================================================================

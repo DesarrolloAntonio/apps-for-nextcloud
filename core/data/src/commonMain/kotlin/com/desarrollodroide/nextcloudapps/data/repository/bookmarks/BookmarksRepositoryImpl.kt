@@ -1069,6 +1069,15 @@ class BookmarksRepositoryImpl(
         }
     }
 
+    override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
+        return try {
+            bookmarksApi.emptyTrash()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun permanentlyDeleteBookmark(
         account: NextcloudAccount,
         folderId: Int,

@@ -650,6 +650,17 @@ internal class KtorBookmarksApi(
         return json.decodeFromString(response.bodyAsText())
     }
 
+    override suspend fun emptyTrash() {
+        val session = sessionProvider()
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/deleted"
+        logger.d { "🌐 API Request - DELETE $requestUrl (empty trash)" }
+
+        val response = httpClient.delete(requestUrl) { nextcloudHeaders(session) }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to empty trash: ${response.status}")
+        }
+    }
+
     override suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"

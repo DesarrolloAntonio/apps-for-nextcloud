@@ -129,6 +129,20 @@ interface BookmarksApi {
      */
     suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO
 
+    /**
+     * Empties the WHOLE trash in one server-side call: `DELETE /folder/deleted`.
+     *
+     * This is what the Nextcloud Bookmarks web client does for "Empty trashbin"
+     * (`src/store/actions.js`, action `EMPTY_TRASHBIN`). The server decides what is in the trash,
+     * so there is no way for the client to aim the purge at anything else.
+     *
+     * It also sidesteps the fact that a soft-deleted bookmark can't be purged item by item:
+     * `GET /bookmark/deleted` doesn't return its `folders`, so
+     * `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true` has no valid parent to address and the
+     * server answers 400 (verified on device 2026-07-27).
+     */
+    suspend fun emptyTrash()
+
     /** DELETE /folder/{folderId}?hardDelete=true — permanent delete of a trashed folder. */
     suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO
     

@@ -97,13 +97,17 @@ class ManageBookmarksUseCase(
         bookmarkId: Int
     ): Result<Unit> = bookmarksRepository.restoreBookmark(account, folderId, bookmarkId)
 
+    /** Empty the whole trash server-side in one call. Cannot be undone. */
+    suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> =
+        bookmarksRepository.emptyTrash(account)
+
     /** Permanently delete a bookmark that is already in trash. Cannot be undone. */
     suspend fun permanentlyDeleteBookmark(
         account: NextcloudAccount,
         folderId: Int,
         bookmarkId: Int
     ): Result<Unit> = bookmarksRepository.permanentlyDeleteBookmark(account, folderId, bookmarkId)
-    
+
     suspend fun quickCreateBookmark(
         account: NextcloudAccount,
         url: String,
