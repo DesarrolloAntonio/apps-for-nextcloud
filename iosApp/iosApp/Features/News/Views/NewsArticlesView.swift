@@ -579,11 +579,31 @@ struct NewsArticlesView: View {
                 rowMaxYs.removeAll()
                 await viewModel.refresh()
             }
-            // Scroll to top when filter changes
+            // IOS-8: cambiar el filtro o el orden reemplaza `displayedItems` ENTERO y anima un
+            // scrollTo-top, pero `resetScrollState()` —lo único que abre la ventana de 0,6 s en la
+            // que se ignora la geometría— solo se llamaba al cambiar de feed o de carpeta. Con
+            // `lastReadIndex` y `rowMaxYs` vivos sobre una lista nueva, el marcador de leídos se
+            // disparaba sobre artículos que el usuario no había visto jamás: hasta 50 de golpe.
+            // En el iPad es peor todavía, porque ahí alternar Unread↔Starred deja feed y folder
+            // en `nil` y no había ningún reset posible.
             .onChange(of: selectedFilter) { _, _ in
+                resetScrollState()
                 withAnimation {
                     proxy.scrollTo(topID, anchor: .top)
                 }
+            }
+            .onChange(of: sortOption) { _, _ in
+                resetScrollState()
+                withAnimation {
+                    proxy.scrollTo(topID, anchor: .top)
+                }
+            }
+            // El Timer de 1 s no se invalidaba en ningún sitio (no había un solo `.onDisappear` en
+            // todo el módulo News): salir de la pantalla durante el debounce dejaba el disparo
+            // pendiente y marcaba leído después de irse.
+            .onDisappear {
+                markAsReadTimer?.invalidate()
+                markAsReadTimer = nil
             }
             // Scroll to top and reset state when feed or folder changes
             .onChange(of: feed?.id) { _, newFeedId in
