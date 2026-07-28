@@ -24,9 +24,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsDetailContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurBottomBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -54,7 +54,6 @@ fun ArticleDetailPane(
     onNextItem: () -> Unit = {},
     onShare: () -> Unit = {}
 ) {
-    val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -260,7 +259,11 @@ fun ArticleDetailPane(
 
                         // Open in browser
                         IconButton(
-                            onClick = { item.url?.let { uriHandler.openUri(it) } },
+                            // O5-P0-3: la URL del artículo es contenido remoto (viene del
+                            // feed RSS), así que pasa por la allowlist http/https de openUrl
+                            // en vez de por uriHandler.openUri, que la mandaría cruda a
+                            // startActivity.
+                            onClick = { item.url?.let { openUrl(it) } },
                             enabled = item.url != null
                         ) {
                             Icon(
@@ -288,7 +291,7 @@ fun ArticleDetailPane(
                 NewsDetailContent(
                     item = item,
                     feedTitle = feedTitle,
-                    onOpenInBrowser = { url -> uriHandler.openUri(url) },
+                    onOpenInBrowser = { url -> openUrl(url) },  // O5-P0-3: idem, contenido remoto
                     contentPadding = if (backdropBlur.isSupported) {
                         PaddingValues(top = topInset, bottom = bottomInset)
                     } else {
