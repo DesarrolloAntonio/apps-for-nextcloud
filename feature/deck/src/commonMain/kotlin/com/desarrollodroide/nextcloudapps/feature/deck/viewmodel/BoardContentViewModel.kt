@@ -70,6 +70,16 @@ class BoardContentViewModel(
     private var currentLoadingBoardId: Int? = null
     private var autoLoadImagesJob: Job? = null
 
+    /**
+     * COMMON-3: la carga de tablero en curso.
+     *
+     * Este VM es un Koin `single` compartido entre tableros, y `loadBoard` no guardaba su Job: al
+     * cambiar de tablero rápido, la carga del anterior seguía viva y sus escrituras tardías
+     * (`_board`, `_apiLoadComplete`, `_error`) pisaban las del nuevo. El guard de
+     * `currentLoadingBoardId` no bastaba, porque solo evita relanzar el MISMO tablero.
+     */
+    private var loadBoardJob: Job? = null
+
     // Stacks derived from boardId using flatMapLatest - Room emits automatically on changes (SSOT)
     @OptIn(ExperimentalCoroutinesApi::class)
     private val _stacks: StateFlow<List<Stack>> = _boardId
@@ -277,11 +287,16 @@ class BoardContentViewModel(
         loadingStacks.clear()
         _boardId.value = boardId
 
-        viewModelScope.launch {
+        // COMMON-3: cancelar la carga anterior antes de lanzar la nueva.
+        loadBoardJob?.cancel()
+        loadBoardJob = viewModelScope.launch {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
                     logger.d { "🔄 Loading board $boardId" }
+
+                    // COMMON-3: el error del tablero anterior no puede sobrevivir al cambio.
+                    _error.value = null
 
                     // FIRST: Load board from local cache immediately to avoid "Board not found" flash
                     val localBoard = observeBoardsUseCase.getBoard(boardId)
@@ -321,9 +336,13 @@ class BoardContentViewModel(
                     }
                 }
             } finally {
-                currentLoadingBoardId = null
-                _isLoading.value = false
-                _initialLoadComplete.value = true
+                // COMMON-3: solo el load VIGENTE puede tocar el estado compartido. Si mientras
+                // tanto se pidió otro tablero, esta corrutina ya no manda.
+                if (_boardId.value == boardId) {
+                    currentLoadingBoardId = null
+                    _isLoading.value = false
+                    _initialLoadComplete.value = true
+                }
             }
         }
     }
