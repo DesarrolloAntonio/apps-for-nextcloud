@@ -13,7 +13,9 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        maven("https://packages.jetbrains.team/maven/p/firework/dev")
+        // `firework/dev` retirado (auditoría 2026-07-27): existía sólo para el plugin
+        // Compose Hot Reload, que ya no se aplica. Era un repo *dev* sin content-filtering,
+        // así que cualquier dependencia podía resolver desde él sin que nadie se enterara.
     }
 }
 
@@ -27,9 +29,14 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // ⚠️ Estos dos siguen sin content-filtering: cualquier dependencia del proyecto
+        // podría resolver desde un EAP/experimental en vez de desde mavenCentral, en
+        // silencio. Acotarlos con `mavenContent { includeGroupAndSubgroups(...) }` — o
+        // borrarlos si ya no hacen falta (ktor/eap deja de ser necesario al subir a Ktor
+        // 3.5.0; wasm/experimental no tiene target declarado en el proyecto).
         maven("https://maven.pkg.jetbrains.space/kotlin/p/wasm/experimental")
         maven("https://maven.pkg.jetbrains.space/public/p/ktor/eap")
-        maven("https://packages.jetbrains.team/maven/p/firework/dev")
+        // `firework/dev` retirado (auditoría 2026-07-27): ver nota en pluginManagement.
     }
 }
 

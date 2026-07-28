@@ -9,7 +9,20 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
-    alias(libs.plugins.composeHotReload)
+    // Compose Hot Reload retirado (auditoría 2026-07-27, O5): el plugin se aplicaba
+    // incondicionalmente, así que su runtime —y la PreviewActivity exportada y los
+    // permisos que ésta implica en el manifest fusionado— entraban también en la build
+    // de RELEASE.
+    //
+    // Para recuperarlo SOLO en desarrollo hacen falta las tres piezas:
+    //   1. restaurar el repo `packages.jetbrains.team/maven/p/firework/dev` en
+    //      settings.gradle.kts → pluginManagement (se retiró con el plugin);
+    //   2. aplicar el alias de forma CONDICIONAL, nunca a secas, p. ej.:
+    //        if (providers.gradleProperty("hotReload").isPresent) apply(plugin = "org.jetbrains.compose-hot-reload")
+    //   3. NO volver a envolver `App()` con `DevelopmentEntryPoint` en commonMain:
+    //      commonMain entra en todos los build types. Si hace falta, en un source set
+    //      de debug.
+    // El alias sigue declarado en gradle/libs.versions.toml (`composeHotReload`, :165).
     // SKIE disabled - doesn't support Kotlin 2.2.10 yet
     // alias(libs.plugins.skie)
 }
