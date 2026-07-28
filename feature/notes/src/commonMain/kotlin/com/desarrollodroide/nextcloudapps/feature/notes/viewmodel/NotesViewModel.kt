@@ -252,6 +252,9 @@ class NotesViewModel(
             it.copy(
                 isEditing = true,
                 selectedNote = note,
+                // COMMON-6: la identidad de lo que se edita se fija AQUÍ y no vuelve a deducirse
+                // de selectedNote, que cambia con la selección de la lista.
+                editingNoteId = note.id,
                 editTitle = note.title,
                 editContent = note.content,
                 editCategory = note.category
@@ -264,6 +267,7 @@ class NotesViewModel(
             it.copy(
                 isEditing = true,
                 selectedNote = null,
+                editingNoteId = null,
                 editTitle = "",
                 editContent = "",
                 editCategory = it.selectedCategory ?: ""
@@ -287,6 +291,7 @@ class NotesViewModel(
         _uiState.update {
             it.copy(
                 isEditing = false,
+                editingNoteId = null,
                 editTitle = "",
                 editContent = "",
                 editCategory = ""
@@ -301,10 +306,12 @@ class NotesViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
-            val result = if (state.selectedNote != null) {
+            // COMMON-6: se ramifica por editingNoteId, NO por selectedNote.
+            val editingId = state.editingNoteId
+            val result = if (editingId != null) {
                 manageNotesUseCase.updateNote(
                     account = account,
-                    noteId = state.selectedNote.id,
+                    noteId = editingId,
                     title = state.editTitle,
                     content = state.editContent,
                     category = state.editCategory
@@ -323,11 +330,12 @@ class NotesViewModel(
                     it.copy(
                         isEditing = false,
                         selectedNote = savedNote,
+                        editingNoteId = null,
                         editTitle = "",
                         editContent = "",
                         editCategory = "",
                         isLoading = false,
-                        snackbarMessage = if (state.selectedNote != null) {
+                        snackbarMessage = if (editingId != null) {
                             "Note updated"
                         } else {
                             "Note created"

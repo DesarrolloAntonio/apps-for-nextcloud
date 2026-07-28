@@ -133,6 +133,24 @@ fun NotesAdaptiveScreen(
     // on entry. One-shot per entry; won't override a real user selection.
     // Single-pane (phone / tablet portrait) stays list-first — no auto-open.
     var hasAutoOpenedNote by remember { mutableStateOf(false) }
+
+    // AND-3: no navegar hacia atrás hasta que el guardado haya terminado BIEN.
+    //
+    // `saveNote()` lanza una corrutina y vuelve enseguida, así que antes se hacía `navigateBack()`
+    // a ciegas: si el guardado fallaba (nota readonly, título vacío, servidor caído) el usuario ya
+    // estaba fuera del editor y el borrador se había perdido. El error solo se escribía en
+    // `snackbarMessage`, que hasta AND-4 tampoco se pintaba en Android: se perdía en silencio.
+    //
+    // El VM solo pone `isEditing = false` en la rama de éxito, así que esa transición es la señal
+    // fiable de "guardado". En el camino de error `isEditing` sigue true y el editor se queda
+    // abierto con lo escrito, que es justo lo que se quiere.
+    var awaitingSaveResult by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isEditing) {
+        if (awaitingSaveResult && !uiState.isEditing) {
+            awaitingSaveResult = false
+            if (!isExpanded) navigator.navigateBack()
+        }
+    }
     LaunchedEffect(isExpanded, uiState.notes) {
         if (!isExpanded) return@LaunchedEffect
         // Note: do NOT gate on uiState.isLoading — notes come from the Room
@@ -220,12 +238,11 @@ fun NotesAdaptiveScreen(
                     viewModel.showCategoryDialog(true)
                 },
                 onSave = {
+                    // AND-3: la vuelta atrás la dispara el LaunchedEffect de arriba, y SOLO si el
+                    // guardado termina bien. En expanded el editor se queda visible y basta con
+                    // que salga del modo edición.
+                    awaitingSaveResult = true
                     viewModel.saveNote()
-                    // On compact, return to the notes list after saving.
-                    // On expanded, the editor stays visible and just exits edit mode.
-                    if (!isExpanded) {
-                        scope.launch { navigator.navigateBack() }
-                    }
                 },
                 onCancel = {
                     viewModel.cancelEditing()
