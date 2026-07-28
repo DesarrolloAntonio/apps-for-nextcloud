@@ -720,18 +720,30 @@ class BoardRepositoryImpl(
     
     @OptIn(ExperimentalTime::class)
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
-        // CRITICAL: Update child stacks to use new board ID BEFORE deleting old board
-        // to prevent CASCADE DELETE from destroying user's offline work
-        val stacksToUpdate = stackDao.getStacksByBoardId(oldId)
+        val syncedBoard = newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
 
-        stacksToUpdate.forEach { stack ->
-            val updatedStack = stack.copy(boardId = newBoard.id)
-            upsertStack(updatedStack)
+        // DATA-10: si el servidor devuelve el MISMO id, no hay nada que reemplazar. Sin este
+        // guard se seguía adelante y el `deleteBoardById(oldId)` de abajo borraba el tablero
+        // recién re-apuntado, llevándose por CASCADE todas sus listas y tarjetas.
+        if (oldId == newBoard.id) {
+            upsertBoard(syncedBoard)
+            return
+        }
+
+        // DATA-11: el tablero nuevo va PRIMERO. Antes se re-apuntaban los stacks a un boardId que
+        // todavía no existía en la tabla de boards: violación de FK, y con ella el riesgo de que
+        // el re-apuntado no llegue a aplicarse y los stacks se queden colgando del board viejo,
+        // que es justo el que se borra a continuación.
+        upsertBoard(syncedBoard)
+
+        // Update child stacks to use new board ID BEFORE deleting old board
+        // to prevent CASCADE DELETE from destroying user's offline work
+        stackDao.getStacksByBoardId(oldId).forEach { stack ->
+            upsertStack(stack.copy(boardId = newBoard.id))
         }
 
         // Now safe to delete old board (children already point to new ID)
         boardDao.deleteBoardById(oldId)
-        upsertBoard(newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
     }
     
     override suspend fun markBoardAsSynced(boardId: Int) {

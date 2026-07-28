@@ -600,20 +600,26 @@ class StackRepositoryImpl(
     }
 
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
-        val cardsToUpdate = cardDao.getCardsByStackId(oldId)
+        val syncedStack = newStack.toEntity(newStack.boardId).copy(syncStatus = SyncStatus.SYNCED)
 
-        cardsToUpdate.forEach { card ->
-            val updatedCard = card.copy(stackId = newStack.id)
+        // DATA-10: mismo id = nada que reemplazar. Sin el guard, el deleteStackById de abajo
+        // borraba la lista recién re-apuntada y se llevaba sus tarjetas por CASCADE.
+        if (oldId == newStack.id) {
+            upsertStack(syncedStack)
+            return
+        }
+
+        // DATA-11: la lista nueva va PRIMERO. Antes se re-apuntaban las cards a un stackId que
+        // todavía no existía en la tabla de stacks: violación de FK justo antes de borrar el stack
+        // del que colgaban.
+        upsertStack(syncedStack)
+
+        cardDao.getCardsByStackId(oldId).forEach { card ->
             // Use updateCard to preserve foreign key relations (attachments, comments)
-            cardDao.updateCard(updatedCard)
+            cardDao.updateCard(card.copy(stackId = newStack.id))
         }
 
         stackDao.deleteStackById(oldId)
-        upsertStack(
-            newStack.toEntity(newStack.boardId).copy(
-                syncStatus = SyncStatus.SYNCED
-            )
-        )
     }
 
     override suspend fun deletePendingStack(stackId: Int) {
