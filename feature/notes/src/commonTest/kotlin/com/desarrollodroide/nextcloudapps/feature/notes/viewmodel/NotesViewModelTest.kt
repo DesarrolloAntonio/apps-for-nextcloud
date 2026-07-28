@@ -58,7 +58,8 @@ class NotesViewModelTest {
             manageNotesUseCase = ManageNotesUseCase(notesRepo),
             syncNotesUseCase = SyncNotesUseCase(syncManager),
             resolveNoteConflictUseCase = ResolveNoteConflictUseCase(notesRepo),
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo),
+            settingsRepository = FakeSettingsRepository()
         )
     }
 

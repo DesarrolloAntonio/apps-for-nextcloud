@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
@@ -56,4 +57,16 @@ interface SettingsRepository {
      * @param seedColor The ARGB color value, or null to use default theme
      */
     suspend fun setSeedColor(seedColor: Int?)
+
+    /**
+     * Gets the notes list style (phone) as an observable StateFlow.
+     * @return StateFlow of the current [NotesListStyle] (defaults to COMPACT)
+     */
+    fun getNotesListStyle(): StateFlow<NotesListStyle>
+
+    /**
+     * Sets the notes list style (phone).
+     * @param style COMPACT (chips) or SIDEBAR (categories screen)
+     */
+    suspend fun setNotesListStyle(style: NotesListStyle)
 }

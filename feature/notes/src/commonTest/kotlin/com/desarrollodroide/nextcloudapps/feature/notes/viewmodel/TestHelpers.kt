@@ -2,7 +2,10 @@ package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
+import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
@@ -312,4 +315,28 @@ class MinimalFakeNewsRepository : NewsRepository {
     override fun observeStarredCount(account: NextcloudAccount) = flowOf(0)
     override suspend fun performInitialSync(account: NextcloudAccount, onProgress: ((itemsSynced: Int) -> Unit)?) = Result.success(Unit)
     override suspend fun syncItems(account: NextcloudAccount, lastModified: Long) = Result.success(Unit)
+}
+
+// =============================================================================
+// Fake SettingsRepository — only the notes-list-style pair matters for these tests.
+// =============================================================================
+class FakeSettingsRepository(
+    initialStyle: NotesListStyle = NotesListStyle.COMPACT
+) : SettingsRepository {
+    private val theme = MutableStateFlow(ThemeMode.AUTO)
+    private val dynamicColors = MutableStateFlow(true)
+    private val compactView = MutableStateFlow(false)
+    private val seedColor = MutableStateFlow<Int?>(null)
+    private val notesListStyle = MutableStateFlow(initialStyle)
+
+    override fun getThemeMode(): StateFlow<ThemeMode> = theme
+    override suspend fun setThemeMode(themeMode: ThemeMode) { theme.value = themeMode }
+    override fun getUseDynamicColors(): StateFlow<Boolean> = dynamicColors
+    override suspend fun setUseDynamicColors(useDynamicColors: Boolean) { dynamicColors.value = useDynamicColors }
+    override fun getCompactView(): StateFlow<Boolean> = compactView
+    override suspend fun setCompactView(compactView: Boolean) { this.compactView.value = compactView }
+    override fun getSeedColor(): StateFlow<Int?> = seedColor
+    override suspend fun setSeedColor(seedColor: Int?) { this.seedColor.value = seedColor }
+    override fun getNotesListStyle(): StateFlow<NotesListStyle> = notesListStyle
+    override suspend fun setNotesListStyle(style: NotesListStyle) { notesListStyle.value = style }
 }

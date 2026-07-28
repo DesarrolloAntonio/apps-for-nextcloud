@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditor
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
@@ -170,155 +171,216 @@ fun NotesAdaptiveScreen(
     // it must save immediately — this flag records which flow opened it.
     var saveCategoryOnPick by remember { mutableStateOf(false) }
 
-    // Shared "new note" action — used by the sidebar top-bar button (Boards-style)
-    // and the empty-state CTA. Starts a blank note and opens the editor pane.
+    // "Notes view style": on phone the user picks Compact (chips list, one screen) vs
+    // Sidebar (categories screen → list); persisted in settings (uiState.listStyle,
+    // default Compact). Tablet always uses the 3-pane sidebar layout, so the setting only
+    // applies when NOT expanded. In Compact the editor lives in the Detail pane (one hop
+    // from the list); on tablet it lives in the Extra pane (third column).
+    val useCompactStyle = !isExpanded && uiState.listStyle == NotesListStyle.COMPACT
+
+    // Flip the persisted style (phone only). The toggle lives in the Notes top bar, on
+    // whichever screen is the entry point for the current style.
+    val onToggleListStyle: () -> Unit = {
+        viewModel.setNotesListStyle(
+            if (uiState.listStyle == NotesListStyle.COMPACT) NotesListStyle.SIDEBAR
+            else NotesListStyle.COMPACT
+        )
+    }
+    val editorRole = if (useCompactStyle) {
+        ListDetailPaneScaffoldRole.Detail
+    } else {
+        ListDetailPaneScaffoldRole.Extra
+    }
+
+    // Shared "new note" action — used by the top-bar button (Boards-style) and the
+    // empty-state CTA. Starts a blank note and opens the editor pane.
     val startNewNote: () -> Unit = {
         viewModel.startNewNote()
         scope.launch {
             navigator.navigateTo(
-                ListDetailPaneScaffoldRole.Extra,
+                editorRole,
                 NotesDetailPaneContent.NoteDetail(noteId = -1)
             )
         }
     }
+
+    // The editor content, reused by the Detail pane (Compact) and the Extra pane (tablet).
+    val editorPane: @Composable () -> Unit = {
+        if (uiState.isEditing) {
+            NoteEditor(
+                title = uiState.editTitle,
+                content = uiState.editContent,
+                category = uiState.editCategory,
+                isFavorite = uiState.selectedNote?.favorite ?: false,
+                isNewNote = uiState.selectedNote == null,
+                onTitleChange = viewModel::updateEditTitle,
+                onContentChange = viewModel::updateEditContent,
+                onCategoryClick = {
+                    saveCategoryOnPick = false
+                    viewModel.showCategoryDialog(true)
+                },
+                onSave = {
+                    viewModel.saveNote()
+                    // On compact, return to the notes list after saving.
+                    // On expanded, the editor stays visible and just exits edit mode.
+                    if (!isExpanded) {
+                        scope.launch { navigator.navigateBack() }
+                    }
+                },
+                onCancel = {
+                    viewModel.cancelEditing()
+                    if (!isExpanded) {
+                        scope.launch { navigator.navigateBack() }
+                    }
+                },
+                onToggleFavorite = uiState.selectedNote?.let { note ->
+                    { viewModel.toggleFavorite(note) }
+                },
+                onDelete = uiState.selectedNote?.let { note ->
+                    { noteToDelete = note }
+                },
+                // In the 3-pane tablet layout the editor is always visible,
+                // so there is nothing to navigate back from.
+                showBackButton = !isExpanded
+            )
+        } else if (isExpanded) {
+            EmptyNotesDetailPane()
+        }
+    }
+
+    // The notes list itself, reused by the List pane (Compact entry screen, with chips)
+    // and the Detail pane (tablet 3-pane, no chips — the sidebar filters instead).
+    val notesListPane: @Composable (showChips: Boolean, backHandler: (() -> Unit)?) -> Unit =
+        { showChips, backHandler ->
+            NotesContentPaneContent(
+                notes = uiState.notes,
+                selectedNote = uiState.selectedNote,
+                searchQuery = uiState.searchQuery,
+                selectedCategory = uiState.selectedCategory,
+                showFavoritesOnly = uiState.showFavoritesOnly,
+                isLoading = uiState.isLoading,
+                isRefreshing = uiState.isRefreshing,
+                error = uiState.error,
+                categories = uiState.categories,
+                sortBy = uiState.sortBy,
+                viewMode = uiState.viewMode,
+                isExpanded = isExpanded,
+                onSearchQueryChange = viewModel::updateSearchQuery,
+                onSortByChange = viewModel::updateSortBy,
+                onViewModeChange = viewModel::updateViewMode,
+                onNoteClick = { note ->
+                    viewModel.startEditing(note)
+                    scope.launch {
+                        navigator.navigateTo(
+                            editorRole,
+                            NotesDetailPaneContent.NoteDetail(note.id)
+                        )
+                    }
+                },
+                onFavoriteClick = { viewModel.toggleFavorite(it) },
+                onDeleteClick = { noteToDelete = it },
+                onCategoryClick = { note ->
+                    // Stage the note for editing so the picked category is
+                    // persisted via saveNote (selectNote alone discarded it — A8).
+                    viewModel.startEditing(note)
+                    saveCategoryOnPick = true
+                    viewModel.showCategoryDialog(true)
+                },
+                onNewNote = startNewNote,
+                onRefresh = { viewModel.refresh() },
+                onBackClick = backHandler,
+                showCategoryChips = showChips,
+                onSelectCategory = { viewModel.selectCategory(it) },
+                onToggleFavorites = { viewModel.toggleFavoritesFilter() },
+                pendingSyncCount = uiState.pendingSyncCount,
+                conflictCount = uiState.conflictCount,
+                onSyncClick = { viewModel.loadNotes() },
+                onConflictsClick = { showConflicts = true },
+                // In Compact this list is the entry screen → offer the "switch to Sidebar"
+                // toggle. Null in the tablet Detail pane (showChips = false) so it hides.
+                onToggleListStyle = if (showChips) onToggleListStyle else null
+            )
+        }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
         defaultBackBehavior = BackNavigationBehavior.PopLatest,
         listPane = {
             AnimatedPane {
-                NotesSidebarPaneContent(
-                    categories = uiState.categories,
-                    selectedCategory = uiState.selectedCategory,
-                    showFavoritesOnly = uiState.showFavoritesOnly,
-                    notes = uiState.allNotes,
-                    isExpanded = isExpanded,
-                    onAllNotesClick = {
-                        viewModel.selectCategory(null)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                NotesDetailPaneContent.NotesList()
-                            )
-                        }
-                    },
-                    onFavoritesClick = {
-                        viewModel.toggleFavoritesFilter()
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                NotesDetailPaneContent.NotesList()
-                            )
-                        }
-                    },
-                    onCategoryClick = { category ->
-                        viewModel.selectCategory(category)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                NotesDetailPaneContent.NotesList(category = category)
-                            )
-                        }
-                    },
-                    onNewNote = startNewNote,
-                    onBackClick = onBackClick,
-                    pendingSyncCount = uiState.pendingSyncCount,
-                    conflictCount = uiState.conflictCount,
-                    onSyncClick = { viewModel.loadNotes() },
-                    onConflictsClick = { showConflicts = true },
-                    isRefreshing = uiState.isRefreshing,
-                    onRefresh = { viewModel.refresh() }
-                )
+                if (useCompactStyle) {
+                    // Compact (phone / single-pane): the notes list + chips IS the entry
+                    // screen. Back exits Notes to Home; there is no separate categories pane.
+                    notesListPane(true, onBackClick)
+                } else {
+                    NotesSidebarPaneContent(
+                        categories = uiState.categories,
+                        selectedCategory = uiState.selectedCategory,
+                        showFavoritesOnly = uiState.showFavoritesOnly,
+                        notes = uiState.allNotes,
+                        isExpanded = isExpanded,
+                        onAllNotesClick = {
+                            viewModel.selectCategory(null)
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    NotesDetailPaneContent.NotesList()
+                                )
+                            }
+                        },
+                        onFavoritesClick = {
+                            viewModel.toggleFavoritesFilter()
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    NotesDetailPaneContent.NotesList()
+                                )
+                            }
+                        },
+                        onCategoryClick = { category ->
+                            viewModel.selectCategory(category)
+                            scope.launch {
+                                navigator.navigateTo(
+                                    ListDetailPaneScaffoldRole.Detail,
+                                    NotesDetailPaneContent.NotesList(category = category)
+                                )
+                            }
+                        },
+                        onNewNote = startNewNote,
+                        onBackClick = onBackClick,
+                        pendingSyncCount = uiState.pendingSyncCount,
+                        conflictCount = uiState.conflictCount,
+                        onSyncClick = { viewModel.loadNotes() },
+                        onConflictsClick = { showConflicts = true },
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = { viewModel.refresh() },
+                        // Phone Sidebar entry → offer "switch to Compact". Hidden on tablet
+                        // (the setting is phone-only; tablet is always 3-pane).
+                        onToggleListStyle = if (!isExpanded) onToggleListStyle else null
+                    )
+                }
             }
         },
         detailPane = {
             AnimatedPane {
-                NotesContentPaneContent(
-                    notes = uiState.notes,
-                    selectedNote = uiState.selectedNote,
-                    searchQuery = uiState.searchQuery,
-                    selectedCategory = uiState.selectedCategory,
-                    showFavoritesOnly = uiState.showFavoritesOnly,
-                    isLoading = uiState.isLoading,
-                    isRefreshing = uiState.isRefreshing,
-                    error = uiState.error,
-                    categories = uiState.categories,
-                    sortBy = uiState.sortBy,
-                    viewMode = uiState.viewMode,
-                    isExpanded = isExpanded,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    onSortByChange = viewModel::updateSortBy,
-                    onViewModeChange = viewModel::updateViewMode,
-                    onNoteClick = { note ->
-                        viewModel.startEditing(note)
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Extra,
-                                NotesDetailPaneContent.NoteDetail(note.id)
-                            )
-                        }
-                    },
-                    onFavoriteClick = { viewModel.toggleFavorite(it) },
-                    onDeleteClick = { noteToDelete = it },
-                    onCategoryClick = { note ->
-                        // Stage the note for editing so the picked category is
-                        // persisted via saveNote (selectNote alone discarded it — A8).
-                        viewModel.startEditing(note)
-                        saveCategoryOnPick = true
-                        viewModel.showCategoryDialog(true)
-                    },
-                    onNewNote = startNewNote,
-                    onRefresh = { viewModel.refresh() },
-                    onBackClick = if (isExpanded) null else {
+                if (useCompactStyle) {
+                    // Compact: the editor lives here (one hop from the list).
+                    editorPane()
+                } else {
+                    // Tablet: the notes list (filtered by the sidebar; no chips).
+                    notesListPane(false, if (isExpanded) null else {
                         {
                             viewModel.selectCategory(null)
                             scope.launch { navigator.navigateBack() }
                         }
-                    }
-                )
+                    })
+                }
             }
         },
         extraPane = {
             AnimatedPane {
-                if (uiState.isEditing) {
-                    NoteEditor(
-                        title = uiState.editTitle,
-                        content = uiState.editContent,
-                        category = uiState.editCategory,
-                        isFavorite = uiState.selectedNote?.favorite ?: false,
-                        isNewNote = uiState.selectedNote == null,
-                        onTitleChange = viewModel::updateEditTitle,
-                        onContentChange = viewModel::updateEditContent,
-                        onCategoryClick = {
-                            saveCategoryOnPick = false
-                            viewModel.showCategoryDialog(true)
-                        },
-                        onSave = {
-                            viewModel.saveNote()
-                            // On compact, return to the notes list after saving.
-                            // On expanded, the editor stays visible and just exits edit mode.
-                            if (!isExpanded) {
-                                scope.launch { navigator.navigateBack() }
-                            }
-                        },
-                        onCancel = {
-                            viewModel.cancelEditing()
-                            if (!isExpanded) {
-                                scope.launch { navigator.navigateBack() }
-                            }
-                        },
-                        onToggleFavorite = uiState.selectedNote?.let { note ->
-                            { viewModel.toggleFavorite(note) }
-                        },
-                        onDelete = uiState.selectedNote?.let { note ->
-                            { noteToDelete = note }
-                        },
-                        // In the 3-pane tablet layout the editor is always visible,
-                        // so there is nothing to navigate back from.
-                        showBackButton = !isExpanded
-                    )
-                } else if (isExpanded) {
-                    EmptyNotesDetailPane()
+                // Tablet only — Compact keeps the editor in the Detail pane.
+                if (!useCompactStyle) {
+                    editorPane()
                 }
             }
         }

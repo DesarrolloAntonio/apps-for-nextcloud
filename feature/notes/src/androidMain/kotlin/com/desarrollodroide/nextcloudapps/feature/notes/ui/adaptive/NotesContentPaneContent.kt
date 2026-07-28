@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -65,7 +66,22 @@ fun NotesContentPaneContent(
     onCategoryClick: (Note) -> Unit,
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    // Compact style (phone default): render the category filter as horizontal chips
+    // between the search bar and the list — mirrors the iOS NotesListView layout so the
+    // user never has to open a separate categories screen. Off by default so the tablet
+    // 3-pane layout (which has a dedicated sidebar) is unaffected.
+    showCategoryChips: Boolean = false,
+    onSelectCategory: (String?) -> Unit = {},
+    onToggleFavorites: () -> Unit = {},
+    // Offline-first indicators — shown in this top bar only in Compact style, where there
+    // is no sidebar to host them (tablet keeps them in NotesSidebarPaneContent).
+    pendingSyncCount: Int = 0,
+    conflictCount: Int = 0,
+    onSyncClick: () -> Unit = {},
+    onConflictsClick: () -> Unit = {},
+    // Non-null in Compact only → renders a "switch to Sidebar style" button in the top bar.
+    onToggleListStyle: (() -> Unit)? = null
 ) {
     ClearFocusOnEntry()
 
@@ -120,6 +136,23 @@ fun NotesContentPaneContent(
                             }
                         },
                         actions = {
+                            // List-style toggle (Compact → Sidebar). Only present in
+                            // Compact, where this list is the phone entry screen.
+                            onToggleListStyle?.let { toggle ->
+                                FilledIconButton(
+                                    onClick = toggle,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ViewSidebar,
+                                        contentDescription = "Switch to sidebar view"
+                                    )
+                                }
+                            }
+
                             // View mode toggle
                             FilledIconButton(
                                 onClick = {
@@ -189,6 +222,56 @@ fun NotesContentPaneContent(
                                     )
                                 }
                             }
+
+                            // Compact style has no sidebar, so surface the offline-first
+                            // sync/conflict indicators + new-note action here (parity with
+                            // the iOS NotesListView toolbar).
+                            if (showCategoryChips && pendingSyncCount > 0) {
+                                BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
+                                    FilledIconButton(
+                                        onClick = onSyncClick,
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Sync,
+                                            contentDescription = "Sync pending changes"
+                                        )
+                                    }
+                                }
+                            }
+                            if (showCategoryChips && conflictCount > 0) {
+                                BadgedBox(badge = { Badge { Text(conflictCount.toString()) } }) {
+                                    FilledIconButton(
+                                        onClick = onConflictsClick,
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Warning,
+                                            contentDescription = "Sync conflicts"
+                                        )
+                                    }
+                                }
+                            }
+                            if (showCategoryChips) {
+                                FilledIconButton(
+                                    onClick = onNewNote,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "New note"
+                                    )
+                                }
+                            }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent
@@ -240,6 +323,19 @@ fun NotesContentPaneContent(
                         shape = RoundedCornerShape(28.dp),
                         singleLine = true
                     )
+
+                    // Compact style: horizontal category filter chips (parity with iOS).
+                    if (showCategoryChips) {
+                        NoteCategoryChips(
+                            categories = categories,
+                            selectedCategory = selectedCategory,
+                            showFavoritesOnly = showFavoritesOnly,
+                            onAllClick = { onSelectCategory(null) },
+                            onFavoritesClick = onToggleFavorites,
+                            onCategoryClick = { onSelectCategory(it) },
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
                 }
                 }
             }
@@ -419,6 +515,66 @@ fun NotesContentPaneContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Horizontal category filter used by the Compact style (phone). Mirrors the iOS
+ * NotesListView chips: a tinted "All" and "Favorites" quick filter, then one neutral
+ * chip per category. The three are mutually exclusive because the VM's selectCategory /
+ * toggleFavoritesFilter each clear the other filter.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NoteCategoryChips(
+    categories: List<String>,
+    selectedCategory: String?,
+    showFavoritesOnly: Boolean,
+    onAllClick: () -> Unit,
+    onFavoritesClick: () -> Unit,
+    onCategoryClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "chip_all") {
+            FilterChip(
+                selected = !showFavoritesOnly && selectedCategory == null,
+                onClick = onAllClick,
+                label = { Text("All") }
+            )
+        }
+        item(key = "chip_favorites") {
+            FilterChip(
+                selected = showFavoritesOnly,
+                onClick = onFavoritesClick,
+                label = { Text("Favorites") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+        }
+        items(items = categories, key = { "chip_$it" }) { category ->
+            FilterChip(
+                selected = !showFavoritesOnly && selectedCategory == category,
+                onClick = { onCategoryClick(category) },
+                label = { Text(category) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Label,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
         }
     }
 }

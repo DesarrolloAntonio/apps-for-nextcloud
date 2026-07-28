@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,12 +28,14 @@ class SettingsRepositoryImpl(
     private val _useDynamicColors by lazy { MutableStateFlow(getUseDynamicColorsFromSettings()) }
     private val _compactView by lazy { MutableStateFlow(getCompactViewFromSettings()) }
     private val _seedColor by lazy { MutableStateFlow(getSeedColorFromSettings()) }
+    private val _notesListStyle by lazy { MutableStateFlow(getNotesListStyleFromSettings()) }
 
     private fun resetStateFlows() {
         _themeMode.value = ThemeMode.AUTO
         _useDynamicColors.value = true
         _compactView.value = false
         _seedColor.value = null
+        _notesListStyle.value = NotesListStyle.COMPACT
     }
 
     override fun getThemeMode(): StateFlow<ThemeMode> = _themeMode
@@ -88,6 +91,18 @@ class SettingsRepositoryImpl(
         }
     }
 
+    override fun getNotesListStyle(): StateFlow<NotesListStyle> = _notesListStyle
+
+    override suspend fun setNotesListStyle(style: NotesListStyle) {
+        settings.putInt(KEY_NOTES_LIST_STYLE, style.ordinal)
+        _notesListStyle.value = style
+    }
+
+    private fun getNotesListStyleFromSettings(): NotesListStyle {
+        val ordinal = settings.getIntOrNull(KEY_NOTES_LIST_STYLE) ?: NotesListStyle.COMPACT.ordinal
+        return NotesListStyle.entries.getOrElse(ordinal) { NotesListStyle.COMPACT }
+    }
+
     /**
      * Extension function to get a String value or null if not present.
      * Must check hasKey first: getString(key, default) returns the default for a
@@ -114,5 +129,6 @@ class SettingsRepositoryImpl(
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
         private const val KEY_COMPACT_VIEW = "compact_view"
         private const val KEY_SEED_COLOR = "seed_color"
+        private const val KEY_NOTES_LIST_STYLE = "notes_list_style"
     }
 }

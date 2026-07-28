@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
@@ -26,7 +28,8 @@ class NotesViewModel(
     private val manageNotesUseCase: ManageNotesUseCase,
     private val syncNotesUseCase: SyncNotesUseCase,
     private val resolveNoteConflictUseCase: ResolveNoteConflictUseCase,
-    private val sessionUseCase: SessionUseCase
+    private val sessionUseCase: SessionUseCase,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val logger = Logger.withTag("NotesViewModel")
@@ -39,7 +42,22 @@ class NotesViewModel(
     private var observeJob: Job? = null
 
     init {
+        observeListStyle()
         loadCurrentAccount()
+    }
+
+    /** Reflect the persisted phone list style (Compact/Sidebar) into the UI state. */
+    private fun observeListStyle() {
+        viewModelScope.launch {
+            settingsRepository.getNotesListStyle().collect { style ->
+                _uiState.update { it.copy(listStyle = style) }
+            }
+        }
+    }
+
+    /** Persist the phone list style; the observer above updates the UI state. */
+    fun setNotesListStyle(style: NotesListStyle) {
+        viewModelScope.launch { settingsRepository.setNotesListStyle(style) }
     }
 
     private fun loadCurrentAccount() {
