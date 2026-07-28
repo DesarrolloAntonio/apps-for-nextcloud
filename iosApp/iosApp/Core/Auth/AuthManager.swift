@@ -103,6 +103,11 @@ final class AuthManager: ObservableObject {
                 // SettingsViewModel sets shouldNavigateToLogin = true after logout
                 if settingsState.shouldNavigateToLogin {
                     print("🍎 [AuthManager] Logout detected, reloading login credentials...")
+                    // IOS-3: los VM de features cachean la cuenta en su init y el helper es un
+                    // singleton de proceso. Sin esto, entrar con otra cuenta del mismo servidor
+                    // sin matar la app dejaba a Bookmarks evaluando la propiedad de las carpetas
+                    // contra el usuario anterior. Aquí el logout ya ha terminado.
+                    KoinIOSHelperKt.koinHelper.resetFeatureViewModels()
                     // Reload saved credentials in LoginViewModel for "remember me" functionality
                     KoinIOSHelperKt.koinHelper.reloadLoginCredentials()
                     self.state = .loggedOut
