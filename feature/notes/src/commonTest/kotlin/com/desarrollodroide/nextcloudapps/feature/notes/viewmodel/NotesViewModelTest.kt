@@ -9,6 +9,8 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.test.runTest
@@ -277,6 +279,82 @@ class NotesViewModelTest {
         assertEquals(listOf("Brand new"), notesRepo.createNoteCalls)
         assertTrue(notesRepo.updateNoteCalls.isEmpty())
         assertEquals("Note created", viewModel.uiState.value.snackbarMessage)
+    }
+
+
+    // --- COMMON-5: autoguardado por inactividad -------------------------------------------------
+
+    @Test
+    fun `autosave writes the draft after a typing pause`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5, title = "T", content = "old", category = "work"))
+
+        viewModel.updateEditContent("written but never saved by hand")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        val call = notesRepo.updateNoteCalls.single()
+        assertEquals(5, call.noteId)
+        assertEquals("written but never saved by hand", call.content)
+        // El editor sigue abierto: autoguardar no es cerrar.
+        assertTrue(viewModel.uiState.value.isEditing)
+    }
+
+    @Test
+    fun `autosave of a new note creates it once and then keeps updating the same note`() = runTest {
+        // El fallo caro sería duplicar: si no se adopta el id que devuelve el create, cada pausa
+        // al escribir crearía OTRA nota.
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startNewNote()
+
+        viewModel.updateEditTitle("Draft")
+        advanceTimeBy(2_500)
+        runCurrent()
+        assertEquals(1, notesRepo.createNoteCalls.size)
+
+        viewModel.updateEditTitle("Draft grown")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        assertEquals(1, notesRepo.createNoteCalls.size)
+        assertEquals(100, notesRepo.updateNoteCalls.single().noteId)
+        assertEquals(100, viewModel.uiState.value.editingNoteId)
+    }
+
+    @Test
+    fun `typing again before the pause elapses does not write twice`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5))
+
+        viewModel.updateEditContent("half")
+        advanceTimeBy(1_000)
+        runCurrent()
+        viewModel.updateEditContent("half written")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        assertEquals("half written", notesRepo.updateNoteCalls.single().content)
+    }
+
+    @Test
+    fun `a failed autosave keeps the draft in the editor and stays quiet`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5))
+        notesRepo.updateNoteResult = Result.failure(Exception("boom"))
+
+        viewModel.updateEditContent("important draft")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isEditing)
+        assertEquals("important draft", state.editContent)
+        // Nada de snackbars mientras se escribe: quien avisa es el botón de guardar.
+        assertNull(state.snackbarMessage)
     }
 
     @Test
