@@ -370,6 +370,10 @@ class NewsRepositoryImpl(
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> {
         return try {
             newsApi.deleteFolder(folderId)
+            // DATA-33: el servidor deja los feeds de la carpeta en la raíz, no los borra. Si aquí
+            // no se hace lo mismo, se quedan apuntando a una carpeta que ya no existe y no se ven
+            // en ningún sitio hasta el siguiente sync completo.
+            newsFeedDao.moveFeedsToRoot(account.id, folderId)
             val remaining = newsFolderDao.getFolders(account.id).filter { it.id != folderId }
             newsFolderDao.deleteRemovedFolders(account.id, remaining.map { it.id })
             Result.success(Unit)

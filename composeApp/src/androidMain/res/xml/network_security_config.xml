@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    AND-15 / migración de `usesCleartextTraffic`.
+
+    Google va a **deprecar** el atributo `android:usesCleartextTraffic` del manifest; lo que hay que
+    usar es este fichero. Aquí se hace la mudanza del mismo ajuste: `<base-config>` es el
+    equivalente global del atributo, y como el `minSdk` de la app es 24 —que es justo desde donde
+    existe la configuración de seguridad de red— aplica a todos los usuarios.
+
+    ¿Por qué se permite el tráfico sin cifrar? Porque en esta app **el servidor lo elige el
+    usuario**, y lo normal en un Nextcloud autoalojado es tenerlo en el router de casa por HTTP, sin
+    certificado. Bloquearlo dejaría fuera a esa gente, que es buena parte del público.
+
+    Lo que NO se puede hacer aquí es permitirlo «solo en redes locales»: este formato admite
+    dominios o IPs concretas, no rangos, y la dirección la escribe el usuario al iniciar sesión. Por
+    eso el aviso vive en el formulario de login (`isInsecurePublicServer`), que es donde sí se
+    conoce: si el servidor es de internet y va por http://, se avisa de que la contraseña viaja
+    legible. Se avisa, no se bloquea.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <!--
+                `user` permite los certificados que el usuario haya instalado a mano. Hace falta
+                para quien usa un Nextcloud con certificado propio (autofirmado o de una CA
+                doméstica), que es habitual en el mismo público que el HTTP de LAN.
+            -->
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
