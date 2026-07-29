@@ -69,7 +69,7 @@ class BoardContentViewModelTest {
         val loadCardImagesUseCase = LoadCardImagesUseCase(authRepo, attachmentRepo)
         val manageCardsUseCase = ManageCardsUseCase(cardRepo)
         val manageStacksUseCase = ManageStacksUseCase(stackRepo)
-        val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo)
+        val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo, boardRepo, commentRepo)
         val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager, prefsRepo)
         val manageCommentsUseCase = ManageCommentsUseCase(commentRepo)
         val manageAttachmentsUseCase = ManageAttachmentsUseCase(attachmentRepo)

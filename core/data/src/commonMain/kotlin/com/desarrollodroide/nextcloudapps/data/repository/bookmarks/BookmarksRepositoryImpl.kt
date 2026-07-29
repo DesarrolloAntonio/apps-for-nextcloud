@@ -307,6 +307,23 @@ class BookmarksRepositoryImpl(
         }
 
         val existing = bookmarkDao.getBookmarkById(bookmarkId, id)
+        // DATA-17: sin la fila en caché no se puede borrar bien, y decir que sí es peor que fallar.
+        //
+        // El borrado real es un «quitarlo de todas sus carpetas» (el servidor lo interpreta como
+        // papelera), y las carpetas se leen del CSV de la fila local. Si la fila no está en caché,
+        // el código caía a `listOf(-1)` —la raíz— y quitaba el marcador de una carpeta en la que
+        // probablemente no estaba: el servidor no hacía nada, la operación devolvía **éxito**, y el
+        // marcador seguía existiendo. El usuario lo veía desaparecer de la lista y volver al
+        // refrescar, sin ninguna explicación.
+        if (existing == null) {
+            logger.w { "No se puede borrar el bookmark $bookmarkId: no está en la caché local" }
+            return Result.failure(
+                IllegalStateException(
+                    "Can't delete this bookmark right now — it isn't in the local cache. " +
+                        "Refresh and try again."
+                )
+            )
+        }
         // Soft-delete: hidden from the list immediately, the row (with its folders CSV) survives
         // until the server confirms the detaches.
         if (existing != null) {

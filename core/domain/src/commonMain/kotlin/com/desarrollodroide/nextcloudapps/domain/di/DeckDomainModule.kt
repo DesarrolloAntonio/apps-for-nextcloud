@@ -65,7 +65,9 @@ val deckDomainModule = module {
         SyncPendingOperationsUseCase(
             syncManager = get(),
             stackRepository = get(),
-            cardRepository = get()
+            cardRepository = get(),
+            boardRepository = get(),
+            commentRepository = get()
         )
     }
 
