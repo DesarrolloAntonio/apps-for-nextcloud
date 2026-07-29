@@ -67,6 +67,24 @@ interface NewsItemDao {
     @Query("UPDATE news_items SET syncStatus = :syncStatus WHERE id IN (:itemIds)")
     suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus)
 
+    /**
+     * DATA-15: marca SYNCED **sólo si la fila sigue en el estado que se subió**.
+     *
+     * El push tarda: se leen los pendientes, se llama al servidor y después se marcan como
+     * sincronizados. Si en esa ventana el usuario vuelve a tocar el artículo —lo marca como no
+     * leído, o le da a la estrella—, su fila pasa a `PENDING_UNREAD`/`PENDING_STAR`… y el marcado a
+     * ciegas de después la ponía **SYNCED igualmente**, borrando el cambio nuevo: nunca se subía y
+     * al siguiente pull el servidor lo revertía en pantalla. La condición `AND syncStatus = :expected`
+     * es un compare-and-set: si alguien cambió la fila mientras volábamos, no se toca y se queda
+     * pendiente para el siguiente push.
+     */
+    @Query("UPDATE news_items SET syncStatus = :newStatus WHERE id IN (:itemIds) AND syncStatus = :expected")
+    suspend fun markSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsSyncStatus,
+        newStatus: NewsSyncStatus = NewsSyncStatus.SYNCED
+    )
+
     @Query("UPDATE news_items SET unread = 0, syncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId")
     suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus)
 
