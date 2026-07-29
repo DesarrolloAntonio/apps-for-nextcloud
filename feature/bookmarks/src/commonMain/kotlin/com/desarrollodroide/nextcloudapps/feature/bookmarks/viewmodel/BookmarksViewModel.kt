@@ -42,6 +42,7 @@ class BookmarksViewModel(
     private var loadBookmarksJob: Job? = null
     private var loadFolderChildrenJob: Job? = null
     private var observeBookmarksJob: Job? = null
+    private var observeFoldersJob: Job? = null
 
     /**
      * Latest full snapshot of the VISIBLE bookmarks in Room (excludes offline-deleted rows).
@@ -94,6 +95,10 @@ class BookmarksViewModel(
                 //    current view's filter (applyBookmarksFilter). Optimistic offline writes surface
                 //    here automatically, exactly like Notes/News.
                 observeBookmarksFromRoom(account)
+                // 1b. DATA-9: y Room es también la fuente del ÁRBOL de carpetas, de forma
+                //     permanente. Antes se sembraba una vez y se congelaba en cuanto navegabas
+                //     dentro de una carpeta.
+                observeFoldersFromRoom(account)
                 // 2. Seed folders/tags from the cache immediately (those still load via network below).
                 loadCachedData(account)
                 // 3. Keep the offline-sync badge live (consistent with Notes/News).
@@ -127,6 +132,9 @@ class BookmarksViewModel(
      */
     private suspend fun loadCachedData(account: NextcloudAccount) {
         try {
+            // DATA-9: `folders` ya NO se siembra aquí — lo lleva [observeFoldersFromRoom], que se
+            // queda escuchando. Lo que sí se siembra de una vez es `currentFolderChildren`, que es
+            // la lista de la pantalla actual y tiene dueños distintos según el filtro.
             val cachedFolders = manageFoldersUseCase.observeFolders(account)
                 .firstOrNull() ?: emptyList()
             val cachedTags = manageTagsUseCase.observeTags(account)
@@ -136,7 +144,6 @@ class BookmarksViewModel(
                 logger.d { "Loaded cached sidebar data: ${cachedFolders.size} folders, ${cachedTags.size} tags" }
                 _uiState.update {
                     it.copy(
-                        folders = cachedFolders,
                         currentFolderChildren = cachedFolders,
                         tags = cachedTags
                     )
@@ -144,6 +151,33 @@ class BookmarksViewModel(
             }
         } catch (e: Exception) {
             logger.w(e) { "Failed to load cached data" }
+        }
+    }
+
+    /**
+     * DATA-9: el árbol de carpetas sigue a Room de forma PERMANENTE.
+     *
+     * Antes `uiState.folders` se sembraba una sola vez en el arranque (`firstOrNull()`) y luego solo
+     * se reescribía desde `loadFolders()`, que además **solo lo toca estando en la raíz**
+     * (`rootId == -1`). Dos consecuencias, las dos vistas en device:
+     *
+     *  - Estando dentro de una carpeta el árbol nunca se repoblaba, así que el selector de
+     *    «Move to folder» —que lee justo este campo— **solo ofrecía «Root folder»**. Mover un
+     *    bookmark a otra carpeta era imposible salvo a la raíz.
+     *  - Sin red, la escritura optimista que el repositorio SÍ hace en Room no llegaba nunca a la
+     *    pantalla: salía el snackbar de éxito, la barra lateral no cambiaba, el usuario repetía la
+     *    operación y encolaba duplicados.
+     *
+     * Con el colector, cualquier cosa que toque Room —el refresco de red, que hace upsert, o una
+     * creación/renombrado/borrado offline— se ve en el acto. `loadFolders()` deja de escribir este
+     * campo: sigue existiendo para pedir la jerarquía al servidor, pero quien la pinta es Room.
+     */
+    private fun observeFoldersFromRoom(account: NextcloudAccount) {
+        observeFoldersJob?.cancel()
+        observeFoldersJob = viewModelScope.launch {
+            manageFoldersUseCase.observeFolders(account).collect { folders ->
+                _uiState.update { it.copy(folders = folders) }
+            }
         }
     }
 
@@ -470,9 +504,12 @@ class BookmarksViewModel(
             manageFoldersUseCase.getFolderHierarchy(account, root = rootId).fold(
                 onSuccess = { folders ->
                     _uiState.update { state ->
-                        // The live sidebar tree always refreshes.
-                        val next = if (rootId == -1) state.copy(folders = folders) else state
-                        // ...but `currentFolderChildren` is an OVERLOADED field: under TRASH it
+                        // DATA-9: el árbol de la barra lateral ya NO se escribe aquí. La respuesta
+                        // de red se ha guardado en Room y [observeFoldersFromRoom] la pinta; hacerlo
+                        // también desde aquí volvería a dejar `folders` congelado en cuanto se
+                        // navega dentro de una carpeta (`rootId != -1`), que es el bug original.
+                        val next = state
+                        // `currentFolderChildren` es un campo SOBRECARGADO: bajo TRASH it
                         // holds the deleted folders and under SHARED_WITH_YOU the shared ones
                         // (see loadDeletedFolders / loadSharedFolders). Writing the LIVE
                         // hierarchy into it while one of those filters is active is how a

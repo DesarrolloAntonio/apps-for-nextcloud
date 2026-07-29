@@ -183,7 +183,15 @@ class FakeBookmarksRepository : BookmarksRepository {
         return clickBookmarkResult
     }
 
-    override suspend fun getFolderHierarchy(account: NextcloudAccount, root: Int, layers: Int?) = getFolderHierarchyResult
+    override suspend fun getFolderHierarchy(
+        account: NextcloudAccount,
+        root: Int,
+        layers: Int?
+    ): Result<List<Folder>> {
+        // Solo la consulta de la RAÍZ redefine el árbol completo, igual que en el repositorio real.
+        if (root == -1) getFolderHierarchyResult.getOrNull()?.let { foldersFlow.value = it }
+        return getFolderHierarchyResult
+    }
     override suspend fun getFolder(account: NextcloudAccount, folderId: Int) = Result.success(testFolder())
     override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int) = Result.success(testFolder())
     override suspend fun updateFolder(account: NextcloudAccount, folderId: Int, request: UpdateFolderRequest) = Result.success(testFolder())
@@ -243,7 +251,15 @@ class FakeBookmarksRepository : BookmarksRepository {
         get() = observeBookmarksFlow.value
         set(value) { observeBookmarksFlow.value = value }
     override fun observeBookmarks(account: NextcloudAccount, folder: Int): Flow<List<Bookmark>> = observeBookmarksFlow
-    override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<Folder>())
+    /**
+     * DATA-9: el árbol de carpetas es Room-SOT, así que el fake tiene que comportarse como Room y
+     * no como un stub vacío. La jerarquía que devuelve la red se persiste y el flujo re-emite —es
+     * lo que hace `BookmarksRepositoryImpl.getFolderHierarchy` con su `upsertFolders`—; con
+     * `flowOf(emptyList())` el ViewModel nunca vería nada y los tests medían un vacío falso.
+     */
+    val foldersFlow = MutableStateFlow<List<Folder>>(emptyList())
+
+    override fun observeFolders(account: NextcloudAccount): Flow<List<Folder>> = foldersFlow
     override fun observeTags(account: NextcloudAccount) = flowOf(emptyList<String>())
     override suspend fun searchBookmarks(account: NextcloudAccount, query: String, tags: List<String>, folder: Int) = Result.success(emptyList<Bookmark>())
     override suspend fun quickCreateBookmark(account: NextcloudAccount, url: String, title: String?) = Result.success(testBookmark())

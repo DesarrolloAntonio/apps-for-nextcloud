@@ -476,6 +476,41 @@ class BookmarksViewModelTest {
     }
 
     @Test
+    fun `the sidebar tree keeps refreshing after navigating into a folder`() = runTest {
+        // DATA-9, el síntoma que se vio en device: dentro de una carpeta, `loadFolders()` solo
+        // escribía `folders` cuando rootId era -1, así que el árbol se quedaba congelado y el
+        // selector de «Move to folder» —que lee ese campo— solo ofrecía «Root folder».
+        val root = testFolder(id = 1, title = "Root")
+        bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(root))
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertEquals(listOf(1), viewModel.uiState.value.folders.map { it.id })
+
+        viewModel.navigateToFolder(root)
+        advanceUntilIdle()
+
+        // El árbol sigue disponible estando DENTRO de una carpeta: es lo que necesita el picker.
+        assertEquals(listOf(1), viewModel.uiState.value.folders.map { it.id })
+    }
+
+    @Test
+    fun `a folder created offline shows up in the tree without waiting for the network`() = runTest {
+        // La otra mitad de DATA-9: la escritura optimista que el repositorio hace en Room tiene que
+        // llegar a la pantalla. Antes el árbol solo se repoblaba pidiéndolo a la red, así que sin
+        // cobertura salía el snackbar de éxito y la barra lateral no cambiaba.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.folders.isEmpty())
+
+        // Lo que hace el repositorio al crear una carpeta sin red: escribir en Room.
+        bookmarksRepo.foldersFlow.value = listOf(testFolder(id = 9, title = "Offline"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(9), viewModel.uiState.value.folders.map { it.id })
+    }
+
+    @Test
     fun `loadFolders does not overwrite the trashed-folder list while the TRASH filter is active`() = runTest {
         // O5/COMMON-1, el mecanismo exacto de la pérdida de datos:
         // `currentFolderChildren` es un campo sobrecargado (bajo TRASH = carpetas borradas,
