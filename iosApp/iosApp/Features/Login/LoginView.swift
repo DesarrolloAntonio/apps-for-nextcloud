@@ -137,7 +137,20 @@ struct LoginView: View {
                 passwordField
 
                 // Remember me toggle
-                Toggle(isOn: $viewModel.rememberSession) {
+                // El cambio se empuja a Kotlin EN EL MOMENTO, no al pulsar Connect.
+                //
+                // Antes el Toggle solo escribía en la `@Published` de Swift y el valor se mandaba a
+                // Kotlin al hacer login (`performLogin`). Mientras tanto, el observador del estado
+                // hace un «always sync» desde Kotlin en CADA emisión —y el estado emite al teclear
+                // usuario o contraseña—, así que devolvía el toggle a su sitio: lo desmarcabas,
+                // escribías una letra y volvía a marcarse. Era imposible entrar sin recordar sesión.
+                Toggle(isOn: Binding(
+                    get: { viewModel.rememberSession },
+                    set: { newValue in
+                        viewModel.rememberSession = newValue
+                        viewModel.updateRememberSession(remember: newValue)
+                    }
+                )) {
                     Text("Remember me")
                         .font(.subheadline)
                 }
@@ -713,6 +726,12 @@ class LoginViewModelWrapper: ObservableObject {
         viewModel.updateManualPassword(newPassword: password)
         viewModel.updateRememberSession(remember: rememberSession)
         viewModel.performManualLogin()
+    }
+
+    /// Empuja el toggle a Kotlin en cuanto el usuario lo cambia. Ver el comentario del Toggle:
+    /// sin esto el «always sync» del observador lo devolvía a su sitio en la siguiente emisión.
+    func updateRememberSession(remember: Bool) {
+        viewModel.updateRememberSession(remember: remember)
     }
 
     func toggleManualLogin() {
