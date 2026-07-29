@@ -96,25 +96,29 @@ class NewsSyncManager(
             if (pendingRead.isNotEmpty()) {
                 logger.d { "Pushing ${pendingRead.size} PENDING_READ items" }
                 newsApi.markMultipleItemsRead(pendingRead)
-                newsItemDao.updateSyncStatus(pendingRead, NewsSyncStatus.SYNCED)
+                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                newsItemDao.markSyncedIfUnchanged(pendingRead, NewsSyncStatus.PENDING_READ)
                 synced += pendingRead.size
             }
             if (pendingUnread.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnread.size} PENDING_UNREAD items" }
                 newsApi.markMultipleItemsUnread(pendingUnread)
-                newsItemDao.updateSyncStatus(pendingUnread, NewsSyncStatus.SYNCED)
+                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                newsItemDao.markSyncedIfUnchanged(pendingUnread, NewsSyncStatus.PENDING_UNREAD)
                 synced += pendingUnread.size
             }
             if (pendingStar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingStar.size} PENDING_STAR items" }
                 newsApi.markMultipleItemsStarred(pendingStar)
-                newsItemDao.updateSyncStatus(pendingStar, NewsSyncStatus.SYNCED)
+                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                newsItemDao.markSyncedIfUnchanged(pendingStar, NewsSyncStatus.PENDING_STAR)
                 synced += pendingStar.size
             }
             if (pendingUnstar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnstar.size} PENDING_UNSTAR items" }
                 newsApi.markMultipleItemsUnstarred(pendingUnstar)
-                newsItemDao.updateSyncStatus(pendingUnstar, NewsSyncStatus.SYNCED)
+                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                newsItemDao.markSyncedIfUnchanged(pendingUnstar, NewsSyncStatus.PENDING_UNSTAR)
                 synced += pendingUnstar.size
             }
 

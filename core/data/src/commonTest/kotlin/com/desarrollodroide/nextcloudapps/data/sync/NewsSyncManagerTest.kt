@@ -47,6 +47,26 @@ class NewsSyncManagerTest {
     // ==================== Push Tests ====================
 
     @Test
+    fun `el push no pisa un cambio hecho mientras subia`() = runTest {
+        // DATA-15: entre leer los pendientes, llamar al servidor y marcar SYNCED hay una ventana.
+        // Si el usuario vuelve a tocar el artículo ahí dentro, el marcado a ciegas se llevaba su
+        // cambio nuevo por delante: nunca subía y al siguiente pull el servidor lo revertía.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(id = 1).copy(syncStatus = NewsSyncStatus.PENDING_READ)
+        )
+
+        syncManager.pushPendingChanges(testAccountId)
+
+        // Se marca con guardia, no a ciegas: sólo pasa a SYNCED si sigue en PENDING_READ.
+        assertTrue(
+            fakeItemDao.syncedGuarded.any { (ids, expected) ->
+                ids == listOf(1L) && expected == NewsSyncStatus.PENDING_READ
+            },
+            "el marcado a SYNCED tiene que ir condicionado al estado que se subió"
+        )
+    }
+
+    @Test
     fun pushPendingChanges_noPending_returnsZero() = runTest {
         val result = syncManager.pushPendingChanges(testAccountId)
         assertTrue(result.isSuccess)
@@ -365,6 +385,24 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus) {}
     override suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus) {
         syncStatusUpdatedIds.addAll(itemIds)
+    }
+
+    /**
+     * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
+     * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
+     * modelarlo o los tests no verían la diferencia.
+     */
+    val syncedGuarded = mutableListOf<Pair<List<Long>, NewsSyncStatus>>()
+    override suspend fun markSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsSyncStatus,
+        newStatus: NewsSyncStatus
+    ) {
+        syncedGuarded.add(itemIds to expected)
+        val stillExpected = itemIds.filter { id ->
+            pendingSyncItems.firstOrNull { it.id == id }?.syncStatus == expected
+        }
+        syncStatusUpdatedIds.addAll(stillExpected)
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = maxLastModified
     override suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity> = pendingSyncItems

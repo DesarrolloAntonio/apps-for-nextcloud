@@ -410,6 +410,20 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsSyncStatus) {}
     override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus) {}
     override suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus) {}
+
+    /**
+     * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
+     * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
+     * modelarlo o los tests no verían la diferencia.
+     */
+    val syncedGuarded = mutableListOf<Pair<List<Long>, NewsSyncStatus>>()
+    override suspend fun markSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsSyncStatus,
+        newStatus: NewsSyncStatus
+    ) {
+        syncedGuarded.add(itemIds to expected)
+    }
     override suspend fun getMaxLastModified(accountId: String): Long? = null
     override suspend fun getPendingSyncItems(accountId: String) = emptyList<NewsItemEntity>()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
