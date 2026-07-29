@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
@@ -960,7 +961,7 @@ class BoardRepositoryImpl(
             // Create offline label with temporary negative ID
             val currentTime = Clock.System.now().epochSeconds
             val localLabel = Label(
-                id = -currentTime.toInt(), // Temporary ID
+                id = TempIds.next(),
                 title = title,
                 color = color,
                 boardId = boardId,

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
@@ -90,7 +91,7 @@ class CommentRepositoryImpl(
             // Create offline comment with temporary negative ID
             val currentTime = Clock.System.now()
             val localComment = Comment(
-                id = -currentTime.epochSeconds.toInt(),
+                id = TempIds.next(),
                 objectId = cardId,
                 message = message,
                 actorId = account.username,

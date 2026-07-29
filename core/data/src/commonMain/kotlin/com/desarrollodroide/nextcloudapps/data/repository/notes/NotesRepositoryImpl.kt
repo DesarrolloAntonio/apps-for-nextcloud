@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
@@ -45,7 +46,7 @@ class NotesRepositoryImpl(
      */
     @OptIn(ExperimentalTime::class)
     private var nextTempId: Int =
-        -((Clock.System.now().epochSeconds % 2_000_000_000L).toInt().coerceAtLeast(1))
+        TempIds.next()
 
     private fun allocateTempId(): Int {
         val id = nextTempId

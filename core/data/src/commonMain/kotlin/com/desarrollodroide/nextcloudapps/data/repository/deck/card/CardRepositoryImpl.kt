@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
@@ -82,7 +83,7 @@ class CardRepositoryImpl(
         // Optimistic UI: insert card locally FIRST so it appears immediately
         val currentTime = Clock.System.now().epochSeconds
         val optimisticCard = Card(
-            id = -currentTime.toInt(),
+            id = TempIds.next(),
             stackId = stackId,
             title = request.title,
             description = request.description,
@@ -278,7 +279,14 @@ class CardRepositoryImpl(
                 title = request.title.orElse(current.title),
                 description = request.description.orElse(current.description),
                 type = current.type,
-                owner = account.username,
+                // DATA-26: el dueño es el de la CARD, no el de la sesión.
+                //
+                // El PUT es full-replace (ver CARD-PUT-001 arriba), así que mandar
+                // `account.username` reescribía el `owner` en el servidor: bastaba con editarle el
+                // título a una tarjeta de un compañero en un tablero compartido para figurar como
+                // su autor. Y no se recupera: el original se ha perdido. Aquí solo se reenvía lo
+                // que ya había.
+                owner = current.owner,
                 order = request.order.orElse(current.order),
                 duedate = request.duedate.orElse(current.duedate),
                 done = request.done.orElse(current.done),
@@ -504,7 +512,7 @@ class CardRepositoryImpl(
                 // Create offline assignment with temporary ID
                 val currentTime = Clock.System.now().epochSeconds
                 val localUser = AssignedUser(
-                    id = -currentTime.toInt(),
+                    id = TempIds.next(),
                     participant = com.desarrollodroide.nextcloudapps.model.deck.Owner(
                         primaryKey = userId,
                         uid = userId,
