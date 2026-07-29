@@ -165,12 +165,28 @@ class StackRepositoryImpl(
                     stack.id to stack.cards.map { it.id }.toSet()
                 }
 
+                // DATA-23: guardar TODO primero y limpiar DESPUÉS, comparando contra el tablero
+                // entero.
+                //
+                // Antes se guardaba y se limpiaba stack por stack dentro del mismo bucle, y la
+                // limpieza comparaba sólo contra las cards de ESE stack. Si alguien mueve una card
+                // del stack A al B en el servidor, al procesar A la card ya no está en su lista
+                // remota pero sigue en la tabla local apuntando a A: se **borraba**, y con ella sus
+                // comentarios por CASCADE. Luego B la reinsertaba, así que la card «reaparecía» y
+                // el usuario solo notaba que se habían esfumado los comentarios. Y dependía del
+                // orden de iteración, o sea que a veces pasaba y a veces no.
                 remoteStacks.forEach { remoteStack ->
                     saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
+                }
 
-                    // Clean up cards that exist locally but not on server (deleted elsewhere)
+                // El conjunto de referencia es TODO lo que el servidor tiene en este tablero, no lo
+                // de un stack suelto: así una card que sólo ha cambiado de sitio nunca cuenta como
+                // borrada.
+                val allRemoteCardIds = remoteCardIdsByStack.values.flatten().toSet()
+
+                remoteStacks.forEach { remoteStack ->
                     val localCardsInStack = cardDao.getCardsByStackId(remoteStack.id)
-                    val remoteCardIds = remoteCardIdsByStack[remoteStack.id] ?: emptySet()
+                    val remoteCardIds = allRemoteCardIds
 
                     localCardsInStack.forEach { localCard ->
                         // Only delete if:

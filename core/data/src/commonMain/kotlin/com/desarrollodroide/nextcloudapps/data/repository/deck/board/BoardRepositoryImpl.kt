@@ -176,7 +176,21 @@ class BoardRepositoryImpl(
             
             logger.d { "Boards to delete: $toDelete (merged: $mergedIds, local: $localIds)" }
             
+            // DATA-28: no barrer nunca un tablero que aún tiene trabajo del usuario sin subir.
+            //
+            // «No está en la respuesta del servidor» no significa «lo han borrado» cuando el
+            // tablero todavía no ha llegado allí: uno creado sin cobertura tiene id negativo y
+            // obviamente no aparece, y uno con `PENDING_UPDATE` puede faltar por un fetch parcial o
+            // un permiso. Borrarlo se llevaba por cascade sus stacks y sus cards offline — el
+            // trabajo de una sesión entera sin red. El barrido solo debe tocar filas SYNCED con id
+            // del servidor; lo pendiente ya lo resuelve el drenaje.
+            val localById = localBoards.associateBy { it.id }
             toDelete.forEach { boardId ->
+                val local = localById[boardId]
+                if (boardId < 0 || (local != null && local.syncStatus != SyncStatus.SYNCED)) {
+                    logger.d { "Board $boardId no está en el servidor pero tiene cambios pendientes: NO se borra" }
+                    return@forEach
+                }
                 logger.d { "Deleting board $boardId (not in server response)" }
                 boardDao.deleteBoardById(boardId)
                 aclRuleDao.deleteAclRulesByBoardId(boardId)
