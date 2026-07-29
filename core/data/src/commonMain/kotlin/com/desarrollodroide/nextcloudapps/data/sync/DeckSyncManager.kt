@@ -135,8 +135,26 @@ class DeckSyncManager(
 
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
-                val existingServerBoard = serverBoards.firstOrNull {
-                    it.title == board.title && it.color == board.color
+                // DATA-18: adoptar un tablero del servidor por «mismo título y color» es
+                // demasiado alegre.
+                //
+                // La idea era buena —si la creación llegó al servidor pero se perdió la respuesta,
+                // al reintentar hay que adoptar el gemelo en vez de crear un duplicado—, pero
+                // título+color identifica fatal: crear un segundo «Personal» del mismo color lo
+                // **fusionaba en silencio** con el que ya existía, y lo que el usuario hubiera
+                // metido en el suyo se quedaba colgando de un tablero que no era.
+                //
+                // Ahora sólo se adopta si el tablero local está **vacío**: sin stacks pendientes,
+                // no hay nada que perder al apuntar a otro id. Si el usuario creó listas dentro
+                // mientras estaba sin cobertura, se crea un tablero nuevo aunque se llame igual —
+                // un duplicado se ve y se arregla; una fusión silenciosa no se ve.
+                val localHasContent = stackRepository.getPendingCreateStacks(board.id).isNotEmpty()
+                val existingServerBoard = if (localHasContent) {
+                    null
+                } else {
+                    serverBoards.firstOrNull {
+                        it.title == board.title && it.color == board.color
+                    }
                 }
 
                 if (existingServerBoard != null) {
