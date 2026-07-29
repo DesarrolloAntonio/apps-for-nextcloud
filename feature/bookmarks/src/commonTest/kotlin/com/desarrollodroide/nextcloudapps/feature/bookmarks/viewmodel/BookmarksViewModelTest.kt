@@ -476,6 +476,22 @@ class BookmarksViewModelTest {
     }
 
     @Test
+    fun `a push the server rejected is told to the user, not just logged`() = runTest {
+        // El caso real: una subcarpeta creada dentro de una carpeta COMPARTIDA por otro usuario.
+        // La API responde 400 «Could not find parent folder», el reintento nunca va a funcionar y
+        // antes solo quedaba un logger.e: el usuario tenía una carpeta que solo existía en su móvil.
+        syncManager.lastPushErrors = listOf("Couldn't create the folder \"X\" on the server: 400")
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            "Couldn't create the folder \"X\" on the server: 400",
+            viewModel.uiState.value.snackbarMessage
+        )
+    }
+
+    @Test
     fun `the sidebar tree keeps refreshing after navigating into a folder`() = runTest {
         // DATA-9, el síntoma que se vio en device: dentro de una carpeta, `loadFolders()` solo
         // escribía `folders` cuando rootId era -1, así que el árbol se quedaba congelado y el

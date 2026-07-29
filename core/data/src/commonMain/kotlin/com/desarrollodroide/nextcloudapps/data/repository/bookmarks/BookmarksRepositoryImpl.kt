@@ -774,6 +774,39 @@ class BookmarksRepositoryImpl(
 
         return try {
             bookmarksApi.renameTag(originalName, RenameTagRequest(name = newTag).toDTO())
+
+            // El servidor responde `{"status":"success"}` AUNQUE no haya renombrado nada.
+            //
+            // Caso real: los bookmarks que llevan el tag pertenecen a OTRO usuario y solo se ven a
+            // través de una carpeta compartida. `PUT /tag/{old}` busca en los bookmarks de quien
+            // llama, no encuentra ninguno, no hace nada… y contesta que fue bien. La escritura
+            // optimista se quedaba en Room como SYNCED y `reconcileTagCache` la revertía más tarde
+            // sin decir nada: el usuario renombraba, veía el cambio, y al rato volvía el nombre
+            // viejo. Es el mismo patrón que el vaciado de papelera de COMMON-1, y la respuesta es
+            // la misma: no fiarse del «success», releer y comprobar.
+            val serverTags = runCatching { bookmarksApi.getTags() }.getOrNull()
+            if (serverTags != null && newTag !in serverTags) {
+                logger.w { "El servidor aceptó el rename '$originalName'→'$newTag' pero no lo aplicó" }
+                // Deshacer la escritura optimista para no dejar la pantalla mintiendo.
+                bookmarkTagDao.renamePendingTag(
+                    newTag,
+                    id,
+                    BookmarkTagEntity(
+                        name = originalName,
+                        accountId = id,
+                        syncStatus = BookmarksSyncStatus.SYNCED,
+                        pendingOldName = null
+                    )
+                )
+                rewriteTagInBookmarks(id, newTag, originalName)
+                return Result.failure(
+                    IllegalStateException(
+                        "The server accepted the rename but the tag is still called " +
+                            "\"$originalName\". Tags can only be renamed on bookmarks you own."
+                    )
+                )
+            }
+
             bookmarkTagDao.markTagAsSynced(newTag, id)
             Result.success(Unit)
         } catch (e: Exception) {

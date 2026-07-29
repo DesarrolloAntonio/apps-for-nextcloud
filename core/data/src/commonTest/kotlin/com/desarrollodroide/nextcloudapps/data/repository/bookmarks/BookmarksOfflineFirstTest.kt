@@ -288,6 +288,25 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun renameTag_serverSaysSuccessButDidNotApply_revertsAndFails() = runTest {
+        // Caso real (2026-07-29): los bookmarks que llevan el tag son de OTRO usuario y solo se ven
+        // por una carpeta compartida. `PUT /tag/{old}` no encuentra nada que renombrar, no hace
+        // nada… y contesta 200 {"status":"success"}. Antes la escritura optimista se quedaba en
+        // Room como SYNCED y el reconcile la revertía más tarde sin decir nada: renombrabas, veías
+        // el cambio, y al rato volvía el nombre viejo.
+        tagDao.stored.add(tagEntity(name = "work", accountId = accId))
+        fakeApi.tagsResponse = listOf("work")
+        fakeApi.renameTagSilentlyIgnored = true
+
+        val result = repository.renameTag(account, oldTag = "work", newTag = "job")
+
+        assertTrue(result.isFailure, "un rename que no se aplicó no puede reportarse como éxito")
+        // Y el estado local vuelve a su sitio en vez de quedarse mintiendo.
+        assertNull(tagDao.getTagByName("job", accId))
+        assertNotNull(tagDao.getTagByName("work", accId))
+    }
+
+    @Test
     fun renameTag_chainedOffline_keepsOriginalServerName() = runTest {
         fakeApi.shouldFail = true
         tagDao.stored.add(tagEntity(name = "a", accountId = accId))
