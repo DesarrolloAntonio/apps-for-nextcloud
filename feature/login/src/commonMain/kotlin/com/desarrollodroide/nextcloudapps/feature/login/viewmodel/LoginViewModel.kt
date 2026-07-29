@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
+import com.desarrollodroide.nextcloudapps.feature.login.model.isInsecurePublicServer
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
@@ -195,6 +196,7 @@ class LoginViewModel(
             serverUrl = newUrl,
             urlError = newUrl.isNotBlank() && !newUrl.isValidServerUrl(),
             serverValidation = newValidation,
+            insecureConnectionWarning = isInsecurePublicServer(newUrl),
         )
     }
 

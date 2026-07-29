@@ -230,6 +230,19 @@ struct LoginView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+
+            // AND-15: aviso, no error. En direcciones de red local no aparece.
+            if viewModel.insecureConnectionWarning {
+                Label(
+                    "This connection isn't encrypted. Anyone on the network between you and "
+                        + "the server can read your password and your data. Use https:// if "
+                        + "your server supports it.",
+                    systemImage: "exclamationmark.shield"
+                )
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -526,6 +539,10 @@ class LoginViewModelWrapper: ObservableObject {
     @Published var password: String = ""
     @Published var rememberSession: Bool = false
     @Published var urlError: Bool = false
+    /// AND-15: el servidor va por `http://` hacia una dirección de internet. Aviso, no error: no
+    /// bloquea el login. Lo decide Kotlin (`isInsecurePublicServer`) para que Android e iOS avisen
+    /// exactamente en los mismos casos.
+    @Published var insecureConnectionWarning: Bool = false
     @Published var usernameError: String?
     @Published var passwordError: String?
     @Published var isLoading: Bool = false
@@ -628,6 +645,7 @@ class LoginViewModelWrapper: ObservableObject {
             serverUrl = state.serverUrl
         }
         urlError = state.urlError
+        insecureConnectionWarning = state.insecureConnectionWarning
         if state.isPolling {
             isLoading = true
         }
