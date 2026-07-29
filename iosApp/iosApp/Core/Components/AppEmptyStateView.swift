@@ -146,7 +146,7 @@ extension AppEmptyStateView {
         description: "Create your first board to get started.",
         actionTitle: "Create Board"
     ) {
-        print("Create tapped")
+        debugLog("Create tapped")
     }
 }
 

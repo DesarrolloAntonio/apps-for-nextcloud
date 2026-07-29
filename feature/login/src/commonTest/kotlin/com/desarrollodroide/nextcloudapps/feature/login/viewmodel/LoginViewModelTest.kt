@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,6 +85,25 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `logging in with remember me never stores the password`() = runTest {
+        // COMMON-17. El login ya cambia la primaria por un app-password revocable y es ése el que
+        // usa la sesión; guardar además la primaria sólo servía para prerrellenar el formulario.
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.updateManualUsername("user")
+        viewModel.updateManualPassword("mi-contraseña-real")
+        viewModel.updateRememberSession(true)
+        viewModel.performManualLogin()
+
+        val saved = authRepo.savedCredentials
+        assertNotNull(saved)
+        assertEquals("user", saved.username)
+        assertEquals("", saved.password, "la contraseña primaria no puede acabar en disco")
+    }
+
+    @Test
     fun `init loads saved credentials into form state`() = runTest {
         authRepo.currentSession = null
         authRepo.savedCredentials = testCredentials(
@@ -97,7 +117,10 @@ class LoginViewModelTest {
 
         assertEquals("https://saved.server.com", viewModel.loginFormState.value.serverUrl)
         assertEquals("saveduser", viewModel.manualLoginState.value.username)
-        assertEquals("savedpass", viewModel.manualLoginState.value.password)
+        // COMMON-17: el «remember me» recuerda servidor y usuario, NUNCA la contraseña. Este
+        // assert pedía justo lo contrario y consagraba el bug: la contraseña PRIMARIA del usuario
+        // vivía en el dispositivo sólo para ahorrarle teclearla.
+        assertEquals("", viewModel.manualLoginState.value.password)
         assertTrue(viewModel.manualLoginState.value.rememberSession)
     }
 

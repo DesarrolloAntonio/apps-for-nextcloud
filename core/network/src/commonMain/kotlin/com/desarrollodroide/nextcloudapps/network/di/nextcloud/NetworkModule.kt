@@ -127,7 +127,17 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
                 }
             }
         }
-        level = LogLevel.HEADERS
+        // DATA-43: apagado en el binario que se publica.
+        //
+        // Kermit escribe también en release, así que `HEADERS` mandaba a logcat/oslog la URL
+        // COMPLETA de cada petición y sus cabeceras. Las de credenciales van redactadas más arriba,
+        // pero la URL no: el polling del Login Flow v2 lleva el token en la query, y los endpoints
+        // de Bookmarks llevan el nombre del tag o de la carpeta. Cualquier app con permiso de
+        // lectura de logs, o un informe de fallo adjunto, se lo llevaba.
+        //
+        // Para depurar, sube esto a HEADERS o BODY **en local** y devuélvelo a NONE antes de
+        // commitear. Los `logger.d` de cada API siguen dando el método y el endpoint.
+        level = LogLevel.NONE
     }
 }
 

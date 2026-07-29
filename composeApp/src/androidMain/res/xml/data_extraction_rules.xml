@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    AND-16: `allowBackup="false"` solo corta la copia a la nube.
+
+    Desde Android 12 (API 31) la transferencia entre móviles va por su propio canal
+    (`device-transfer`) y lo controla ESTE fichero. Sin él, al cambiar de teléfono se copiaban
+    íntegras las cuatro bases de Room —bookmarks, notas, artículos y tarjetas, con su contenido— y
+    las preferencias, incluido el almacén cifrado, cuya clave vive en el Keystore del móvil VIEJO y
+    por tanto no viaja: en destino quedan datos ilegibles y una sesión rota.
+
+    Se excluye todo. La app se reconstruye sola: basta con volver a iniciar sesión y sincronizar,
+    que es lo correcto para un cliente cuya fuente de verdad está en el servidor.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

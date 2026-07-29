@@ -569,7 +569,7 @@ struct NewsArticlesView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .coordinateSpace(name: "articleListSpace")
             .onAppear {
-                print("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
+                debugLog("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
             }
             .refreshable {
                 stickyUnreadIds.removeAll()

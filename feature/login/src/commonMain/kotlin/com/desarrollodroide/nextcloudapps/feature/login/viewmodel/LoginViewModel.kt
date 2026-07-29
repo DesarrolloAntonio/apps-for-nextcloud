@@ -424,10 +424,13 @@ class LoginViewModel(
                         loginUseCase.saveSession(result.account)
 
                         if (rememberSession) {
+                            // COMMON-17: se recuerdan servidor y usuario, NUNCA la contraseña.
+                            // La sesión ya vive de un app-password revocable; guardar la primaria
+                            // sólo servía para prerrellenar el formulario. El repositorio la borra
+                            // igualmente, esto es para que aquí también quede dicho.
                             val credentials = SavedCredentials(
                                 serverUrl = serverUrl,
                                 username = username,
-                                password = password,
                                 rememberCredentials = true
                             )
                             loginUseCase.saveCredentials(credentials)
@@ -566,7 +569,8 @@ class LoginViewModel(
             _manualLoginState.update {
                 it.copy(
                     username = savedCredentials.username,
-                    password = savedCredentials.password,
+                    // COMMON-17: el campo llega vacío a propósito; la contraseña se teclea.
+                    password = "",
                     rememberSession = true
                 )
             }

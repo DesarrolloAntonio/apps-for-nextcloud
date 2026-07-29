@@ -12,10 +12,15 @@
 
         allowBackup=false: prevents auto-backup to Google Drive from including the
         plaintext SavedCredentials JSON in Settings (see SECURITY_AUDIT M1.1).
+
+        dataExtractionRules (AND-16): allowBackup solo cubre la nube. Desde Android 12 la
+        TRANSFERENCIA ENTRE MÓVILES tiene su propio canal, y sin estas reglas se copiaban las
+        cuatro bases de Room y las preferencias al teléfono nuevo. Ver res/xml.
     -->
     <application
         android:name=".NextcloudApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
         android:label="@string/app_name"

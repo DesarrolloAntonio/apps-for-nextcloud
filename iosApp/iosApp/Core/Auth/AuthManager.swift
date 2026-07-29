@@ -87,7 +87,7 @@ final class AuthManager: ObservableObject {
                 try? await Task.sleep(nanoseconds: timeoutSeconds * 1_000_000_000)
                 guard let self = self else { return }
                 if self.state == .loading {
-                    print("⚠️ [AuthManager] LoginUiState did not resolve within \(timeoutSeconds)s — defaulting to loggedOut. This indicates a bug in the Kotlin session-check path.")
+                    debugLog("⚠️ [AuthManager] LoginUiState did not resolve within \(timeoutSeconds)s — defaulting to loggedOut. This indicates a bug in the Kotlin session-check path.")
                     self.state = .loggedOut
                 }
             }
@@ -102,7 +102,7 @@ final class AuthManager: ObservableObject {
                 guard let self = self else { return }
                 // SettingsViewModel sets shouldNavigateToLogin = true after logout
                 if settingsState.shouldNavigateToLogin {
-                    print("🍎 [AuthManager] Logout detected, reloading login credentials...")
+                    debugLog("🍎 [AuthManager] Logout detected, reloading login credentials...")
                     // IOS-3: los VM de features cachean la cuenta en su init y el helper es un
                     // singleton de proceso. Sin esto, entrar con otra cuenta del mismo servidor
                     // sin matar la app dejaba a Bookmarks evaluando la propiedad de las carpetas

@@ -40,7 +40,7 @@ final class OfflineBlockingProtocol: URLProtocol {
             ]
         )
 
-        print("🚫 [OfflineBlockingProtocol] Blocking: \(request.url?.absoluteString ?? "unknown")")
+        debugLog("🚫 [OfflineBlockingProtocol] Blocking: \(request.url?.absoluteString ?? "unknown")")
         client?.urlProtocol(self, didFailWithError: error)
     }
 
@@ -99,11 +99,11 @@ enum OfflineSimulation {
         if args.contains(launchArgument) {
             isOffline = true
             configureKtorSession()
-            print("⚠️ [OfflineSimulation] OFFLINE mode — network requests will be blocked")
+            debugLog("⚠️ [OfflineSimulation] OFFLINE mode — network requests will be blocked")
         } else if args.contains(onlineArgument) {
             isOffline = false
             clearKtorSession()
-            print("✅ [OfflineSimulation] ONLINE mode — normal networking")
+            debugLog("✅ [OfflineSimulation] ONLINE mode — normal networking")
         }
     }
 
@@ -119,7 +119,7 @@ enum OfflineSimulation {
 
         // Cast to URLSessionDelegate (KtorNSURLSessionDelegate conforms to it in ObjC)
         guard let delegate = ktorDelegate as? URLSessionDelegate else {
-            print("❌ [OfflineSimulation] Failed to cast KtorNSURLSessionDelegate to URLSessionDelegate")
+            debugLog("❌ [OfflineSimulation] Failed to cast KtorNSURLSessionDelegate to URLSessionDelegate")
             return
         }
 
@@ -133,12 +133,12 @@ enum OfflineSimulation {
         // Set it in the Kotlin bridge (before Koin initializes)
         URLSessionBridge.shared.setCustomSession(session: session, delegate: ktorDelegate)
 
-        print("🔧 [OfflineSimulation] Configured Ktor with custom URLSession")
+        debugLog("🔧 [OfflineSimulation] Configured Ktor with custom URLSession")
     }
 
     /// Clears the custom session so Ktor uses its default.
     private static func clearKtorSession() {
         URLSessionBridge.shared.clearCustomSession()
-        print("🔧 [OfflineSimulation] Cleared custom URLSession")
+        debugLog("🔧 [OfflineSimulation] Cleared custom URLSession")
     }
 }

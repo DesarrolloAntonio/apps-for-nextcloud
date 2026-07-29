@@ -714,7 +714,10 @@ internal class KtorBookmarksApi(
     
     override suspend fun deleteTag(tag: String): TagResponseDTO {
         val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/$tag"
+        // DATA-41: el nombre del tag va en el PATH y hay que escaparlo. Un tag con `/` parte la
+        // ruta y pega contra otro endpoint; con `#` se trunca en el fragmento; con espacios o
+        // acentos la petición sale malformada. Y son nombres que escribe el usuario.
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${tag.encodeURLPathPart()}"
         logger.d { "🌐 API Request - DELETE $requestUrl" }
         
         val response = httpClient.delete(requestUrl) {
@@ -734,7 +737,8 @@ internal class KtorBookmarksApi(
     
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO {
         val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/$oldTag"
+        // DATA-41: ver deleteTag — el nombre lo escribe el usuario, se escapa.
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${oldTag.encodeURLPathPart()}"
         logger.d { "🌐 API Request - PUT $requestUrl" }
         
         val response = httpClient.put(requestUrl) {

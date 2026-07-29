@@ -545,7 +545,7 @@ class LoginViewModelWrapper: ObservableObject {
     }
 
     private func observeState() {
-        print("🍎 [LoginViewModelWrapper] observeState() called - setting up observers")
+        debugLog("🍎 [LoginViewModelWrapper] observeState() called - setting up observers")
 
         // Observe UI State
         // Note: Even though FlowWrapper uses Dispatchers.Main (Kotlin),
@@ -566,27 +566,27 @@ class LoginViewModelWrapper: ObservableObject {
         }
 
         // Observe Manual Login State (for saved credentials)
-        print("🍎 [LoginViewModelWrapper] Setting up ManualLoginState observer...")
+        debugLog("🍎 [LoginViewModelWrapper] Setting up ManualLoginState observer...")
         let manualLoginWrapper = KoinIOSHelperKt.koinHelper.observeManualLoginState()
 
         // Check current value immediately
         if let currentValue = manualLoginWrapper.currentValue() {
-            print("🍎 [LoginViewModelWrapper] ManualLoginState current value - username present: \(!currentValue.username.isEmpty), password present: \(!currentValue.password.isEmpty), rememberSession: \(currentValue.rememberSession)")
+            debugLog("🍎 [LoginViewModelWrapper] ManualLoginState current value - username present: \(!currentValue.username.isEmpty), password present: \(!currentValue.password.isEmpty), rememberSession: \(currentValue.rememberSession)")
         } else {
-            print("🍎 [LoginViewModelWrapper] ManualLoginState current value is nil")
+            debugLog("🍎 [LoginViewModelWrapper] ManualLoginState current value is nil")
         }
 
         manualLoginStateCancellable = manualLoginWrapper.watch { [weak self] state in
-            print("🍎 [LoginViewModelWrapper] ManualLoginState watch callback received")
+            debugLog("🍎 [LoginViewModelWrapper] ManualLoginState watch callback received")
             Task { @MainActor in
                 self?.handleManualLoginState(state)
             }
         }
-        print("🍎 [LoginViewModelWrapper] All observers set up")
+        debugLog("🍎 [LoginViewModelWrapper] All observers set up")
     }
 
     private func handleUiState(_ state: LoginUiState) {
-        print("🍎 [LoginView] UI State changed: \(type(of: state))")
+        debugLog("🍎 [LoginView] UI State changed: \(type(of: state))")
 
         switch state {
         case is LoginUiState.Empty:
@@ -595,11 +595,11 @@ class LoginViewModelWrapper: ObservableObject {
 
         case is LoginUiState.Loading, is LoginUiState.CheckingServer:
             isLoading = true
-            print("🍎 [LoginView] Loading/CheckingServer...")
+            debugLog("🍎 [LoginView] Loading/CheckingServer...")
 
         case let waiting as LoginUiState.WaitingForBrowserLogin:
             isLoading = false
-            print("🍎 [LoginView] WaitingForBrowserLogin - URL: \(waiting.loginUrl)")
+            debugLog("🍎 [LoginView] WaitingForBrowserLogin - URL: \(waiting.loginUrl)")
             // Use webViewURL for sheet(item:) - this automatically shows the sheet
             webViewURL = WebViewURL(url: waiting.loginUrl)
 
@@ -607,17 +607,17 @@ class LoginViewModelWrapper: ObservableObject {
             isLoading = false
             webViewURL = nil
             isLoggedIn = true
-            print("🍎 [LoginView] Login SUCCESS!")
+            debugLog("🍎 [LoginView] Login SUCCESS!")
 
         case let errorState as LoginUiState.Error:
             isLoading = false
             webViewURL = nil
             error = errorState.message
             showError = true
-            print("🍎 [LoginView] Error: \(errorState.message)")
+            debugLog("🍎 [LoginView] Error: \(errorState.message)")
 
         default:
-            print("🍎 [LoginView] Unknown state: \(state)")
+            debugLog("🍎 [LoginView] Unknown state: \(state)")
             break
         }
     }
@@ -634,28 +634,28 @@ class LoginViewModelWrapper: ObservableObject {
     }
 
     private func handleManualLoginState(_ state: ManualLoginState) {
-        print("🍎 [LoginView] ManualLoginState received:")
-        print("🍎   - username isEmpty: \(state.username.isEmpty)")
-        print("🍎   - password isEmpty: \(state.password.isEmpty)")
-        print("🍎   - rememberSession: \(state.rememberSession)")
-        print("🍎   - Current Swift username isEmpty: \(username.isEmpty)")
-        print("🍎   - Current Swift password isEmpty: \(password.isEmpty)")
+        debugLog("🍎 [LoginView] ManualLoginState received:")
+        debugLog("🍎   - username isEmpty: \(state.username.isEmpty)")
+        debugLog("🍎   - password isEmpty: \(state.password.isEmpty)")
+        debugLog("🍎   - rememberSession: \(state.rememberSession)")
+        debugLog("🍎   - Current Swift username isEmpty: \(username.isEmpty)")
+        debugLog("🍎   - Current Swift password isEmpty: \(password.isEmpty)")
 
         // Sync saved credentials from Kotlin ViewModel
         // Update username if Kotlin has a value and it's different from current
         if !state.username.isEmpty && state.username != username {
             username = state.username
-            print("🍎   -> Updated Swift username (isEmpty: \(username.isEmpty))")
+            debugLog("🍎   -> Updated Swift username (isEmpty: \(username.isEmpty))")
         }
         // Update password if Kotlin has a value and it's different from current
         if !state.password.isEmpty && state.password != password {
             password = state.password
-            print("🍎   -> Updated Swift password (set)")
+            debugLog("🍎   -> Updated Swift password (set)")
         }
         // Always sync rememberSession from Kotlin
         if state.rememberSession != rememberSession {
             rememberSession = state.rememberSession
-            print("🍎   -> Updated Swift rememberSession to: \(rememberSession)")
+            debugLog("🍎   -> Updated Swift rememberSession to: \(rememberSession)")
         }
         // Sync errors
         if let error = state.usernameError {
@@ -667,7 +667,7 @@ class LoginViewModelWrapper: ObservableObject {
     }
 
     func startLogin() {
-        print("🍎 [LoginView] startLogin() called with serverUrl: \(serverUrl)")
+        debugLog("🍎 [LoginView] startLogin() called with serverUrl: \(serverUrl)")
 
         guard !serverUrl.isEmpty else {
             withAnimation {
@@ -686,7 +686,7 @@ class LoginViewModelWrapper: ObservableObject {
             url = "https://" + url
         }
 
-        print("🍎 [LoginView] Calling viewModel.startLoginFlow() with URL: \(url)")
+        debugLog("🍎 [LoginView] Calling viewModel.startLoginFlow() with URL: \(url)")
         viewModel.updateServerUrl(newUrl: url)
         viewModel.startLoginFlow()
     }
