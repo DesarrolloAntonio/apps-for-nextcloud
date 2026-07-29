@@ -162,7 +162,21 @@ struct MarkdownText: View {
                 paragraphLines.append(pLine)
                 i += 1
             }
-            if !paragraphLines.isEmpty {
+            if paragraphLines.isEmpty {
+                // IOS-1: sin esto la app SE CONGELA.
+                //
+                // Las viñetas se detectan con "- " / "* " (CON espacio), pero este recolector corta
+                // con "-", "*" y "#" (SIN espacio). Una línea como `**Bold**`, `#tag` o `-guion` no
+                // encaja en ninguna rama de bloque, llega aquí, corta el párrafo en la primera
+                // vuelta y deja `paragraphLines` vacío… sin haber incrementado `i`. El bucle
+                // exterior vuelve a la misma línea para siempre y el hilo principal se queda
+                // girando: pantalla congelada, hay que matar la app.
+                //
+                // La regla es simple: cada vuelta tiene que consumir al menos una línea. Si ninguna
+                // rama la reclamó, se emite tal cual como párrafo.
+                blocks.append(.paragraph(text: line))
+                i += 1
+            } else {
                 blocks.append(.paragraph(text: paragraphLines.joined(separator: " ")))
             }
         }
