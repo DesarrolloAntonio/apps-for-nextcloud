@@ -39,8 +39,15 @@ class NewsSyncManager(
     private val newsFolderDao: NewsFolderDao
 ) : NewsSyncManagerContract {
     private val logger = Logger.withTag("NewsSyncManager")
+    /**
+     * DATA-34: UN solo cerrojo para el push y para el sync completo.
+     *
+     * Había dos, `syncMutex` y `pushMutex`, y cada camino cogía el suyo: un pull-to-refresh y un
+     * push de fondo podían drenar **la misma cola a la vez** y subir dos veces cada cambio
+     * pendiente. Con uno solo, el que llegue segundo se salta el turno, que es lo que ya hacía cada
+     * camino por su cuenta.
+     */
     private val syncMutex = Mutex()
-    private val pushMutex = Mutex()
 
     // ==================== Push ====================
 
@@ -52,14 +59,14 @@ class NewsSyncManager(
      * @return the number of items successfully synced.
      */
     override suspend fun pushPendingChanges(accountId: String): Result<Int> {
-        if (!pushMutex.tryLock()) {
+        if (!syncMutex.tryLock()) {
             logger.d { "Push already in progress, skipping duplicate" }
             return Result.success(0)
         }
         return try {
             pushPendingChangesInternal(accountId)
         } finally {
-            pushMutex.unlock()
+            syncMutex.unlock()
         }
     }
 
@@ -263,7 +270,7 @@ class NewsSyncManager(
             logger.d { "Starting full sync for account $accountId" }
 
             // 1. Push local changes first (so the server has our state before we pull)
-            // Use internal (no pushMutex) since fullSync already has its own syncMutex
+            // Interna (sin cerrojo): performFullSync ya tiene el syncMutex cogido.
             val pushResult = pushPendingChangesInternal(accountId)
             if (pushResult.isFailure) {
                 logger.w { "Push failed, continuing with pull anyway" }

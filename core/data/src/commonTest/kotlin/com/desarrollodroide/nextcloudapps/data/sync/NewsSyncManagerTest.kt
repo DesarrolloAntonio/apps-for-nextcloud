@@ -386,6 +386,12 @@ class FakeNewsItemDao : NewsItemDao {
 }
 
 class FakeNewsFeedDao : NewsFeedDao {
+    /** DATA-33: los feeds de una carpeta borrada se mueven a la raíz, no se quedan huérfanos. */
+    val movedToRoot = mutableListOf<Long>()
+    override suspend fun moveFeedsToRoot(accountId: String, folderId: Long) {
+        movedToRoot.add(folderId)
+    }
+
     var upsertedFeeds = mutableListOf<NewsFeedEntity>()
 
     override fun observeFeeds(accountId: String) = flowOf(emptyList<NewsFeedEntity>())

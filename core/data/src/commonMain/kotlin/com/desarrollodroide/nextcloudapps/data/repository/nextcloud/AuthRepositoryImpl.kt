@@ -286,14 +286,21 @@ class AuthRepositoryImpl(
             val isValid = userInfo != null
             logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
 
-            if (!isValid) {
-                // Only clear if server explicitly rejected (401/403), not network error
-                clearSession()
-            }
-
+            // DATA-45: aquí NO se borra la sesión, aunque el comentario original decía que solo se
+            // borraba ante un rechazo explícito del servidor.
+            //
+            // `getUserInfo` se traga cualquier excepción y devuelve `null` (ver
+            // `KtorNextcloudAuthApi.getUserInfo`), así que «el servidor me ha rechazado» y «no he
+            // podido llegar al servidor» llegaban aquí **indistinguibles**. Resultado: arrancar la
+            // app sin cobertura borraba las credenciales del almacén seguro y echaba al usuario a
+            // la pantalla de login — perdiendo de paso todo lo que tuviera pendiente de subir. El
+            // catch de abajo, el que decía «fallo de red, mantenemos la sesión», era **inalcanzable**.
+            //
+            // Mientras no se pueda distinguir, lo correcto es no borrar: una sesión revocada de
+            // verdad va a fallar en la siguiente llamada real y el usuario siempre puede salir a
+            // mano. Perder la sesión estando sin red es mucho peor que conservar una caducada.
             isValid
         } catch (e: Exception) {
-            // Network error - don't clear session, assume still valid for offline use
             logger.w(e) { "Error validating session (network issue?), keeping session for offline use" }
             true
         }

@@ -58,6 +58,17 @@ interface NewsFeedDao {
     @Query("DELETE FROM news_feeds WHERE accountId = :accountId AND id NOT IN (:serverIds)")
     suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>)
 
+    /**
+     * DATA-33: mueve a la raíz los feeds de una carpeta que se acaba de borrar.
+     *
+     * El servidor de News no borra los feeds al borrar su carpeta: los deja en la raíz. En local no
+     * se hacía nada, así que se quedaban apuntando a una carpeta inexistente y **desaparecían de la
+     * pantalla** — ni en su carpeta (ya no está) ni en la raíz. Volvían al siguiente sync completo,
+     * pero mientras tanto el usuario creía haber borrado sus feeds.
+     */
+    @Query("UPDATE news_feeds SET folderId = 0 WHERE accountId = :accountId AND folderId = :folderId")
+    suspend fun moveFeedsToRoot(accountId: String, folderId: Long)
+
     @Query("DELETE FROM news_feeds WHERE accountId = :accountId")
     suspend fun deleteAllForAccount(accountId: String)
 
