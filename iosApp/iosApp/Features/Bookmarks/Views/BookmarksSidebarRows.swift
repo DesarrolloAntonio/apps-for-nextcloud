@@ -123,6 +123,8 @@ struct BookmarksSidebarFolderTree: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     let onNavigate: () -> Void
     let onRenameFolder: (Folder) -> Void
+    /// IOS-14: el borrado lo confirma quien monta la barra lateral; aquí sólo se pide.
+    let onDeleteFolder: (Folder) -> Void
     let onFolderDetails: (Folder) -> Void
     let onMoveFolder: (Folder) -> Void
     let onShareFolder: (Folder) -> Void
@@ -147,7 +149,7 @@ struct BookmarksSidebarFolderTree: View {
                 onNavigate()
             },
             onRename: { onRenameFolder(folder) },
-            onDelete: { viewModel.deleteFolder(folder) },
+            onDelete: { onDeleteFolder(folder) },
             onDetails: { onFolderDetails(folder) },
             onMove: { onMoveFolder(folder) },
             onShare: { onShareFolder(folder) },
@@ -166,6 +168,7 @@ struct BookmarksSidebarFolderTree: View {
                     viewModel: viewModel,
                     onNavigate: onNavigate,
                     onRenameFolder: onRenameFolder,
+                    onDeleteFolder: onDeleteFolder,
                     onFolderDetails: onFolderDetails,
                     onMoveFolder: onMoveFolder,
                     onShareFolder: onShareFolder
