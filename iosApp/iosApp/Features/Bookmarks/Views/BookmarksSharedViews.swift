@@ -39,6 +39,9 @@ struct BookmarksSidebarContent: View {
     @State private var tagBeingRenamed: String?
     @State private var renamedTagText: String = ""
     @State private var tagToDelete: String?
+    /// IOS-14: borrar una carpeta de Bookmarks tampoco pedía confirmación, y se lleva lo que tenga
+    /// dentro. Android sí avisa.
+    @State private var folderToDelete: Folder?
 
     var body: some View {
         List {
@@ -139,6 +142,7 @@ struct BookmarksSidebarContent: View {
                         viewModel: viewModel,
                         onNavigate: onNavigate,
                         onRenameFolder: onRenameFolder,
+                        onDeleteFolder: { folderToDelete = $0 },
                         onFolderDetails: onFolderDetails,
                         onMoveFolder: onMoveFolder,
                         onShareFolder: onShareFolder
@@ -216,6 +220,22 @@ struct BookmarksSidebarContent: View {
             }
         } message: { _ in
             Text("The new name applies to every bookmark with this tag.")
+        }
+        .alert(
+            "Delete folder",
+            isPresented: Binding(
+                get: { folderToDelete != nil },
+                set: { if !$0 { folderToDelete = nil } }
+            ),
+            presenting: folderToDelete
+        ) { folder in
+            Button("Cancel", role: .cancel) { folderToDelete = nil }
+            Button("Delete", role: .destructive) {
+                viewModel.deleteFolder(folder)
+                folderToDelete = nil
+            }
+        } message: { folder in
+            Text("\"\(folder.title)\" and everything inside it will be deleted. This can't be undone.")
         }
         .alert(
             "Delete tag",

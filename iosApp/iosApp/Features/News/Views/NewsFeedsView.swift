@@ -14,12 +14,69 @@ struct NewsFeedsView: View {
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
 
+    /// IOS-15: borrar un feed o una carpeta de News es **irreversible** —se van sus artículos— y no
+    /// pedía ninguna confirmación: un roce en el menú contextual y adiós. Android sí confirma.
+    private enum PendingDeletion: Identifiable {
+        case feed(NewsFeed)
+        case folder(NewsFolder)
+
+        var id: String {
+            switch self {
+            case .feed(let f): return "feed-\(f.id)"
+            case .folder(let f): return "folder-\(f.id)"
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .feed(let f): return f.title
+            case .folder(let f): return f.name
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .feed:
+                return "\"\(name)\" and all its articles will be deleted. This can't be undone."
+            case .folder:
+                return "\"\(name)\" will be deleted. Its feeds move to the top level. " +
+                    "This can't be undone."
+            }
+        }
+    }
+
+    @State private var pendingDeletion: PendingDeletion?
+
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
         viewModel.updateSearchQuery(localSearchText)
     }
 
     var body: some View {
+        feedsContent
+            .alert(
+                "Delete",
+                isPresented: Binding(
+                    get: { pendingDeletion != nil },
+                    set: { if !$0 { pendingDeletion = nil } }
+                ),
+                presenting: pendingDeletion
+            ) { target in
+                Button("Cancel", role: .cancel) { pendingDeletion = nil }
+                Button("Delete", role: .destructive) {
+                    switch target {
+                    case .feed(let feed): viewModel.deleteFeed(feedId: feed.id)
+                    case .folder(let folder): viewModel.deleteFolder(folderId: folder.id)
+                    }
+                    pendingDeletion = nil
+                }
+            } message: { target in
+                Text(target.message)
+            }
+    }
+
+    @ViewBuilder
+    private var feedsContent: some View {
         List {
             if viewModel.isLoading && viewModel.feeds.isEmpty {
                 NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
@@ -172,12 +229,9 @@ struct NewsFeedsView: View {
                         viewModel.selectFeed(feed)
                         selectedFeed = feed
                     },
-                    onDeleteFolder: {
-                        viewModel.deleteFolder(folderId: folder.id)
-                    },
-                    onDeleteFeed: { feed in
-                        viewModel.deleteFeed(feedId: feed.id)
-                    }
+                    // IOS-15: borrar un feed o una carpeta es irreversible y no pedía nada.
+                    onDeleteFolder: { pendingDeletion = .folder(folder) },
+                    onDeleteFeed: { feed in pendingDeletion = .feed(feed) }
                 )
             }
 
@@ -193,9 +247,7 @@ struct NewsFeedsView: View {
                             displayCount: viewModel.displayCount(for: feed),
                             isSearching: viewModel.isSearching,
                             isSelected: false,
-                            onDelete: {
-                                viewModel.deleteFeed(feedId: feed.id)
-                            }
+                            onDelete: { pendingDeletion = .feed(feed) }
                         )
 
                         // Chevron for navigation on iPhone
