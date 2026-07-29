@@ -448,9 +448,21 @@ class FakeBookmarksApi : BookmarksApi {
         tagResponse
     }
 
+    /**
+     * Un servidor que renombra DE VERDAD refleja el cambio en `getTags()`. El repositorio ahora lo
+     * comprueba (hay servidores que contestan `success` sin aplicar nada cuando los bookmarks del
+     * tag son de otro usuario), así que el fake tiene que aplicarlo o estaría simulando justo el
+     * caso roto. Para simular ese servidor mentiroso, pon `renameTagSilentlyIgnored = true`.
+     */
+    var renameTagSilentlyIgnored = false
+
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO = checkFail {
         calledMethods.add("renameTag")
         lastRenamedFrom = oldTag
+        if (!renameTagSilentlyIgnored) {
+            tagsResponse = tagsResponse.map { if (it == oldTag) request.name else it }
+                .let { if (oldTag in tagsResponse) it else it + request.name }
+        }
         tagResponse
     }
 

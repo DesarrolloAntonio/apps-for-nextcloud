@@ -107,6 +107,7 @@ class BookmarksViewModel(
                 //    loadBookmarks() runs the single hash-gated full-account sync (which also feeds
                 //    the sidebar counts via the Room observer); folders/tags hit their own endpoints.
                 syncPendingBookmarksUseCase.push(account)
+                surfacePushErrors()
                 loadBookmarks()
                 loadFolders()
                 loadTags()
@@ -440,6 +441,7 @@ class BookmarksViewModel(
             val pendingBefore = _uiState.value.pendingSyncCount
             try {
                 syncPendingBookmarksUseCase.push(account)
+                surfacePushErrors()
                 // Single hash-gated sync (also refreshes counts); folders/tags hit their own endpoints.
                 loadBookmarks()
                 loadFolders()
@@ -495,6 +497,23 @@ class BookmarksViewModel(
     // endregion
 
     // region Folders
+
+    /**
+     * Cuenta lo que el servidor RECHAZÓ al drenar la cola.
+     *
+     * `push()` devuelve cuántos elementos subieron y los que fallan solo dejaban un `logger.e`. El
+     * caso que lo destapó: una subcarpeta creada dentro de una carpeta compartida por otro usuario
+     * — la API responde 400 «Could not find parent folder», el reintento en cada arranque nunca va
+     * a funcionar, y el usuario se queda con una carpeta que solo existe en su móvil sin saberlo.
+     */
+    private fun surfacePushErrors() {
+        val errors = syncPendingBookmarksUseCase.lastPushErrors
+        if (errors.isEmpty()) return
+        showSnackbar(
+            if (errors.size == 1) errors.first()
+            else "${errors.size} pending changes were rejected by the server. ${errors.first()}"
+        )
+    }
 
     fun loadFolders() {
         val account = currentAccount ?: return

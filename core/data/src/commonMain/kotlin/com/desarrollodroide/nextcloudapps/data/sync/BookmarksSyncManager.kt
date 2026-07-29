@@ -50,6 +50,14 @@ import kotlinx.coroutines.sync.Mutex
  */
 interface BookmarksSyncManagerContract {
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
+
+    /**
+     * Motivos de los envíos que el servidor RECHAZÓ en el último push, para que la UI pueda
+     * contarlo. `pushPending` devuelve cuántos elementos subieron, y hasta ahora los que fallaban
+     * solo dejaban un `logger.e`: el usuario veía «todo bien» mientras su carpeta se quedaba en la
+     * cola reintentándose para siempre. Vacía = el push fue limpio.
+     */
+    val lastPushErrors: List<String>
     suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
     suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
@@ -91,9 +99,13 @@ class BookmarksSyncManager(
         }
     }
 
+    private val _lastPushErrors = mutableListOf<String>()
+    override val lastPushErrors: List<String> get() = _lastPushErrors.toList()
+
     private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
         val id = accountId(account)
         var synced = 0
+        _lastPushErrors.clear()
         // Folders first so a bookmark inside an offline-created folder finds a real parent id.
         synced += pushPendingFolders(id)
         // Bookmarks next — their `folders` CSV now references real ids (rewritten above).
@@ -126,7 +138,14 @@ class BookmarksSyncManager(
                     synced++
                 }
             } catch (e: Exception) {
+                // Un rechazo del servidor aquí es DETERMINISTA: el caso real que lo destapó es
+                // crear una subcarpeta dentro de una carpeta COMPARTIDA por otro usuario — la API
+                // responde 400 «Could not find parent folder» porque busca el padre en el árbol de
+                // quien llama. Reintentarlo en cada arranque no lo va a arreglar nunca, así que lo
+                // mínimo es que deje de ser invisible: el usuario tiene una carpeta que solo existe
+                // en su móvil y nadie se lo había dicho.
                 logger.e(e) { "Failed to push created folder ${folder.id}" }
+                _lastPushErrors += "Couldn't create the folder \"${folder.title}\" on the server: ${e.message}"
             }
         }
 

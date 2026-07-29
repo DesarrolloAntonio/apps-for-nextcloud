@@ -426,6 +426,7 @@ class MinimalFakeBoardRepository : BoardRepository {
 
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     var pushCalls = 0
+    override var lastPushErrors: List<String> = emptyList()
     var fullSyncCalls = 0
     val pendingCount = MutableStateFlow(0)
 
