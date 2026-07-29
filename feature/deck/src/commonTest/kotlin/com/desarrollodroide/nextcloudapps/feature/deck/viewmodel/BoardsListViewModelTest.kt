@@ -59,7 +59,7 @@ class BoardsListViewModelTest {
         val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager, prefsRepo)
         val manageStacksUseCase = ManageStacksUseCase(stackRepo)
         val manageCardsUseCase = ManageCardsUseCase(cardRepo)
-        val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo)
+        val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo, boardRepo, FakeCommentRepository())
         val searchUsersUseCase = SearchUsersUseCase(userRepo)
 
         return BoardsListViewModel(

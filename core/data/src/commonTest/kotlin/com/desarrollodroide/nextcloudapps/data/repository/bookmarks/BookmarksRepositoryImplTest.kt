@@ -33,12 +33,15 @@ class BookmarksRepositoryImplTest {
         displayName = "Test User"
     )
 
+    private lateinit var bookmarkDao: NoopBookmarkDao
+
     @BeforeTest
     fun setup() {
         fakeApi = FakeBookmarksApi()
+        bookmarkDao = NoopBookmarkDao()
         repository = BookmarksRepositoryImpl(
             bookmarksApi = fakeApi,
-            bookmarkDao = NoopBookmarkDao(),
+            bookmarkDao = bookmarkDao,
             bookmarkFolderDao = NoopBookmarkFolderDao(),
             // Stateful tag DAO: getTags() now returns the reconciled Room view, so it must persist.
             bookmarkTagDao = FakeBookmarkTagDao(),
@@ -123,6 +126,13 @@ class BookmarksRepositoryImplTest {
 
     @Test
     fun deleteBookmark_softDeletes_byDetachingFromParentFolders() = runTest {
+        // DATA-17: sin fila en caché ya no se puede borrar (antes decía «éxito» sin borrar nada),
+        // así que se siembra, que es lo que pasa de verdad al borrar desde la lista.
+        bookmarkDao.seeded = BookmarkEntity(
+            id = 5, url = "https://x.test", title = "x", description = "", added = 0,
+            lastmodified = 0, clickcount = 0, available = true, tags = "", folders = "7",
+            accountId = "testuser@https://cloud.test.com", cachedAt = 0
+        )
         // DELETE /bookmark/{id} is a HARD delete server-side: the repo must
         // soft-delete by detaching the bookmark from its parent folders (the
         // server treats that as trash) and must NOT call the hard-delete API.
@@ -531,10 +541,17 @@ class FakeBookmarksApi : BookmarksApi {
 // Tests verify API mapping; persistence side-effects are out of scope.
 
 private class NoopBookmarkDao : BookmarkDao {
+    /**
+     * DATA-17: el borrado necesita la fila local para saber de qué carpetas hay que desenganchar el
+     * marcador. Con `null` fijo, el test estaba ejercitando justo el camino roto —el que caía a la
+     * raíz y devolvía éxito sin borrar nada—, así que ahora se puede sembrar.
+     */
+    var seeded: BookmarkEntity? = null
     override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
     override fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
     override suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
-    override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? = null
+    override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? =
+        seeded?.takeIf { it.id == bookmarkId }
     override suspend fun getMaxLastModified(accountId: String): Long? = null
     override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) = Unit
     override suspend fun upsertBookmark(bookmark: BookmarkEntity) = Unit

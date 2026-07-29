@@ -23,7 +23,12 @@ class SyncPendingOperationsUseCaseTest {
         syncManager = FakeSyncManager()
         stackRepository = FakeStackRepository()
         cardRepository = FakeCardRepository()
-        useCase = SyncPendingOperationsUseCase(syncManager, stackRepository, cardRepository)
+        // DATA-22: descartar tableros, etiquetas y comentarios ya no cae en un `else` vacío, así
+        // que el use case necesita esos dos repositorios.
+        useCase = SyncPendingOperationsUseCase(
+            syncManager, stackRepository, cardRepository,
+            FakeBoardRepository(), FakeCommentRepository()
+        )
     }
 
     // ── syncPendingOperations ────────────────────────────────────────

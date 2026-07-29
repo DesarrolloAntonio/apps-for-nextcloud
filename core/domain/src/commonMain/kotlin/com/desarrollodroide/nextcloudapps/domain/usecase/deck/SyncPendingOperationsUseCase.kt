@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
+
 import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
@@ -21,8 +25,13 @@ import kotlin.math.pow
 class SyncPendingOperationsUseCase(
     private val syncManager: SyncManager,
     private val stackRepository: StackRepository,
-    private val cardRepository: CardRepository
+    private val cardRepository: CardRepository,
+    // DATA-22: hacen falta para poder descartar de verdad tableros, etiquetas y comentarios.
+    private val boardRepository: BoardRepository,
+    private val commentRepository: CommentRepository
 ) {
+
+    private val logger = Logger.withTag("SyncPendingOperations")
     
     /**
      * Sync all pending operations with the server.
@@ -120,9 +129,36 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.STACK_DELETE -> {
                     stackRepository.markStackAsSynced(operation.entityId)
                 }
+                // DATA-22: los tableros, etiquetas y comentarios caían en un `else` vacío.
+                //
+                // El usuario abría «Sync pending changes», le daba a descartar, la hoja decía que
+                // sí y **la operación seguía en la cola**: reaparecía al siguiente arranque y se
+                // volvía a intentar contra el servidor. Descartar algo y que no se descarte es de
+                // las cosas que más desconfianza generan. Todas las primitivas ya existían en los
+                // repositorios; sólo faltaba llamarlas.
+                PendingSyncOperationType.BOARD_CREATE -> {
+                    // Creado sin red y ya no se quiere: se tira la fila local, nunca llegó al servidor.
+                    boardRepository.deletePendingBoard(operation.entityId)
+                }
+                PendingSyncOperationType.BOARD_UPDATE,
+                PendingSyncOperationType.BOARD_DELETE -> {
+                    // La edición local se conserva, pero deja de estar en cola.
+                    boardRepository.markBoardAsSynced(operation.entityId)
+                }
+                PendingSyncOperationType.LABEL_CREATE -> {
+                    boardRepository.deletePendingLabel(operation.entityId)
+                }
+                PendingSyncOperationType.LABEL_UPDATE,
+                PendingSyncOperationType.LABEL_DELETE -> {
+                    boardRepository.markLabelAsSynced(operation.entityId)
+                }
+                PendingSyncOperationType.COMMENT_CREATE,
+                PendingSyncOperationType.COMMENT_UPDATE,
+                PendingSyncOperationType.COMMENT_DELETE -> {
+                    commentRepository.deletePendingComment(operation.entityId)
+                }
                 else -> {
-                    // For other types (boards, labels, etc.), just log for now
-                    // These can be implemented as needed
+                    logger.w { "Descartar no está implementado para ${operation.type}; sigue en la cola" }
                 }
             }
         }
