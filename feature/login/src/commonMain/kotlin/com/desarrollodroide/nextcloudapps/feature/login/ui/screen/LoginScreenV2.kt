@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOutline
@@ -444,6 +445,34 @@ private fun LoginCardV2(
                     onGo = { onStartLoginFlow() }
                 )
             )
+
+            // AND-15: aviso, no error. El servidor va por http:// y hacia una dirección de
+            // internet, así que la contraseña viaja legible. No bloquea el login: un servidor
+            // casero sin certificado es decisión del usuario. En direcciones de red local esto
+            // no aparece.
+            if (loginFormState.insecureConnectionWarning) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "This connection isn't encrypted. Anyone on the network " +
+                            "between you and the server can read your password and your data. " +
+                            "Use https:// if your server supports it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
 
             // Connect button
             Button(
