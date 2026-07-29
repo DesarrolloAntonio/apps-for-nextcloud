@@ -30,7 +30,7 @@ struct NextcloudAppsApp: App {
             defaults.removeObject(forKey: "deck_compact_mode")
             defaults.removeObject(forKey: "deck_show_cover_images")
             defaults.synchronize()
-            print("🧹 [E2E] Reset Deck preferences to defaults")
+            debugLog("🧹 [E2E] Reset Deck preferences to defaults")
         }
     }
 

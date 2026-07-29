@@ -299,9 +299,25 @@ class AuthRepositoryImpl(
         }
     }
     
+    /**
+     * COMMON-17: aquí NUNCA se persiste la contraseña.
+     *
+     * El login ya cambia la contraseña primaria por un **app-password** (`getAppPassword`) y es ése
+     * el que guarda la sesión: se puede revocar desde Nextcloud sin tocar la cuenta. La primaria, en
+     * cambio, se guardaba entera y para siempre **sólo para rellenar el formulario** la próxima vez
+     * — una contraseña que abre el correo, los ficheros y los ajustes del usuario, viviendo en el
+     * dispositivo a cambio de ahorrarle teclearla. Y con `AND-16` (backup sin reglas) además viaja
+     * en la transferencia entre móviles.
+     *
+     * Se recuerdan el servidor y el usuario, que es lo que de verdad hace falta para prerrellenar.
+     * El borrado se hace aquí y no en quien llama para que ningún camino futuro pueda saltárselo.
+     */
     override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
         try {
-            val credentialsJson = json.encodeToString(SavedCredentials.serializer(), credentials)
+            val credentialsJson = json.encodeToString(
+                SavedCredentials.serializer(),
+                credentials.copy(password = "")
+            )
             secureSettings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
             // A19: no identity or password-shaped details in logs — Kermit emits
             // in release builds too.
@@ -323,7 +339,13 @@ class AuthRepositoryImpl(
         return@withContext if (credentialsJson != null) {
             try {
                 val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
-                credentials
+                if (credentials.password.isNotEmpty()) {
+                    // Instalación anterior al arreglo: la contraseña primaria ya está en disco.
+                    // No basta con dejar de escribirla, hay que quitar la que quedó.
+                    logger.w { "Se ha encontrado una contraseña guardada de una versión anterior; se borra" }
+                    saveCredentials(credentials)
+                }
+                credentials.copy(password = "")
             } catch (e: Exception) {
                 logger.e(e) { "Error parsing saved credentials from secure storage" }
                 null
