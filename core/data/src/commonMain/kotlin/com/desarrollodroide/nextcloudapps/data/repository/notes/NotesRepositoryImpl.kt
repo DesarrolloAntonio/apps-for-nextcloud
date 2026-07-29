@@ -409,16 +409,36 @@ class NotesRepositoryImpl(
                     noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, note.localModified)
                 }
                 NoteConflictResolution.KEEP_BOTH -> {
-                    // New note with the local content; the original adopts the remote version.
-                    val copy = notesApi.createNote(
-                        title = note.title + " (conflict)",
-                        content = note.content,
-                        category = note.category,
-                        favorite = note.favorite
-                    ).toDomain()
-                    noteDao.upsertNote(copy.toEntity(id))
+                    // DATA-37: esto tiene que poder reintentarse sin duplicar.
+                    //
+                    // Antes se creaba la copia PRIMERO y luego se leía la versión remota. Si esa
+                    // segunda llamada fallaba —red, 500, lo que sea— todo el bloque devolvía error,
+                    // el conflicto seguía en la bandeja y el usuario volvía a darle a «quedarme con
+                    // las dos»… creando **otra copia**. Con mala conexión se llenaba de
+                    // «(conflict)», «(conflict)», «(conflict)».
+                    //
+                    // Ahora: primero se adopta la versión remota (si falla, no se ha creado nada) y
+                    // la creación va la ÚLTIMA, así un fallo intermedio no deja copias sueltas.
+                    // Además se comprueba si la copia ya existe, para el caso en que la creación
+                    // llegara al servidor pero se perdiera la respuesta.
                     val remote = notesApi.getNote(noteId).toDomain()
                     noteDao.upsertNote(remote.toEntity(id))
+
+                    val copyTitle = note.title + " (conflict)"
+                    val alreadyCopied = noteDao.getAllNotes(id).any {
+                        it.title == copyTitle && it.content == note.content
+                    }
+                    if (alreadyCopied) {
+                        logger.d { "KEEP_BOTH: la copia de $noteId ya existe, no se duplica" }
+                    } else {
+                        val copy = notesApi.createNote(
+                            title = copyTitle,
+                            content = note.content,
+                            category = note.category,
+                            favorite = note.favorite
+                        ).toDomain()
+                        noteDao.upsertNote(copy.toEntity(id))
+                    }
                 }
             }
             Result.success(Unit)
