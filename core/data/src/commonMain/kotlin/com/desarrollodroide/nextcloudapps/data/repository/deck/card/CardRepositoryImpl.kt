@@ -32,6 +32,7 @@ class CardRepositoryImpl(
     private val labelDao = database.labelDao()
     private val assignedUserDao = database.assignedUserDao()
     private val pendingCloneOpDao = database.pendingCloneOpDao()
+    private val commentDao = database.commentDao()
 
     /**
      * Saves card-label relationships to the database.
@@ -651,9 +652,16 @@ class CardRepositoryImpl(
     }
     
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
-        // Atomic transaction: delete old + insert new
-        cardDao.deleteCardById(oldId)
+        // DATA-19: primero el padre nuevo, luego re-apuntar los hijos, y sólo entonces borrar el
+        // viejo. El orden importa: los comentarios cuelgan de `cardId` con `onDelete = CASCADE`,
+        // así que borrar la card temporal antes **se llevaba los comentarios escritos sin
+        // conexión** — y justo al sincronizar, que es cuando el usuario cree que ya están a salvo.
+        // Es el mismo orden que arreglaron DATA-10/11 en `replacePendingBoard`/`Stack`.
         cardDao.insertCard(newCard.toEntity())
+        if (newCard.id != oldId) {
+            commentDao.reassignCardId(oldId, newCard.id)
+        }
+        cardDao.deleteCardById(oldId)
 
         // Save label relationships if the card has labels
         if (!newCard.labels.isNullOrEmpty()) {

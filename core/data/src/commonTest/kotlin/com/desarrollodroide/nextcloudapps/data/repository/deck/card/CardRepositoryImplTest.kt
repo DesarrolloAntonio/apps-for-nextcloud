@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
@@ -934,7 +935,13 @@ class FakeDeckDatabase(
     override fun aclRuleDao(): AclRuleDao = throw NotImplementedError()
     override fun assignedUserDao(): AssignedUserDao = fakeAssignedUserDao
     override fun attachmentDao(): AttachmentDao = throw NotImplementedError()
-    override fun commentDao(): CommentDao = throw NotImplementedError()
+    /**
+     * DATA-19: `replacePendingCard` re-apunta los comentarios antes de borrar la card temporal, así
+     * que el repositorio necesita este DAO de verdad. Con `NotImplementedError` ni siquiera se
+     * podía construir.
+     */
+    private val fakeCommentDao = FakeCommentDao()
+    override fun commentDao(): CommentDao = fakeCommentDao
     override fun pendingCloneOpDao(): PendingCloneOpDao = fakePendingCloneOpDao
 
     override fun createInvalidationTracker(): androidx.room.InvalidationTracker = throw NotImplementedError()
@@ -969,4 +976,27 @@ class FakePendingCloneOpDao : PendingCloneOpDao {
     override suspend fun count(): Int = ops.size
 
     override fun observeCount(): kotlinx.coroutines.flow.Flow<Int> = countFlow
+}
+
+/** Mínimo para DATA-19: registra el re-apuntado de comentarios de una card temporal a su id real. */
+private class FakeCommentDao : CommentDao {
+    val reassigned = mutableListOf<Pair<Int, Int>>()
+    override suspend fun reassignCardId(oldId: Int, newId: Int) {
+        reassigned.add(oldId to newId)
+    }
+    override fun observeCommentsByCardId(cardId: Int) = kotlinx.coroutines.flow.flowOf(emptyList<CommentEntity>())
+    override suspend fun getCommentsByCardId(cardId: Int): List<CommentEntity> = emptyList()
+    override suspend fun getVisibleCommentsByCardId(cardId: Int): List<CommentEntity> = emptyList()
+    override suspend fun getCommentById(commentId: Int): CommentEntity? = null
+    override suspend fun getPendingComments(): List<CommentEntity> = emptyList()
+    override fun observeCommentsBySyncStatus(syncStatus: SyncStatus) =
+        kotlinx.coroutines.flow.flowOf(emptyList<CommentEntity>())
+    override suspend fun insertComment(comment: CommentEntity) {}
+    override suspend fun insertComments(comments: List<CommentEntity>) {}
+    override suspend fun deleteAllComments() {}
+    override suspend fun updateSyncStatus(commentId: Int, syncStatus: SyncStatus) {}
+    override suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus) {}
+    override suspend fun deleteCommentsByCardId(cardId: Int) {}
+    override suspend fun deleteSyncedCommentsByCardId(cardId: Int) {}
+    override suspend fun deleteCommentById(commentId: Int) {}
 }

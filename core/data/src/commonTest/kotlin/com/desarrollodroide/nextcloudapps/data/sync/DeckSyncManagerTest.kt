@@ -121,21 +121,48 @@ class DeckSyncManagerTest {
     }
     
     @Test
-    fun `sync pending update board with older lastModified than server skips update`() = runTest {
+    fun `un servidor mas nuevo NO descarta el renombrado del usuario`() = runTest {
+        // DATA-21: antes bastaba con que el servidor tuviera fecha posterior para tirar en silencio
+        // lo que el usuario había escrito sin cobertura. Y `lastModified` del tablero se mueve por
+        // cualquier actividad —alguien añade una tarjeta—, así que se perdían renombrados por
+        // motivos que no tenían nada que ver. Deck no tiene bandeja de conflictos: mientras no la
+        // haya, en un choque real gana lo que el usuario acaba de teclear.
         val board = createTestBoard(id = 1, title = "Client Board", lastModified = 1000L)
         val serverBoard = createTestBoardDTO(id = 1, title = "Server Board", lastModified = 2000)
-        
+
         fakeDeckApi.serverBoards.add(serverBoard)
         fakeBoardRepository.pendingUpdateBoards.add(board)
-        
+
         val result = syncManager.syncPendingOperations(
             account = testAccount,
             serverBoards = null
         )
-        
+
         assertTrue(result.isSuccess)
-        assertEquals(expected = 1, actual = result.getOrNull())
-        assertTrue(fakeDeckApi.updatedBoards.isEmpty())
+        assertTrue(
+            fakeDeckApi.updatedBoards.isNotEmpty(),
+            "el renombrado del usuario tiene que subir, no descartarse en silencio"
+        )
+    }
+
+    @Test
+    fun `un servidor mas nuevo SI se acepta cuando no toca lo que el usuario editó`() = runTest {
+        // El otro lado de DATA-21: si el servidor cambió por otra cosa (una tarjeta nueva mueve el
+        // lastModified del tablero) pero el título y el color siguen igual, no hay conflicto y se
+        // adopta el estado del servidor.
+        val board = createTestBoard(id = 1, title = "Mismo título", lastModified = 1000L)
+        val serverBoard = createTestBoardDTO(id = 1, title = "Mismo título", lastModified = 2000)
+
+        fakeDeckApi.serverBoards.add(serverBoard)
+        fakeBoardRepository.pendingUpdateBoards.add(board)
+
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = null
+        )
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeDeckApi.updatedBoards.isEmpty(), "no hay nada que subir")
         assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
     }
     

@@ -189,8 +189,27 @@ class DeckSyncManager(
                 val serverBoard = serverBoards.find { it.id == localBoard.id }
 
                 if (serverBoard != null) {
-                    if (serverBoard.lastModified > localBoard.lastModified) {
-                        logger.d { "Board ${localBoard.id}: server modified after local sync, discarding local changes" }
+                    // DATA-21: sólo se descarta la edición local si de verdad hay conflicto.
+                    //
+                    // Antes bastaba con que el servidor tuviera una fecha posterior para **tirar en
+                    // silencio** lo que el usuario había escrito sin cobertura. Y `lastModified` del
+                    // tablero se mueve por cualquier actividad —alguien añade una tarjeta, por
+                    // ejemplo—, así que se perdía un renombrado por motivos que no tienen nada que
+                    // ver con el renombrado. Sin aviso, sin bandeja de conflictos: el nombre volvía
+                    // al viejo y el usuario no sabía por qué.
+                    //
+                    // Ahora se comparan los campos que la edición local toca. Si el servidor los
+                    // tiene igual, no hay conflicto y se sube. Deck no tiene la resolución de
+                    // conflictos que sí tiene Notes; mientras no la haya, en un choque real se
+                    // conserva **lo que el usuario acaba de teclear** —es lo más reciente y lo más
+                    // deliberado— y queda un warning en el log. Perder la escritura del usuario en
+                    // silencio es peor que pisar un renombrado remoto, que además se ve en las dos
+                    // partes y se puede rehacer.
+                    val fieldsDiffer = serverBoard.title != localBoard.title ||
+                        serverBoard.color != localBoard.color ||
+                        serverBoard.archived != localBoard.archived
+                    if (serverBoard.lastModified > localBoard.lastModified && !fieldsDiffer) {
+                        logger.d { "Board ${localBoard.id}: el servidor cambió, pero no en lo que editó el usuario" }
                         boardRepository.replacePendingBoard(localBoard.id, serverBoard)
                         val index = serverBoards.indexOfFirst { it.id == localBoard.id }
                         if (index >= 0) {
@@ -198,6 +217,12 @@ class DeckSyncManager(
                         }
                         synced++
                     } else {
+                        if (serverBoard.lastModified > localBoard.lastModified) {
+                            logger.w {
+                                "Board ${localBoard.id}: choque real con el servidor; se conserva la " +
+                                    "edición del usuario. Hace falta una bandeja de conflictos como la de Notes."
+                            }
+                        }
                         logger.d { "Board ${localBoard.id}: server unchanged, pushing local changes" }
                         deckApi.updateBoard(
                             boardId = localBoard.id,
