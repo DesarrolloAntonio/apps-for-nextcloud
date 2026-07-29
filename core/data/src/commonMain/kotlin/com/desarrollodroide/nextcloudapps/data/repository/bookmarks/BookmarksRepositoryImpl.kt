@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
@@ -46,7 +47,7 @@ class BookmarksRepositoryImpl(
      */
     @OptIn(ExperimentalTime::class)
     private var nextTempId: Int =
-        -((Clock.System.now().epochSeconds % 2_000_000_000L).toInt().coerceAtLeast(2))
+        TempIds.next()
 
     private fun allocateTempId(): Int {
         val id = nextTempId

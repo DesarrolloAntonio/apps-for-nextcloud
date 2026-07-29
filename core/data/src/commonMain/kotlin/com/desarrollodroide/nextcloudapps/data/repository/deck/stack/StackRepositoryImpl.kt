@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
@@ -304,7 +305,7 @@ class StackRepositoryImpl(
             try {
                 val currentTime = Clock.System.now().epochSeconds
                 val localStack = Stack(
-                    id = -currentTime.toInt(),
+                    id = TempIds.next(),
                     boardId = boardId,
                     title = title,
                     order = order,
