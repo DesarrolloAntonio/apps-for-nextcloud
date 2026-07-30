@@ -13,9 +13,24 @@ struct NoteListRow: View {
     let onDelete: () -> Void
     let onChangeCategory: () -> Void
 
+    /// El color de acento de Ajustes, como en Bookmarks.
+    @EnvironmentObject private var themeManager: ThemeManager
+
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 12) {
+                // Icono a la izquierda, igual que el favicon de Bookmarks: da un ancla visual fija
+                // y alinea el arranque del texto de todas las filas. `text.badge.star` para las
+                // favoritas, para que se distingan de un vistazo aunque la estrella de la derecha
+                // sea la que se toca.
+                Image(systemName: note.favorite ? "text.badge.star" : "note.text")
+                    .font(.title2)
+                    .foregroundStyle(note.favorite ? Color.yellow : themeManager.accentColor)
+                    .frame(width: 48, height: 48)
+                    .background((note.favorite ? Color.yellow : themeManager.accentColor).opacity(0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 8) {
                     Text(note.title.isEmpty ? "Untitled" : note.title)
                         .font(.subheadline)
@@ -51,25 +66,29 @@ struct NoteListRow: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(
-                                Capsule().fill(Color.nextcloudBlue.opacity(0.12))
+                                Capsule().fill(themeManager.accentColor.opacity(0.12))
                             )
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(themeManager.accentColor)
                     }
                     Spacer()
                     Text(NoteContentUtils.formatTimestamp(note.modified))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                }
             }
-            // Replicando News: la fila no es una tarjeta, va suelta sobre el degradado y la separa
-            // una línea. Iba en `systemBackground`, negro puro en modo oscuro, y sobre el fondo
-            // teñido no se distinguía. La marca de SELECCIÓN se queda: en el iPad es lo único que
-            // dice qué nota estás viendo en el otro panel.
-            .padding(.vertical, 10)
-            .padding(.horizontal, 8)
+            // Mismo lenguaje que Bookmarks: tarjeta con material y una sombra suave, para que cada
+            // nota sea un objeto con bordes propios. El material se adapta solo a claro y oscuro,
+            // que es lo que fallaba con `systemBackground` —negro puro sobre casi negro—.
+            //
+            // La marca de SELECCIÓN sustituye al material en vez de superponerse: en el iPad es lo
+            // único que dice qué nota estás viendo en el otro panel, y tiene que ganar.
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
             .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(isSelected ? Color.nextcloudBlue.opacity(0.16) : Color.clear)
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(isSelected ? AnyShapeStyle(Color.nextcloudBlue.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
+                    .shadow(color: .black.opacity(isSelected ? 0 : 0.10), radius: 8, x: 0, y: 3)
             )
             .contentShape(Rectangle())
         }
