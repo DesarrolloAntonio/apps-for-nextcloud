@@ -71,6 +71,16 @@ extension AppEmptyStateView {
     }
 
     /// Empty state for stacks in a board
+    /// Gemelo de `NoSearchResultsContent` en Android: un tablero que se queda sin columnas **porque
+    /// el buscador no encuentra nada** no es un tablero vacío. Ofrecer «Add Stack» ahí es mentira.
+    static func noSearchResults(query: String) -> AppEmptyStateView {
+        AppEmptyStateView(
+            icon: "magnifyingglass",
+            title: "No matches",
+            description: "Nothing on this board matches \"\(query)\""
+        )
+    }
+
     static func noStacks(accentColor: Color, onCreate: @escaping () -> Void) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "rectangle.split.3x3",

@@ -9,6 +9,9 @@ struct NotesListView: View {
     var showChips: Bool = true
     /// Set on the Compact entry screen only → renders a "switch to Sidebar" toolbar button.
     var onToggleStyle: (() -> Void)? = nil
+    /// Título cuando no hay filtro. En el iPhone la lista **es** la sección, así que «Notes»; en el
+    /// iPad la barra lateral ya se llama «Notes» y repetirlo en el panel de al lado queda raro.
+    var rootTitle: String = "Notes"
     @State private var pushEditor: Bool = false
     @State private var showConflicts: Bool = false
 
@@ -58,7 +61,10 @@ struct NotesListView: View {
             // avoids a re-push loop (selectNote(nil) would otherwise re-fire while
             // isEditing was still true).
             if !isPushed {
-                if viewModel.isEditing { viewModel.cancelEditing() }
+                // IOS-33: volver atrás GUARDA. Antes llamaba a `cancelEditing()` y el gesto de
+                // arrastrar desde el borde —la forma normal de volver en el iPhone— tiraba a la
+                // basura todo lo escrito, sin preguntar y sin avisar.
+                if viewModel.isEditing { viewModel.closeEditorSaving() }
                 viewModel.selectNote(nil)
             }
         }
@@ -71,7 +77,7 @@ struct NotesListView: View {
     private var navigationTitle: String {
         if viewModel.showFavoritesOnly { return "Favorites" }
         if let cat = viewModel.selectedCategory { return cat }
-        return "Notes"
+        return rootTitle
     }
 
     private func startNew() {

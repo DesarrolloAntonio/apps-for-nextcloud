@@ -8,7 +8,7 @@ struct DeckRootView: View {
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        if horizontalSizeClass == .regular {
+        if isPadLayout(horizontalSizeClass) {
             // iPad: Use split view with sidebar
             DeckSplitView(onDismiss: onDismiss)
         } else {

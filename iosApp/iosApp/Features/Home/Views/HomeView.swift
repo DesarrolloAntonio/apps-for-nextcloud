@@ -3,6 +3,10 @@ import SwiftUI
 /// Home screen with grid of available Nextcloud apps
 struct HomeView: View {
     @EnvironmentObject private var authManager: AuthManager
+    /// El color de acento que el usuario elige en Ajustes. Hasta ahora esta pantalla llevaba el
+    /// azul de Nextcloud escrito a mano, así que el selector de color no hacía nada aquí —sólo en
+    /// News, que sí lo consultaba— y quedaba la sensación de que la Home ignora el tema.
+    @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedApp: NextcloudApp?
     @State private var showSettings = false
@@ -25,7 +29,7 @@ struct HomeView: View {
                 // Background gradient
                 LinearGradient(
                     colors: [
-                        Color.nextcloudBlue.opacity(0.1),
+                        themeManager.accentColor.opacity(0.1),
                         Color(.systemBackground)
                     ],
                     startPoint: .top,
@@ -78,9 +82,9 @@ struct HomeView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "square.grid.2x2.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(themeManager.accentColor)
                             .frame(width: 32, height: 32)
-                            .background(Color.nextcloudBlue.opacity(0.1))
+                            .background(themeManager.accentColor.opacity(0.1))
                             .clipShape(Circle())
 
                         Text("Nextcloud Apps")
@@ -123,12 +127,15 @@ struct HomeView: View {
 
     // MARK: - Size-class-aware presentation routing
 
-    /// iPhone push: compact width pushes the selected app onto the home stack, so every
+    /// iPhone push: el iPhone SIEMPRE apila la sección en el stack de la Home, en vertical y en
+    /// horizontal. Ojo con `horizontalSizeClass` a secas: un Pro Max en horizontal reporta
+    /// `.regular` y la sección se reconstruía como cover de iPad al girar. Ver `isPadLayout`.
+    /// Compact width pushes the selected app onto the home stack, so every
     /// app (Deck/Bookmarks/News/Notes) slides in from the right. Each app's RootView
     /// renders a plain pushable view on iPhone (no nested NavigationStack of its own).
     private var pushBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { horizontalSizeClass == .regular ? nil : selectedApp },
+            get: { isPadLayout(horizontalSizeClass) ? nil : selectedApp },
             set: { selectedApp = $0 }
         )
     }
@@ -137,7 +144,7 @@ struct HomeView: View {
     /// NavigationSplitView is not nested inside the home's NavigationStack.
     private var coverBinding: Binding<NextcloudApp?> {
         Binding(
-            get: { horizontalSizeClass == .regular ? selectedApp : nil },
+            get: { isPadLayout(horizontalSizeClass) ? selectedApp : nil },
             set: { selectedApp = $0 }
         )
     }
@@ -181,6 +188,7 @@ struct HomeView: View {
 // MARK: - App Card
 
 struct AppCard: View {
+    @EnvironmentObject private var themeManager: ThemeManager
     let app: NextcloudApp
     let onTap: () -> Void
 
@@ -196,7 +204,7 @@ struct AppCard: View {
                 // Icon
                 Image(systemName: app.isAvailable ? app.iconFilled : app.icon)
                     .font(.system(size: 28))
-                    .foregroundStyle(app.isAvailable ? Color.nextcloudBlue : .secondary.opacity(0.5))
+                    .foregroundStyle(app.isAvailable ? themeManager.accentColor : .secondary.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 Spacer()
@@ -220,7 +228,7 @@ struct AppCard: View {
             .background(
                 RoundedRectangle(cornerRadius: 20)
                     .fill(app.isAvailable
-                        ? Color.nextcloudBlue.opacity(0.08)
+                        ? themeManager.accentColor.opacity(0.08)
                         : Color(.systemGray6))
             )
             .overlay(alignment: .topTrailing) {
