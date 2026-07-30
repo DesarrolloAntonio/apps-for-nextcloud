@@ -196,6 +196,9 @@ class FakeAuthRepository : AuthRepository {
     var validateSessionResult: Boolean = true
     var savedCredentials: SavedCredentials? = null
 
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Success(testAccount()) as AuthResult
     override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Success(testAccount()) as AuthResult
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
@@ -218,7 +221,10 @@ class FakeAuthRepository : AuthRepository {
             productName = "",
         )
     override suspend fun getCurrentSession() = currentSession
-    override suspend fun saveSession(account: NextcloudAccount) { _sessionState.value = account }
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
+        _sessionState.value = account
+        return Result.success(Unit)
+    }
     override suspend fun clearSession() { _sessionState.value = null }
     override suspend fun clearPersistedSession() {}
     override suspend fun validateSession() = validateSessionResult

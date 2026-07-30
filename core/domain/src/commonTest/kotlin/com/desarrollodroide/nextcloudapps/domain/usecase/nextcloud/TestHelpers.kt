@@ -65,6 +65,9 @@ class FakeAuthRepository : AuthRepository {
     val clearSavedCredentialsCalls = mutableListOf<Unit>()
     val verifyServerCalls = mutableListOf<String>()
 
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String): AuthResult {
         loginDirectCalls.add(Triple(serverUrl, username, password))
         return loginDirectResult
@@ -121,9 +124,14 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
 
-    override suspend fun saveSession(account: NextcloudAccount) {
+    /** DATA-44: un test puede hacer que guardar la sesión falle. */
+    var saveSessionResult: Result<Unit> = Result.success(Unit)
+
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
         saveSessionCalls.add(account)
+        if (saveSessionResult.isFailure) return saveSessionResult
         _sessionState.value = account
+        return saveSessionResult
     }
 
     override suspend fun clearSession() {

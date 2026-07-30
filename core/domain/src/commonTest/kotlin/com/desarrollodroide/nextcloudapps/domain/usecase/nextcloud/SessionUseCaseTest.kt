@@ -138,7 +138,7 @@ class SessionUseCaseTest {
     }
 
     @Test
-    fun `logout clears the session LAST, after every cache`() = runTest {
+    fun `logout clears the session LAST - after every cache`() = runTest {
         // COMMON-7: al revés, un paso de limpieza que necesite la cuenta se la encuentra ya tirada.
         useCase.logout()
 

@@ -15,6 +15,7 @@ class NewsPreferencesRepositoryImpl(
         // Display Settings
         private const val KEY_SHOW_THUMBNAILS = "news_show_thumbnails"
         private const val KEY_DIM_READ_ARTICLES = "news_dim_read_articles"
+        private const val KEY_HIDE_EMPTY_FOLDERS = "news_hide_empty_folders"
         private const val KEY_IMAGE_POSITION = "news_image_position"
         private const val KEY_IMAGE_SIZE = "news_image_size"
 
@@ -47,6 +48,10 @@ class NewsPreferencesRepositoryImpl(
     private val _showThumbnails = MutableStateFlow(
         settings.get(KEY_SHOW_THUMBNAILS, true)
     )
+    private val _hideEmptyFolders = MutableStateFlow(
+        settings.get(KEY_HIDE_EMPTY_FOLDERS, false)
+    )
+
     private val _dimReadArticles = MutableStateFlow(
         settings.get(KEY_DIM_READ_ARTICLES, false)
     )
@@ -97,6 +102,13 @@ class NewsPreferencesRepositoryImpl(
     override suspend fun setShowThumbnails(enabled: Boolean) {
         settings[KEY_SHOW_THUMBNAILS] = enabled
         _showThumbnails.value = enabled
+    }
+
+    override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders.asStateFlow()
+
+    override suspend fun setHideEmptyFolders(enabled: Boolean) {
+        settings[KEY_HIDE_EMPTY_FOLDERS] = enabled
+        _hideEmptyFolders.value = enabled
     }
 
     override fun getDimReadArticles(): StateFlow<Boolean> = _dimReadArticles.asStateFlow()

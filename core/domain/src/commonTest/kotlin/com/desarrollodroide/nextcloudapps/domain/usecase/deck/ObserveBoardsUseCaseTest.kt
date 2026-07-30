@@ -107,25 +107,39 @@ class ObserveBoardsUseCaseTest {
 
         val result = useCase.getStacksForBoard(1)
 
-        assertEquals(2, result.size)
+        assertTrue(result.isSuccess)
+        assertEquals(2, result.getOrThrow().size)
     }
 
     @Test
-    fun `getStacksForBoard returns empty when no session`() = runTest {
-        authRepository.currentSession = null
+    fun `COMMON-13 un tablero sin listas es un exito con lista vacia`() = runTest {
+        // La pareja: «vacío» tiene que seguir siendo un caso normal, no un error.
+        stackRepository.getStacksResult = Result.success(emptyList())
 
         val result = useCase.getStacksForBoard(1)
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.isSuccess)
+        assertTrue(result.getOrThrow().isEmpty())
     }
 
     @Test
-    fun `getStacksForBoard returns empty when repository fails`() = runTest {
+    fun `COMMON-13 si falla la lectura es un fallo - no un tablero vacio`() = runTest {
+        // Antes esto devolvía `emptyList()` y el selector de mover/copiar decía «No lists
+        // available»: el usuario creía que el tablero no tiene columnas y se iba a otro sitio.
         stackRepository.getStacksResult = Result.failure(Exception("Error"))
 
         val result = useCase.getStacksForBoard(1)
 
-        assertTrue(result.isEmpty())
+        assertTrue(result.isFailure, "un fallo de red no puede parecer un tablero vacío")
+    }
+
+    @Test
+    fun `COMMON-13 sin sesion tambien es un fallo`() = runTest {
+        authRepository.currentSession = null
+
+        val result = useCase.getStacksForBoard(1)
+
+        assertTrue(result.isFailure)
     }
 
     // ── observeStacks ────────────────────────────────────────────────

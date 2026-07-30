@@ -56,11 +56,16 @@ fun testBookmark(
 fun testFolder(
     id: Int = 1,
     title: String = "Test Folder",
-    parentFolder: Int = -1
+    parentFolder: Int = -1,
+    /** AND-22: `null` = carpeta propia (el servidor no la anota); otro uid = compartida contigo. */
+    userId: String? = null,
+    children: List<Folder>? = null
 ) = Folder(
     id = id,
     title = title,
-    parentFolder = parentFolder
+    parentFolder = parentFolder,
+    userId = userId,
+    children = children
 )
 
 // =============================================================================
@@ -133,6 +138,8 @@ class FakeBookmarksRepository : BookmarksRepository {
     var getDeletedFoldersCalls = 0
     var performInitialSyncCalls = 0
     var clearLocalCacheCalls = 0
+    /** COMMON-27: el último `limit` que pidió el ViewModel. */
+    var lastRequestedLimit: Int? = null
 
     override suspend fun getBookmarks(
         account: NextcloudAccount, tags: List<String>, folder: Int,
@@ -142,8 +149,11 @@ class FakeBookmarksRepository : BookmarksRepository {
         untagged: Boolean?, duplicated: Boolean?, rootOnly: Boolean
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(sortBy)
+        // COMMON-27: el servidor nunca devuelve más de `limit`. Respetarlo es lo que permite
+        // probar el sondeo de «hay más» (se piden limit+1 y se mira si vienen limit+1).
+        lastRequestedLimit = limit
         getBookmarksPages?.let { pages -> return Result.success(pages.getOrElse(page) { emptyList() }) }
-        return getBookmarksResult
+        return getBookmarksResult.map { it.take(limit) }
     }
 
     val prunedServerIds = mutableListOf<List<Int>>()
@@ -195,7 +205,14 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolder(account: NextcloudAccount, folderId: Int) = Result.success(testFolder())
     override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int) = Result.success(testFolder())
     override suspend fun updateFolder(account: NextcloudAccount, folderId: Int, request: UpdateFolderRequest) = Result.success(testFolder())
-    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Int) = Result.success(Unit)
+    /** COMMON-25: ids de carpeta cuyo borrado rechaza el servidor, para probar los lotes a medias. */
+    val deleteFolderFailsFor = mutableSetOf<Int>()
+    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Int): Result<Unit> =
+        if (folderId in deleteFolderFailsFor) {
+            Result.failure(IllegalStateException("No tienes permiso sobre esa carpeta"))
+        } else {
+            Result.success(Unit)
+        }
     override suspend fun getFolderContents(account: NextcloudAccount, folderId: Int, layers: Int) = Result.success(emptyList<FolderWithContents>())
     override suspend fun getFolderBookmarkCount(account: NextcloudAccount, folderId: Int) = Result.success(0)
     override suspend fun getFolderChildOrder(account: NextcloudAccount, folderId: Int, layers: Int) = Result.success(emptyList<FolderChildOrder>())
@@ -337,6 +354,9 @@ class FakeAuthRepository : AuthRepository {
     var validateSessionResult: Boolean = true
     var savedCredentials: SavedCredentials? = null
 
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Success(testAccount()) as AuthResult
     override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Success(testAccount()) as AuthResult
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
@@ -359,7 +379,10 @@ class FakeAuthRepository : AuthRepository {
             productName = "",
         )
     override suspend fun getCurrentSession() = currentSession
-    override suspend fun saveSession(account: NextcloudAccount) { _sessionState.value = account }
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
+        _sessionState.value = account
+        return Result.success(Unit)
+    }
     override suspend fun clearSession() { _sessionState.value = null }
     override suspend fun clearPersistedSession() {}
     override suspend fun validateSession() = validateSessionResult

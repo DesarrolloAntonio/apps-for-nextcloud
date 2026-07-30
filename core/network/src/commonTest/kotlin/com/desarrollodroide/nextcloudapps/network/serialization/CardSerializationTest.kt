@@ -525,7 +525,7 @@ class CardSerializationTest {
      * straight into [CardDTO]. Any field added to [CardDTO] is now preserved by construction.
      */
     @Test
-    fun `reorder response decodes as CardDTO preserving color, startdate and string owner`() {
+    fun `reorder response decodes as CardDTO preserving color startdate and string owner`() {
         val jsonString = """
             [
               {

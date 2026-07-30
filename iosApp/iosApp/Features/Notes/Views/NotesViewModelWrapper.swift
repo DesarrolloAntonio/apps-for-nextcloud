@@ -9,6 +9,8 @@ import ComposeApp
 class NotesViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: NotesUiState
     @Published var searchQuery: String = ""
+    /// IOS-30: lo último que este campo mandó hacia arriba, para no tragarse su propio eco.
+    private var lastSentSearchQuery: String = ""
 
     private let viewModel: NotesViewModel
     private var uiStateCancellable: Cancellable?
@@ -25,6 +27,8 @@ class NotesViewModelWrapper: ObservableObject {
     var isEditing: Bool { uiState.isEditing }
     var editTitle: String { uiState.editTitle }
     var editContent: String { uiState.editContent }
+    /// IOS-30: identidad de lo que se está editando; el editor se resincroniza cuando cambia.
+    var editingNoteId: Int32? { uiState.editingNoteId?.int32Value }
     var editCategory: String { uiState.editCategory }
     // A12/N14: settable + @Published so a view can bind `.errorAlert(error:)` and
     // the framework can clear it on dismiss (mirrors News/Bookmarks). A computed
@@ -103,7 +107,14 @@ class NotesViewModelWrapper: ObservableObject {
         uiStateCancellable = wrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                self?.searchQuery = state.searchQuery
+                // IOS-30: NO reescribir el campo de búsqueda con el eco de lo que acabamos de
+                // mandar. Subía al ViewModel de Kotlin y volvía con retardo: escribiendo rápido,
+                // el eco de "abc" llegaba cuando ya habías tecleado "abcd" y te comía la letra.
+                // Sólo se adopta si de verdad viene un valor distinto del que este campo envió.
+                if state.searchQuery != self?.lastSentSearchQuery {
+                    self?.searchQuery = state.searchQuery
+                    self?.lastSentSearchQuery = state.searchQuery
+                }
                 self?.error = state.error
             }
         }
@@ -117,7 +128,8 @@ class NotesViewModelWrapper: ObservableObject {
 
     func refresh() async {
         viewModel.loadNotes()
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas.
+        await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
     }
 
     /// Drain queued offline changes now (tapped from the sync badge).
@@ -143,6 +155,8 @@ class NotesViewModelWrapper: ObservableObject {
     }
 
     func updateSearchQuery(_ query: String) {
+        // IOS-30: se apunta lo que se manda para reconocer el eco cuando vuelva.
+        lastSentSearchQuery = query
         viewModel.updateSearchQuery(query: query)
     }
 
@@ -200,6 +214,12 @@ class NotesViewModelWrapper: ObservableObject {
 
     func cancelEditing() {
         viewModel.cancelEditing()
+    }
+
+    /// IOS-33: salir del editor guardando. Es lo que hace el gesto de volver atrás; `cancelEditing`
+    /// se reserva para el botón «Cancel», que sí es tirar el borrador a propósito.
+    func closeEditorSaving() {
+        viewModel.closeEditorSaving()
     }
 
     // MARK: - Delete + Category dialogs
