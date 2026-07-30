@@ -4,7 +4,8 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -52,20 +53,20 @@ interface NewsItemDao {
 
     // === Local state operations (optimistic update) ===
 
-    @Query("UPDATE news_items SET unread = :unread, syncStatus = :syncStatus WHERE id = :itemId")
-    suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsSyncStatus)
+    // DATA-31: cada operación toca SÓLO su columna. Marcar leído ya no puede borrar una estrella
+    // pendiente de subir, ni al revés.
 
-    @Query("UPDATE news_items SET starred = :starred, syncStatus = :syncStatus WHERE id = :itemId")
-    suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsSyncStatus)
+    @Query("UPDATE news_items SET unread = :unread, readSyncStatus = :syncStatus WHERE id = :itemId")
+    suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus)
 
-    @Query("UPDATE news_items SET unread = :unread, syncStatus = :syncStatus WHERE id IN (:itemIds)")
-    suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsSyncStatus)
+    @Query("UPDATE news_items SET starred = :starred, starSyncStatus = :syncStatus WHERE id = :itemId")
+    suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsStarSyncStatus)
 
-    @Query("UPDATE news_items SET starred = :starred, syncStatus = :syncStatus WHERE id IN (:itemIds)")
-    suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus)
+    @Query("UPDATE news_items SET unread = :unread, readSyncStatus = :syncStatus WHERE id IN (:itemIds)")
+    suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus)
 
-    @Query("UPDATE news_items SET syncStatus = :syncStatus WHERE id IN (:itemIds)")
-    suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus)
+    @Query("UPDATE news_items SET starred = :starred, starSyncStatus = :syncStatus WHERE id IN (:itemIds)")
+    suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus)
 
     /**
      * DATA-15: marca SYNCED **sólo si la fila sigue en el estado que se subió**.
@@ -78,35 +79,50 @@ interface NewsItemDao {
      * es un compare-and-set: si alguien cambió la fila mientras volábamos, no se toca y se queda
      * pendiente para el siguiente push.
      */
-    @Query("UPDATE news_items SET syncStatus = :newStatus WHERE id IN (:itemIds) AND syncStatus = :expected")
-    suspend fun markSyncedIfUnchanged(
+    @Query("UPDATE news_items SET readSyncStatus = :newStatus WHERE id IN (:itemIds) AND readSyncStatus = :expected")
+    suspend fun markReadSyncedIfUnchanged(
         itemIds: List<Long>,
-        expected: NewsSyncStatus,
-        newStatus: NewsSyncStatus = NewsSyncStatus.SYNCED
+        expected: NewsReadSyncStatus,
+        newStatus: NewsReadSyncStatus = NewsReadSyncStatus.SYNCED
     )
 
-    @Query("UPDATE news_items SET unread = 0, syncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId")
-    suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus)
+    /** La pareja de [markReadSyncedIfUnchanged] para el eje de favoritos (DATA-15 + DATA-31). */
+    @Query("UPDATE news_items SET starSyncStatus = :newStatus WHERE id IN (:itemIds) AND starSyncStatus = :expected")
+    suspend fun markStarSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsStarSyncStatus,
+        newStatus: NewsStarSyncStatus = NewsStarSyncStatus.SYNCED
+    )
 
-    @Query("UPDATE news_items SET unread = 0, syncStatus = :syncStatus WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND id <= :newestItemId")
-    suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus)
+    @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId")
+    suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus)
+
+    @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND id <= :newestItemId")
+    suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus)
 
     @Query("""
-        UPDATE news_items SET unread = 0, syncStatus = :syncStatus
+        UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus
         WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId
         AND feedId IN (SELECT id FROM news_feeds WHERE accountId = :accountId AND folderId = :folderId)
     """)
-    suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus)
+    suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus)
 
     // === Sync queries ===
 
     @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
     suspend fun getMaxLastModified(accountId: String): Long?
 
-    @Query("SELECT * FROM news_items WHERE syncStatus != 'SYNCED' AND accountId = :accountId")
+    /** DATA-31: pendiente es tener algo por subir en **cualquiera** de los dos ejes. */
+    @Query("""
+        SELECT * FROM news_items
+        WHERE accountId = :accountId AND (readSyncStatus != 'SYNCED' OR starSyncStatus != 'SYNCED')
+    """)
     suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity>
 
-    @Query("SELECT COUNT(*) FROM news_items WHERE syncStatus != 'SYNCED' AND accountId = :accountId")
+    @Query("""
+        SELECT COUNT(*) FROM news_items
+        WHERE accountId = :accountId AND (readSyncStatus != 'SYNCED' OR starSyncStatus != 'SYNCED')
+    """)
     fun observePendingSyncCount(accountId: String): Flow<Int>
 
     // === Counts ===
@@ -129,7 +145,7 @@ interface NewsItemDao {
     @Query("""
         SELECT feedId, COUNT(*) AS cnt
         FROM news_items
-        WHERE accountId = :accountId AND unread = 1 AND syncStatus = 'SYNCED'
+        WHERE accountId = :accountId AND unread = 1 AND readSyncStatus = 'SYNCED'
         GROUP BY feedId
     """)
     suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount>
@@ -140,7 +156,7 @@ interface NewsItemDao {
      */
     @Query("""
         SELECT id FROM news_items
-        WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND syncStatus = 'SYNCED'
+        WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND readSyncStatus = 'SYNCED'
         ORDER BY pubDate ASC
     """)
     suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long>
@@ -154,7 +170,7 @@ interface NewsItemDao {
     /**
      * Get total count of locally starred SYNCED items.
      */
-    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1 AND syncStatus = 'SYNCED'")
+    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1 AND starSyncStatus = 'SYNCED'")
     suspend fun getSyncedStarredCount(accountId: String): Int
 
     /**
@@ -163,7 +179,7 @@ interface NewsItemDao {
      */
     @Query("""
         SELECT id FROM news_items
-        WHERE accountId = :accountId AND starred = 1 AND syncStatus = 'SYNCED'
+        WHERE accountId = :accountId AND starred = 1 AND starSyncStatus = 'SYNCED'
         ORDER BY pubDate ASC
     """)
     suspend fun getStarredSyncedItemIds(accountId: String): List<Long>

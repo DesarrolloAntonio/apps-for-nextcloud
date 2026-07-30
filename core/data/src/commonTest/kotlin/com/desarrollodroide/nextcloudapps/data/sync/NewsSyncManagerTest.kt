@@ -7,7 +7,8 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +45,77 @@ class NewsSyncManagerTest {
         )
     }
 
+    // ==================== DATA-32: favoritos por identidad ====================
+
+    private fun starredDto(id: Long) = NewsItemResponseDTO(items = listOf()).let { _ ->
+        NewsItemDTO(id = id, guid = "g$id", guidHash = "h$id", feedId = 1, starred = true)
+    }
+
+    /** El servidor dice tener [starredCount] favoritos y devuelve [serverIds] al pedir la lista. */
+    private fun givenServerStarred(serverIds: List<Long>, starredCount: Int = serverIds.size) {
+        // Sin lastModified el pull se corta antes de reconciliar nada.
+        fakeItemDao.maxLastModified = 1_000L
+        fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = emptyList(), starredCount = starredCount)
+        fakeNewsApi.starredItemsResponse = NewsItemResponseDTO(items = serverIds.map { starredDto(it) })
+    }
+
+    @Test
+    fun `DATA-32 solo pierde la estrella lo que el servidor ya no tiene`() = runTest {
+        // El usuario quitó el favorito al 7 desde la web. Los otros dos siguen siendo suyos.
+        fakeItemDao.localStarredIds = listOf(7L, 8L, 9L)
+        givenServerStarred(listOf(8L, 9L))
+
+        syncManager.pullUpdates(testAccountId)
+
+        assertEquals(expected = listOf(7L), actual = fakeItemDao.unstarred)
+    }
+
+    @Test
+    fun `DATA-32 no des-favoritea por antiguedad`() = runTest {
+        // Mismo desajuste de conteo (3 local vs 2 servidor) pero el que sobra es el MÁS NUEVO.
+        // La versión vieja recortaba por fecha y se llevaba por delante el 1, que es de los buenos.
+        fakeItemDao.localStarredIds = listOf(1L, 2L, 99L) // getStarredSyncedItemIds va de más antiguo a más nuevo
+        givenServerStarred(listOf(1L, 2L))
+
+        syncManager.pullUpdates(testAccountId)
+
+        assertEquals(expected = listOf(99L), actual = fakeItemDao.unstarred)
+    }
+
+    @Test
+    fun `DATA-32 si la lista de favoritos no se puede leer no se toca nada`() = runTest {
+        fakeItemDao.localStarredIds = listOf(1L, 2L, 3L)
+        fakeItemDao.maxLastModified = 1_000L
+        fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = emptyList(), starredCount = 1)
+        fakeNewsApi.starredItemsResponse = null // la petición revienta
+
+        syncManager.pullUpdates(testAccountId)
+
+        assertTrue(fakeItemDao.unstarred.isEmpty(), "sin datos no se puede decidir; los favoritos son del usuario")
+    }
+
+    @Test
+    fun `DATA-32 una respuesta parcial no vacia la lista de favoritos`() = runTest {
+        // El servidor dice 5 pero sólo manda 2: paginación, corte, lo que sea. Fiarse borraría 3.
+        fakeItemDao.localStarredIds = listOf(1L, 2L, 3L, 4L, 5L, 6L)
+        givenServerStarred(serverIds = listOf(1L, 2L), starredCount = 5)
+
+        syncManager.pullUpdates(testAccountId)
+
+        assertTrue(fakeItemDao.unstarred.isEmpty())
+    }
+
+    @Test
+    fun `DATA-32 si los conteos cuadran ni se pregunta`() = runTest {
+        fakeItemDao.localStarredIds = listOf(1L, 2L)
+        givenServerStarred(listOf(1L, 2L))
+
+        syncManager.pullUpdates(testAccountId)
+
+        assertEquals(expected = 0, actual = fakeNewsApi.getStarredItemsCalls, "una petición de más en cada pull")
+        assertTrue(fakeItemDao.unstarred.isEmpty())
+    }
+
     // ==================== Push Tests ====================
 
     @Test
@@ -52,7 +124,7 @@ class NewsSyncManagerTest {
         // Si el usuario vuelve a tocar el artículo ahí dentro, el marcado a ciegas se llevaba su
         // cambio nuevo por delante: nunca subía y al siguiente pull el servidor lo revertía.
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1).copy(syncStatus = NewsSyncStatus.PENDING_READ)
+            createTestItemEntity(id = 1).copy(readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
 
         syncManager.pushPendingChanges(testAccountId)
@@ -60,9 +132,102 @@ class NewsSyncManagerTest {
         // Se marca con guardia, no a ciegas: sólo pasa a SYNCED si sigue en PENDING_READ.
         assertTrue(
             fakeItemDao.syncedGuarded.any { (ids, expected) ->
-                ids == listOf(1L) && expected == NewsSyncStatus.PENDING_READ
+                ids == listOf(1L) && expected == NewsReadSyncStatus.PENDING_READ
             },
             "el marcado a SYNCED tiene que ir condicionado al estado que se subió"
+        )
+    }
+
+    @Test
+    fun `DATA-31 un articulo con leido Y estrella pendientes sube las dos cosas`() = runTest {
+        // El caso normal de un lector de RSS: le das a la estrella y lo lees. Con una sola columna
+        // `syncStatus`, el segundo gesto machacaba al primero y la estrella no subía jamás.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(
+                id = 1,
+                readSyncStatus = NewsReadSyncStatus.PENDING_READ,
+                starSyncStatus = NewsStarSyncStatus.PENDING_STAR
+            )
+        )
+
+        val result = syncManager.pushPendingChanges(testAccountId)
+
+        assertTrue(result.isSuccess)
+        assertEquals(expected = listOf(1L), actual = fakeNewsApi.markedReadIds)
+        assertEquals(expected = listOf(1L), actual = fakeNewsApi.markedStarredIds, "la estrella no se subía")
+    }
+
+    @Test
+    fun `DATA-31 subir el leido no marca sincronizada la estrella pendiente`() = runTest {
+        // La pareja negativa: cada eje se marca SYNCED por su cuenta. Si el push del favorito
+        // fallara, no puede quedar dado por bueno porque el del leído sí funcionó.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(
+                id = 1,
+                readSyncStatus = NewsReadSyncStatus.PENDING_READ,
+                starSyncStatus = NewsStarSyncStatus.PENDING_STAR
+            )
+        )
+
+        syncManager.pushPendingChanges(testAccountId)
+
+        assertTrue(
+            fakeItemDao.syncedGuarded.any { (ids, expected) -> ids == listOf(1L) && expected == NewsReadSyncStatus.PENDING_READ },
+            "falta el compare-and-set del eje de lectura"
+        )
+        assertTrue(
+            fakeItemDao.syncedGuarded.any { (ids, expected) -> ids == listOf(1L) && expected == NewsStarSyncStatus.PENDING_STAR },
+            "falta el compare-and-set del eje de favoritos"
+        )
+    }
+
+    @Test
+    fun `DATA-65 lo que entra en la cola mientras se sube tambien se sube`() = runTest {
+        // El caso del usuario: marcas como leído un feed grande (tarda) y cambias de feed. Los
+        // artículos que se marcan mientras la petición vuela entran DESPUÉS de la foto de
+        // pendientes, y el intento de subirlos se encuentra el cerrojo cogido y se va sin hacer
+        // nada. Antes se quedaban ahí para siempre y el botón de sincronizar no se apagaba.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
+        )
+        // Cuando el servidor acepta la primera tanda, aparece la segunda: es lo que hace la
+        // marca-como-leído que seguía corriendo por detrás.
+        fakeNewsApi.onMarkRead = {
+            if (fakeItemDao.pendingSyncItems.none { it.id == 2L }) {
+                fakeItemDao.pendingSyncItems = fakeItemDao.pendingSyncItems +
+                    createTestItemEntity(id = 2, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
+            }
+        }
+
+        val result = syncManager.pushPendingChanges(testAccountId)
+
+        assertEquals(2, result.getOrNull(), "la fila que llegó tarde también cuenta")
+        assertEquals(listOf(1L, 2L), fakeNewsApi.markedReadIds, "la segunda tanda no llegó a subir")
+        assertTrue(
+            fakeItemDao.getPendingSyncItems(testAccountId).isEmpty(),
+            "queda cola pendiente: el botón de sincronizar se quedaría encendido"
+        )
+    }
+
+    @Test
+    fun `DATA-65 el drenado no gira sin fin si una fila no llega a marcarse`() = runTest {
+        // La red de seguridad. Si el compare-and-set de DATA-15 deja la fila pendiente —el usuario
+        // la tocó mientras volaba la petición—, esa fila sale en cada foto. Sin tope, el bucle no
+        // termina nunca y el push se queda colgado con el cerrojo cogido.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
+        )
+        // El usuario la vuelve a tocar mientras vuela la petición, así que el compare-and-set no
+        // aplica y la fila se queda pendiente vuelta tras vuelta.
+        fakeItemDao.casNeverApplies = true
+
+        val result = syncManager.pushPendingChanges(testAccountId)
+
+        assertTrue(result.isSuccess)
+        assertEquals(
+            NewsSyncManager.MAX_PUSH_ROUNDS,
+            fakeNewsApi.markReadCalls,
+            "tiene que parar en el tope, ni antes ni después"
         )
     }
 
@@ -77,8 +242,8 @@ class NewsSyncManagerTest {
     fun pushPendingChanges_pendingRead_callsApiAndMarksSync() = runTest {
         // Given: items pending read sync
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1, syncStatus = NewsSyncStatus.PENDING_READ),
-            createTestItemEntity(id = 2, syncStatus = NewsSyncStatus.PENDING_READ)
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ),
+            createTestItemEntity(id = 2, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
 
         // When
@@ -94,7 +259,7 @@ class NewsSyncManagerTest {
     @Test
     fun pushPendingChanges_pendingUnread_callsApiAndMarksSync() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 3, syncStatus = NewsSyncStatus.PENDING_UNREAD)
+            createTestItemEntity(id = 3, readSyncStatus = NewsReadSyncStatus.PENDING_UNREAD)
         )
 
         val result = syncManager.pushPendingChanges(testAccountId)
@@ -107,7 +272,7 @@ class NewsSyncManagerTest {
     @Test
     fun pushPendingChanges_pendingStar_callsApiAndMarksSync() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 4, syncStatus = NewsSyncStatus.PENDING_STAR)
+            createTestItemEntity(id = 4, starSyncStatus = NewsStarSyncStatus.PENDING_STAR)
         )
 
         val result = syncManager.pushPendingChanges(testAccountId)
@@ -120,7 +285,7 @@ class NewsSyncManagerTest {
     @Test
     fun pushPendingChanges_pendingUnstar_callsApiAndMarksSync() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 5, syncStatus = NewsSyncStatus.PENDING_UNSTAR)
+            createTestItemEntity(id = 5, starSyncStatus = NewsStarSyncStatus.PENDING_UNSTAR)
         )
 
         val result = syncManager.pushPendingChanges(testAccountId)
@@ -133,10 +298,10 @@ class NewsSyncManagerTest {
     @Test
     fun pushPendingChanges_mixedPending_pushesAll() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1, syncStatus = NewsSyncStatus.PENDING_READ),
-            createTestItemEntity(id = 2, syncStatus = NewsSyncStatus.PENDING_UNREAD),
-            createTestItemEntity(id = 3, syncStatus = NewsSyncStatus.PENDING_STAR),
-            createTestItemEntity(id = 4, syncStatus = NewsSyncStatus.PENDING_UNSTAR)
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ),
+            createTestItemEntity(id = 2, readSyncStatus = NewsReadSyncStatus.PENDING_UNREAD),
+            createTestItemEntity(id = 3, starSyncStatus = NewsStarSyncStatus.PENDING_STAR),
+            createTestItemEntity(id = 4, starSyncStatus = NewsStarSyncStatus.PENDING_UNSTAR)
         )
 
         val result = syncManager.pushPendingChanges(testAccountId)
@@ -148,7 +313,7 @@ class NewsSyncManagerTest {
     @Test
     fun pushPendingChanges_apiFails_returnsFailure() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1, syncStatus = NewsSyncStatus.PENDING_READ)
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
         fakeNewsApi.shouldFail = true
 
@@ -209,7 +374,7 @@ class NewsSyncManagerTest {
     fun performFullSync_pushThenPull() = runTest {
         // Pending changes to push
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1, syncStatus = NewsSyncStatus.PENDING_READ)
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
         fakeItemDao.maxLastModified = 1000L
 
@@ -225,7 +390,7 @@ class NewsSyncManagerTest {
     @Test
     fun performFullSync_pushFails_stillPulls() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
-            createTestItemEntity(id = 1, syncStatus = NewsSyncStatus.PENDING_READ)
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
         fakeItemDao.maxLastModified = 1000L
         fakeNewsApi.shouldFailOnMarkRead = true
@@ -241,7 +406,8 @@ class NewsSyncManagerTest {
 
     private fun createTestItemEntity(
         id: Long,
-        syncStatus: NewsSyncStatus = NewsSyncStatus.SYNCED
+        readSyncStatus: NewsReadSyncStatus = NewsReadSyncStatus.SYNCED,
+        starSyncStatus: NewsStarSyncStatus = NewsStarSyncStatus.SYNCED
     ) = NewsItemEntity(
         id = id,
         guid = "guid-$id",
@@ -262,7 +428,8 @@ class NewsSyncManagerTest {
         fingerprint = "fp-$id",
         rtl = false,
         accountId = testAccountId,
-        syncStatus = syncStatus
+        readSyncStatus = readSyncStatus,
+        starSyncStatus = starSyncStatus
     )
 
     private fun createTestItemDTO(id: Long, lastModified: Long = 1000L) = NewsItemDTO(
@@ -332,17 +499,28 @@ class FakeNewsApi : NewsApi {
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {}
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {}
     override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {}
-    override suspend fun getItems(batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean) =
-        NewsItemResponseDTO(items = emptyList())
+    /** DATA-32: la lista real de favoritos del servidor (`type = 2`). `null` = la petición falla. */
+    var starredItemsResponse: NewsItemResponseDTO? = NewsItemResponseDTO(items = emptyList())
+    var getStarredItemsCalls = 0
+    override suspend fun getItems(batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean): NewsItemResponseDTO {
+        if (type != 2) return NewsItemResponseDTO(items = emptyList())
+        getStarredItemsCalls++
+        return starredItemsResponse ?: throw Exception("El servidor no responde")
+    }
     override suspend fun getUpdatedItems(lastModified: Long, type: Int, id: Long): NewsItemResponseDTO {
         getUpdatedItemsCallCount++
         return updatedItemsResponse
     }
     override suspend fun markItemRead(itemId: Long) {}
     override suspend fun markItemUnread(itemId: Long) {}
+    /** DATA-65: gancho para simular que llega más cola mientras el push está subiendo. */
+    var onMarkRead: (() -> Unit)? = null
+    var markReadCalls = 0
     override suspend fun markMultipleItemsRead(itemIds: List<Long>) {
         if (shouldFail || shouldFailOnMarkRead) throw Exception("API failure")
+        markReadCalls++
         markedReadIds.addAll(itemIds)
+        onMarkRead?.invoke()
     }
     override suspend fun markMultipleItemsUnread(itemIds: List<Long>) {
         if (shouldFail) throw Exception("API failure")
@@ -379,46 +557,76 @@ class FakeNewsItemDao : NewsItemDao {
     override fun observeItemsByFolder(accountId: String, folderId: Long) = flowOf(emptyList<NewsItemEntity>())
     override suspend fun getItemById(itemId: Long, accountId: String): NewsItemEntity? = null
     override suspend fun upsertItems(items: List<NewsItemEntity>) { upsertedItems.addAll(items) }
-    override suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus) {
-        syncStatusUpdatedIds.addAll(itemIds)
-    }
+    override suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
+    override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
      * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
      * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
      * modelarlo o los tests no verían la diferencia.
+     *
+     * DATA-31: y cada eje con su columna, para que subir el «leído» no toque la estrella pendiente.
      */
-    val syncedGuarded = mutableListOf<Pair<List<Long>, NewsSyncStatus>>()
-    override suspend fun markSyncedIfUnchanged(
+    val syncedGuarded = mutableListOf<Pair<List<Long>, Enum<*>>>()
+
+    /** DATA-65: el compare-and-set no llega a aplicar nunca (el usuario toca la fila a la vez). */
+    var casNeverApplies = false
+
+    override suspend fun markReadSyncedIfUnchanged(
         itemIds: List<Long>,
-        expected: NewsSyncStatus,
-        newStatus: NewsSyncStatus
+        expected: NewsReadSyncStatus,
+        newStatus: NewsReadSyncStatus
     ) {
         syncedGuarded.add(itemIds to expected)
-        val stillExpected = itemIds.filter { id ->
-            pendingSyncItems.firstOrNull { it.id == id }?.syncStatus == expected
+        if (casNeverApplies) return
+        val affected = itemIds.filter { id ->
+            pendingSyncItems.firstOrNull { it.id == id }?.readSyncStatus == expected
         }
-        syncStatusUpdatedIds.addAll(stillExpected)
+        syncStatusUpdatedIds.addAll(affected)
+        // DATA-65: la fila deja de estar pendiente de verdad. Sin esto, `getPendingSyncItems`
+        // seguiría devolviéndola y el drenado no podría distinguir «queda cola» de «no queda».
+        pendingSyncItems = pendingSyncItems.map {
+            if (it.id in affected) it.copy(readSyncStatus = newStatus) else it
+        }
+    }
+
+    override suspend fun markStarSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsStarSyncStatus,
+        newStatus: NewsStarSyncStatus
+    ) {
+        syncedGuarded.add(itemIds to expected)
+        val affected = itemIds.filter { id ->
+            pendingSyncItems.firstOrNull { it.id == id }?.starSyncStatus == expected
+        }
+        syncStatusUpdatedIds.addAll(affected)
+        pendingSyncItems = pendingSyncItems.map {
+            if (it.id in affected) it.copy(starSyncStatus = newStatus) else it
+        }
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = maxLastModified
-    override suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity> = pendingSyncItems
+    override suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity> =
+        pendingSyncItems.filter {
+            it.readSyncStatus != NewsReadSyncStatus.SYNCED || it.starSyncStatus != NewsStarSyncStatus.SYNCED
+        }
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(pendingSyncItems.size)
     override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int> = flowOf(0)
-    override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus) {}
-    override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
-    override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
     override suspend fun markItemsAsRead(itemIds: List<Long>) {}
-    override suspend fun getSyncedStarredCount(accountId: String): Int = 0
-    override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = emptyList()
-    override suspend fun unstarItems(itemIds: List<Long>) {}
+    /** DATA-32: favoritos SYNCED que tiene el móvil, y a cuáles se les acabó quitando la estrella. */
+    var localStarredIds = listOf<Long>()
+    val unstarred = mutableListOf<Long>()
+    override suspend fun getSyncedStarredCount(accountId: String): Int = localStarredIds.size
+    override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = localStarredIds
+    override suspend fun unstarItems(itemIds: List<Long>) { unstarred.addAll(itemIds) }
     override suspend fun deleteAll() {}
     override suspend fun deleteAllForAccount(accountId: String) {}
 }

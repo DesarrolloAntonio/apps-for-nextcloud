@@ -663,4 +663,36 @@ class NewsViewModelTest {
         // Should not crash — just verify we get here
         assertNotNull(viewModel.uiState.value)
     }
+
+    // ── COMMON-31: «ocultar carpetas vacías» tiene que sobrevivir al reinicio ──
+
+    @Test
+    fun `COMMON-31 activar ocultar carpetas vacias lo persiste`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val settings = viewModel.uiState.value.settings
+        viewModel.onAction(NewsUiAction.UpdateSettings(settings.copy(hideEmptyFolders = true)))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), prefsRepo.setHideEmptyFoldersCalls)
+        assertTrue(viewModel.uiState.value.settings.hideEmptyFolders)
+    }
+
+    @Test
+    fun `COMMON-31 al arrancar se lee lo que estaba guardado`() = runTest {
+        // La otra mitad: sin esto, guardarlo no serviría de nada porque al abrir la app
+        // se volvía a construir el ajuste con el valor por defecto.
+        setupSession()
+        prefsRepo.setHideEmptyFolders(true)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertTrue(
+            viewModel.uiState.value.settings.hideEmptyFolders,
+            "el ajuste guardado tiene que aparecer ya activado al arrancar"
+        )
+    }
 }

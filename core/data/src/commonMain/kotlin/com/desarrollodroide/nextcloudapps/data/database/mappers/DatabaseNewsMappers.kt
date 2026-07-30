@@ -6,7 +6,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFeedDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFolderDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsItemDTO
@@ -106,7 +107,8 @@ fun NewsItemDTO.toEntity(accountId: String): NewsItemEntity = NewsItemEntity(
     rtl = rtl,
     accountId = accountId,
     cachedAt = Clock.System.now().toEpochMilliseconds(),
-    syncStatus = NewsSyncStatus.SYNCED
+    readSyncStatus = NewsReadSyncStatus.SYNCED,
+    starSyncStatus = NewsStarSyncStatus.SYNCED
 )
 
 // === Domain -> Entity (for local operations) ===
@@ -159,5 +161,6 @@ fun NewsItem.toEntity(accountId: String): NewsItemEntity = NewsItemEntity(
     rtl = rtl,
     accountId = accountId,
     cachedAt = Clock.System.now().toEpochMilliseconds(),
-    syncStatus = NewsSyncStatus.SYNCED
+    readSyncStatus = NewsReadSyncStatus.SYNCED,
+    starSyncStatus = NewsStarSyncStatus.SYNCED
 )

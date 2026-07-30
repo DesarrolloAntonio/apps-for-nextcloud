@@ -775,6 +775,9 @@ class NewsViewModel(
             val settings = NewsSettings(
                 showThumbnails = newsPreferencesUseCase.getShowThumbnails().value,
                 dimReadArticles = newsPreferencesUseCase.getDimReadArticles().value,
+                // COMMON-31: faltaba aquí y en updateSettings, así que el interruptor funcionaba
+                // hasta que cerrabas la app y volvía solo a su sitio.
+                hideEmptyFolders = newsPreferencesUseCase.getHideEmptyFolders().value,
                 imagePosition = ImagePosition.entries.find {
                     it.name == newsPreferencesUseCase.getImagePosition().value
                 } ?: ImagePosition.RIGHT,
@@ -813,6 +816,9 @@ class NewsViewModel(
             }
             if (newSettings.dimReadArticles != currentSettings.dimReadArticles) {
                 newsPreferencesUseCase.setDimReadArticles(newSettings.dimReadArticles)
+            }
+            if (newSettings.hideEmptyFolders != currentSettings.hideEmptyFolders) {
+                newsPreferencesUseCase.setHideEmptyFolders(newSettings.hideEmptyFolders)
             }
             if (newSettings.imagePosition != currentSettings.imagePosition) {
                 newsPreferencesUseCase.setImagePosition(newSettings.imagePosition.name)
@@ -889,20 +895,25 @@ class NewsViewModel(
         val account = currentAccount ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true) }
-            newsSyncManager.pushPendingChanges(account.id).fold(
-                onSuccess = { count ->
-                    logger.d { "Manual sync pushed $count items" }
-                    // Clear committed tracking so items won't be re-written to PENDING_READ
-                    readStateDiffHolder.clearCommittedTracking()
-                },
-                onFailure = { exception ->
-                    logger.w(exception) { "Manual sync failed" }
-                    _uiState.update {
-                        it.copy(error = "Sync failed: ${exception.message}")
+            // El `finally` no es adorno: si esto se cancela (salir de la pantalla a mitad) o algo
+            // revienta fuera del `fold`, el indicador se quedaba girando para siempre.
+            try {
+                newsSyncManager.pushPendingChanges(account.id).fold(
+                    onSuccess = { count ->
+                        logger.d { "Manual sync pushed $count items" }
+                        // Clear committed tracking so items won't be re-written to PENDING_READ
+                        readStateDiffHolder.clearCommittedTracking()
+                    },
+                    onFailure = { exception ->
+                        logger.w(exception) { "Manual sync failed" }
+                        _uiState.update {
+                            it.copy(error = "Sync failed: ${exception.message}")
+                        }
                     }
-                }
-            )
-            _uiState.update { it.copy(isSyncing = false) }
+                )
+            } finally {
+                _uiState.update { it.copy(isSyncing = false) }
+            }
         }
     }
 

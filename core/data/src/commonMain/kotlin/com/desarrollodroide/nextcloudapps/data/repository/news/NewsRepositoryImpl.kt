@@ -273,7 +273,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsItemDao.updateReadStatus(itemId, unread = false, NewsSyncStatus.PENDING_READ)
+            newsItemDao.updateReadStatus(itemId, unread = false, NewsReadSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -282,7 +282,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsItemDao.updateReadStatus(itemId, unread = true, NewsSyncStatus.PENDING_UNREAD)
+            newsItemDao.updateReadStatus(itemId, unread = true, NewsReadSyncStatus.PENDING_UNREAD)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -291,7 +291,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsItemDao.updateMultipleReadStatus(itemIds, unread = false, NewsSyncStatus.PENDING_READ)
+            newsItemDao.updateMultipleReadStatus(itemIds, unread = false, NewsReadSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -300,7 +300,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsItemDao.updateMultipleReadStatus(itemIds, unread = true, NewsSyncStatus.PENDING_UNREAD)
+            newsItemDao.updateMultipleReadStatus(itemIds, unread = true, NewsReadSyncStatus.PENDING_UNREAD)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -309,7 +309,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsItemDao.updateStarredStatus(itemId, starred = true, NewsSyncStatus.PENDING_STAR)
+            newsItemDao.updateStarredStatus(itemId, starred = true, NewsStarSyncStatus.PENDING_STAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -318,7 +318,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
-            newsItemDao.updateStarredStatus(itemId, starred = false, NewsSyncStatus.PENDING_UNSTAR)
+            newsItemDao.updateStarredStatus(itemId, starred = false, NewsStarSyncStatus.PENDING_UNSTAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -327,7 +327,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsItemDao.updateMultipleStarredStatus(itemIds, starred = true, NewsSyncStatus.PENDING_STAR)
+            newsItemDao.updateMultipleStarredStatus(itemIds, starred = true, NewsStarSyncStatus.PENDING_STAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -336,7 +336,7 @@ class NewsRepositoryImpl(
 
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return try {
-            newsItemDao.updateMultipleStarredStatus(itemIds, starred = false, NewsSyncStatus.PENDING_UNSTAR)
+            newsItemDao.updateMultipleStarredStatus(itemIds, starred = false, NewsStarSyncStatus.PENDING_UNSTAR)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -346,7 +346,7 @@ class NewsRepositoryImpl(
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit> {
         return try {
             // Optimistic local update — Room Flow updates UI immediately
-            newsItemDao.markAllAsRead(account.id, newestItemId, NewsSyncStatus.PENDING_READ)
+            newsItemDao.markAllAsRead(account.id, newestItemId, NewsReadSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -401,7 +401,7 @@ class NewsRepositoryImpl(
     ): Result<Unit> {
         return try {
             // Optimistic local update — Room Flow updates UI immediately
-            newsItemDao.markFolderAsRead(account.id, folderId, newestItemId, NewsSyncStatus.PENDING_READ)
+            newsItemDao.markFolderAsRead(account.id, folderId, newestItemId, NewsReadSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -473,7 +473,7 @@ class NewsRepositoryImpl(
     ): Result<Unit> {
         return try {
             // Optimistic local update — Room Flow updates UI immediately
-            newsItemDao.markFeedAsRead(account.id, feedId, newestItemId, NewsSyncStatus.PENDING_READ)
+            newsItemDao.markFeedAsRead(account.id, feedId, newestItemId, NewsReadSyncStatus.PENDING_READ)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

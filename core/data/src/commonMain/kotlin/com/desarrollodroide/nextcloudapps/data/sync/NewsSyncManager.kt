@@ -5,7 +5,8 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -39,6 +40,14 @@ class NewsSyncManager(
     private val newsFolderDao: NewsFolderDao
 ) : NewsSyncManagerContract {
     private val logger = Logger.withTag("NewsSyncManager")
+
+    internal companion object {
+        /** `type` del API de News: 0 feed, 1 carpeta, 2 favoritos, 3 todo. */
+        private const val STARRED_ITEMS_TYPE = 2
+
+        /** Tope de vueltas de [drainPendingChanges]. Ver el porqué allí. */
+        const val MAX_PUSH_ROUNDS = 5
+    }
     /**
      * DATA-34: UN solo cerrojo para el push y para el sync completo.
      *
@@ -64,10 +73,42 @@ class NewsSyncManager(
             return Result.success(0)
         }
         return try {
-            pushPendingChangesInternal(accountId)
+            drainPendingChanges(accountId)
         } finally {
             syncMutex.unlock()
         }
+    }
+
+    /**
+     * DATA-65: sube, y **vuelve a mirar** si mientras tanto ha entrado más cola.
+     *
+     * `pushPendingChangesInternal` trabaja sobre la foto que sacó al empezar. Si mientras sube
+     * llegan filas nuevas —marcar como leído un feed grande genera cientos y tarda—, esas filas se
+     * quedaban fuera: el que intentaba subirlas se encontraba el cerrojo cogido y se iba con un
+     * `success(0)` sin dejar rastro, y nadie volvía a por ellas. Resultado: el botón de sincronizar
+     * se quedaba encendido para siempre con cambios sin subir detrás.
+     *
+     * Ahora quien tiene el cerrojo no lo suelta hasta vaciar. El que se lo encuentra cogido puede
+     * seguir yéndose sin hacer nada, porque sabe que el de dentro va a recoger lo suyo.
+     *
+     * El tope de vueltas es una red, no una optimización: si una fila no llega a pasar a `SYNCED`
+     * —el compare-and-set de `DATA-15` la deja pendiente cuando el usuario la toca mientras vuela
+     * la petición— seguiría saliendo en cada foto y esto giraría sin parar.
+     */
+    private suspend fun drainPendingChanges(accountId: String): Result<Int> {
+        var total = 0
+        repeat(MAX_PUSH_ROUNDS) { round ->
+            val result = pushPendingChangesInternal(accountId)
+            val synced = result.getOrElse { return Result.failure(it) }
+            if (synced == 0) return Result.success(total)
+            total += synced
+            if (round == MAX_PUSH_ROUNDS - 1) {
+                logger.w {
+                    "Push alcanzó el tope de $MAX_PUSH_ROUNDS vueltas con cola todavía pendiente"
+                }
+            }
+        }
+        return Result.success(total)
     }
 
     private suspend fun pushPendingChangesInternal(accountId: String): Result<Int> {
@@ -77,17 +118,19 @@ class NewsSyncManager(
             return Result.success(0)
         }
 
+        // DATA-31: una misma fila puede estar en dos listas a la vez (leída Y con estrella nueva).
+        // Antes era imposible por construcción, y por eso se perdía uno de los dos cambios.
         val pendingRead = pending
-            .filter { it.syncStatus == NewsSyncStatus.PENDING_READ }
+            .filter { it.readSyncStatus == NewsReadSyncStatus.PENDING_READ }
             .map { it.id }
         val pendingUnread = pending
-            .filter { it.syncStatus == NewsSyncStatus.PENDING_UNREAD }
+            .filter { it.readSyncStatus == NewsReadSyncStatus.PENDING_UNREAD }
             .map { it.id }
         val pendingStar = pending
-            .filter { it.syncStatus == NewsSyncStatus.PENDING_STAR }
+            .filter { it.starSyncStatus == NewsStarSyncStatus.PENDING_STAR }
             .map { it.id }
         val pendingUnstar = pending
-            .filter { it.syncStatus == NewsSyncStatus.PENDING_UNSTAR }
+            .filter { it.starSyncStatus == NewsStarSyncStatus.PENDING_UNSTAR }
             .map { it.id }
 
         var synced = 0
@@ -97,28 +140,28 @@ class NewsSyncManager(
                 logger.d { "Pushing ${pendingRead.size} PENDING_READ items" }
                 newsApi.markMultipleItemsRead(pendingRead)
                 // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
-                newsItemDao.markSyncedIfUnchanged(pendingRead, NewsSyncStatus.PENDING_READ)
+                newsItemDao.markReadSyncedIfUnchanged(pendingRead, NewsReadSyncStatus.PENDING_READ)
                 synced += pendingRead.size
             }
             if (pendingUnread.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnread.size} PENDING_UNREAD items" }
                 newsApi.markMultipleItemsUnread(pendingUnread)
                 // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
-                newsItemDao.markSyncedIfUnchanged(pendingUnread, NewsSyncStatus.PENDING_UNREAD)
+                newsItemDao.markReadSyncedIfUnchanged(pendingUnread, NewsReadSyncStatus.PENDING_UNREAD)
                 synced += pendingUnread.size
             }
             if (pendingStar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingStar.size} PENDING_STAR items" }
                 newsApi.markMultipleItemsStarred(pendingStar)
                 // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
-                newsItemDao.markSyncedIfUnchanged(pendingStar, NewsSyncStatus.PENDING_STAR)
+                newsItemDao.markStarSyncedIfUnchanged(pendingStar, NewsStarSyncStatus.PENDING_STAR)
                 synced += pendingStar.size
             }
             if (pendingUnstar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnstar.size} PENDING_UNSTAR items" }
                 newsApi.markMultipleItemsUnstarred(pendingUnstar)
                 // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
-                newsItemDao.markSyncedIfUnchanged(pendingUnstar, NewsSyncStatus.PENDING_UNSTAR)
+                newsItemDao.markStarSyncedIfUnchanged(pendingUnstar, NewsStarSyncStatus.PENDING_UNSTAR)
                 synced += pendingUnstar.size
             }
 
@@ -240,22 +283,46 @@ class NewsSyncManager(
     }
 
     /**
-     * Reconcile total starred count with the server-reported value.
-     * Uses a two-step approach to avoid LIMIT-in-subquery issues.
+     * DATA-32: quitar favoritos **por identidad**, nunca por antigüedad.
+     *
+     * Antes esto comparaba dos números —cuántos favoritos tengo yo, cuántos dice el servidor— y si
+     * el mío era mayor **des-favoriteaba los N más antiguos**. El contador dice *cuántos*, no
+     * *cuáles*: la lista de favoritos de alguien es algo que ha ido curando a mano, y la app la
+     * recortaba por fecha a la primera discrepancia. Y discrepancias hay muchas e inocentes: un
+     * artículo purgado en el servidor, un pull parcial, un feed borrado.
+     *
+     * Ahora se pide la lista de verdad (`type = 2` es "starred" en el API de News) y sólo se quita
+     * la estrella a lo que el servidor efectivamente ya no tiene. Con tres frenos: si la petición
+     * falla no se toca nada, si lo que llega no cuadra con el contador del servidor tampoco (era
+     * una respuesta parcial), y nunca se tocan las filas con cambios pendientes de subir.
      */
     private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
-        val localCount = newsItemDao.getSyncedStarredCount(accountId)
-        if (localCount > serverStarredCount) {
-            // Get all starred SYNCED item IDs sorted oldest first
-            val allStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)
-            val excessCount = allStarredIds.size - serverStarredCount
-            if (excessCount > 0) {
-                val idsToUnstar = allStarredIds.take(excessCount)
-                idsToUnstar.chunked(500).forEach { chunk ->
-                    newsItemDao.unstarItems(chunk)
-                }
-                logger.d { "Reconciled starred: local=$localCount → server=$serverStarredCount (unmarked ${idsToUnstar.size})" }
+        val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)
+        if (localStarredIds.size <= serverStarredCount) return
+
+        val serverStarredIds = try {
+            newsApi.getItems(batchSize = -1, type = STARRED_ITEMS_TYPE, getRead = true)
+                .items.map { it.id }.toSet()
+        } catch (e: Exception) {
+            logger.w(e) { "No se pudo leer la lista de favoritos; no se quita ninguna estrella" }
+            return
+        }
+
+        // Una respuesta a medias haría que pareciera que el usuario ha des-favoriteado media lista.
+        if (serverStarredIds.size != serverStarredCount) {
+            logger.w {
+                "La lista de favoritos (${serverStarredIds.size}) no cuadra con el contador del " +
+                    "servidor ($serverStarredCount): respuesta parcial, no se toca nada"
             }
+            return
+        }
+
+        val idsToUnstar = localStarredIds.filter { it !in serverStarredIds }
+        if (idsToUnstar.isNotEmpty()) {
+            idsToUnstar.chunked(500).forEach { chunk ->
+                newsItemDao.unstarItems(chunk)
+            }
+            logger.d { "Reconciled starred: ${idsToUnstar.size} ya no están en el servidor" }
         }
     }
 
