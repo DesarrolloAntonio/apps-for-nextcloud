@@ -96,6 +96,72 @@ class DeckSyncManagerStacksTest {
         assertEquals(expected = "New Stack", actual = fakeStackDeckApi.createdStacks[0].title)
     }
     
+    // ── DATA-20: adopción de gemelos ──
+
+    @Test
+    fun `DATA-20 si el servidor ya tiene la columna no se crea otra`() = runTest {
+        // El POST anterior llegó, pero la respuesta se perdió: la fila sigue PENDING_CREATE.
+        val yaEnElServidor = createTestStack(id = 42, boardId = 1, title = "Hecho")
+        val board = createTestBoard(id = 1).copy(stacks = listOf(yaEnElServidor))
+        fakeStackDeckApi.serverBoards.add(createTestBoardDTO(id = 1))
+        fakeStackRepository.pendingCreateStacksByBoard[1] =
+            mutableListOf(createTestStack(id = -1, boardId = 1, title = "Hecho"))
+
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(board)
+        )
+
+        assertTrue(result.isSuccess)
+        assertTrue(
+            fakeStackDeckApi.createdStacks.isEmpty(),
+            "reintentar el POST deja DOS columnas 'Hecho' en el tablero"
+        )
+        assertEquals(expected = 1, actual = fakeStackRepository.replacedStacks.size)
+        val (temporal, adoptada) = fakeStackRepository.replacedStacks[0]
+        assertEquals(expected = -1, actual = temporal)
+        assertEquals(expected = 42, actual = adoptada.id, "la fila local tiene que quedarse con el id real")
+    }
+
+    @Test
+    fun `DATA-20 no se adopta una columna que ya existe en el movil`() = runTest {
+        // La pareja negativa: si el "gemelo" ya es una fila local, adoptarlo fusionaría dos
+        // columnas distintas que dan la casualidad de llamarse igual.
+        val existente = createTestStack(id = 42, boardId = 1, title = "Hecho")
+        val board = createTestBoard(id = 1).copy(stacks = listOf(existente))
+        fakeStackDeckApi.serverBoards.add(createTestBoardDTO(id = 1))
+        fakeStackRepository.localStacksByBoard[1] = mutableListOf(existente)
+        fakeStackRepository.pendingCreateStacksByBoard[1] =
+            mutableListOf(createTestStack(id = -1, boardId = 1, title = "Hecho"))
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(board))
+
+        assertEquals(
+            expected = 1,
+            actual = fakeStackDeckApi.createdStacks.size,
+            "esta columna es nueva de verdad: hay que crearla"
+        )
+    }
+
+    @Test
+    fun `DATA-20 dos columnas pendientes con el mismo nombre no adoptan el mismo gemelo`() = runTest {
+        val yaEnElServidor = createTestStack(id = 42, boardId = 1, title = "Hecho")
+        val board = createTestBoard(id = 1).copy(stacks = listOf(yaEnElServidor))
+        fakeStackDeckApi.serverBoards.add(createTestBoardDTO(id = 1))
+        fakeStackRepository.pendingCreateStacksByBoard[1] = mutableListOf(
+            createTestStack(id = -1, boardId = 1, title = "Hecho"),
+            createTestStack(id = -2, boardId = 1, title = "Hecho")
+        )
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(board))
+
+        assertEquals(
+            expected = 1,
+            actual = fakeStackDeckApi.createdStacks.size,
+            "la primera adopta al gemelo; la segunda es una columna nueva y hay que crearla"
+        )
+    }
+
     @Test
     fun `sync pending update stack successfully updates on server`() = runTest {
         val board = createTestBoard(id = 1)

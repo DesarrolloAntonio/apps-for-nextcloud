@@ -127,6 +127,16 @@ interface CardRepository {
     fun observeAllCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     suspend fun getAllCards(): List<Card>
 
+    /**
+     * COMMON-14: como las de arriba pero **sin lo que está esperando a borrarse**.
+     *
+     * Para las vistas agregadas («Próximas»), donde listar una tarjeta que el usuario ya borró
+     * offline es enseñarle algo que no existe. Las de arriba se quedan para el drenaje de la
+     * sincronización, que sí necesita ver todas las filas (`DATA-20`).
+     */
+    fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> = observeAllCards()
+    suspend fun getVisibleCards(): List<Card> = getAllCards()
+
     // AssignedUsers sync methods
     suspend fun getPendingAssignUsers(): List<AssignedUser>
     suspend fun getPendingUnassignUsers(): List<AssignedUser>

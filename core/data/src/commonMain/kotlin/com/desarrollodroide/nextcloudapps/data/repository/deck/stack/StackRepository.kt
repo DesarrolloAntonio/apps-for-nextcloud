@@ -100,4 +100,14 @@ interface StackRepository {
 
     // Helper method to get stack ID for a card
     suspend fun getStackIdForCard(cardId: Int): Int
+
+    /**
+     * Ids de los stacks que este tablero tiene guardados en el móvil.
+     *
+     * DATA-20: al drenar una columna creada sin conexión hay que mirar si el servidor ya tiene una
+     * igual (el POST anterior pudo llegar y perderse la respuesta) y adoptarla en vez de duplicar.
+     * Un stack del servidor que YA es una fila local no vale como gemelo: adoptarlo fusionaría dos
+     * columnas distintas en una.
+     */
+    suspend fun getLocalStackIds(boardId: Int): Set<Int>
 }

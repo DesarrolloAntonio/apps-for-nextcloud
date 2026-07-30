@@ -11,6 +11,14 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeAssignedUserDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeCardDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckApi
+import com.desarrollodroide.nextcloudapps.data.repository.deck.UpdateCardArgs
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeLabelDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakePendingCloneOpDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeStackDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -46,7 +54,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CardRepositoryImplTest {
 
-    private lateinit var fakeDeckApi: FakeCardDeckApi
+    private lateinit var fakeDeckApi: FakeDeckApi
     private lateinit var fakeDatabase: FakeDeckDatabase
     private lateinit var fakeCardDao: FakeCardDao
     private lateinit var fakeLabelDao: FakeLabelDao
@@ -68,23 +76,43 @@ class CardRepositoryImplTest {
 
     @BeforeTest
     fun setup() {
-        fakeDeckApi = FakeCardDeckApi()
-        fakeCardDao = FakeCardDao()
-        fakeLabelDao = FakeLabelDao()
-        fakeAssignedUserDao = FakeAssignedUserDao()
-        fakeStackDao = FakeStackDao()
-        fakePendingCloneOpDao = FakePendingCloneOpDao()
-        fakeDatabase = FakeDeckDatabase(
-            fakeCardDao = fakeCardDao,
-            fakeLabelDao = fakeLabelDao,
-            fakeAssignedUserDao = fakeAssignedUserDao,
-            fakeStackDao = fakeStackDao,
-            fakePendingCloneOpDao = fakePendingCloneOpDao
-        )
+        fakeDeckApi = FakeDeckApi()
+        // Los DAO salen de la misma base falsa para que compartan store: así las cascadas entre
+        // tablas se comportan como en Room y no como mapas sueltos.
+        fakeDatabase = FakeDeckDatabase()
+        fakeCardDao = fakeDatabase.cardsDao
+        fakeLabelDao = fakeDatabase.labelsDao
+        fakeAssignedUserDao = fakeDatabase.assignees
+        fakeStackDao = fakeDatabase.stacksDao
+        fakePendingCloneOpDao = fakeDatabase.cloneOps
         repository = CardRepositoryImpl(
             deckApi = fakeDeckApi,
             database = fakeDatabase
         )
+    }
+
+    // ── COMMON-14: las vistas agregadas no enseñan lo que ya se borró ──
+
+    @Test
+    fun `COMMON-14 una card pendiente de borrar no sale en las visibles`() = runTest {
+        fakeCardDao.cards[1] = createTestCardEntity(id = 1, stackId = 1, title = "Sigue viva")
+        fakeCardDao.cards[2] = createTestCardEntity(id = 2, stackId = 1, title = "Borrada sin red")
+            .copy(syncStatus = SyncStatus.PENDING_DELETE)
+
+        val visible = repository.getVisibleCards()
+
+        assertEquals(expected = listOf(1), actual = visible.map { it.id })
+    }
+
+    @Test
+    fun `COMMON-14 pero el drenaje sigue viendolas todas`() = runTest {
+        // La pareja negativa: `getAllCards` NO puede filtrar, porque la adopción de gemelos de
+        // DATA-20 necesita saber qué ids existen ya en local, incluidos los pendientes de borrar.
+        fakeCardDao.cards[1] = createTestCardEntity(id = 1, stackId = 1)
+        fakeCardDao.cards[2] = createTestCardEntity(id = 2, stackId = 1)
+            .copy(syncStatus = SyncStatus.PENDING_DELETE)
+
+        assertEquals(expected = 2, actual = repository.getAllCards().size)
     }
 
     // ── 1. createCard_success_callsApiAndSavesLocally ──
@@ -146,7 +174,7 @@ class CardRepositoryImplTest {
     fun cloneCard_online_reconcilesPlaceholderWithServerClone() = runTest {
         // Source card lives in the local SoT (no due date → no extra updateCard round-trip).
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
-        // FakeCardDeckApi.cloneCard reuses createCardResult for its return value.
+        // FakeDeckApi.cloneCard reuses createCardResult for its return value.
         fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
 
         val result = repository.cloneCard(
@@ -594,409 +622,7 @@ class CardRepositoryImplTest {
  * Captures exactly what the repository put on the wire. This is the whole point of CARD-PUT-001:
  * Deck's PUT is a full replace, so anything missing here is silently reset server-side.
  */
-data class UpdateCardArgs(
-    val title: String?,
-    val description: String?,
-    val order: Int?,
-    val duedate: String?,
-    val done: String?,
-    val color: String?,
-    val startdate: String?,
-    val archived: Boolean?
-)
 
-class FakeCardDeckApi : DeckApi {
-    var getCardResult: CardDTO? = null
-    var createCardResult: CardDTO? = null
-    var updateCardResult: CardDTO? = null
-    var lastUpdateCardArgs: UpdateCardArgs? = null
-    var deleteCardSuccess: Boolean = false
-    var reorderCardResult: List<CardDTO>? = null
-    var assignUserResult: AssignedUserDTO? = null
-    var assignLabelSuccess: Boolean = false
 
-    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO {
-        return getCardResult ?: throw RuntimeException("API error: getCard")
-    }
-
-    override suspend fun createCard(
-        boardId: Int,
-        stackId: Int,
-        title: String,
-        type: String,
-        description: String?,
-        order: Int?,
-        duedate: String?
-    ): CardDTO {
-        return createCardResult ?: throw RuntimeException("API error: createCard")
-    }
-
-    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO {
-        return createCardResult ?: throw RuntimeException("API error: cloneCard")
-    }
-
-    override suspend fun updateCard(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        title: String?,
-        description: String?,
-        type: String?,
-        owner: String?,
-        order: Int?,
-        duedate: String?,
-        archived: Boolean?,
-        done: String?,
-        color: String?,
-        startdate: String?
-    ): CardDTO {
-        lastUpdateCardArgs = UpdateCardArgs(title, description, order, duedate, done, color, startdate, archived)
-        return updateCardResult ?: throw RuntimeException("API error: updateCard")
-    }
-
-    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) {
-        if (!deleteCardSuccess) throw RuntimeException("API error: deleteCard")
-    }
-
-    override suspend fun reorderCard(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        order: Int,
-        newStackId: Int?
-    ): List<CardDTO> {
-        return reorderCardResult ?: throw RuntimeException("API error: reorderCard")
-    }
-
-    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO {
-        return assignUserResult ?: throw RuntimeException("API error: assignUser")
-    }
-
-    override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
-        if (!assignLabelSuccess) throw RuntimeException("API error: assignLabel")
-    }
-
-    // Unused methods
-    override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse = throw NotImplementedError()
-    override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
-    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
-    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()
-    override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()
-    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
-    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
-    override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
-    override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
-    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
-    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
-    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
-    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
-    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
-    override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
-    override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
-    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
-    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
-    override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
-    override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
-    override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
-    override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
-}
-
-// ── Fake CardDao ──
-
-class FakeCardDao : CardDao {
-    val cards = mutableMapOf<Int, CardEntity>()
-    val updatedCards = mutableListOf<CardEntity>()
-    val deletedCardIds = mutableListOf<Int>()
-
-    override suspend fun getCardById(cardId: Int): CardEntity? = cards[cardId]
-
-    override suspend fun getCardsByStackId(stackId: Int): List<CardEntity> {
-        return cards.values.filter { it.stackId == stackId }
-    }
-
-    override suspend fun getVisibleCardsByStackId(stackId: Int, excludeStatus: SyncStatus): List<CardEntity> {
-        return cards.values.filter { it.stackId == stackId && it.syncStatus != excludeStatus }
-    }
-
-    override fun observeCardsByBoardId(boardId: Int): Flow<List<CardEntity>> = flowOf(emptyList())
-
-    override suspend fun insertCard(card: CardEntity) {
-        cards[card.id] = card
-    }
-
-    override suspend fun insertCardIfNotExists(card: CardEntity): Long {
-        if (!cards.containsKey(card.id)) {
-            cards[card.id] = card
-            return card.id.toLong()
-        }
-        return -1
-    }
-
-    override suspend fun updateCard(card: CardEntity) {
-        cards[card.id] = card
-        updatedCards.add(card)
-    }
-
-    override suspend fun deleteCard(card: CardEntity) {
-        cards.remove(card.id)
-        deletedCardIds.add(card.id)
-    }
-
-    override suspend fun deleteCardById(cardId: Int) {
-        cards.remove(cardId)
-        deletedCardIds.add(cardId)
-    }
-
-    override suspend fun getCardsBySyncStatus(status: SyncStatus): List<CardEntity> {
-        return cards.values.filter { it.syncStatus == status }
-    }
-
-    override fun observeCardsBySyncStatus(status: SyncStatus): Flow<List<CardEntity>> {
-        return flowOf(cards.values.filter { it.syncStatus == status })
-    }
-
-    override suspend fun getPendingCreateCardsCount(): Int {
-        return cards.values.count { it.syncStatus == SyncStatus.PENDING_CREATE }
-    }
-
-    override suspend fun getPendingUpdateCardsCount(): Int {
-        return cards.values.count { it.syncStatus == SyncStatus.PENDING_UPDATE }
-    }
-
-    override suspend fun getPendingDeleteCardsCount(): Int {
-        return cards.values.count { it.syncStatus == SyncStatus.PENDING_DELETE }
-    }
-
-    override fun observeCardsWithDueDate(): Flow<List<CardEntity>> = flowOf(emptyList())
-    override suspend fun getCardsWithDueDate(): List<CardEntity> = emptyList()
-    override fun observeAllCards(): Flow<List<CardEntity>> = flowOf(cards.values.toList())
-    override suspend fun getAllCards(): List<CardEntity> = cards.values.toList()
-}
-
-// ── Fake LabelDao ──
-
-class FakeLabelDao : LabelDao {
-    val insertedCrossRefs = mutableListOf<CardLabelCrossRef>()
-    val deletedCardLabelCardIds = mutableListOf<Int>()
-    val insertedLabels = mutableListOf<LabelEntity>()
-    // Final crossref state (cardId -> labelIds), so tests can assert the labels a card ENDS with,
-    // not just the sequence of insert/delete ops.
-    val crossRefState = mutableMapOf<Int, MutableSet<Int>>()
-
-    override fun getLabelsByBoardId(boardId: Int): Flow<List<LabelEntity>> = flowOf(emptyList())
-    override suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity> = emptyList()
-    override suspend fun getVisibleLabelsByBoardId(boardId: Int): List<LabelEntity> = emptyList()
-    override suspend fun getPendingLabels(): List<LabelEntity> = emptyList()
-    override suspend fun getPendingLabelsByBoardId(boardId: Int): List<LabelEntity> = emptyList()
-    override fun observeLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<LabelEntity>> = flowOf(emptyList())
-    override suspend fun getLabelsForCard(cardId: Int): List<LabelEntity> = emptyList()
-
-    override suspend fun insertLabel(label: LabelEntity) {
-        insertedLabels.add(label)
-    }
-
-    override suspend fun insertLabelIfNotExists(label: LabelEntity) {
-        insertedLabels.add(label)
-    }
-
-    override suspend fun insertLabels(labels: List<LabelEntity>) {
-        insertedLabels.addAll(labels)
-    }
-
-    override suspend fun updateSyncStatus(labelId: Int, syncStatus: SyncStatus) {}
-    override suspend fun deleteLabelsByBoardId(boardId: Int) {}
-    override suspend fun deleteSyncedLabelsByBoardId(boardId: Int) {}
-    override suspend fun deleteLabelById(labelId: Int) {}
-    override suspend fun deleteCardLabelsByLabelId(labelId: Int) {}
-
-    override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
-        insertedCrossRefs.add(crossRef)
-        crossRefState.getOrPut(crossRef.cardId) { mutableSetOf() }.add(crossRef.labelId)
-    }
-
-    override suspend fun deleteCardLabelsByCardId(cardId: Int) {
-        deletedCardLabelCardIds.add(cardId)
-        crossRefState[cardId]?.clear()
-    }
-
-    override suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef> = emptyList()
-    override suspend fun deleteCardLabel(cardId: Int, labelId: Int) {}
-    override fun observeCardLabelCrossRefs(): Flow<List<CardLabelCrossRef>> = flowOf(emptyList())
-    override suspend fun deleteAllLabels() {}
-}
-
-// ── Fake AssignedUserDao ──
-
-class FakeAssignedUserDao : AssignedUserDao {
-    val insertedUsers = mutableListOf<AssignedUserEntity>()
-    private val users = mutableMapOf<String, AssignedUserEntity>() // key: "$cardId-$participantUid"
-
-    override suspend fun getAssignedUsersForCard(cardId: Int): List<AssignedUserEntity> {
-        return users.values.filter { it.cardId == cardId }
-    }
-
-    override fun observeAssignedUsersForCard(cardId: Int): Flow<List<AssignedUserEntity>> = flowOf(emptyList())
-
-    override suspend fun getVisibleAssignedUsersForCard(cardId: Int, excludeStatus: SyncStatus): List<AssignedUserEntity> {
-        return users.values.filter { it.cardId == cardId && it.syncStatus != excludeStatus }
-    }
-
-    override fun observeVisibleAssignedUsersForCard(cardId: Int, excludeStatus: SyncStatus): Flow<List<AssignedUserEntity>> = flowOf(emptyList())
-
-    override suspend fun insertAssignedUser(assignedUser: AssignedUserEntity) {
-        insertedUsers.add(assignedUser)
-        users["${assignedUser.cardId}-${assignedUser.participantUid}"] = assignedUser
-    }
-
-    override suspend fun insertAssignedUsers(assignedUsers: List<AssignedUserEntity>) {
-        assignedUsers.forEach { insertAssignedUser(it) }
-    }
-
-    override suspend fun updateAssignedUser(assignedUser: AssignedUserEntity) {
-        users["${assignedUser.cardId}-${assignedUser.participantUid}"] = assignedUser
-    }
-
-    override suspend fun updateSyncStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus) {
-        val key = "$cardId-$participantUid"
-        users[key]?.let { users[key] = it.copy(syncStatus = syncStatus) }
-    }
-
-    override suspend fun deleteAssignedUser(cardId: Int, participantUid: String) {
-        users.remove("$cardId-$participantUid")
-    }
-
-    override suspend fun deleteAssignedUsersForCard(cardId: Int) {
-        users.keys.removeAll { it.startsWith("$cardId-") }
-    }
-
-    override suspend fun deleteSyncedAssignedUsersForCard(cardId: Int, syncStatus: SyncStatus) {
-        users.entries.removeAll { it.value.cardId == cardId && it.value.syncStatus == syncStatus }
-    }
-
-    override suspend fun getAssignedUsersBySyncStatus(syncStatus: SyncStatus): List<AssignedUserEntity> {
-        return users.values.filter { it.syncStatus == syncStatus }
-    }
-
-    override fun observeAssignedUsersBySyncStatus(syncStatus: SyncStatus): Flow<List<AssignedUserEntity>> = flowOf(emptyList())
-
-    override suspend fun getPendingAssignedUsers(syncStatus: SyncStatus): List<AssignedUserEntity> {
-        return users.values.filter { it.syncStatus != syncStatus }
-    }
-
-    override fun observePendingAssignedUsers(syncStatus: SyncStatus): Flow<List<AssignedUserEntity>> = flowOf(emptyList())
-
-    override suspend fun getAssignedUserByCardAndUser(cardId: Int, participantUid: String): AssignedUserEntity? {
-        return users["$cardId-$participantUid"]
-    }
-
-    override fun observeAssignedUsersByBoardId(boardId: Int): Flow<List<AssignedUserEntity>> = flowOf(emptyList())
-}
-
-// ── Fake StackDao ──
-
-class FakeStackDao : StackDao {
-    val stacks = mutableMapOf<Int, StackEntity>()
-
-    override fun observeStacksByBoardId(boardId: Int): Flow<List<StackEntity>> = flowOf(emptyList())
-    override suspend fun getStacksByBoardId(boardId: Int): List<StackEntity> {
-        return stacks.values.filter { it.boardId == boardId }
-    }
-    override suspend fun getStackById(stackId: Int): StackEntity? = stacks[stackId]
-    override suspend fun insertStackIfNotExists(stack: StackEntity): Long = stack.id.toLong()
-    override suspend fun updateStack(stack: StackEntity) { stacks[stack.id] = stack }
-    override suspend fun deleteStack(stack: StackEntity) { stacks.remove(stack.id) }
-    override suspend fun deleteStacksByBoardId(boardId: Int) {}
-    override suspend fun deleteStackById(stackId: Int) { stacks.remove(stackId) }
-    override suspend fun getStacksBySyncStatus(status: SyncStatus): List<StackEntity> = emptyList()
-    override fun observeStacksBySyncStatus(status: SyncStatus): Flow<List<StackEntity>> = flowOf(emptyList())
-    override suspend fun updateSyncStatus(stackId: Int, status: SyncStatus) {}
-    override suspend fun getPendingCreateStacksCount(boardId: Int): Int = 0
-    override suspend fun getPendingUpdateStacksCount(boardId: Int): Int = 0
-    override suspend fun getPendingDeleteStacksCount(boardId: Int): Int = 0
-    override suspend fun getTotalPendingCreateStacksCount(): Int = 0
-    override suspend fun getTotalPendingUpdateStacksCount(): Int = 0
-    override suspend fun getTotalPendingDeleteStacksCount(): Int = 0
-}
-
-// ── Fake DeckDatabase ──
-
-@Suppress("NOTHING_TO_OVERRIDE")
-class FakeDeckDatabase(
-    private val fakeCardDao: FakeCardDao,
-    private val fakeLabelDao: FakeLabelDao,
-    private val fakeAssignedUserDao: FakeAssignedUserDao,
-    private val fakeStackDao: FakeStackDao,
-    private val fakePendingCloneOpDao: FakePendingCloneOpDao
-) : DeckDatabase() {
-    override fun boardDao(): BoardDao = throw NotImplementedError()
-    override fun stackDao(): StackDao = fakeStackDao
-    override fun cardDao(): CardDao = fakeCardDao
-    override fun labelDao(): LabelDao = fakeLabelDao
-    override fun aclRuleDao(): AclRuleDao = throw NotImplementedError()
-    override fun assignedUserDao(): AssignedUserDao = fakeAssignedUserDao
-    override fun attachmentDao(): AttachmentDao = throw NotImplementedError()
-    /**
-     * DATA-19: `replacePendingCard` re-apunta los comentarios antes de borrar la card temporal, así
-     * que el repositorio necesita este DAO de verdad. Con `NotImplementedError` ni siquiera se
-     * podía construir.
-     */
-    private val fakeCommentDao = FakeCommentDao()
-    override fun commentDao(): CommentDao = fakeCommentDao
-    override fun pendingCloneOpDao(): PendingCloneOpDao = fakePendingCloneOpDao
-
-    override fun createInvalidationTracker(): androidx.room.InvalidationTracker = throw NotImplementedError()
-    override fun clearAllTables() {}
-}
-
-// ── Fake PendingCloneOpDao (in-memory) ──
-
-class FakePendingCloneOpDao : PendingCloneOpDao {
-    val ops = mutableListOf<PendingCloneOpEntity>()
-    private val countFlow = kotlinx.coroutines.flow.MutableStateFlow(0)
-
-    override suspend fun insert(op: PendingCloneOpEntity) {
-        ops.removeAll { it.tempCardId == op.tempCardId }
-        ops.add(op)
-        countFlow.value = ops.size
-    }
-
-    override suspend fun getAll(): List<PendingCloneOpEntity> = ops.toList()
-
-    override suspend fun deleteByTempCardId(tempCardId: Int) {
-        ops.removeAll { it.tempCardId == tempCardId }
-        countFlow.value = ops.size
-    }
-
-    override suspend fun reassignSourceId(oldId: Int, newId: Int) {
-        for (i in ops.indices) {
-            if (ops[i].sourceCardId == oldId) ops[i] = ops[i].copy(sourceCardId = newId)
-        }
-    }
-
-    override suspend fun count(): Int = ops.size
-
-    override fun observeCount(): kotlinx.coroutines.flow.Flow<Int> = countFlow
-}
-
-/** Mínimo para DATA-19: registra el re-apuntado de comentarios de una card temporal a su id real. */
-private class FakeCommentDao : CommentDao {
-    val reassigned = mutableListOf<Pair<Int, Int>>()
-    override suspend fun reassignCardId(oldId: Int, newId: Int) {
-        reassigned.add(oldId to newId)
-    }
-    override fun observeCommentsByCardId(cardId: Int) = kotlinx.coroutines.flow.flowOf(emptyList<CommentEntity>())
-    override suspend fun getCommentsByCardId(cardId: Int): List<CommentEntity> = emptyList()
-    override suspend fun getVisibleCommentsByCardId(cardId: Int): List<CommentEntity> = emptyList()
-    override suspend fun getCommentById(commentId: Int): CommentEntity? = null
-    override suspend fun getPendingComments(): List<CommentEntity> = emptyList()
-    override fun observeCommentsBySyncStatus(syncStatus: SyncStatus) =
-        kotlinx.coroutines.flow.flowOf(emptyList<CommentEntity>())
-    override suspend fun insertComment(comment: CommentEntity) {}
-    override suspend fun insertComments(comments: List<CommentEntity>) {}
-    override suspend fun deleteAllComments() {}
-    override suspend fun updateSyncStatus(commentId: Int, syncStatus: SyncStatus) {}
-    override suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus) {}
-    override suspend fun deleteCommentsByCardId(cardId: Int) {}
-    override suspend fun deleteSyncedCommentsByCardId(cardId: Int) {}
-    override suspend fun deleteCommentById(commentId: Int) {}
-}
+// Los fakes de DAO viven en `data/repository/deck/DeckFakes.kt` (harness compartido, AND-29):
+// reproducen las cascadas del esquema y el DELETE+INSERT de `@Insert(REPLACE)`.

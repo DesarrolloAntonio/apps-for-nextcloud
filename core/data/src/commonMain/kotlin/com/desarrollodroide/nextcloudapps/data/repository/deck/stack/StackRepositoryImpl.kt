@@ -151,71 +151,87 @@ class StackRepositoryImpl(
     ) {
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction {
-                val remoteStackEntities = remoteStacks.map { it.toEntity(boardId) }
-                val localStacks = stackDao.getStacksByBoardId(boardId)
-
-                val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
-
-                mergedStacks.forEach { stackEntity ->
-                    upsertStack(stackEntity)
-                }
-
-                // Collect all remote card IDs per stack for cleanup
-                val remoteCardIdsByStack = remoteStacks.associate { stack ->
-                    stack.id to stack.cards.map { it.id }.toSet()
-                }
-
-                // DATA-23: guardar TODO primero y limpiar DESPUÉS, comparando contra el tablero
-                // entero.
-                //
-                // Antes se guardaba y se limpiaba stack por stack dentro del mismo bucle, y la
-                // limpieza comparaba sólo contra las cards de ESE stack. Si alguien mueve una card
-                // del stack A al B en el servidor, al procesar A la card ya no está en su lista
-                // remota pero sigue en la tabla local apuntando a A: se **borraba**, y con ella sus
-                // comentarios por CASCADE. Luego B la reinsertaba, así que la card «reaparecía» y
-                // el usuario solo notaba que se habían esfumado los comentarios. Y dependía del
-                // orden de iteración, o sea que a veces pasaba y a veces no.
-                remoteStacks.forEach { remoteStack ->
-                    saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
-                }
-
-                // El conjunto de referencia es TODO lo que el servidor tiene en este tablero, no lo
-                // de un stack suelto: así una card que sólo ha cambiado de sitio nunca cuenta como
-                // borrada.
-                val allRemoteCardIds = remoteCardIdsByStack.values.flatten().toSet()
-
-                remoteStacks.forEach { remoteStack ->
-                    val localCardsInStack = cardDao.getCardsByStackId(remoteStack.id)
-                    val remoteCardIds = allRemoteCardIds
-
-                    localCardsInStack.forEach { localCard ->
-                        // Only delete if:
-                        // 1. Card is not in remote response (deleted on server)
-                        // 2. Card is SYNCED (not a local pending operation)
-                        // 3. Card has positive ID (not a local-only card)
-                        // 4. Card is NOT archived (archived cards are not returned by the
-                        //    regular /stacks endpoint, so their absence doesn't mean deletion)
-                        if (localCard.id !in remoteCardIds &&
-                            localCard.syncStatus == SyncStatus.SYNCED &&
-                            localCard.id > 0 &&
-                            !localCard.archived) {
-                            logger.d { "Removing card ${localCard.id} (${localCard.title}) - deleted on server" }
-                            cardDao.deleteCardById(localCard.id)
-                        }
-                    }
-                }
-
-                val mergedIds = mergedStacks.map { it.id }.toSet()
-                val localIds = localStacks.map { it.id }.toSet()
-                val toDelete = localIds - mergedIds
-
-                toDelete.forEach { stackId ->
-                    stackDao.deleteStackById(stackId)
-                }
+                mergeAndSaveStacksInTransaction(remoteStacks, boardId)
             }
         }
     }
-    
+
+    /**
+     * El cuerpo de [mergeAndSaveStacks], fuera de la transacción para poder testearlo.
+     *
+     * `useWriterConnection` necesita el gestor de conexiones real de Room, así que con una base
+     * falsa revienta — y como `refreshStacks` traga la excepción en un `Result.failure`, un test
+     * escrito contra la transacción **pasaría sin ejecutar nada**. Separar el cuerpo es lo que
+     * permite cubrir la parte que importa: qué se guarda y, sobre todo, qué se borra (`DATA-23`).
+     * La atomicidad sigue estando donde estaba; eso sí que hace falta probarlo en un instrumentado.
+     */
+    internal suspend fun mergeAndSaveStacksInTransaction(
+        remoteStacks: List<Stack>,
+        boardId: Int
+    ) {
+        val remoteStackEntities = remoteStacks.map { it.toEntity(boardId) }
+        val localStacks = stackDao.getStacksByBoardId(boardId)
+
+        val mergedStacks = mergeStacksWithLocalChanges(localStacks, remoteStackEntities)
+
+        mergedStacks.forEach { stackEntity ->
+            upsertStack(stackEntity)
+        }
+
+        // Collect all remote card IDs per stack for cleanup
+        val remoteCardIdsByStack = remoteStacks.associate { stack ->
+            stack.id to stack.cards.map { it.id }.toSet()
+        }
+
+        // DATA-23: guardar TODO primero y limpiar DESPUÉS, comparando contra el tablero
+        // entero.
+        //
+        // Antes se guardaba y se limpiaba stack por stack dentro del mismo bucle, y la
+        // limpieza comparaba sólo contra las cards de ESE stack. Si alguien mueve una card
+        // del stack A al B en el servidor, al procesar A la card ya no está en su lista
+        // remota pero sigue en la tabla local apuntando a A: se **borraba**, y con ella sus
+        // comentarios por CASCADE. Luego B la reinsertaba, así que la card «reaparecía» y
+        // el usuario solo notaba que se habían esfumado los comentarios. Y dependía del
+        // orden de iteración, o sea que a veces pasaba y a veces no.
+        remoteStacks.forEach { remoteStack ->
+            saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
+        }
+
+        // El conjunto de referencia es TODO lo que el servidor tiene en este tablero, no lo
+        // de un stack suelto: así una card que sólo ha cambiado de sitio nunca cuenta como
+        // borrada.
+        val allRemoteCardIds = remoteCardIdsByStack.values.flatten().toSet()
+
+        remoteStacks.forEach { remoteStack ->
+            val localCardsInStack = cardDao.getCardsByStackId(remoteStack.id)
+            val remoteCardIds = allRemoteCardIds
+
+            localCardsInStack.forEach { localCard ->
+                // Only delete if:
+                // 1. Card is not in remote response (deleted on server)
+                // 2. Card is SYNCED (not a local pending operation)
+                // 3. Card has positive ID (not a local-only card)
+                // 4. Card is NOT archived (archived cards are not returned by the
+                //    regular /stacks endpoint, so their absence doesn't mean deletion)
+                if (localCard.id !in remoteCardIds &&
+                    localCard.syncStatus == SyncStatus.SYNCED &&
+                    localCard.id > 0 &&
+                    !localCard.archived) {
+                    logger.d { "Removing card ${localCard.id} (${localCard.title}) - deleted on server" }
+                    cardDao.deleteCardById(localCard.id)
+                }
+            }
+        }
+
+        val mergedIds = mergedStacks.map { it.id }.toSet()
+        val localIds = localStacks.map { it.id }.toSet()
+        val toDelete = localIds - mergedIds
+
+        toDelete.forEach { stackId ->
+            stackDao.deleteStackById(stackId)
+        }
+    }
+
     private fun mergeStacksWithLocalChanges(
         localStacks: List<StackEntity>,
         remoteStacks: List<StackEntity>
@@ -743,6 +759,9 @@ class StackRepositoryImpl(
         return stackDao.observeStacksBySyncStatus(SyncStatus.PENDING_DELETE)
             .map { stacks -> stacks.map { it.toDomain() } }
     }
+
+    override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
+        stackDao.getStacksByBoardId(boardId).map { it.id }.toSet()
 
     override suspend fun getStackIdForCard(cardId: Int): Int {
         val card = cardDao.getCardById(cardId)
