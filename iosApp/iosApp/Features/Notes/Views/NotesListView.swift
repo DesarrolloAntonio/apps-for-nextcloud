@@ -5,6 +5,7 @@ import ComposeApp
 /// Tapping a note pushes a `NoteEditorView` onto the navigation stack.
 struct NotesListView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
+    @EnvironmentObject private var themeManager: ThemeManager
     /// Compact entry shows the category chips; the Sidebar drill-in hides them.
     var showChips: Bool = true
     /// Set on the Compact entry screen only → renders a "switch to Sidebar" toolbar button.
@@ -17,7 +18,14 @@ struct NotesListView: View {
 
     var body: some View {
         ZStack {
-            AppBackgroundGradient()
+            // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
+            // negro y las filas se perdían dentro.
+            LinearGradient(
+                colors: themeManager.gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 if showChips && !viewModel.categories.isEmpty {

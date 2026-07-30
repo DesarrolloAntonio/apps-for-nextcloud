@@ -77,8 +77,10 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, 16)
         } else {
-            LazyVStack(spacing: 8) {
-                ForEach(viewModel.bookmarks, id: \.id) { bookmark in
+            // Igual que la lista de artículos de News: filas seguidas con una línea entre medias,
+            // sin tarjetas. El separador se salta la última para no dejar una línea suelta al final.
+            LazyVStack(spacing: 0) {
+                ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
                     BookmarkListRow(
                         bookmark: bookmark,
                         onTap: { viewModel.clickBookmark(bookmark) },
@@ -88,6 +90,10 @@ struct BookmarksListPane: View {
                         trashMode: viewModel.isTrashFilter,
                         onRestore: { viewModel.restoreBookmark(bookmark) }
                     )
+
+                    if index < viewModel.bookmarks.count - 1 {
+                        Divider()
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -148,7 +154,9 @@ struct BookmarksFolderCard: View {
                     .foregroundStyle(.tertiary)
             }
             .padding(12)
-            .background(Color(.secondarySystemGroupedBackground))
+            // Material, no un color fijo: sobre el degradado teñido la tarjeta tiene que levantar
+            // igual en claro que en oscuro.
+            .background(.regularMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)

@@ -6,6 +6,7 @@ import ComposeApp
 /// user flips between this and the Compact chips view from the toolbar. On iPad the
 /// NavigationSplitView is used instead, so this is phone-only.
 struct NotesSidebarListView: View {
+    @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject var viewModel: NotesViewModelWrapper
     /// Renders the "switch to Compact" toolbar button.
     var onToggleStyle: () -> Void
@@ -15,7 +16,14 @@ struct NotesSidebarListView: View {
 
     var body: some View {
         ZStack {
-            AppBackgroundGradient()
+            // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
+            // negro y las filas se perdían dentro.
+            LinearGradient(
+                colors: themeManager.gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
             List {
                 // Quick Access: All notes + Favorites (hero cards, like the iPad sidebar).
