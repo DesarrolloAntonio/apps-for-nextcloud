@@ -523,7 +523,7 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun `startNewNote still creates, it does not update the previously selected note`() = runTest {
+    fun `startNewNote still creates - it does not update the previously selected note`() = runTest {
         // La otra cara: una nota nueva NO debe convertirse en un update por tener algo seleccionado.
         setupSession()
         val viewModel = createViewModel()

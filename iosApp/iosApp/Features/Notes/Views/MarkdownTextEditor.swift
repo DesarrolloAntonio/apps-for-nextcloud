@@ -48,8 +48,23 @@ final class MarkdownEditorController: ObservableObject {
 }
 
 /// A `UITextView`-backed multiline editor bound to a SwiftUI `String`.
+///
+/// IOS-30: **mientras el usuario escribe, el `UITextView` es la fuente de la verdad.**
+///
+/// El texto no va directo al binding: sube al ViewModel de Kotlin y vuelve por un `watch` que salta
+/// al `@MainActor`, o sea con un retardo. `updateUIView` cogía ese valor de vuelta y, si no
+/// coincidía, **reescribía el `UITextView` entero**. Teclea rápido: mandas "abc", tecleas la "d", y
+/// entonces llega el eco de "abc" — el editor se reescribía a "abc" y la "d" desaparecía. Y aunque
+/// no se perdiera ninguna letra, asignar `.text` **manda el cursor al final**, así que lo siguiente
+/// que escribías se colaba en otro sitio.
+///
+/// Ahora sólo se escribe en la vista cuando el cambio viene de fuera de verdad: o el usuario no está
+/// escribiendo, o ha cambiado la nota que se edita ([documentId]), que es el caso legítimo —abrir
+/// otra nota con el editor abierto en el iPad—.
 struct MarkdownTextView: UIViewRepresentable {
     @Binding var text: String
+    /// Identidad de lo que se edita. Al cambiar, la vista se resincroniza a la fuerza.
+    let documentId: String
     let controller: MarkdownEditorController
 
     func makeUIView(context: Context) -> UITextView {
@@ -60,21 +75,36 @@ struct MarkdownTextView: UIViewRepresentable {
         tv.backgroundColor = .clear
         tv.textContainerInset = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         tv.text = text
+        context.coordinator.documentId = documentId
         controller.textView = tv
         return tv
     }
 
     func updateUIView(_ uiView: UITextView, context: Context) {
+        controller.textView = uiView
+
+        // Cambio de nota: hay que traer el texto nuevo aunque el editor tenga el foco.
+        if context.coordinator.documentId != documentId {
+            context.coordinator.documentId = documentId
+            uiView.text = text
+            uiView.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+            return
+        }
+
+        // Escribiendo: no tocar. Cualquier cosa que llegue aquí es el eco de lo que acabamos de
+        // mandar, y aplicarlo es justo lo que comía letras.
+        guard !uiView.isFirstResponder else { return }
+
         if uiView.text != text {
             uiView.text = text
         }
-        controller.textView = uiView
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     final class Coordinator: NSObject, UITextViewDelegate {
         let text: Binding<String>
+        var documentId: String?
         init(text: Binding<String>) { self.text = text }
         func textViewDidChange(_ textView: UITextView) {
             text.wrappedValue = textView.text

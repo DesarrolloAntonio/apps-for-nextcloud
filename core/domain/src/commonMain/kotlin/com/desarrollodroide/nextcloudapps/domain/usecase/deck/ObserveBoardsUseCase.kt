@@ -50,11 +50,16 @@ class ObserveBoardsUseCase(
     }
 
     /**
-     * Get stacks for a specific board.
+     * COMMON-13: devuelve `Result`, porque «no hay listas» y «no he podido leerlas» no son lo mismo.
+     *
+     * Antes esto se tragaba el fallo y devolvía `emptyList()`. El selector de destino de mover/copiar
+     * una tarjeta enseñaba entonces «No lists available»: el usuario concluía que ese tablero está
+     * vacío —cuando lo que ha pasado es que la petición falló— y elegía otro sitio.
      */
-    suspend fun getStacksForBoard(boardId: Int): List<Stack> {
-        val account = authRepository.getCurrentSession() ?: return emptyList()
-        return stackRepository.getStacks(account, boardId).getOrNull() ?: emptyList()
+    suspend fun getStacksForBoard(boardId: Int): Result<List<Stack>> {
+        val account = authRepository.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return stackRepository.getStacks(account, boardId)
     }
 
     /**

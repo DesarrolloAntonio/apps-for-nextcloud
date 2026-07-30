@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageTagsUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.SyncPendingBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -476,7 +478,7 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `a push the server rejected is told to the user, not just logged`() = runTest {
+    fun `a push the server rejected is told to the user - not just logged`() = runTest {
         // El caso real: una subcarpeta creada dentro de una carpeta COMPARTIDA por otro usuario.
         // La API responde 400 «Could not find parent folder», el reintento nunca va a funcionar y
         // antes solo quedaba un logger.e: el usuario tenía una carpeta que solo existía en su móvil.
@@ -725,5 +727,154 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(before + 1, bookmarksRepo.prunedServerIds.size)
+    }
+
+    // ── AND-22: no meter carpetas ajenas en un lote ──
+
+    /** Siembra el árbol de carpetas que ve el ViewModel y espera a que llegue. */
+    private suspend fun givenFolders(vararg folders: Folder) {
+        bookmarksRepo.foldersFlow.value = folders.toList()
+    }
+
+    @Test
+    fun `AND-22 una carpeta propia si se puede marcar`() = runTest {
+        // La pareja positiva: sin esto, un test que sólo comprueba el bloqueo pasaría igual
+        // aunque toggleFolderSelection no hiciera nada de nada.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 1, userId = null), testFolder(id = 2, userId = "testuser"))
+        advanceUntilIdle()
+
+        viewModel.toggleFolderSelection(1)
+        viewModel.toggleFolderSelection(2)
+        advanceUntilIdle()
+
+        assertEquals(setOf(1, 2), viewModel.uiState.value.selectedFolders)
+        assertTrue(viewModel.uiState.value.isFolderSelectionMode)
+    }
+
+    @Test
+    fun `AND-22 una carpeta de otro usuario no entra en la seleccion`() = runTest {
+        // Compartida CONTIGO: el servidor rechaza borrarla o moverla, así que no puede ir en el
+        // lote. Antes se marcaba igual y el borrado fallaba a medias.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 7, userId = "otrousuario"))
+        advanceUntilIdle()
+
+        viewModel.toggleFolderSelection(7)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
+        assertFalse(viewModel.uiState.value.isFolderSelectionMode)
+    }
+
+    @Test
+    fun `AND-22 tampoco una subcarpeta ajena`() = runTest {
+        // Las hijas también se pueden marcar desde el árbol, así que la comprobación tiene que
+        // bajar por los `children`.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(
+            testFolder(id = 1, userId = null, children = listOf(testFolder(id = 9, userId = "otrousuario")))
+        )
+        advanceUntilIdle()
+
+        viewModel.toggleFolderSelection(9)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
+    }
+
+    @Test
+    fun `AND-22 deseleccionar siempre funciona`() = runTest {
+        // Quitar algo de la selección no puede fallar nunca: si una ajena se colara por otra vía,
+        // el usuario tiene que poder sacarla.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 1, userId = null))
+        advanceUntilIdle()
+
+        viewModel.toggleFolderSelection(1)
+        advanceUntilIdle()
+        assertEquals(setOf(1), viewModel.uiState.value.selectedFolders)
+
+        viewModel.toggleFolderSelection(1)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
+        assertFalse(viewModel.uiState.value.isFolderSelectionMode)
+    }
+
+    // ── COMMON-25: un lote a medias no puede anunciarse como un éxito ──
+
+    @Test
+    fun `COMMON-25 un borrado en lote que falla a medias lo dice`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 1), testFolder(id = 2), testFolder(id = 3))
+        advanceUntilIdle()
+        bookmarksRepo.deleteFolderFailsFor += 3
+
+        listOf(1, 2, 3).forEach { viewModel.toggleFolderSelection(it) }
+        advanceUntilIdle()
+        viewModel.deleteSelectedFolders()
+        advanceUntilIdle()
+
+        val msg = viewModel.uiState.value.snackbarMessage
+        assertNotNull(msg)
+        assertTrue(msg.contains("2 deleted"), "debería decir cuántas se borraron: $msg")
+        assertTrue(msg.contains("1 failed"), "y sobre todo cuántas NO: $msg")
+    }
+
+    @Test
+    fun `COMMON-25 si van todas bien el mensaje sigue siendo el de siempre`() = runTest {
+        // La pareja positiva: el camino bueno no puede empezar a hablar de fallos.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 1), testFolder(id = 2))
+        advanceUntilIdle()
+
+        listOf(1, 2).forEach { viewModel.toggleFolderSelection(it) }
+        advanceUntilIdle()
+        viewModel.deleteSelectedFolders()
+        advanceUntilIdle()
+
+        val msg = viewModel.uiState.value.snackbarMessage
+        assertNotNull(msg)
+        assertEquals("2 folders deleted", msg)
+        assertFalse(msg.contains("failed"))
+    }
+
+    // ── COMMON-27: si se corta la lista, se dice ──
+
+    @Test
+    fun `COMMON-27 con mas de 100 archivados avisa de que hay mas`() = runTest {
+        bookmarksRepo.getBookmarksResult = Result.success((1..250).map { testBookmark(id = it) })
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.selectFilter(BookmarkFilter.ARCHIVED)
+        advanceUntilIdle()
+
+        assertEquals(101, bookmarksRepo.lastRequestedLimit, "hay que pedir uno de más para saberlo")
+        assertEquals(100, viewModel.uiState.value.bookmarks.size)
+        val msg = viewModel.uiState.value.snackbarMessage
+        assertNotNull(msg)
+        assertTrue(msg.contains("there are more"), "el corte no puede ser silencioso: $msg")
+    }
+
+    @Test
+    fun `COMMON-27 si caben todos no avisa de nada`() = runTest {
+        // La pareja: el caso normal no puede empezar a soltar avisos.
+        bookmarksRepo.getBookmarksResult = Result.success((1..12).map { testBookmark(id = it) })
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.selectFilter(BookmarkFilter.ARCHIVED)
+        advanceUntilIdle()
+
+        assertEquals(12, viewModel.uiState.value.bookmarks.size)
+        assertNull(viewModel.uiState.value.snackbarMessage)
     }
 }

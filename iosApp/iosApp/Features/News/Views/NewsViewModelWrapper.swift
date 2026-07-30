@@ -157,8 +157,11 @@ class NewsViewModelWrapper: ObservableObject {
 
     func refresh() async {
         helper.newsRefresh()
-        // Wait for refresh to complete or minimum time for good UX
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas. News sí tiene un
+        // flag propio de refresco, así que se miran los dos.
+        await awaitLoadingFinished { [weak self] in
+            (self?.isRefreshing ?? false) || (self?.isLoading ?? false)
+        }
     }
 
     func updateSearchQuery(_ query: String) {

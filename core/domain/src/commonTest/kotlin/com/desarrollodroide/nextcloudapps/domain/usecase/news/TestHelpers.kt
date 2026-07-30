@@ -433,6 +433,15 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
         _dimReadArticles.value = enabled
     }
 
+    /** COMMON-31: «ocultar carpetas vacías», que antes no se guardaba. */
+    private val _hideEmptyFolders = MutableStateFlow(false)
+    val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
+    override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders
+    override suspend fun setHideEmptyFolders(enabled: Boolean) {
+        setHideEmptyFoldersCalls.add(enabled)
+        _hideEmptyFolders.value = enabled
+    }
+
     override fun getImagePosition(): StateFlow<String> = _imagePosition
     override suspend fun setImagePosition(position: String) {
         setImagePositionCalls.add(position)

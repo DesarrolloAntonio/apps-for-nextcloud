@@ -34,6 +34,27 @@ struct NotesListPane: View {
             } message: { note in
                 Text("\"\(note.title)\" will be permanently deleted. This can't be undone.")
             }
+            // IOS-31: «Change category» desde la fila no abría nada.
+            //
+            // El menú de la fila ponía `showCategoryDialog(true)` y ahí se acababa todo: ninguna
+            // vista consumía ese estado, así que el botón existía, se pulsaba, y no pasaba
+            // absolutamente nada. La hoja de categorías ya estaba escrita y en uso desde el editor
+            // (`CategoryPickerSheet`); sólo faltaba presentarla también aquí.
+            //
+            // Al elegir se guarda: quien viene desde la lista espera que quede aplicado, no que
+            // tenga que abrir la nota y darle a guardar.
+            .sheet(isPresented: Binding(
+                get: { viewModel.showCategoryDialog },
+                set: { viewModel.showCategoryDialog($0) }
+            )) {
+                CategoryPickerSheet(
+                    categories: viewModel.categories,
+                    initialCategory: viewModel.editCategory
+                ) { newCategory in
+                    viewModel.updateEditCategory(newCategory)
+                    viewModel.saveNote()
+                }
+            }
     }
 
     @ViewBuilder

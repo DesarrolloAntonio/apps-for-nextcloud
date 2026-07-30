@@ -112,6 +112,9 @@ struct NoteEditorView: View {
                     get: { viewModel.editContent },
                     set: { viewModel.updateEditContent($0) }
                 ),
+                // IOS-30: mientras sea la misma nota el UITextView manda; al cambiar de nota se
+                // resincroniza.
+                documentId: viewModel.editingNoteId.map(String.init) ?? "new",
                 controller: mdController
             )
         }
@@ -188,7 +191,14 @@ struct NoteEditorView: View {
                 Button("Save") {
                     viewModel.saveNote()
                 }
-                .disabled(viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                // IOS-33: Nextcloud Notes deriva el título de la primera línea, así que exigirlo
+                // aparte bloqueaba guardar una nota en la que sólo habías escrito el cuerpo — con
+                // el botón muerto y sin explicar por qué. Sólo se bloquea si NO hay nada que
+                // guardar, que es además lo que el servidor rechaza.
+                .disabled(
+                    viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                    viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
             }
         } else if let note = viewModel.selectedNote {
             ToolbarItemGroup(placement: .primaryAction) {

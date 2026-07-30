@@ -395,17 +395,22 @@ class BookmarksViewModel(
                     // stays empty — the user opens one of those folders to see the bookmarks inside.
                     Result.success(emptyList())
                 }
+                // COMMON-27: se piden SERVER_FILTER_LIMIT + 1 a propósito. Estos tres filtros los
+                // calcula el servidor y no se pueden paginar como la lista principal, así que
+                // había un tope duro de 100 y **nadie lo decía**: con 350 archivados veías 100 y
+                // te quedabas convencido de que eso era todo. Pidiendo uno de más sabemos si hay
+                // más y podemos avisar en vez de mentir por omisión.
                 BookmarkFilter.ARCHIVED -> getBookmarksUseCase.getArchivedBookmarks(
                     account = account,
-                    limit = 100
+                    limit = SERVER_FILTER_LIMIT + 1
                 )
                 BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(
                     account = account,
-                    limit = 100
+                    limit = SERVER_FILTER_LIMIT + 1
                 )
                 BookmarkFilter.BROKEN_LINKS -> getBookmarksUseCase.getUnavailableBookmarks(
                     account = account,
-                    limit = 100
+                    limit = SERVER_FILTER_LIMIT + 1
                 )
                 BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
                 else -> Result.success(emptyList()) // unreachable: Room-SOT filters route elsewhere
@@ -413,7 +418,13 @@ class BookmarksViewModel(
 
             result.fold(
                 onSuccess = { bookmarks ->
-                    _uiState.update { it.copy(bookmarks = bookmarks, isLoading = false) }
+                    // COMMON-27: si vino el elemento de más, hay más de los que caben.
+                    val truncated = bookmarks.size > SERVER_FILTER_LIMIT
+                    val shown = if (truncated) bookmarks.take(SERVER_FILTER_LIMIT) else bookmarks
+                    _uiState.update { it.copy(bookmarks = shown, isLoading = false) }
+                    if (truncated) {
+                        showSnackbar("Showing the first $SERVER_FILTER_LIMIT — there are more")
+                    }
                 },
                 onFailure = { exception ->
                     if (_uiState.value.bookmarks.isNotEmpty()) {
@@ -824,13 +835,32 @@ class BookmarksViewModel(
     }
 
     // Folder selection (bulk)
+
+    /**
+     * AND-22: en modo selección no se pueden marcar carpetas de otro.
+     *
+     * Una carpeta compartida CONTIGO no es tuya: el servidor rechaza borrarla o moverla. Pero el
+     * modo selección dejaba marcarla igual, así que metías cinco carpetas en la selección, dabas a
+     * borrar, y dos fallaban — con la mitad del lote hecho y sin manera de saber cuál era cuál. El
+     * menú de la fila ya ocultaba esas acciones para las carpetas ajenas; la casilla se había
+     * quedado fuera de esa regla.
+     *
+     * Deseleccionar SIEMPRE se permite: si algo ya está en la selección, quitarlo no puede fallar.
+     */
     fun toggleFolderSelection(folderId: Int) {
         _uiState.update { state ->
-            val newSelection = if (state.selectedFolders.contains(folderId)) {
-                state.selectedFolders - folderId
-            } else {
-                state.selectedFolders + folderId
+            if (state.selectedFolders.contains(folderId)) {
+                val newSelection = state.selectedFolders - folderId
+                return@update state.copy(
+                    selectedFolders = newSelection,
+                    isFolderSelectionMode = newSelection.isNotEmpty()
+                )
             }
+            if (!state.isOwnFolder(folderId)) {
+                logger.d { "Carpeta $folderId es de otro usuario: no se puede incluir en el lote" }
+                return@update state
+            }
+            val newSelection = state.selectedFolders + folderId
             state.copy(
                 selectedFolders = newSelection,
                 isFolderSelectionMode = newSelection.isNotEmpty()
@@ -838,23 +868,56 @@ class BookmarksViewModel(
         }
     }
 
+    /**
+     * ¿Esta carpeta es del usuario de la sesión? `userId == null` es una carpeta propia que el
+     * servidor no anota; cualquier otro valor distinto del nuestro es una carpeta compartida con
+     * nosotros. Se busca por todo el árbol, porque las hijas también se pueden marcar.
+     */
+    private fun BookmarksUiState.isOwnFolder(folderId: Int): Boolean {
+        fun find(list: List<Folder>): Folder? {
+            for (folder in list) {
+                if (folder.id == folderId) return folder
+                folder.children?.let { children -> find(children)?.let { return it } }
+            }
+            return null
+        }
+        // Si no la encontramos no bloqueamos: no saber quién es su dueño no es saber que es ajena.
+        val folder = find(folders) ?: return true
+        return folder.userId == null || folder.userId == currentUserId
+    }
+
     fun clearFolderSelection() {
         _uiState.update { it.copy(selectedFolders = emptySet(), isFolderSelectionMode = false) }
     }
 
+    // COMMON-25: un lote informa de lo que FALLÓ, no sólo de lo que salió bien.
+    //
+    // Con `onFailure = { }` y un mensaje que sólo contaba aciertos, seleccionar cinco y que el
+    // servidor rechazara dos se anunciaba como «3 borrados» — cierto y engañoso a la vez: los otros
+    // dos seguían ahí y el usuario no tenía forma de saberlo. Pasa de verdad con contenido de otro
+    // usuario en carpetas compartidas. Mismo formato que `moveSelectedFolders`.
     fun deleteSelectedFolders() {
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedFolders.toList()
         viewModelScope.launch {
             var successCount = 0
+            var lastError: String? = null
             selected.forEach { folderId ->
                 manageFoldersUseCase.deleteFolder(account, folderId)
                     .onSuccess { successCount++ }
+                    .onFailure { e ->
+                        lastError = e.message
+                        logger.w(e) { "No se pudo borrar la carpeta $folderId" }
+                    }
             }
             clearFolderSelection()
             loadFolders()
             loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-            showSnackbar("$successCount folders deleted")
+            val failed = selected.size - successCount
+            showSnackbar(
+                if (failed == 0) "$successCount folders deleted"
+                else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
+            )
         }
     }
 
@@ -1601,16 +1664,25 @@ class BookmarksViewModel(
         val selected = _uiState.value.selectedBookmarks.toList()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
+            // COMMON-25: ver la nota en `deleteSelectedFolders`.
             var successCount = 0
+            var lastError: String? = null
             selected.forEach { bookmarkId ->
                 manageBookmarksUseCase.deleteBookmark(account, bookmarkId).fold(
                     onSuccess = { successCount++ },
-                    onFailure = { }
+                    onFailure = { e ->
+                        lastError = e.message
+                        logger.w(e) { "No se pudo borrar el bookmark $bookmarkId" }
+                    }
                 )
             }
             clearSelection()
             loadBookmarks()
-            showSnackbar("$successCount bookmarks deleted")
+            val failed = selected.size - successCount
+            showSnackbar(
+                if (failed == 0) "$successCount bookmarks deleted"
+                else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
+            )
         }
     }
 
@@ -1661,17 +1733,26 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedBookmarks.toList()
         viewModelScope.launch {
+            // COMMON-25: ver la nota en `deleteSelectedFolders`.
             var successCount = 0
+            var lastError: String? = null
             selected.forEach { bookmarkId ->
                 manageTagsUseCase.addTagsToBookmark(account, bookmarkId, tags).fold(
                     onSuccess = { successCount++ },
-                    onFailure = { }
+                    onFailure = { e ->
+                        lastError = e.message
+                        logger.w(e) { "No se pudieron añadir las etiquetas al bookmark $bookmarkId" }
+                    }
                 )
             }
             clearSelection()
             loadBookmarks()
             loadTags()
-            showSnackbar("Tags added to $successCount bookmarks")
+            val failed = selected.size - successCount
+            showSnackbar(
+                if (failed == 0) "Tags added to $successCount bookmarks"
+                else "Tagged $successCount, $failed failed" + (lastError?.let { ": $it" } ?: "")
+            )
         }
     }
 
@@ -1690,6 +1771,13 @@ class BookmarksViewModel(
     // endregion
 
     companion object {
+        /**
+         * COMMON-27: cuántos se enseñan en los filtros que calcula el servidor (Archived,
+         * Duplicated, Broken links). No se pueden paginar como la lista principal, así que hay un
+         * tope — pero cuando se alcanza, se dice.
+         */
+        private const val SERVER_FILTER_LIMIT = 100
+
         /**
          * How long [scheduleTrashRefresh] waits before reloading after a trash
          * action. Short enough that the UI feels responsive (user sees the item

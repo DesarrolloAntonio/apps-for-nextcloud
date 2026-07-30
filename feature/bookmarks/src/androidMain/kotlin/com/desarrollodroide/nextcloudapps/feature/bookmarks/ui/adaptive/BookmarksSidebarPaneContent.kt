@@ -622,7 +622,8 @@ private fun SidebarFolderTreeItem(
     val isFolderSelected = selectedFolders.contains(folder.id)
 
     Surface(
-        onClick = onClick,
+        // AND-22: en modo selección, tocar la fila de una carpeta ajena no la marca.
+        onClick = { if (!isFolderSelectionMode || isOwnFolder) onClick() },
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = (level * 16).dp),
@@ -640,9 +641,14 @@ private fun SidebarFolderTreeItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isFolderSelectionMode) {
+                // AND-22: una carpeta compartida CONTIGO no es tuya y el servidor rechaza borrarla
+                // o moverla, así que no puede entrar en un lote. La casilla se deja visible pero
+                // desactivada —quitarla descuadraría la lista— y el menú de la fila ya ocultaba
+                // esas mismas acciones.
                 Checkbox(
                     checked = isFolderSelected,
                     onCheckedChange = { onSelect() },
+                    enabled = isOwnFolder,
                     // 40dp touch target (24dp era casi imposible de acertar con el dedo
                     // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
                     modifier = Modifier.size(40.dp)

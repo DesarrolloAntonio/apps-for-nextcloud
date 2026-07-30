@@ -535,27 +535,18 @@ struct NewsArticlesView: View {
                         selectedArticle = article
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    // IOS-36: las acciones de deslizar salen de los AJUSTES, no cableadas a mano.
+                    //
+                    // Estaban fijas —arrastrar a la derecha marcaba leído, a la izquierda ponía
+                    // estrella— y el ajuste «Swipe actions» no hacía absolutamente nada: podías
+                    // elegir Share o None y seguías teniendo lo mismo. En SwiftUI el borde
+                    // `leading` se descubre arrastrando hacia la DERECHA, así que va con
+                    // `swipeRightAction`, y `trailing` con `swipeLeftAction`.
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        Button {
-                            viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
-                        } label: {
-                            Label(
-                                article.unread ? "Read" : "Unread",
-                                systemImage: article.unread ? "envelope.open" : "envelope.badge"
-                            )
-                        }
-                        .tint(.blue)
+                        swipeButton(for: viewModel.settings.swipeRightAction, article: article)
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button {
-                            viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
-                        } label: {
-                            Label(
-                                article.starred ? "Unstar" : "Star",
-                                systemImage: article.starred ? "star.slash" : "star"
-                            )
-                        }
-                        .tint(.yellow)
+                        swipeButton(for: viewModel.settings.swipeLeftAction, article: article)
                     }
                     .onGeometryChange(for: CGFloat.self) { geo in
                         geo.frame(in: .named("articleListSpace")).maxY
@@ -693,6 +684,43 @@ struct NewsArticlesView: View {
         }
     }
 
+
+    /// IOS-36: traduce el ajuste elegido en el botón real del gesto. `NONE` no pinta nada, que es
+    /// justo lo que el usuario ha pedido cuando lo elige.
+    @ViewBuilder
+    private func swipeButton(for action: KotlinSwipeAction, article: NewsItem) -> some View {
+        switch action {
+        case .markRead:
+            Button {
+                viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: !article.unread)
+            } label: {
+                Label(
+                    article.unread ? "Read" : "Unread",
+                    systemImage: article.unread ? "envelope.open" : "envelope.badge"
+                )
+            }
+            .tint(.blue)
+        case .star:
+            Button {
+                viewModel.toggleItemStarred(itemId: article.id, isCurrentlyStarred: article.starred)
+            } label: {
+                Label(
+                    article.starred ? "Unstar" : "Star",
+                    systemImage: article.starred ? "star.slash" : "star"
+                )
+            }
+            .tint(.yellow)
+        case .share:
+            if let url = URL(string: article.url ?? "") {
+                ShareLink(item: url) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .tint(.gray)
+            }
+        default:
+            EmptyView()
+        }
+    }
 }
 
 // MARK: - Article Row View
@@ -1046,4 +1074,5 @@ struct NewsArticlesViewLocal: View {
     NavigationStack {
         NewsArticlesViewLocal(feed: nil, viewModel: NewsViewModelWrapper())
     }
+
 }

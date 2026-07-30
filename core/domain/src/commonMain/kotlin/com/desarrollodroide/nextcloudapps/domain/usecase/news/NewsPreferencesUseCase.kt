@@ -13,6 +13,10 @@ class NewsPreferencesUseCase(
     fun getDimReadArticles(): StateFlow<Boolean> = preferencesRepository.getDimReadArticles()
     suspend fun setDimReadArticles(enabled: Boolean) = preferencesRepository.setDimReadArticles(enabled)
 
+    // COMMON-31: este ajuste se perdía al reiniciar en las dos plataformas.
+    fun getHideEmptyFolders(): StateFlow<Boolean> = preferencesRepository.getHideEmptyFolders()
+    suspend fun setHideEmptyFolders(enabled: Boolean) = preferencesRepository.setHideEmptyFolders(enabled)
+
     fun getImagePosition(): StateFlow<String> = preferencesRepository.getImagePosition()
     suspend fun setImagePosition(position: String) = preferencesRepository.setImagePosition(position)
 

@@ -14,6 +14,10 @@ interface NewsPreferencesRepository {
     fun getDimReadArticles(): StateFlow<Boolean>
     suspend fun setDimReadArticles(enabled: Boolean)
 
+    /** COMMON-31: «ocultar carpetas vacías» existía en el modelo pero no se guardaba en ningún sitio. */
+    fun getHideEmptyFolders(): StateFlow<Boolean>
+    suspend fun setHideEmptyFolders(enabled: Boolean)
+
     fun getImagePosition(): StateFlow<String>
     suspend fun setImagePosition(position: String)
 

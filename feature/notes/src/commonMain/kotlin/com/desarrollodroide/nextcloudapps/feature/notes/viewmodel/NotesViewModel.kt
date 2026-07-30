@@ -438,6 +438,36 @@ class NotesViewModel(
         )
     }
 
+    /**
+     * IOS-33: salir del editor **guardando**, no descartando.
+     *
+     * En el iPhone el editor es una pantalla apilada, y la forma natural de volver es el gesto de
+     * arrastrar desde el borde. Ese gesto llamaba a [cancelEditing], así que todo lo escrito se
+     * tiraba a la basura sin preguntar y sin que nada avisara: el usuario volvía a la lista y su
+     * nota estaba como antes. Nadie interpreta «volver atrás» como «descarta lo que he escrito» —
+     * ni Apple Notes ni Nextcloud Notes lo hacen.
+     *
+     * [cancelEditing] se queda para el botón «Cancel», que sí es una intención explícita de tirar
+     * el borrador.
+     */
+    fun closeEditorSaving() {
+        autosaveJob?.cancel()
+        viewModelScope.launch {
+            editorMutex.withLock {
+                commitDraftIfDirty()
+                _uiState.update {
+                    it.copy(
+                        isEditing = false,
+                        editingNoteId = null,
+                        editTitle = "",
+                        editContent = "",
+                        editCategory = ""
+                    )
+                }
+            }
+        }
+    }
+
     fun cancelEditing() {
         autosaveJob?.cancel()
         _uiState.update {

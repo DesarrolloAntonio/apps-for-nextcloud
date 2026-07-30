@@ -399,6 +399,9 @@ class FakeStackRepository : StackRepository {
     override suspend fun hasLocalCards(boardId: Int) = hasLocalCardsResult
     override suspend fun fetchArchivedCards(boardId: Int) = fetchArchivedResult
     override suspend fun getStackIdForCard(cardId: Int) = stackIdForCard
+    /** DATA-20: sin stacks locales sembrados no hay gemelo posible, así que la sync crea siempre. */
+    override suspend fun getLocalStackIds(boardId: Int): Set<Int> = emptySet()
+
 }
 
 // ── Fake CommentRepository ───────────────────────────────────────────
@@ -457,6 +460,9 @@ class FakeAuthRepository : AuthRepository {
     override val sessionState: StateFlow<NextcloudAccount?> get() = _sessionState
 
     override suspend fun getCurrentSession() = currentSession
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Error("Not implemented")
     override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Error("Not implemented")
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
@@ -474,7 +480,7 @@ class FakeAuthRepository : AuthRepository {
             versionString = "",
             productName = "",
         )
-    override suspend fun saveSession(account: NextcloudAccount) {}
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
     override suspend fun clearSession() { currentSession = null }
     override suspend fun clearPersistedSession() {}
     override suspend fun validateSession() = currentSession != null
