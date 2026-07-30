@@ -737,6 +737,15 @@ class CardRepositoryImpl(
         return cardDao.getAllCards().map { it.toDomain() }
     }
 
+    override fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
+        return cardDao.observeVisibleCards()
+            .map { cards -> cards.map { it.toDomain() } }
+    }
+
+    override suspend fun getVisibleCards(): List<Card> {
+        return cardDao.getVisibleCards().map { it.toDomain() }
+    }
+
     // AssignedUsers sync methods
     override suspend fun getPendingAssignUsers(): List<AssignedUser> {
         return assignedUserDao.getAssignedUsersBySyncStatus(SyncStatus.PENDING_CREATE)

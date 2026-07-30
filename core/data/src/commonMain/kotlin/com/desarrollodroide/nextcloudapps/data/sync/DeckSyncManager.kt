@@ -309,18 +309,41 @@ class DeckSyncManager(
         var synced = 0
 
         serverBoards.forEach { board ->
-            stackRepository.getPendingCreateStacks(board.id).forEach { stack ->
-                try {
-                    val createdDTO = deckApi.createStack(
-                        boardId = board.id,
-                        title = stack.title,
-                        order = stack.order
-                    )
-                    val created = createdDTO.toDomain()
-                    stackRepository.replacePendingStack(stack.id, created)
-                    synced++
-                } catch (e: Exception) {
-                    logger.e("Failed to sync stack ${stack.id}: ${e.message}", e)
+            val pendingCreates = stackRepository.getPendingCreateStacks(board.id)
+            if (pendingCreates.isNotEmpty()) {
+                // DATA-20: adoptar el gemelo en vez de crear un duplicado.
+                //
+                // Si el POST llegó al servidor pero la respuesta se perdió —timeout, cambio de red,
+                // la app muerta— la fila sigue PENDING_CREATE y el siguiente drenaje vuelve a
+                // POSTear: la columna aparece DOS VECES. Deck no tiene clave de idempotencia, así
+                // que la única defensa es mirar antes si el servidor ya tiene uno igual. Es el
+                // mismo patrón que ya usan Notes y Bookmarks.
+                //
+                // El snapshot del servidor ya trae los stacks (`details=true`), así que no hace
+                // falta pedir nada.
+                val localStackIds = stackRepository.getLocalStackIds(board.id)
+                val adopted = mutableSetOf<Int>()
+                pendingCreates.forEach { stack ->
+                    try {
+                        // Sólo cuenta como gemelo el que NO sea ya una fila local: si no, dos
+                        // columnas con el mismo nombre se fusionarían en una.
+                        val twin = board.stacks.firstOrNull {
+                            it.id !in localStackIds && it.id !in adopted && it.title == stack.title
+                        }
+                        if (twin != null) {
+                            logger.d { "Stack ${stack.id}: el servidor ya tiene '${twin.title}' (${twin.id}), se adopta" }
+                            adopted.add(twin.id)
+                        }
+                        val created = twin ?: deckApi.createStack(
+                            boardId = board.id,
+                            title = stack.title,
+                            order = stack.order
+                        ).toDomain()
+                        stackRepository.replacePendingStack(stack.id, created)
+                        synced++
+                    } catch (e: Exception) {
+                        logger.e("Failed to sync stack ${stack.id}: ${e.message}", e)
+                    }
                 }
             }
 
@@ -359,10 +382,42 @@ class DeckSyncManager(
     private suspend fun syncPendingCards(): Int {
         var synced = 0
 
-        cardRepository.getPendingCreateCards().forEach { card ->
+        val pendingCreateCards = cardRepository.getPendingCreateCards()
+        // DATA-20, igual que con los stacks: un POST cuya respuesta se perdió deja la tarjeta
+        // PENDING_CREATE y el siguiente drenaje la duplica. Aquí sí hace falta preguntar al
+        // servidor, porque el listado de tableros no trae las tarjetas — pero sólo se pregunta si
+        // hay algo pendiente, y una vez por tablero.
+        val localCardIds = if (pendingCreateCards.isEmpty()) {
+            emptySet()
+        } else {
+            cardRepository.getAllCards().map { it.id }.toSet()
+        }
+        val serverCardsByBoard = mutableMapOf<Int, List<Card>>()
+        val adoptedCardIds = mutableSetOf<Int>()
+
+        pendingCreateCards.forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
-                val createdDTO = deckApi.createCard(
+                val serverCards = serverCardsByBoard.getOrPut(boardId) {
+                    try {
+                        deckApi.getStacks(boardId = boardId, ifNoneMatch = null)
+                            .stacks.flatMap { it.toDomain().cards }
+                    } catch (e: Exception) {
+                        logger.w(e) { "No se pudo leer el tablero $boardId para deduplicar; se crea sin adopción" }
+                        emptyList()
+                    }
+                }
+                val twin = serverCards.firstOrNull {
+                    it.id !in localCardIds && it.id !in adoptedCardIds &&
+                        it.stackId == card.stackId &&
+                        it.title == card.title &&
+                        it.description == card.description
+                }
+                if (twin != null) {
+                    logger.d { "Card ${card.id}: el servidor ya tiene '${twin.title}' (${twin.id}), se adopta" }
+                    adoptedCardIds.add(twin.id)
+                }
+                val created = twin ?: deckApi.createCard(
                     boardId = boardId,
                     stackId = card.stackId,
                     title = card.title,
@@ -370,8 +425,7 @@ class DeckSyncManager(
                     description = card.description,
                     order = card.order,
                     duedate = card.duedate
-                )
-                val created = createdDTO.toDomain()
+                ).toDomain()
                 cardRepository.replacePendingCard(card.id, created)
                 synced++
             } catch (e: HttpException) {

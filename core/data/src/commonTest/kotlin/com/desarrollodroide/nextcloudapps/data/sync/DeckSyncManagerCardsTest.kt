@@ -55,6 +55,118 @@ class DeckSyncManagerCardsTest {
         )
     }
     
+    // ── DATA-20: adopción de gemelos ──
+
+    /** Una tarjeta tal y como la devuelve el servidor dentro de su columna. */
+    private fun serverCardDto(id: Int, stackId: Int, title: String, description: String) = CardDTO(
+        id = id,
+        title = title,
+        description = description,
+        stackId = stackId,
+        type = "plain",
+        lastModified = 2_000,
+        createdAt = 0,
+        labels = null,
+        assignedUsers = null,
+        attachments = null,
+        attachmentCount = null,
+        owner = OwnerDTO(primaryKey = "user1", uid = "user1", displayname = "User 1"),
+        order = 0,
+        archived = false,
+        done = null,
+        duedate = null,
+        deletedAt = 0,
+        commentsUnread = 0,
+        overdue = 0
+    )
+
+    private fun serverStackDto(id: Int, boardId: Int, cards: List<CardDTO>) = StackDTO(
+        id = id,
+        title = "Stack $id",
+        boardId = boardId,
+        deletedAt = 0,
+        lastModified = 2_000,
+        cards = cards,
+        order = 0
+    )
+
+    @Test
+    fun `DATA-20 si el servidor ya tiene la tarjeta no se crea otra`() = runTest {
+        // El POST llegó y la respuesta se perdió: la fila sigue PENDING_CREATE y el siguiente
+        // drenaje la duplicaría.
+        fakeCardRepository.pendingCreateCards.add(
+            createTestCard(id = -1, stackId = 1, title = "Comprar pan", description = "con semillas")
+        )
+        fakeCardDeckApi.serverStacksByBoard[1] = listOf(
+            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Comprar pan", "con semillas")))
+        )
+
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(createTestBoard(id = 1))
+        )
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeCardDeckApi.createdCards.isEmpty(), "reintentar el POST deja la tarjeta DOS veces")
+        assertEquals(expected = 1, actual = fakeCardRepository.replacedCards.size)
+        assertEquals(expected = 900, actual = fakeCardRepository.replacedCards[0].second.id)
+    }
+
+    @Test
+    fun `DATA-20 no se adopta una tarjeta que ya existe en el movil`() = runTest {
+        // La pareja negativa: dos tarjetas pueden llamarse igual sin ser la misma.
+        val yaLocal = createTestCard(id = 900, stackId = 1, title = "Comprar pan", description = "con semillas")
+        fakeCardRepository.allLocalCards.add(yaLocal)
+        fakeCardRepository.pendingCreateCards.add(
+            createTestCard(id = -1, stackId = 1, title = "Comprar pan", description = "con semillas")
+        )
+        fakeCardDeckApi.serverStacksByBoard[1] = listOf(
+            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Comprar pan", "con semillas")))
+        )
+
+        syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(createTestBoard(id = 1))
+        )
+
+        assertEquals(
+            expected = 1,
+            actual = fakeCardDeckApi.createdCards.size,
+            "esta tarjeta es nueva de verdad: hay que crearla"
+        )
+    }
+
+    @Test
+    fun `DATA-20 si no se puede leer el tablero se crea igual`() = runTest {
+        // Sin sembrar serverStacksByBoard el fake lanza: la comprobación anti-duplicado no puede
+        // convertirse en un motivo para NO subir lo que el usuario escribió.
+        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -1, stackId = 1, title = "Sin red"))
+
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(createTestBoard(id = 1))
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(expected = 1, actual = fakeCardDeckApi.createdCards.size)
+    }
+
+    @Test
+    fun `DATA-20 el tablero se consulta una sola vez aunque haya varias tarjetas`() = runTest {
+        repeat(3) { i ->
+            fakeCardRepository.pendingCreateCards.add(createTestCard(id = -(i + 1), stackId = 1, title = "Card $i"))
+        }
+        fakeCardDeckApi.serverStacksByBoard[1] = listOf(serverStackDto(1, 1, emptyList()))
+
+        syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(createTestBoard(id = 1))
+        )
+
+        assertEquals(expected = 1, actual = fakeCardDeckApi.getStacksCalls, "una petición por tablero, no por tarjeta")
+        assertEquals(expected = 3, actual = fakeCardDeckApi.createdCards.size)
+    }
+
     @Test
     fun `sync pending create card successfully creates on server`() = runTest {
         val card = createTestCard(id = -1, stackId = 1, title = "New Card")
@@ -410,7 +522,18 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
-    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
+    /** Lo que el servidor dice tener en cada tablero; sin sembrar, se comporta como si fallara. */
+    val serverStacksByBoard = mutableMapOf<Int, List<StackDTO>>()
+    var getStacksCalls = 0
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
+        getStacksCalls++
+        // Sin sembrar = el servidor no contesta. Un `NotImplementedError` NO valdría: es un Error,
+        // no una Exception, y se colaría por los `catch (e: Exception)` del código de producción,
+        // que es exactamente lo que este fake tiene que ejercitar.
+        val stacks = serverStacksByBoard[boardId]
+            ?: throw Exception("El servidor no responde (tablero $boardId sin sembrar en el fake)")
+        return StacksResponse(stacks = stacks, etag = null)
+    }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
     override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()

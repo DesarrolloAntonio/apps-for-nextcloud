@@ -555,6 +555,10 @@ class FakeMainStackRepository : StackRepository {
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int) = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
+    /** DATA-20: los stacks que el móvil ya tiene guardados; un test los siembra para probar la adopción. */
+    val localStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
+    override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
+        (localStacksByBoard[boardId] ?: emptyList<Stack>()).map { it.id }.toSet()
     override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> = Result.success(Unit)
 }
 

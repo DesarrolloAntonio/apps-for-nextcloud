@@ -329,6 +329,10 @@ open class BaseFakeStackRepository : StackRepository {
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
+    /** DATA-20: los stacks que el móvil ya tiene guardados; un test los siembra para probar la adopción. */
+    val localStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
+    override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
+        (localStacksByBoard[boardId] ?: emptyList<Stack>()).map { it.id }.toSet()
     override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> = Result.success(Unit)
 }
 
@@ -390,7 +394,9 @@ open class BaseFakeCardRepository : CardRepository {
     override fun observeCardsWithDueDate() = flowOf(emptyList<Card>())
     override suspend fun getCardsWithDueDate() = emptyList<Card>()
     override fun observeAllCards() = flowOf(emptyList<Card>())
-    override suspend fun getAllCards() = emptyList<Card>()
+    /** DATA-20: las cards que el móvil ya tiene; se usan para no adoptar una que ya es fila local. */
+    val allLocalCards = mutableListOf<Card>()
+    override suspend fun getAllCards(): List<Card> = allLocalCards
 
     // Assigned user sync methods
     override suspend fun getPendingAssignUsers(): List<AssignedUser> = emptyList()
