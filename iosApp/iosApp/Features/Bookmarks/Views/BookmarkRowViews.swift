@@ -188,11 +188,14 @@ struct BookmarkListRow: View {
     /// Required when `trashMode == true`. Restores the bookmark from trash.
     var onRestore: (() -> Void)? = nil
 
-    /// Experimento de diseño — ver `BookmarkRowStyle`.
-    @AppStorage("bookmarkRowStyle") private var rowStyleRaw: String = BookmarkRowStyle.news.rawValue
-    private var rowStyle: BookmarkRowStyle { BookmarkRowStyle(rawValue: rowStyleRaw) ?? .news }
-
-    private var tint: Color { bookmarkDomainTint(for: bookmark.url) }
+    /// El color de acento que el usuario elige en Ajustes.
+    ///
+    /// Se probó un color derivado del dominio —el mismo sitio, siempre el mismo tono— y se descartó:
+    /// es un color que NADIE ha elegido, y el día que un marcador tenga color propio, como ya lo
+    /// tienen los tableros de Deck, los dos pelearían. Cuando exista ese campo se añade aquí
+    /// delante; hasta entonces, un solo acento para todos.
+    @EnvironmentObject private var themeManager: ThemeManager
+    private var tint: Color { themeManager.accentColor }
 
     var body: some View {
         Button {
@@ -203,36 +206,24 @@ struct BookmarkListRow: View {
                 URLUtils.open(bookmark.url)
             }
         } label: {
-            HStack(spacing: rowStyle == .editorial ? 14 : 12) {
-                if rowStyle == .editorial {
-                    // Barra de color por dominio: el ancla visual que hace reconocible la lista sin
-                    // tener que leer el host.
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(tint)
-                        .frame(width: 4)
-                        .frame(maxHeight: .infinity)
-                }
-
+            HStack(spacing: 12) {
                 Image(systemName: "globe")
-                    .font(rowStyle == .news ? .title3 : .title2)
-                    .foregroundStyle(rowStyle == .news ? Color.nextcloudBlue : tint)
-                    .frame(width: rowStyle == .news ? 40 : 48, height: rowStyle == .news ? 40 : 48)
-                    .background((rowStyle == .news ? Color.nextcloudBlue : tint).opacity(0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: rowStyle == .news ? 8 : 12))
+                    .font(.title2)
+                    .foregroundStyle(tint)
+                    .frame(width: 48, height: 48)
+                    .background(tint.opacity(0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                VStack(alignment: .leading, spacing: rowStyle == .editorial ? 5 : 4) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(bookmark.title)
-                        .font(rowStyle == .editorial ? .title3 : .subheadline)
-                        .fontWeight(rowStyle == .news ? .medium : .semibold)
-                        .lineLimit(rowStyle == .editorial ? 2 : 1)
-                        .multilineTextAlignment(.leading)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
                         .foregroundStyle(.primary)
 
                     Text(URLUtils.formatForDisplay(bookmark.url))
-                        .font(rowStyle == .editorial ? .caption.monospaced() : .caption)
-                        .textCase(rowStyle == .editorial ? .uppercase : nil)
-                        .tracking(rowStyle == .editorial ? 0.6 : 0)
-                        .foregroundStyle(rowStyle == .editorial ? tint : Color.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
@@ -255,12 +246,10 @@ struct BookmarkListRow: View {
                     Text("\(bookmark.clickcount)")
                 }
                 .font(.caption)
-                .foregroundStyle(rowStyle == .news ? Color.secondary : tint)
-                .padding(.horizontal, rowStyle == .news ? 0 : 8)
-                .padding(.vertical, rowStyle == .news ? 0 : 4)
-                .background(
-                    Capsule().fill(rowStyle == .news ? Color.clear : tint.opacity(0.12))
-                )
+                .foregroundStyle(tint)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(tint.opacity(0.12)))
 
                 Menu {
                     if let onShowDetail = onShowDetail {
@@ -326,24 +315,17 @@ struct BookmarkListRow: View {
                         .contentShape(Rectangle())
                 }
             }
-            .padding(.vertical, rowStyle == .editorial ? 14 : (rowStyle == .elevated ? 12 : 10))
-            .padding(.horizontal, rowStyle == .news ? 4 : 14)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // `news` va plana sobre el degradado; `elevated` es una tarjeta con relieve; `editorial`
-            // pone un velo tenue del color del dominio para dar ritmo sin encerrar la fila.
-            .background {
-                switch rowStyle {
-                case .news:
-                    Color.clear
-                case .elevated:
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(.regularMaterial)
-                        .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
-                case .editorial:
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(tint.opacity(0.06))
-                }
-            }
+            // Tarjeta con material y una sombra suave: cada marcador es un objeto con bordes
+            // propios. El material se adapta solo a claro y oscuro, que es justo lo que fallaba
+            // con `systemBackground` —negro puro sobre casi negro—.
+            .background(
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(.regularMaterial)
+                    .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
