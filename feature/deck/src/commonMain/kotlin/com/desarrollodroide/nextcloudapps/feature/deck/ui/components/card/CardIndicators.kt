@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.checklistProgressOf
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import kotlin.math.abs
@@ -88,6 +89,9 @@ private fun RegularCardIndicatorsContent(
         val attachmentCount = card.attachmentCount ?: 0
         val assignedUsers = card.assignedUsers
 
+        // Contador «3/5» de la lista de tareas que haya en la descripción, igual que la web.
+        val checklist = remember(card.description) { checklistProgressOf(card.description) }
+
         val showIndicators = (!isDone && card.duedate != null) ||
                 attachmentCount > 0 ||
                 card.commentsCount > 0 ||
@@ -119,6 +123,9 @@ private fun RegularCardIndicatorsContent(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                // Checklist «3/5»: sólo cuando la descripción tiene casillas de verdad.
+                checklist?.let { ChecklistIndicator(progress = it) }
 
                 // Attachments indicator
                 if (attachmentCount > 0) {
@@ -340,6 +347,36 @@ private fun CompactDueDateIndicator(
             contentDescription = "Due date",
             modifier = Modifier.size(10.dp),
             tint = textColor
+        )
+    }
+}
+
+/**
+ * «3/5» de la lista de tareas de la descripción. Se pone verde cuando están todas, que es la señal
+ * que de verdad busca el ojo al repasar un tablero.
+ */
+@Composable
+private fun ChecklistIndicator(progress: com.desarrollodroide.nextcloudapps.model.deck.ChecklistProgress) {
+    val tint = if (progress.isComplete) {
+        Color(0xFF4CAF50)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.CheckBox,
+            contentDescription = "Checklist",
+            modifier = Modifier.size(14.dp),
+            tint = tint
+        )
+
+        Text(
+            text = "${progress.done}/${progress.total}",
+            fontSize = 12.sp,
+            color = tint
         )
     }
 }

@@ -11,6 +11,9 @@ struct CardDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: CardDetailsViewModelWrapper
     @State private var selectedTab: CardDetailTab = .details
+    /// Hay descripción a medio escribir: el «atrás» y el «Done» tienen que avisar antes de tirarla.
+    @State private var descriptionHasUnsavedChanges = false
+    @State private var showLeaveConfirmation = false
 
     init(
         card: Card,
@@ -37,6 +40,7 @@ struct CardDetailsView: View {
                 case .details:
                     DetailsTab(
                         card: viewModel.card,
+                        descriptionHasUnsavedChanges: $descriptionHasUnsavedChanges,
                         availableLabels: availableLabels,
                         availableUsers: availableUsers,
                         onMarkAsDone: { viewModel.toggleDone() },
@@ -73,13 +77,43 @@ struct CardDetailsView: View {
         }
         .navigationTitle(viewModel.card.title)
         .navigationBarTitleDisplayMode(.inline)
+        // Sólo se sustituye el «atrás» del sistema CUANDO hay algo que perder; el resto del tiempo
+        // la navegación se queda exactamente como estaba.
+        .navigationBarBackButtonHidden(descriptionHasUnsavedChanges)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") {
-                    onCardUpdated?(viewModel.card)
-                    dismiss()
+            if descriptionHasUnsavedChanges {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        showLeaveConfirmation = true
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
                 }
             }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") {
+                    if descriptionHasUnsavedChanges {
+                        showLeaveConfirmation = true
+                    } else {
+                        onCardUpdated?(viewModel.card)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "Leave without saving?",
+            isPresented: $showLeaveConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Leave", role: .destructive) {
+                descriptionHasUnsavedChanges = false
+                onCardUpdated?(viewModel.card)
+                dismiss()
+            }
+            Button("Keep editing", role: .cancel) { }
+        } message: {
+            Text("The description has changes that haven't been saved.")
         }
         .errorAlert(error: $viewModel.error)
     }

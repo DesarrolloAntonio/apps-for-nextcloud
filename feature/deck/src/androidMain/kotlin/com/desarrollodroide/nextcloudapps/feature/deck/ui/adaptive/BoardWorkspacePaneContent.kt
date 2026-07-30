@@ -63,6 +63,8 @@ fun BoardWorkspacePaneContent(
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
+    // Buscador dentro del tablero, igual que en el móvil.
+    var showBoardSearch by remember { mutableStateOf(false) }
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
@@ -167,13 +169,29 @@ fun BoardWorkspacePaneContent(
                 BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = board?.title ?: "Board",
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                        if (showBoardSearch) {
+                            TextField(
+                                value = uiState.boardSearchQuery,
+                                onValueChange = { viewModel.updateBoardSearchQuery(it) },
+                                placeholder = { Text("Search cards and lists") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = board?.title ?: "Board",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
@@ -192,6 +210,24 @@ fun BoardWorkspacePaneContent(
                         }
                     },
                     actions = {
+                        // Cerrar la búsqueda limpia el texto: si no, el tablero se quedaría
+                        // filtrado con la lupa apagada, que es un filtro invisible.
+                        FilledIconButton(
+                            onClick = {
+                                if (showBoardSearch) viewModel.clearBoardSearch()
+                                showBoardSearch = !showBoardSearch
+                            },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Icon(
+                                imageVector = if (showBoardSearch) Icons.Outlined.Close else Icons.Outlined.Search,
+                                contentDescription = if (showBoardSearch) "Close search" else "Search cards and lists"
+                            )
+                        }
+
                         // Pending sync button (conditional)
                         if (pendingSyncCount > 0) {
                             BadgedBox(
@@ -303,6 +339,7 @@ fun BoardWorkspacePaneContent(
                     isCompactMode = uiState.isCompactMode,
                     showCardCoverImages = uiState.showCardCoverImages,
                     stacksReady = uiState.stacksReady,
+                    searchQuery = uiState.boardSearchQuery,
                     useHorizontalScroll = true, // Tablet: horizontal scroll with multiple columns
                     columnWidth = 320, // Column width for tablet
                     onCardClick = { card ->

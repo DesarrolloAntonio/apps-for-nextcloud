@@ -127,9 +127,12 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
     override suspend fun validateSession(): Boolean = validateSessionResult
-    override suspend fun saveSession(account: NextcloudAccount) {}
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
     override suspend fun clearSession() { _sessionState.value = null; currentSession = null }
     override suspend fun clearPersistedSession() {}
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) =
         AuthResult.Error("Not implemented in fake")
     override suspend fun startLoginFlow(serverUrl: String) =
@@ -274,6 +277,9 @@ class FakeStackRepository : StackRepository {
     override suspend fun hasLocalCards(boardId: Int) = false
     override suspend fun fetchArchivedCards(boardId: Int) = Result.success(Unit)
     override suspend fun getStackIdForCard(cardId: Int) = 10
+    /** DATA-20: sin stacks locales sembrados no hay gemelo posible, así que la sync crea siempre. */
+    override suspend fun getLocalStackIds(boardId: Int): Set<Int> = emptySet()
+
 }
 
 // =============================================================================

@@ -19,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.EmptyListsContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.NoSearchResultsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.StackColumnCard
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -61,10 +62,16 @@ fun BoardTabsContent(
     onArchiveAllCards: (Stack) -> Unit,
     onDeleteStack: (Stack) -> Unit,
     cardMenuActions: CardMenuActions? = null,
-    onLoadStackImages: ((stackId: Int) -> Unit)? = null
+    onLoadStackImages: ((stackId: Int) -> Unit)? = null,
+    /** Lo que hay escrito en el buscador del tablero, para no confundir «sin resultados» con «sin columnas». */
+    searchQuery: String = ""
 ) {
     if (stacks.isEmpty()) {
-        EmptyListsContent(onAddStack = onAddStack)
+        if (searchQuery.isNotBlank()) {
+            NoSearchResultsContent(query = searchQuery.trim())
+        } else {
+            EmptyListsContent(onAddStack = onAddStack)
+        }
         return
     }
 

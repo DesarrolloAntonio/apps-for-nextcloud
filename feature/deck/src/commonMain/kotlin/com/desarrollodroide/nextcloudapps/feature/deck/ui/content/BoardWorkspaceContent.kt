@@ -63,7 +63,8 @@ fun BoardWorkspaceContent(
     onDeleteStack: (Stack) -> Unit,
     cardMenuActions: CardMenuActions,
     onLoadStackImages: (Int) -> Unit,
-    topPadding: androidx.compose.ui.unit.Dp = 0.dp
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    searchQuery: String = ""
 ) {
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
@@ -142,7 +143,8 @@ fun BoardWorkspaceContent(
                 onArchiveAllCards = onArchiveAllCards,
                 onDeleteStack = onDeleteStack,
                 cardMenuActions = cardMenuActions,
-                onLoadStackImages = onLoadStackImages
+                onLoadStackImages = onLoadStackImages,
+                searchQuery = searchQuery
             )
         }
     }

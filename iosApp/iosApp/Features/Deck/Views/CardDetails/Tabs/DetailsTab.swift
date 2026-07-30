@@ -3,6 +3,8 @@ import ComposeApp
 
 struct DetailsTab: View {
     let card: Card
+    /// Sube desde `DescriptionSection` hasta la pantalla, para que el «atrás» pueda avisar.
+    @Binding var descriptionHasUnsavedChanges: Bool
     let availableLabels: [ComposeApp.Label]
     let availableUsers: [Owner]
     let onMarkAsDone: () -> Void
@@ -300,7 +302,8 @@ struct DetailsTab: View {
         DescriptionSection(
             description: card.description_ ?? "",
             isArchived: isArchived,
-            onDescriptionChange: onDescriptionChange
+            onDescriptionChange: onDescriptionChange,
+            hasUnsavedChanges: $descriptionHasUnsavedChanges
         )
     }
 

@@ -52,6 +52,8 @@ fun BoardWorkspaceScreen(
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
+    // Buscador dentro del tablero: la lupa cambia el título por un campo de texto.
+    var showBoardSearch by remember { mutableStateOf(false) }
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
@@ -162,13 +164,29 @@ fun BoardWorkspaceScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = board?.title ?: "Board",
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                        if (showBoardSearch) {
+                            TextField(
+                                value = uiState.boardSearchQuery,
+                                onValueChange = { boardContentViewModel.updateBoardSearchQuery(it) },
+                                placeholder = { Text("Search cards and lists") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = board?.title ?: "Board",
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
                     },
                     navigationIcon = {
                         IconButton(onClick = onBackClick) {
@@ -180,6 +198,21 @@ fun BoardWorkspaceScreen(
                         }
                     },
                     actions = {
+                        // Cerrar la búsqueda limpia el texto: dejar el tablero filtrado con la lupa
+                        // apagada sería un filtro invisible.
+                        IconButton(
+                            onClick = {
+                                if (showBoardSearch) boardContentViewModel.clearBoardSearch()
+                                showBoardSearch = !showBoardSearch
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (showBoardSearch) Icons.Outlined.Close else Icons.Outlined.Search,
+                                contentDescription = if (showBoardSearch) "Close search" else "Search cards and lists",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
                         if (pendingSyncCount > 0) {
                             BadgedBox(
                                 badge = {
@@ -258,6 +291,7 @@ fun BoardWorkspaceScreen(
                     isCompactMode = uiState.isCompactMode,
                     showCardCoverImages = uiState.showCardCoverImages,
                     stacksReady = uiState.stacksReady,
+                    searchQuery = uiState.boardSearchQuery,
                     useHorizontalScroll = false, // Phone: ViewPager-style, one stack per screen
                     onCardClick = { card ->
                         onNavigateToCardDetails(boardId, card.id)
