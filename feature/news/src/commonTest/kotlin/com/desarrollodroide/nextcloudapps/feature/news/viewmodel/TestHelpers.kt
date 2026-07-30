@@ -108,10 +108,16 @@ class FakeAuthRepository : AuthRepository {
     var validateSessionResult: Boolean = true
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
-    override suspend fun saveSession(account: NextcloudAccount) { _sessionState.value = account }
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
+        _sessionState.value = account
+        return Result.success(Unit)
+    }
     override suspend fun clearSession() { _sessionState.value = null }
     override suspend fun clearPersistedSession() {}
     override suspend fun validateSession(): Boolean = validateSessionResult
+    override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
+        Result.failure<String>(NotImplementedError())
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String): AuthResult = AuthResult.Success(testAccount())
     override suspend fun startLoginFlow(serverUrl: String): AuthResult = AuthResult.Success(testAccount())
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
@@ -347,6 +353,15 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     override suspend fun setShowThumbnails(enabled: Boolean) { _showThumbnails.value = enabled }
     override fun getDimReadArticles(): StateFlow<Boolean> = _dimReadArticles
     override suspend fun setDimReadArticles(enabled: Boolean) { _dimReadArticles.value = enabled }
+
+    /** COMMON-31: «ocultar carpetas vacías», que antes no se guardaba. */
+    private val _hideEmptyFolders = MutableStateFlow(false)
+    val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
+    override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders
+    override suspend fun setHideEmptyFolders(enabled: Boolean) {
+        setHideEmptyFoldersCalls.add(enabled)
+        _hideEmptyFolders.value = enabled
+    }
     override fun getImagePosition(): StateFlow<String> = _imagePosition
     override suspend fun setImagePosition(position: String) { _imagePosition.value = position }
     override fun getImageSize(): StateFlow<String> = _imageSize

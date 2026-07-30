@@ -4,7 +4,8 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -24,7 +25,8 @@ import kotlin.time.ExperimentalTime
         Index("starred"),
         Index("lastModified"),
         Index("accountId"),
-        Index("syncStatus")
+        Index("readSyncStatus"),
+        Index("starSyncStatus")
     ]
 )
 data class NewsItemEntity @OptIn(ExperimentalTime::class) constructor(
@@ -48,5 +50,7 @@ data class NewsItemEntity @OptIn(ExperimentalTime::class) constructor(
     val rtl: Boolean,
     val accountId: String,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    val syncStatus: NewsSyncStatus = NewsSyncStatus.SYNCED
+    /** DATA-31: dos ejes independientes; ver `NewsSyncStatus.kt`. */
+    val readSyncStatus: NewsReadSyncStatus = NewsReadSyncStatus.SYNCED,
+    val starSyncStatus: NewsStarSyncStatus = NewsStarSyncStatus.SYNCED
 )

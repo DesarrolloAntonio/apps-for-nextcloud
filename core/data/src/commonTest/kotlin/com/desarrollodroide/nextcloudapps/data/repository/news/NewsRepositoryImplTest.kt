@@ -8,7 +8,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.news.NewsSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
+import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import kotlinx.coroutines.flow.Flow
@@ -178,7 +179,7 @@ class NewsRepositoryImplTest {
         val call = fakeItemDao.updateReadStatusCalls[0]
         assertEquals(42L, call.itemId)
         assertEquals(false, call.unread)
-        assertEquals(NewsSyncStatus.PENDING_READ, call.syncStatus)
+        assertEquals(NewsReadSyncStatus.PENDING_READ, call.syncStatus)
     }
 
     // ==================== markItemStarred ====================
@@ -193,7 +194,7 @@ class NewsRepositoryImplTest {
         val call = fakeItemDao.updateStarredStatusCalls[0]
         assertEquals(99L, call.itemId)
         assertEquals(true, call.starred)
-        assertEquals(NewsSyncStatus.PENDING_STAR, call.syncStatus)
+        assertEquals(NewsStarSyncStatus.PENDING_STAR, call.syncStatus)
     }
 
     // ==================== performInitialSync ====================
@@ -382,8 +383,8 @@ private class FakeNewsApi : NewsApi {
     )
 }
 
-private data class ReadStatusCall(val itemId: Long, val unread: Boolean, val syncStatus: NewsSyncStatus)
-private data class StarredStatusCall(val itemId: Long, val starred: Boolean, val syncStatus: NewsSyncStatus)
+private data class ReadStatusCall(val itemId: Long, val unread: Boolean, val syncStatus: NewsReadSyncStatus)
+private data class StarredStatusCall(val itemId: Long, val starred: Boolean, val syncStatus: NewsStarSyncStatus)
 
 private class FakeNewsItemDao : NewsItemDao {
     var upsertedItems = mutableListOf<NewsItemEntity>()
@@ -399,28 +400,35 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun getItemById(itemId: Long, accountId: String): NewsItemEntity? = null
     override suspend fun upsertItems(items: List<NewsItemEntity>) { upsertedItems.addAll(items) }
 
-    override suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsSyncStatus) {
+    override suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus) {
         updateReadStatusCalls.add(ReadStatusCall(itemId, unread, syncStatus))
     }
 
-    override suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsSyncStatus) {
+    override suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsStarSyncStatus) {
         updateStarredStatusCalls.add(StarredStatusCall(itemId, starred, syncStatus))
     }
 
-    override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsSyncStatus) {}
-    override suspend fun updateSyncStatus(itemIds: List<Long>, syncStatus: NewsSyncStatus) {}
+    override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
      * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
      * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
      * modelarlo o los tests no verían la diferencia.
      */
-    val syncedGuarded = mutableListOf<Pair<List<Long>, NewsSyncStatus>>()
-    override suspend fun markSyncedIfUnchanged(
+    val syncedGuarded = mutableListOf<Pair<List<Long>, Enum<*>>>()
+    override suspend fun markReadSyncedIfUnchanged(
         itemIds: List<Long>,
-        expected: NewsSyncStatus,
-        newStatus: NewsSyncStatus
+        expected: NewsReadSyncStatus,
+        newStatus: NewsReadSyncStatus
+    ) {
+        syncedGuarded.add(itemIds to expected)
+    }
+
+    override suspend fun markStarSyncedIfUnchanged(
+        itemIds: List<Long>,
+        expected: NewsStarSyncStatus,
+        newStatus: NewsStarSyncStatus
     ) {
         syncedGuarded.add(itemIds to expected)
     }
@@ -430,9 +438,9 @@ private class FakeNewsItemDao : NewsItemDao {
     override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int> = flowOf(0)
-    override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsSyncStatus) {}
-    override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
-    override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsSyncStatus) {}
+    override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
+    override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
     override suspend fun markItemsAsRead(itemIds: List<Long>) {}
