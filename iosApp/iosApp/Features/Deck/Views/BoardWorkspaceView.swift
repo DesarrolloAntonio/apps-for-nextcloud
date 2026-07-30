@@ -21,6 +21,9 @@ struct BoardWorkspaceView: View {
     @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
     @State private var showPendingSyncSheet = false
+    /// El buscador se enseña sólo cuando se pide desde el menú. Ver `searchField`.
+    /// Sólo para ignorar el eco del buscador al salir de la pantalla. Ver el `set:` del binding.
+    @State private var isOnScreen = true
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -59,6 +62,39 @@ struct BoardWorkspaceView: View {
         }
         .navigationTitle(board.title)
         .navigationBarTitleDisplayMode(.inline)
+        // Buscador de columnas y tarjetas: el `.searchable` **nativo y a pelo**, sin `placement` ni
+        // montaje condicional. Cada intento de moverlo de sitio o de esconderlo salió peor:
+        //
+        // - `placement: .navigationBarDrawer(.automatic)` ata la barra al scroll **vertical**, y
+        //   este tablero scrollea en **horizontal**: sólo aparecía al mover columnas de lado.
+        // - `.navigationBarDrawer(.always)` **iOS 26 lo ignora** en el iPhone: la pinta abajo igual.
+        // - `.searchToolbarBehavior(.minimize)` deja un botón redondo abajo, encima del FAB.
+        // - Montarlo sólo al pulsar una lupa funcionaba, pero la barra saltaba de sitio según el
+        //   caso y hacía falta un observador de `\.isSearching` para cerrarla.
+        //
+        // Sin nada de eso, la barra sale donde iOS diga —abajo en iPhone 26, en la barra de
+        // navegación en iPad— y se comporta igual que en cualquier app del sistema. Ocupa su sitio
+        // siempre, y ese es el precio acordado a cambio de que sea predecible.
+        .searchable(
+            text: Binding(
+                get: { viewModel.boardSearchQuery },
+                set: { newValue in
+                    // Al salir de la pantalla el buscador reescribe su último texto por el binding.
+                    // Sin este guard, ese eco llega después del `clearBoardSearch()` de abajo y el
+                    // filtro viaja al siguiente tablero (el ViewModel es único).
+                    guard isOnScreen else { return }
+                    viewModel.updateBoardSearchQuery(newValue)
+                }
+            ),
+            prompt: "Search cards and lists"
+        )
+        // Se busca en títulos que casi siempre van en minúscula; sin esto sale «Stack2».
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .onDisappear {
+            isOnScreen = false
+            viewModel.clearBoardSearch()
+        }
         .toolbar {
             toolbarContent
         }
@@ -215,9 +251,15 @@ struct BoardWorkspaceView: View {
         AppLoadingView(message: AppStrings.loadingBoard)
     }
 
+    @ViewBuilder
     private var emptyStateView: some View {
-        AppEmptyStateView.noStacks(accentColor: Color(hex: board.color)) {
-            showAddStackSheet = true
+        let query = viewModel.boardSearchQuery.trimmingCharacters(in: .whitespaces)
+        if query.isEmpty {
+            AppEmptyStateView.noStacks(accentColor: Color(hex: board.color)) {
+                showAddStackSheet = true
+            }
+        } else {
+            AppEmptyStateView.noSearchResults(query: query)
         }
     }
 
@@ -373,7 +415,7 @@ struct StackColumnView: View {
 
     /// Column width: wider on iPad for better use of space
     private var columnWidth: CGFloat {
-        horizontalSizeClass == .regular ? 340 : 280
+        isPadLayout(horizontalSizeClass) ? 340 : 280
     }
 
     var body: some View {
@@ -758,6 +800,18 @@ struct CardItemView: View {
                             .foregroundStyle(.secondary)
                     }
 
+                    // Contador «3/5» de la lista de tareas de la descripción, igual que la web.
+                    // El parser es el mismo que usa Android (`core/model`), así que las dos
+                    // plataformas cuentan exactamente lo mismo.
+                    if let checklist = CardChecklistKt.checklistProgressOf(description: card.description_) {
+                        HStack(spacing: 2) {
+                            Image(systemName: checklist.isComplete ? "checkmark.square" : "checklist")
+                            Text("\(checklist.done)/\(checklist.total)")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(checklist.isComplete ? Color.green : Color.secondary)
+                    }
+
                     // Comments count
                     if card.commentsCount > 0 {
                         HStack(spacing: 2) {
@@ -963,6 +1017,7 @@ struct CardItemView: View {
         return dueDate
     }
 }
+
 
 // MARK: - Supporting Views
 
@@ -1473,6 +1528,8 @@ struct MoveCopyCardSheet: View {
     @State private var availableStacks: [Stack] = []
     @State private var selectedStack: Stack?
     @State private var isLoadingStacks = false
+    /// IOS-41: la carga de listas en vuelo, para poder cancelarla al cambiar de tablero.
+    @State private var stacksTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -1597,35 +1654,58 @@ struct MoveCopyCardSheet: View {
         }
     }
 
+    /// IOS-41: cargar las listas de un tablero es asíncrono, y aquí se puede reentrar.
+    ///
+    /// Tocabas el tablero A, cambiabas de idea y tocabas el B: dos `Task` en vuelo. Si la respuesta
+    /// de A llegaba la última, sobrescribía `availableStacks` con **las listas de A** mientras la
+    /// pantalla decía B. Elegías una, dabas a "Move", y la tarjeta se iba a un tablero distinto del
+    /// que estabas viendo. Además `availableStacks` no se vaciaba al cambiar, así que durante la
+    /// carga seguían ofreciéndose las listas del tablero anterior.
+    ///
+    /// Patrón "Job + guarda de vigencia" (S5): se cancela la carga anterior, se limpia lo que ya no
+    /// vale, y el resultado sólo se escribe si sigue siendo el del tablero seleccionado.
     private func selectBoard(_ board: Board) {
+        stacksTask?.cancel()
         selectedBoard = board
         selectedStack = nil
+        availableStacks = []
         isLoadingStacks = true
 
-        Task {
-            availableStacks = await viewModel.getStacksForBoard(boardId: board.id)
+        stacksTask = Task {
+            let stacks = await viewModel.getStacksForBoard(boardId: board.id)
+            guard !Task.isCancelled, selectedBoard?.id == board.id else { return }
+            availableStacks = stacks
             isLoadingStacks = false
         }
     }
 
+    /// Última comprobación antes de tocar nada: que la lista elegida sea de verdad de ese tablero.
+    /// La guarda de arriba ya debería bastar, pero esto es una operación que mueve datos del
+    /// usuario a otro sitio y no cuesta nada asegurarlo.
+    private func resolvedTarget() -> (board: Board, stack: Stack)? {
+        guard let board = selectedBoard, let stack = selectedStack else { return nil }
+        guard stack.boardId == board.id else { return nil }
+        return (board, stack)
+    }
+
     private func moveCard() {
-        guard let targetBoard = selectedBoard, let targetStack = selectedStack else { return }
+        guard let target = resolvedTarget() else { return }
         viewModel.moveCardToBoard(
             card: card,
             sourceBoardId: currentBoardId,
             sourceStackId: currentStackId,
-            targetBoardId: targetBoard.id,
-            targetStackId: targetStack.id
+            targetBoardId: target.board.id,
+            targetStackId: target.stack.id
         )
         onDismiss()
     }
 
     private func copyCard() {
-        guard let targetBoard = selectedBoard, let targetStack = selectedStack else { return }
+        guard let target = resolvedTarget() else { return }
         viewModel.copyCardToBoard(
             card: card,
-            targetBoardId: targetBoard.id,
-            targetStackId: targetStack.id
+            targetBoardId: target.board.id,
+            targetStackId: target.stack.id
         )
         onDismiss()
     }
@@ -1700,6 +1780,8 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     var showCardCoverImages: Bool { uiState.showCardCoverImages }
     var isCompactMode: Bool { uiState.isCompactMode }
     var hasActiveFilters: Bool { uiState.hasActiveFilters }
+    /// Buscador dentro del tablero (filtra columnas y tarjetas).
+    var boardSearchQuery: String { uiState.boardSearchQuery }
     var filterByTags: Set<ComposeApp.Label> { (uiState.filterByTags as? Set<ComposeApp.Label>) ?? Set() }
     var filterByStatus: CardFilterStatusOption {
         switch uiState.filterByStatus {
@@ -1733,7 +1815,11 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             filterByUsers: Set(),
             filterByStatus: .all,
             filterByDueDate: .all,
+            // Los valores por defecto de Kotlin no llegan a Obj-C: cada campo nuevo de
+            // `BoardUiState` hay que añadirlo aquí a mano o iOS deja de compilar. Y en el MISMO
+            // ORDEN que el `data class`: Swift no acepta reordenar los argumentos.
             hasActiveFilters: false,
+            boardSearchQuery: "",
             activeFiltersCount: 0,
             initialLoadComplete: false,
             stacksReady: false
@@ -1942,8 +2028,24 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     // MARK: - Refresh
 
+    /// IOS-22: refrescar el tablero era un no-op durante cinco minutos.
+    ///
+    /// Llamaba a `loadBoard(boardId:)`, que tiene dos frenos: se salta la llamada si ya está
+    /// cargando **ese mismo** tablero, y por debajo respeta un TTL de 300 s. O sea que tirar para
+    /// refrescar en el tablero que ya tienes abierto —que es el único sitio desde donde se puede
+    /// hacer— no pedía nada al servidor: veías los mismos datos y ninguna señal de por qué.
+    /// `syncCurrentBoard()` es la ruta que sí fuerza la recarga, y ya existía en el ViewModel.
+    /// Buscador dentro del tablero. Cerrar la lupa limpia el texto (ver `BoardWorkspaceView`).
+    func updateBoardSearchQuery(_ query: String) {
+        viewModel.updateBoardSearchQuery(query: query)
+    }
+
+    func clearBoardSearch() {
+        viewModel.clearBoardSearch()
+    }
+
     func refreshBoard() {
-        viewModel.loadBoard(boardId: boardId)
+        viewModel.syncCurrentBoard()
     }
 
     deinit {

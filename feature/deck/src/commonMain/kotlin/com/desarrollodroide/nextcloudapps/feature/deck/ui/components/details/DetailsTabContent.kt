@@ -539,6 +539,38 @@ private fun DescriptionSection(
     // Local state for editing - only sync to server when user saves
     var editingDescription by remember(description) { mutableStateOf(description) }
 
+    // Avisar antes de tirar la descripción.
+    //
+    // Se editaba en un buffer local y tanto la X como el botón atrás lo descartaban en silencio:
+    // escribías medio párrafo, salías sin darte cuenta, y no había ni aviso ni forma de recuperarlo.
+    // Aquí NO se autoguarda como en Notes a propósito: la descripción de una card es un campo con
+    // botón de guardar explícito, y guardar a escondidas sería igual de sorprendente que perderlo.
+    val hasUnsavedDescription = isEditing && editingDescription != description
+    var showDiscardDialog by remember { mutableStateOf(false) }
+
+    // El atrás no saca de la pantalla mientras haya texto sin guardar: pregunta primero.
+    InterceptBackWhile(enabled = hasUnsavedDescription) { showDiscardDialog = true }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Discard changes?") },
+            text = { Text("The description has changes that haven't been saved.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        editingDescription = description
+                        isEditing = false
+                        showDiscardDialog = false
+                    }
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text("Keep editing") }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // Header with title and edit button - OUTSIDE the card
         Row(
@@ -569,8 +601,12 @@ private fun DescriptionSection(
                         // Cancel button
                         IconButton(
                             onClick = {
-                                editingDescription = description // Reset to original
-                                isEditing = false
+                                if (hasUnsavedDescription) {
+                                    showDiscardDialog = true
+                                } else {
+                                    editingDescription = description
+                                    isEditing = false
+                                }
                             },
                             modifier = Modifier.size(32.dp)
                         ) {

@@ -31,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -100,6 +101,15 @@ class BoardContentViewModel(
             initialValue = emptyList()
         )
 
+    /**
+     * Buscador dentro del tablero: filtra columnas y tarjetas por texto.
+     *
+     * Se combina con los filtros que ya había (etiquetas, usuarios, estado, fecha) en vez de
+     * sustituirlos: buscar «factura» dentro de «sólo las mías» es justo lo que uno espera.
+     */
+    private val _boardSearchQuery = MutableStateFlow("")
+    val boardSearchQuery: StateFlow<String> = _boardSearchQuery.asStateFlow()
+
     private val _filterByTags = MutableStateFlow<Set<Label>>(emptySet())
     private val _filterByUsers = MutableStateFlow<Set<Owner>>(emptySet())
     private val _filterByStatus = MutableStateFlow(CardFilterStatus.ALL)
@@ -115,9 +125,10 @@ class BoardContentViewModel(
         _filterByTags,
         _filterByUsers,
         _filterByStatus,
-        _filterByDueDate
-    ) { tags, users, status, dueDate ->
-        BoardFilters(tags, users, status, dueDate)
+        _filterByDueDate,
+        _boardSearchQuery
+    ) { tags, users, status, dueDate, searchQuery ->
+        BoardFilters(tags, users, status, dueDate, searchQuery)
     }
 
     private val preferencesState: Flow<BoardPreferences> = combine(
@@ -177,6 +188,7 @@ class BoardContentViewModel(
         preferencesState,
         loadingState
     ) { board, stacks, filters, prefs, loadState ->
+        val searchQuery = filters.searchQuery
 
         // FIX: Only stop loading when we are truly ready (have cards OR API finished)
         // This prevents the "No cards yet" flash when local board exists but stacks haven't emitted yet.
@@ -193,7 +205,7 @@ class BoardContentViewModel(
                     filterByDueDate = filters.dueDate
                 )
             )
-        }
+        }.let { searched -> applyBoardSearch(searched, searchQuery) }
 
         BoardUiState(
             board = board,
@@ -207,6 +219,7 @@ class BoardContentViewModel(
             filterByUsers = filters.users,
             filterByStatus = filters.status,
             filterByDueDate = filters.dueDate,
+            boardSearchQuery = searchQuery,
             hasActiveFilters = hasActiveFilters(
                 filters.tags,
                 filters.users,
@@ -657,7 +670,17 @@ class BoardContentViewModel(
         _filterByDueDate.value = filter
     }
 
+    fun updateBoardSearchQuery(query: String) {
+        _boardSearchQuery.value = query
+    }
+
+    fun clearBoardSearch() {
+        _boardSearchQuery.value = ""
+    }
+
     fun clearAllFilters() {
+        _boardSearchQuery.value = ""
+
         _filterByTags.value = emptySet()
         _filterByUsers.value = emptySet()
         _filterByStatus.value = CardFilterStatus.ALL
@@ -1058,6 +1081,12 @@ class BoardContentViewModel(
                 if (account != null) {
                     val stack = _stacks.value.find { it.id == stackId }
                     if (stack != null) {
+                        // COMMON-20: el resultado de cada archivado se tiraba. Si el servidor
+                        // rechazaba la mitad —permisos en un tablero compartido, una tarjeta que ya
+                        // no existe— el tablero se recargaba y las que quedaban parecían un
+                        // capricho de la app. Ahora se cuentan y se dicen.
+                        var failed = 0
+                        var lastError: String? = null
                         stack.cards.forEach { card ->
                             if (!card.archived) {
                                 manageCardsUseCase.archiveCard(
@@ -1065,10 +1094,17 @@ class BoardContentViewModel(
                                     boardId = boardId,
                                     stackId = stackId,
                                     cardId = card.id
-                                )
+                                ).onFailure { e ->
+                                    failed++
+                                    lastError = e.message
+                                }
                             }
                         }
                         loadBoardUseCase(boardId, forceRefresh = true)
+                        if (failed > 0) {
+                            _error.value = "$failed card(s) couldn't be archived" +
+                                (lastError?.let { ": $it" } ?: "")
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -1091,7 +1127,11 @@ class BoardContentViewModel(
                         stack.id to index
                     }.toMap()
 
-                    // Update all stacks whose position changed
+                    // COMMON-20: igual que arriba. Reordenar columnas y que alguna no suba deja
+                    // el tablero en un orden que NO es el que el usuario acaba de dejar, y sin el
+                    // aviso parece que la app se ha inventado el orden ella sola.
+                    var failed = 0
+                    var lastError: String? = null
                     reorderedStacks.forEachIndexed { newOrder, stack ->
                         val oldOrder = oldPositionById[stack.id] ?: -1
                         if (oldOrder != newOrder) {
@@ -1101,11 +1141,18 @@ class BoardContentViewModel(
                                 stackId = stack.id,
                                 title = stack.title,
                                 order = newOrder
-                            )
+                            ).onFailure { e ->
+                                failed++
+                                lastError = e.message
+                            }
                         }
                     }
 
                     loadBoardUseCase(boardId, forceRefresh = true)
+                    if (failed > 0) {
+                        _error.value = "$failed list(s) couldn't be reordered" +
+                            (lastError?.let { ": $it" } ?: "")
+                    }
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Unknown error"
@@ -1142,8 +1189,14 @@ class BoardContentViewModel(
         return observeBoardsUseCase.observeAvailableBoards()
     }
 
+    /**
+     * COMMON-13: si no se pueden leer las listas del tablero, **se dice**. Devolver una lista vacía
+     * sin más hacía que el selector de mover/copiar pareciera un tablero sin columnas.
+     */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
+            .onFailure { e -> _error.value = e.message ?: "Couldn't load the lists for that board" }
+            .getOrDefault(emptyList())
     }
 
     fun moveCardToBoard(
@@ -1428,6 +1481,32 @@ class BoardContentViewModel(
     }
 }
 
+/**
+ * Aplica el buscador del tablero a las columnas ya filtradas.
+ *
+ * Reglas, pensadas para lo que uno espera al teclear:
+ * - Si el texto coincide con el **título de la columna**, la columna se enseña **entera**: has
+ *   encontrado la lista, no quieres que además te esconda sus tarjetas.
+ * - Si no, la columna se queda sólo con las tarjetas que coincidan (título o descripción), y si no
+ *   queda ninguna, la columna desaparece del todo. Enseñar columnas vacías al buscar es ruido.
+ * - Sin texto, no se toca nada.
+ */
+private fun applyBoardSearch(stacks: List<Stack>, query: String): List<Stack> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return stacks
+    return stacks.mapNotNull { stack ->
+        if (stack.title.contains(needle, ignoreCase = true)) {
+            stack
+        } else {
+            val matching = stack.cards.filter { card ->
+                card.title.contains(needle, ignoreCase = true) ||
+                    card.description?.contains(needle, ignoreCase = true) == true
+            }
+            if (matching.isEmpty()) null else stack.copy(cards = matching)
+        }
+    }
+}
+
 data class BoardUiState(
     val board: Board? = null,
     val stacks: List<Stack> = emptyList(),
@@ -1441,6 +1520,8 @@ data class BoardUiState(
     val filterByStatus: CardFilterStatus = CardFilterStatus.ALL,
     val filterByDueDate: DueDateFilter = DueDateFilter.ALL,
     val hasActiveFilters: Boolean = false,
+    /** Texto del buscador del tablero (vacío = sin buscar). */
+    val boardSearchQuery: String = "",
     /** Reactive filter-badge count (M11): derived in the uiState combine so the
      * badge recomposes when filters change, unlike the plain getter. */
     val activeFiltersCount: Int = 0,
@@ -1452,7 +1533,9 @@ data class BoardFilters(
     val tags: Set<Label>,
     val users: Set<Owner>,
     val status: CardFilterStatus,
-    val dueDate: DueDateFilter
+    val dueDate: DueDateFilter,
+    /** Texto del buscador del tablero; viaja con los filtros porque se aplica junto a ellos. */
+    val searchQuery: String = ""
 )
 
 data class BoardPreferences(

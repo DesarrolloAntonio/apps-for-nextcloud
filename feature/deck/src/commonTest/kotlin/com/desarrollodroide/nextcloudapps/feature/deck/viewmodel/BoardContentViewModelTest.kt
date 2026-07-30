@@ -99,6 +99,107 @@ class BoardContentViewModelTest {
         }
     }
 
+    // MARK: - Buscador dentro del tablero
+
+    /** Siembra un tablero con dos columnas y arranca el ViewModel ya cargado. */
+    private fun givenBoardWithStacks(): BoardContentViewModel {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 1, title = "Tablero")
+        stackRepo.stacksFlow.value = listOf(
+            testStack(
+                id = 10, title = "Por hacer", boardId = 1,
+                cards = listOf(
+                    testCard(id = 1, title = "Comprar pan", stackId = 10),
+                    testCard(id = 2, title = "Llamar al fontanero", stackId = 10)
+                )
+            ),
+            testStack(
+                id = 11, title = "Facturas", boardId = 1,
+                cards = listOf(
+                    testCard(id = 3, title = "Revisar algo", description = "incluye el pan de molde", stackId = 11)
+                )
+            )
+        )
+        return createViewModel()
+    }
+
+    @Test
+    fun `buscar deja solo las tarjetas que coinciden`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateBoardSearchQuery("pan")
+
+            val stacks = viewModel.uiState.value.stacks
+            // "Comprar pan" por título y "Revisar algo" por descripción; "Llamar al fontanero" no.
+            assertEquals(listOf(1, 3), stacks.flatMap { it.cards }.map { it.id }.sorted())
+        }
+    }
+
+    @Test
+    fun `si coincide el titulo de la columna se enseña entera`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateBoardSearchQuery("factura")
+
+            val stacks = viewModel.uiState.value.stacks
+            assertEquals(1, stacks.size)
+            assertEquals("Facturas", stacks[0].title)
+            // Has encontrado la lista: no tiene sentido esconderle las tarjetas.
+            assertEquals(1, stacks[0].cards.size)
+        }
+    }
+
+    @Test
+    fun `una columna sin coincidencias desaparece`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateBoardSearchQuery("fontanero")
+
+            val stacks = viewModel.uiState.value.stacks
+            assertEquals(listOf("Por hacer"), stacks.map { it.title })
+        }
+    }
+
+    @Test
+    fun `sin texto no se filtra nada`() = runTest {
+        // La pareja: el estado normal del tablero no puede cambiar por existir el buscador.
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+
+            assertEquals(2, viewModel.uiState.value.stacks.size)
+            assertEquals(3, viewModel.uiState.value.stacks.sumOf { it.cards.size })
+
+            viewModel.updateBoardSearchQuery("   ")
+            assertEquals(2, viewModel.uiState.value.stacks.size)
+        }
+    }
+
+    @Test
+    fun `limpiar filtros tambien limpia la busqueda`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateBoardSearchQuery("pan")
+            assertEquals(2, viewModel.uiState.value.stacks.sumOf { it.cards.size })
+
+            viewModel.clearAllFilters()
+
+            assertEquals("", viewModel.uiState.value.boardSearchQuery)
+            assertEquals(3, viewModel.uiState.value.stacks.sumOf { it.cards.size })
+        }
+    }
+
     // MARK: - Init
 
     @Test

@@ -4,9 +4,15 @@ struct DescriptionSection: View {
     let description: String
     let isArchived: Bool
     let onDescriptionChange: (String) -> Void
+    /// Sube a la pantalla de detalle si hay texto sin guardar, para que el «atrás» pueda avisar.
+    @Binding var hasUnsavedChanges: Bool
 
     @State private var isEditing = false
     @State private var editingDescription: String = ""
+    @State private var showDiscardDialog = false
+
+    /// Hay algo que perder: se está editando y el texto ya no es el guardado.
+    private var isDirty: Bool { isEditing && editingDescription != description }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -20,8 +26,13 @@ struct DescriptionSection: View {
                     HStack(spacing: 4) {
                         if isEditing {
                             Button {
-                                editingDescription = description
-                                isEditing = false
+                                // Avisar antes de tirar lo escrito: la X descartaba en silencio.
+                                if isDirty {
+                                    showDiscardDialog = true
+                                } else {
+                                    editingDescription = description
+                                    isEditing = false
+                                }
                             } label: {
                                 Image(systemName: "xmark")
                                     .font(.caption)
@@ -69,6 +80,23 @@ struct DescriptionSection: View {
                         .italic()
                 }
             }
+        }
+        .onChange(of: isDirty) { _, dirty in
+            hasUnsavedChanges = dirty
+        }
+        .onDisappear { hasUnsavedChanges = false }
+        .confirmationDialog(
+            "Discard changes?",
+            isPresented: $showDiscardDialog,
+            titleVisibility: .visible
+        ) {
+            Button("Discard", role: .destructive) {
+                editingDescription = description
+                isEditing = false
+            }
+            Button("Keep editing", role: .cancel) { }
+        } message: {
+            Text("The description has changes that haven't been saved.")
         }
     }
 }
