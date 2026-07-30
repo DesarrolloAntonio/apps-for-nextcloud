@@ -77,17 +77,35 @@ class ThemeManager: ObservableObject {
         Color(hex: accentColorHex).opacity(0.15)
     }
 
-    /// Apply the current theme mode to the app window
+    /// Apply the current theme mode to the app window.
+    ///
+    /// IOS-67 — antes cogía `connectedScenes.first` y `scene.windows.first`. Ninguna de las dos es
+    /// necesariamente la ventana que estás mirando: `connectedScenes` no tiene orden garantizado y
+    /// puede traer escenas en segundo plano o desconectadas, y `windows.first` puede ser un teclado
+    /// o una ventana auxiliar. En el iPhone colaba de casualidad —una escena, una ventana—, pero en
+    /// el iPad la app se quedaba en claro con el ajuste puesto en oscuro: el override se le estaba
+    /// poniendo a la ventana equivocada.
+    ///
+    /// Se aplica a TODAS las ventanas de las escenas en primer plano, no sólo a la principal: en el
+    /// iPad puede haber más de una ventana de la misma app y no tiene sentido que una salga en claro
+    /// y la otra en oscuro.
     func applyTheme(animated: Bool = true) {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first else { return }
+        let style = themeMode.userInterfaceStyle
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+            .flatMap(\.windows)
 
-        if animated {
-            UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
-                window.overrideUserInterfaceStyle = self.themeMode.userInterfaceStyle
+        guard !windows.isEmpty else { return }
+
+        for window in windows {
+            if animated {
+                UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
+                    window.overrideUserInterfaceStyle = style
+                }
+            } else {
+                window.overrideUserInterfaceStyle = style
             }
-        } else {
-            window.overrideUserInterfaceStyle = themeMode.userInterfaceStyle
         }
     }
 }

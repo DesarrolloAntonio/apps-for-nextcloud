@@ -15,11 +15,6 @@ struct BookmarksListPane: View {
     /// alert (irreversible action was firing with no prompt, reported 2026-07-17).
     @State private var bookmarkToPurge: Bookmark?
 
-    /// Experimento de diseño — ver `BookmarkRowStyle`. El contenedor cambia con la fila: `news` va
-    /// pegada y con separador, los otros dos necesitan aire entre elementos.
-    @AppStorage("bookmarkRowStyle") private var rowStyleRaw: String = BookmarkRowStyle.news.rawValue
-    private var rowStyle: BookmarkRowStyle { BookmarkRowStyle(rawValue: rowStyleRaw) ?? .news }
-
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -40,9 +35,16 @@ struct BookmarksListPane: View {
 
                 bookmarksSection
             }
-            .padding(.vertical, 12)
+            .padding(.top, 12)
+            // El hueco para el botón flotante va DENTRO del scroll, no fuera.
+            //
+            // Estaba como `.padding(.bottom, 80)` sobre el propio `ScrollView`: eso no reserva
+            // espacio al final del contenido, **encoge el scroll** 80 pt y deja una banda muerta
+            // debajo. El último elemento se cortaba a media altura contra ese borde y no había
+            // forma de acabar de verlo. Con las filas planas apenas se notaba; con tarjetas se ve
+            // una cortada por la mitad.
+            .padding(.bottom, 92)
         }
-        .padding(.bottom, 80)
         .refreshable {
             await viewModel.refresh()
         }
@@ -82,10 +84,10 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, 16)
         } else {
-            // `news`: filas seguidas con una línea entre medias, como los artículos de News. Los
-            // otros dos diseños separan con espacio y no llevan línea.
-            LazyVStack(spacing: rowStyle == .news ? 0 : (rowStyle == .elevated ? 12 : 8)) {
-                ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
+            // Tarjetas separadas por aire: el borde de cada una ya dice dónde acaba, así que aquí
+            // no hace falta línea.
+            LazyVStack(spacing: 12) {
+                ForEach(viewModel.bookmarks, id: \.id) { bookmark in
                     BookmarkListRow(
                         bookmark: bookmark,
                         onTap: { viewModel.clickBookmark(bookmark) },
@@ -96,9 +98,6 @@ struct BookmarksListPane: View {
                         onRestore: { viewModel.restoreBookmark(bookmark) }
                     )
 
-                    if rowStyle == .news, index < viewModel.bookmarks.count - 1 {
-                        Divider()
-                    }
                 }
             }
             .padding(.horizontal, 16)

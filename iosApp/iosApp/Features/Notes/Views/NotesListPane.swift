@@ -125,10 +125,10 @@ struct NotesListPane: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else {
-                // Igual que la lista de artículos de News: filas seguidas con una línea entre
-                // medias. El separador se salta la última para no dejar una línea suelta al final.
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
+                // Tarjetas separadas por aire: el borde de cada una ya dice dónde acaba, así que
+                // aquí no hace falta línea.
+                LazyVStack(spacing: 12) {
+                    ForEach(viewModel.notes, id: \.id) { note in
                         NoteListRow(
                             note: note,
                             isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
@@ -142,17 +142,17 @@ struct NotesListPane: View {
                                 viewModel.showCategoryDialog(true)
                             }
                         )
-
-                        if index < viewModel.notes.count - 1 {
-                            Divider()
-                        }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
         }
-        .padding(.bottom, 80)
+        // El hueco del botón flotante va DENTRO del scroll. Estaba como `.padding(.bottom, 80)`
+        // sobre el propio `ScrollView`, que no reserva espacio al final: **encoge el scroll** y deja
+        // una banda muerta debajo, con el último elemento cortado a media altura contra ese borde.
+        // Mismo fallo que había en Bookmarks.
+        .safeAreaPadding(.bottom, 92)
         .refreshable {
             await viewModel.refresh()
         }
