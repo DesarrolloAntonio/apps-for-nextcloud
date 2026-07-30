@@ -299,6 +299,7 @@ struct BookmarksSidebarContent: View {
 /// navigation container and attaches the `detailBookmark` destination.
 struct BookmarksBookmarkListContent: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
+    @EnvironmentObject private var themeManager: ThemeManager
     @Binding var editingBookmark: Bookmark?
     @Binding var detailBookmark: Bookmark?
     /// Asks the parent to confirm emptying the trash (parent owns the alert).
@@ -312,7 +313,15 @@ struct BookmarksBookmarkListContent: View {
 
     var body: some View {
         ZStack {
-            AppBackgroundGradient()
+            // El mismo degradado teñido que News. `AppBackgroundGradient()` en modo oscuro es casi
+            // negro, y las tarjetas —que iban en `systemBackground`, negro puro— desaparecían
+            // dentro de él.
+            LinearGradient(
+                colors: themeManager.gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
 
             VStack(spacing: 0) {
                 tagChips

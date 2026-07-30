@@ -61,15 +61,17 @@ struct NoteListRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(12)
+            // Replicando News: la fila no es una tarjeta, va suelta sobre el degradado y la separa
+            // una línea. Iba en `systemBackground`, negro puro en modo oscuro, y sobre el fondo
+            // teñido no se distinguía. La marca de SELECCIÓN se queda: en el iPad es lo único que
+            // dice qué nota estás viendo en el otro panel.
+            .padding(.vertical, 10)
+            .padding(.horizontal, 8)
             .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.nextcloudBlue.opacity(0.10) : Color(.systemBackground))
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(isSelected ? Color.nextcloudBlue.opacity(0.16) : Color.clear)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(isSelected ? Color.nextcloudBlue : Color.clear, lineWidth: 1.5)
-            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -172,9 +174,11 @@ struct NoteGridCard: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
+            // La rejilla SÍ necesita tarjeta —si no, no se sabe dónde acaba cada nota—, pero con
+            // material en lugar de `systemBackground`: así levanta del degradado en claro y oscuro.
             .background(
                 RoundedRectangle(cornerRadius: 16)
-                    .fill(isSelected ? Color.nextcloudBlue.opacity(0.10) : Color(.systemBackground))
+                    .fill(isSelected ? AnyShapeStyle(Color.nextcloudBlue.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16)

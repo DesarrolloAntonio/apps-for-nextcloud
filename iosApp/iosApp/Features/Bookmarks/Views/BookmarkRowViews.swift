@@ -95,9 +95,11 @@ struct BookmarkGridCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // La rejilla SÍ necesita tarjeta —sin ella no se sabe dónde acaba cada una—, pero con
+            // material en vez de `systemBackground`: así levanta del degradado en claro y en oscuro.
             .background(
                 RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(.systemBackground))
+                    .fill(.regularMaterial)
             )
         }
         .buttonStyle(.plain)
@@ -301,11 +303,13 @@ struct BookmarkListRow: View {
                         .contentShape(Rectangle())
                 }
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemBackground))
-            )
+            // Replicando News: la fila NO es una tarjeta. Allí las filas van sueltas sobre el
+            // degradado y las separa una línea. Aquí iban en `systemBackground`, que en modo
+            // oscuro es negro puro, así que sobre el fondo teñido no se distinguía nada.
+            .padding(.vertical, 10)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

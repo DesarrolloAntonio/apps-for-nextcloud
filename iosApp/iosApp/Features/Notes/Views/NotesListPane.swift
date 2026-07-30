@@ -125,8 +125,10 @@ struct NotesListPane: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(viewModel.notes, id: \.id) { note in
+                // Igual que la lista de artículos de News: filas seguidas con una línea entre
+                // medias. El separador se salta la última para no dejar una línea suelta al final.
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
                         NoteListRow(
                             note: note,
                             isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
@@ -140,6 +142,10 @@ struct NotesListPane: View {
                                 viewModel.showCategoryDialog(true)
                             }
                         )
+
+                        if index < viewModel.notes.count - 1 {
+                            Divider()
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
