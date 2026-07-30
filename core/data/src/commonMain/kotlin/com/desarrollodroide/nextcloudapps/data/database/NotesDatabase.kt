@@ -11,7 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 
 @Database(
     entities = [NoteEntity::class],
-    version = 2,
+    version = 1,
     exportSchema = true
 )
 @ConstructedBy(NotesDatabaseConstructor::class)

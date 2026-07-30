@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7494ee23ac2a927fca1764bd3c76cf66",
+    "identityHash": "214881f12c3d0135ca662dafeae19b9b",
     "entities": [
       {
         "tableName": "notes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `category` TEXT NOT NULL, `favorite` INTEGER NOT NULL, `modified` INTEGER NOT NULL, `readonly` INTEGER NOT NULL, `etag` TEXT NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `category` TEXT NOT NULL, `favorite` INTEGER NOT NULL, `modified` INTEGER NOT NULL, `readonly` INTEGER NOT NULL, `etag` TEXT NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED', `baseEtag` TEXT NOT NULL DEFAULT '', `localModified` INTEGER NOT NULL DEFAULT 0, `conflictRemoteContent` TEXT, `conflictRemoteEtag` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -67,6 +67,37 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SYNCED'"
+          },
+          {
+            "fieldPath": "baseEtag",
+            "columnName": "baseEtag",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "localModified",
+            "columnName": "localModified",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "conflictRemoteContent",
+            "columnName": "conflictRemoteContent",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "conflictRemoteEtag",
+            "columnName": "conflictRemoteEtag",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -99,7 +130,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7494ee23ac2a927fca1764bd3c76cf66')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '214881f12c3d0135ca662dafeae19b9b')"
     ]
   }
 }

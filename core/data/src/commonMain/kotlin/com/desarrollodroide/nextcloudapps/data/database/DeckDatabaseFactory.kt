@@ -1,64 +1,39 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
-import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * v5 → v6: add the `pending_clone_ops` bridge table (offline copy-card-to-board, F1).
- * MUST be a real migration — a destructive fallback here would wipe pending offline data.
- */
-val MIGRATION_5_6: Migration = object : Migration(5, 6) {
-    override fun migrate(connection: SQLiteConnection) {
-        connection.execSQL(
-            "CREATE TABLE IF NOT EXISTS `pending_clone_ops` " +
-                "(`tempCardId` INTEGER NOT NULL, `sourceCardId` INTEGER NOT NULL, " +
-                "`targetBoardId` INTEGER NOT NULL, `targetStackId` INTEGER NOT NULL, " +
-                "`restoreDuedate` TEXT, PRIMARY KEY(`tempCardId`))"
-        )
-    }
-}
-
-/**
- * v6 → v7: add the nullable `color` column to `cards` (per-card color, Deck 1.18.0+).
- * Additive TEXT column — existing rows get NULL (no color).
- */
-val MIGRATION_6_7: Migration = object : Migration(6, 7) {
-    override fun migrate(connection: SQLiteConnection) {
-        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `color` TEXT")
-    }
-}
-
-/**
- * v7 → v8: add the nullable `startdate` column to `cards` (Deck 1.18.0+).
+ * Sin migraciones mientras la app no se publique (decisión del usuario, 2026-07-29).
  *
- * Not just a feature: the card PUT is a full replace, so without caching `startdate` we cannot
- * send it back and every update silently clears the start date (CARD-PUT-001).
+ * Una `Migration` sólo se ejecuta si el móvil ya tiene un fichero de base con una versión menor.
+ * La app **nunca ha salido a producción**, así que no existe ese fichero en ningún sitio: cada
+ * instalación crea la base directamente en la versión declarada. Las seis migraciones que había
+ * escritas a mano (Deck 5→6, 6→7, 7→8; Notes 1→2; Bookmarks 1→2, 2→3) eran **código inalcanzable**,
+ * y testearlas (`DATA-46`) habría sido trabajo sobre algo que nunca iba a correr.
+ *
+ * Así que las cuatro bases vuelven a `version = 1` y durante el desarrollo cualquier cambio de
+ * esquema simplemente **recrea la base**: son caché, se rebajan del servidor, y lo único que se
+ * pierde son los cambios locales pendientes del móvil de desarrollo.
+ *
+ * ⚠️ **Al preparar la publicación hay que quitar el `fallbackToDestructiveMigration`** de las cuatro
+ * fábricas. A partir de la v1.0 sí hay usuarios con ficheros en disco, y esa línea es un permiso
+ * permanente para vaciarles la base en cualquier subida de versión posterior. Desde ahí, cada bump
+ * con su `Migration` y su test instrumentado (`DATA-46` / `AND-32`).
  */
-val MIGRATION_7_8: Migration = object : Migration(7, 8) {
-    override fun migrate(connection: SQLiteConnection) {
-        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `startdate` TEXT")
-    }
-}
-
 fun getRoomDatabase(
     builder: RoomDatabase.Builder<DeckDatabase>
 ): DeckDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Versions 1-4 were throwaway pre-release dev schemas → safe to wipe.
-        // No blanket destructive fallback: any future version bump (5→6…) MUST
-        // ship a real Migration, or the app fails loud instead of silently
-        // wiping offline/pending data.
-        .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4)
-        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
+        // Ojo con el orden: `fallbackToDestructiveMigrationOnDowngrade` vuelve a poner
+        // `requireMigration = true` y **anula** al `fallbackToDestructiveMigration` de antes, así que
+        // encadenarlos deja la base sin red para las SUBIDAS de versión. Y no hace falta: el
+        // destructivo general ya cubre también las bajadas.
+        .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
 }
 

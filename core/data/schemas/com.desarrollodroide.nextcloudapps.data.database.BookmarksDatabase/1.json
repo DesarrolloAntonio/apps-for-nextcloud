@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7e0e6921fd53e641ca12ff7b2084240c",
+    "identityHash": "c7260551c86b01bde7371623ccfc6da0",
     "entities": [
       {
         "tableName": "bookmarks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `url` TEXT NOT NULL, `target` TEXT, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `added` INTEGER NOT NULL, `lastmodified` INTEGER, `clickcount` INTEGER NOT NULL, `available` INTEGER NOT NULL, `archivedFile` INTEGER, `userId` TEXT, `tags` TEXT NOT NULL, `folders` TEXT NOT NULL, `htmlContent` TEXT, `textContent` TEXT, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `url` TEXT NOT NULL, `target` TEXT, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `added` INTEGER NOT NULL, `lastmodified` INTEGER, `clickcount` INTEGER NOT NULL, `available` INTEGER NOT NULL, `archivedFile` INTEGER, `userId` TEXT, `tags` TEXT NOT NULL, `folders` TEXT NOT NULL, `htmlContent` TEXT, `textContent` TEXT, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED', PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -103,6 +103,13 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SYNCED'"
           }
         ],
         "primaryKey": {
@@ -134,7 +141,7 @@
       },
       {
         "tableName": "bookmark_folders",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `parentFolder` INTEGER NOT NULL, `userId` TEXT, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `parentFolder` INTEGER NOT NULL, `userId` TEXT, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED', PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -170,6 +177,13 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SYNCED'"
           }
         ],
         "primaryKey": {
@@ -201,7 +215,7 @@
       },
       {
         "tableName": "bookmark_tags",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, PRIMARY KEY(`name`, `accountId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED', `pendingOldName` TEXT, PRIMARY KEY(`name`, `accountId`))",
         "fields": [
           {
             "fieldPath": "name",
@@ -220,6 +234,18 @@
             "columnName": "cachedAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "syncStatus",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SYNCED'"
+          },
+          {
+            "fieldPath": "pendingOldName",
+            "columnName": "pendingOldName",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -233,7 +259,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7e0e6921fd53e641ca12ff7b2084240c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c7260551c86b01bde7371623ccfc6da0')"
     ]
   }
 }
