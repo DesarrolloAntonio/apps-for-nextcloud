@@ -5,6 +5,18 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
+        CAMERA: sólo para leer el QR de login (Ajustes → Seguridad → Crear contraseña de
+        aplicación). Se pide en el momento de abrir el lector, no al arrancar.
+
+        `required="false"` a propósito: sin esto, Play Store dejaría de ofrecer la app a los
+        dispositivos sin cámara (Chromebooks, tablets baratas, Android TV). El QR es un atajo, no
+        el único login — la app funciona entera sin cámara.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!--
         networkSecurityConfig: el tráfico sin cifrar se permite desde res/xml, no con el atributo
         `usesCleartextTraffic`, que Google va a deprecar. Mismo comportamiento; el motivo y por qué
         no se puede acotar a redes locales están explicados en el propio XML. El aviso al usuario

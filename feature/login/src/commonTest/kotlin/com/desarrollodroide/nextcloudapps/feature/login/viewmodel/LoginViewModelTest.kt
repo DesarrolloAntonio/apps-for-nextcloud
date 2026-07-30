@@ -103,6 +103,44 @@ class LoginViewModelTest {
         assertEquals("", saved.password, "la contraseña primaria no puede acabar en disco")
     }
 
+    // ── DATA-44: si la sesión no se guarda, no se declara el login correcto ──
+
+    @Test
+    fun `DATA-44 si no se puede guardar la sesion el login no se da por bueno`() = runTest {
+        // El almacén seguro puede fallar. Antes el repositorio se lo tragaba y aquí se seguía como
+        // si nada: «bienvenido», a la pantalla principal, y todo lo de dentro fallando sin motivo.
+        authRepo.currentSession = null
+        authRepo.saveSessionResult = Result.failure(IllegalStateException("Keychain no disponible"))
+        val viewModel = createViewModel()
+
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.updateManualUsername("user")
+        viewModel.updateManualPassword("pass")
+        viewModel.performManualLogin()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is LoginUiState.Error, "el login no puede darse por bueno sin sesión")
+    }
+
+    @Test
+    fun `DATA-44 con la sesion guardada el login si entra`() = runTest {
+        // La pareja positiva: sin ella, el test de arriba pasaría igual aunque el login estuviera
+        // roto por cualquier otro motivo.
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.updateManualUsername("user")
+        viewModel.updateManualPassword("pass")
+        viewModel.performManualLogin()
+
+        assertTrue(
+            viewModel.uiState.value !is LoginUiState.Error,
+            "con la sesión guardada no debería haber error: ${viewModel.uiState.value}"
+        )
+        assertEquals(1, authRepo.saveSessionCalls.size)
+    }
+
     @Test
     fun `init loads saved credentials into form state`() = runTest {
         authRepo.currentSession = null

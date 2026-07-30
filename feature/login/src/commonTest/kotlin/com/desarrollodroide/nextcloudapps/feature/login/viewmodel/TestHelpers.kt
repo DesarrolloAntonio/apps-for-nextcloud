@@ -85,6 +85,19 @@ class FakeAuthRepository : AuthRepository {
     val validateServerCalls = mutableListOf<String>()
     val probeLoginEndpointCalls = mutableListOf<String>()
 
+    /** DATA-66: el canje del código de un solo uso por una contraseña de aplicación. */
+    val exchangeOneTimeCalls = mutableListOf<Triple<String, String, String>>()
+    var exchangeOneTimeResult: Result<String> = Result.success("app-password-canjeada")
+
+    override suspend fun exchangeOneTimePassword(
+        serverUrl: String,
+        loginName: String,
+        oneTimePassword: String
+    ): Result<String> {
+        exchangeOneTimeCalls.add(Triple(serverUrl, loginName, oneTimePassword))
+        return exchangeOneTimeResult
+    }
+
     override suspend fun loginDirect(serverUrl: String, username: String, password: String): AuthResult {
         loginDirectCalls.add(Triple(serverUrl, username, password))
         return loginDirectResult
@@ -100,8 +113,21 @@ class FakeAuthRepository : AuthRepository {
         return pollLoginFlowResult
     }
 
+    /**
+     * El fake construye la cuenta **con lo que trae el `PollResponse`**, como hace el de verdad:
+     * la contraseña del QR se usa TAL CUAL como contraseña de aplicación, sin canjearla. Devolver
+     * siempre una cuenta fija escondía justo eso.
+     */
+    val createAccountCalls = mutableListOf<PollResponse>()
+    var overrideCreatedAccount: NextcloudAccount? = null
+
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String): NextcloudAccount {
-        return createAccountResult
+        createAccountCalls.add(pollResponse)
+        return overrideCreatedAccount ?: createAccountResult.copy(
+            serverUrl = pollResponse.server.ifBlank { originalServerUrl },
+            username = pollResponse.loginName,
+            appPassword = pollResponse.appPassword
+        )
     }
 
     override suspend fun verifyServer(serverUrl: String): Boolean {
@@ -121,9 +147,14 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
 
-    override suspend fun saveSession(account: NextcloudAccount) {
+    /** DATA-44: un test puede hacer que guardar la sesión falle. */
+    var saveSessionResult: Result<Unit> = Result.success(Unit)
+
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
         saveSessionCalls.add(account)
+        if (saveSessionResult.isFailure) return saveSessionResult
         _sessionState.value = account
+        return saveSessionResult
     }
 
     override suspend fun clearSession() {

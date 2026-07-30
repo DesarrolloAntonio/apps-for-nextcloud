@@ -34,6 +34,26 @@ interface NextcloudAuthApi {
     ): AppPasswordResult
     
     /**
+     * Canjea la contraseña **de un solo uso** de un QR `nc://onetime-login/` por una contraseña de
+     * aplicación de verdad.
+     *
+     * `GET /ocs/v2.php/core/getapppassword-onetime`, con Basic Auth y la contraseña del QR.
+     * Disponible desde **Nextcloud 33**.
+     *
+     * Esto NO es lo mismo que [getAppPassword]. El token del QR sirve **solo** para esta llamada:
+     * el servidor exige que la sesión venga de un `one_time_token` y devuelve un token PERMANENTE
+     * nuevo. Con el token del QR, cualquier otra petición de la API rebota — que es exactamente el
+     * fallo que se vio al usarlo directamente como contraseña de aplicación.
+     *
+     * El 403 aquí significa «ese código ya se usó o no es de un solo uso», no 2FA.
+     */
+    suspend fun getAppPasswordFromOneTime(
+        serverUrl: String,
+        username: String,
+        oneTimePassword: String
+    ): AppPasswordResult
+
+    /**
      * Test server connection and verify it's Nextcloud.
      *
      * Prefer [validateServer] in new code — this Boolean entry point loses

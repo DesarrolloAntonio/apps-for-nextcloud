@@ -61,6 +61,30 @@ class AuthRepositoryImpl(
         }
     }
     
+    override suspend fun exchangeOneTimePassword(
+        serverUrl: String,
+        loginName: String,
+        oneTimePassword: String
+    ): Result<String> = withContext(ioDispatcher) {
+        val normalizedUrl = serverUrl.removeSuffix("/")
+        when (val result = authApi.getAppPasswordFromOneTime(normalizedUrl, loginName, oneTimePassword)) {
+            is AppPasswordResult.Success -> {
+                logger.d { "Contraseña de un solo uso canjeada para: $loginName" }
+                Result.success(result.response.apppassword)
+            }
+            AppPasswordResult.InvalidCredentials ->
+                Result.failure(IllegalStateException("El servidor no reconoce ese código (401)."))
+            AppPasswordResult.TwoFactorRequired ->
+                // 403 aquí NO es 2FA: el servidor dice que la sesión no viene de un token de un
+                // solo uso, o sea que ese código ya se gastó.
+                Result.failure(OneTimeCodeAlreadyUsedException())
+            is AppPasswordResult.Error -> {
+                val detail = result.cause ?: result.statusCode?.let { "HTTP $it" } ?: "unknown error"
+                Result.failure(IllegalStateException("No se pudo canjear el código ($detail)."))
+            }
+        }
+    }
+
     override suspend fun loginDirect(
         serverUrl: String,
         username: String,
@@ -211,7 +235,8 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun saveSession(account: NextcloudAccount) = withContext(ioDispatcher) {
+    /** DATA-44: si esto falla, no hay sesión — y quien llama tiene que enterarse. */
+    override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = withContext(ioDispatcher) {
         try {
             val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
             secureSettings.putString(KEY_CURRENT_SESSION, sessionJson)
@@ -224,8 +249,10 @@ class AuthRepositoryImpl(
 
             _sessionState.value = account
             logger.d { "Session saved securely for: ${account.username}@${account.serverUrl}" }
+            Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Error saving session to secure storage" }
+            Result.failure(e)
         }
     }
 

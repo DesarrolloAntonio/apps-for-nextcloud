@@ -124,13 +124,39 @@ internal class KtorNextcloudAuthApi(
         }
     }
 
+    override suspend fun getAppPasswordFromOneTime(
+        serverUrl: String,
+        username: String,
+        oneTimePassword: String
+    ): AppPasswordResult = requestAppPassword(
+        url = "$serverUrl/ocs/v2.php/core/getapppassword-onetime",
+        username = username,
+        password = oneTimePassword,
+        what = "canje de contraseña de un solo uso"
+    )
+
     override suspend fun getAppPassword(
         serverUrl: String,
         username: String,
         password: String
+    ): AppPasswordResult = requestAppPassword(
+        url = "$serverUrl/ocs/v2.php/core/getapppassword",
+        username = username,
+        password = password,
+        what = "login directo"
+    )
+
+    /**
+     * Los dos endpoints de `getapppassword` (el normal y el `-onetime`) contestan lo mismo: un OCS
+     * con `data.apppassword`, o un 401/403. Sólo cambia la ruta y lo que significa el 403.
+     */
+    private suspend fun requestAppPassword(
+        url: String,
+        username: String,
+        password: String,
+        what: String
     ): AppPasswordResult {
-        val url = "$serverUrl/ocs/v2.php/core/getapppassword"
-        logger.d { "Attempting direct login for user: $username" }
+        logger.d { "$what para el usuario: $username" }
 
         return try {
             val response = httpClient.get(url) {

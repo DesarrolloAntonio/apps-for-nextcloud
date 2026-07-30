@@ -14,6 +14,19 @@ interface AuthRepository {
      * ViewModels should observe this to react to login/logout events.
      */
     val sessionState: StateFlow<NextcloudAccount?>
+    /**
+     * Canjea la contraseña de un solo uso de un QR `nc://onetime-login/` por una contraseña de
+     * aplicación permanente. Devuelve la contraseña nueva, o un fallo si el código ya se usó.
+     *
+     * Es un paso aparte a propósito: el token del QR **no** vale como credencial para el resto de
+     * la API, sólo para este canje.
+     */
+    suspend fun exchangeOneTimePassword(
+        serverUrl: String,
+        loginName: String,
+        oneTimePassword: String
+    ): Result<String>
+
     suspend fun loginDirect(
         serverUrl: String,
         username: String,
@@ -51,7 +64,15 @@ interface AuthRepository {
 
     suspend fun getCurrentSession(): NextcloudAccount?
     
-    suspend fun saveSession(account: NextcloudAccount)
+    /**
+     * DATA-44: devuelve `Result` porque **guardar la sesión puede fallar**.
+     *
+     * Antes era `Unit` y el fallo se tragaba en un `catch` que sólo escribía en el log: si el
+     * Keychain o el almacén seguro no dejaban escribir, la app decía «bienvenido», te llevaba a la
+     * pantalla principal… y no había sesión ninguna. Todo lo siguiente fallaba sin explicación, y al
+     * reabrir la app te pedía entrar otra vez.
+     */
+    suspend fun saveSession(account: NextcloudAccount): Result<Unit>
     
     suspend fun clearSession()
     

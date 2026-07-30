@@ -12,9 +12,13 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.isInsecurePublicServer
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.model.NextcloudLoginLink
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
+import com.desarrollodroide.nextcloudapps.feature.login.model.parseNextcloudLoginLink
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.OneTimeCodeAlreadyUsedException
+import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
@@ -423,7 +427,22 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
-                        loginUseCase.saveSession(result.account)
+                        // DATA-44: si la sesión no se pudo guardar, NO hay sesión. Antes el
+                        // fallo se tragaba en el repositorio y aquí se seguía como si nada: la app
+                        // decía «bienvenido», entraba a la pantalla principal, y todo lo de dentro
+                        // fallaba sin explicación. Mejor decirlo aquí y dejar al usuario reintentar.
+                        val saved = loginUseCase.saveSession(result.account)
+                        if (saved.isFailure) {
+                            logger.e(saved.exceptionOrNull()) { "No se pudo guardar la sesión" }
+                            _uiState.update {
+                                LoginUiState.Error(
+                                    "Signed in, but the session couldn't be saved on this device. " +
+                                        "Please try again."
+                                )
+                            }
+                            _loginFormState.update { it.copy(isPolling = false) }
+                            return@launch
+                        }
 
                         if (rememberSession) {
                             // COMMON-17: se recuerdan servidor y usuario, NUNCA la contraseña.
@@ -458,6 +477,182 @@ class LoginViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Entra con lo que venga de un QR de Nextcloud (*Ajustes → Seguridad → Crear contraseña de
+     * aplicación*) o de un deep link `nc://login/…`.
+     *
+     * El QR **ya trae una contraseña de aplicación hecha**, así que esto es el final del *Login
+     * Flow v2* con los datos entrando por la cámara en vez de por el polling: mismo camino que
+     * [completeLoginFlow][LoginUseCase.completeLoginFlow], sin navegador y sin tocar jamás la
+     * contraseña primaria de la cuenta.
+     *
+     * **No** es el login manual. El login manual llama a `getapppassword` para *canjear* la
+     * contraseña por una de aplicación, y ese endpoint devuelve **403** cuando lo que le mandas ya
+     * es una contraseña de aplicación — que es justo el caso del QR. Por ahí el usuario veía «esta
+     * cuenta necesita 2FA», que no tiene nada que ver.
+     *
+     * El texto escaneado se trata como entrada no fiable: cualquier basura acaba en un mensaje,
+     * nunca en una petición. Y la contraseña **no** se vuelca al formulario: se usa para entrar y
+     * se queda en esta llamada, para que no acabe pintada en pantalla ni en un `LoginFormState`
+     * que se loguea entero cuando algo va mal.
+     */
+    fun loginWithScannedLink(raw: String) {
+        when (val link = parseNextcloudLoginLink(raw)) {
+            NextcloudLoginLink.NotALoginLink -> {
+                logger.d { "QR descartado: no es un enlace de login de Nextcloud" }
+                _uiState.update {
+                    LoginUiState.Error(
+                        "That code isn't a Nextcloud login code. On your server, open " +
+                            "Settings → Security → Create new app password to get one."
+                    )
+                }
+            }
+
+            is NextcloudLoginLink.Malformed -> {
+                logger.w { "QR de Nextcloud ilegible: ${link.reason}" }
+                _uiState.update {
+                    LoginUiState.Error(
+                        "That Nextcloud login code is incomplete or damaged. Generate a new one " +
+                            "and scan it again."
+                    )
+                }
+            }
+
+            is NextcloudLoginLink.Valid -> signInWithScannedCredentials(link)
+        }
+    }
+
+    private fun signInWithScannedCredentials(link: NextcloudLoginLink.Valid) {
+        logger.d { "Entrando con credenciales escaneadas: $link" }
+
+        // El servidor y el usuario sí van al formulario: si el login falla, el usuario ve de qué
+        // cuenta se trataba y puede corregir a mano en vez de volver a escanear a ciegas.
+        updateServerUrl(link.serverUrl)
+        _manualLoginState.update { it.copy(username = link.loginName, usernameError = null) }
+        _uiState.update { LoginUiState.Loading }
+
+        viewModelScope.launch {
+            try {
+                val appPassword = resolveAppPassword(link) ?: return@launch
+
+                val result = loginUseCase.completeLoginFlow(
+                    pollResponse = PollResponse(
+                        server = link.serverUrl,
+                        loginName = link.loginName,
+                        appPassword = appPassword
+                    ),
+                    originalServerUrl = link.serverUrl
+                )
+
+                val account = when (result) {
+                    is AuthResult.Success -> result.account
+                    is AuthResult.Error -> {
+                        _uiState.update { LoginUiState.Error(result.message) }
+                        return@launch
+                    }
+                    is AuthResult.Requires2FA -> {
+                        // No debería pasar: una contraseña de aplicación se salta el 2FA por
+                        // diseño. Si el servidor lo pide igualmente, mejor decirlo que colgarse.
+                        _uiState.update {
+                            LoginUiState.Error(
+                                "The server asked for a second factor, which an app password " +
+                                    "shouldn't need. Sign in with the browser instead."
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                val saved = loginUseCase.saveSession(account)
+                if (saved.isFailure) {
+                    logger.e(saved.exceptionOrNull()) { "No se pudo guardar la sesión del QR" }
+                    _uiState.update {
+                        LoginUiState.Error(
+                            "Signed in, but the session couldn't be saved on this device. " +
+                                "Please try again."
+                        )
+                    }
+                    return@launch
+                }
+
+                // `completeLoginFlow` NO comprueba las credenciales: si el servidor las rechaza se
+                // traga el fallo y devuelve una cuenta igual, con el nombre de usuario del QR. Sin
+                // esta comprobación, un código caducado o ya revocado te metía en la app y todo lo
+                // de dentro fallaba sin decir por qué. En el flujo del navegador no hace falta,
+                // porque las credenciales acaban de nacer.
+                //
+                // Ya es seguro llamar dos veces: para cuando llegamos aquí, la contraseña es una de
+                // aplicación permanente. El token de un solo uso se gastó antes, en el canje.
+                if (!sessionUseCase.validateSession()) {
+                    logger.w { "El servidor rechazó las credenciales del QR" }
+                    sessionUseCase.clearPersistedSession()
+                    _uiState.update {
+                        LoginUiState.Error(
+                            "The server rejected that login code. It may have already been used " +
+                                "or revoked — generate a new one and scan it again."
+                        )
+                    }
+                    return@launch
+                }
+
+                if (_manualLoginState.value.rememberSession) {
+                    loginUseCase.saveCredentials(
+                        SavedCredentials(
+                            serverUrl = link.serverUrl,
+                            username = link.loginName,
+                            rememberCredentials = true
+                        )
+                    )
+                }
+
+                handleLoginSuccess(account)
+            } catch (e: Exception) {
+                logger.e(e) { "Login por QR falló: ${e.message}" }
+                _uiState.update {
+                    LoginUiState.Error(e.message ?: "Login failed. Please scan the code again.")
+                }
+            }
+        }
+    }
+
+    /**
+     * Saca del enlace la contraseña de aplicación con la que se va a abrir sesión.
+     *
+     * Los dos QR de Nextcloud llevan lo mismo en el `password:` **pero no valen lo mismo**:
+     *
+     * - `nc://login/` → ya es una contraseña de aplicación. Se usa tal cual.
+     * - `nc://onetime-login/` → es un token de **un solo uso** que sólo sirve para canjearlo en
+     *   `GET /ocs/v2.php/core/getapppassword-onetime`. Con él, cualquier otra llamada rebota; ese
+     *   fue el «Session validation: invalid» sobre un código recién generado.
+     *
+     * @return la contraseña con la que seguir, o `null` si ya se ha publicado el error.
+     */
+    private suspend fun resolveAppPassword(link: NextcloudLoginLink.Valid): String? {
+        if (!link.isOneTimeCode) return link.password
+
+        val exchanged = loginUseCase.exchangeOneTimePassword(
+            serverUrl = link.serverUrl,
+            loginName = link.loginName,
+            oneTimePassword = link.password
+        )
+
+        exchanged.getOrNull()?.let { return it }
+
+        val cause = exchanged.exceptionOrNull()
+        logger.w(cause) { "No se pudo canjear el código de un solo uso" }
+        _uiState.update {
+            LoginUiState.Error(
+                if (cause is OneTimeCodeAlreadyUsedException) {
+                    "That login code has already been used. Generate a new one on your server and " +
+                        "scan it again."
+                } else {
+                    cause?.message ?: "Couldn't use that login code. Generate a new one and try again."
+                }
+            )
+        }
+        return null
     }
 
     private fun startPolling(
@@ -502,7 +697,22 @@ class LoginViewModel(
 
                 when (result) {
                     is AuthResult.Success -> {
-                        loginUseCase.saveSession(result.account)
+                        // DATA-44: si la sesión no se pudo guardar, NO hay sesión. Antes el
+                        // fallo se tragaba en el repositorio y aquí se seguía como si nada: la app
+                        // decía «bienvenido», entraba a la pantalla principal, y todo lo de dentro
+                        // fallaba sin explicación. Mejor decirlo aquí y dejar al usuario reintentar.
+                        val saved = loginUseCase.saveSession(result.account)
+                        if (saved.isFailure) {
+                            logger.e(saved.exceptionOrNull()) { "No se pudo guardar la sesión" }
+                            _uiState.update {
+                                LoginUiState.Error(
+                                    "Signed in, but the session couldn't be saved on this device. " +
+                                        "Please try again."
+                                )
+                            }
+                            _loginFormState.update { it.copy(isPolling = false) }
+                            return
+                        }
 
                         if (!_manualLoginState.value.rememberSession) {
                             loginUseCase.clearSavedCredentials()

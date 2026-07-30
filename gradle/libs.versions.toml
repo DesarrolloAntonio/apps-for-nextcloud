@@ -52,6 +52,10 @@ multiplatform-paging = "3.3.0-alpha02-0.5.1"
 kotlinx-datetime = "0.7.1"
 multiplatform-settings = "1.3.0"
 androidx-security-crypto = "1.1.0"
+# Login por QR (Android). CameraX solo para la vista previa; el descodificado lo hace ZXing
+# core, que es Java puro (~500 KB) y no arrastra Play Services como haría ML Kit.
+androidx-camera = "1.5.3"
+zxing-core = "3.5.3"
 compose-reorderable = "1.0.0"
 compose-material3-adaptive = "1.2.0"
 multiplatform-markdown-renderer = "0.31.0"
@@ -88,6 +92,10 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidx-uiautomator" }
 androidx-test-orchestrator = { group = "androidx.test", name = "orchestrator", version.ref = "androidx-test-orchestrator" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidx-appcompat" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "androidx-camera" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "androidx-camera" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "androidx-camera" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing-core" }
 androidx-material = { group = "com.google.android.material", name = "material", version.ref = "androidx-material" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "androidx-constraintlayout" }
 androidx-datastore-core = { module = "androidx.datastore:datastore-core", version.ref = "datastorePreferences" }

@@ -14,6 +14,23 @@ class LoginUseCase(
 ) {
     private val logger = Logger.withTag("LoginUseCase")
     
+    /**
+     * Canjea el código de un solo uso de un QR `nc://onetime-login/` por una contraseña de
+     * aplicación permanente. Ver `AuthRepository.exchangeOneTimePassword`.
+     */
+    suspend fun exchangeOneTimePassword(
+        serverUrl: String,
+        loginName: String,
+        oneTimePassword: String
+    ): Result<String> {
+        if (serverUrl.isBlank()) return Result.failure(IllegalArgumentException("Server URL is required"))
+        return authRepository.exchangeOneTimePassword(
+            serverUrl = serverUrl.normalizeServerUrl(),
+            loginName = loginName,
+            oneTimePassword = oneTimePassword
+        )
+    }
+
     suspend fun loginDirect(
         serverUrl: String,
         username: String,
@@ -107,9 +124,9 @@ class LoginUseCase(
         return authRepository.probeLoginEndpoint(pollEndpointUrl)
     }
     
-    suspend fun saveSession(account: NextcloudAccount) {
+    suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
         logger.d { "Saving session for: ${account.username}" }
-        authRepository.saveSession(account)
+        return authRepository.saveSession(account)
     }
     
     suspend fun saveCredentials(credentials: SavedCredentials) {
