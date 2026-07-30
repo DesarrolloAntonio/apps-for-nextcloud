@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 1,
-    "identityHash": "357eb97181c9a13722ac996fb1ae290a",
+    "version": 2,
+    "identityHash": "56ff3400fd1f522ff42535a22ef3775e",
     "entities": [
       {
         "tableName": "news_folders",
@@ -178,7 +178,7 @@
       },
       {
         "tableName": "news_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `guid` TEXT NOT NULL, `guidHash` TEXT NOT NULL, `url` TEXT, `title` TEXT, `author` TEXT, `pubDate` INTEGER, `body` TEXT, `enclosureMime` TEXT, `enclosureLink` TEXT, `mediaThumbnail` TEXT, `mediaDescription` TEXT, `feedId` INTEGER NOT NULL, `unread` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `lastModified` INTEGER, `fingerprint` TEXT, `rtl` INTEGER NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`feedId`) REFERENCES `news_feeds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `guid` TEXT NOT NULL, `guidHash` TEXT NOT NULL, `url` TEXT, `title` TEXT, `author` TEXT, `pubDate` INTEGER, `body` TEXT, `enclosureMime` TEXT, `enclosureLink` TEXT, `mediaThumbnail` TEXT, `mediaDescription` TEXT, `feedId` INTEGER NOT NULL, `unread` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `lastModified` INTEGER, `fingerprint` TEXT, `rtl` INTEGER NOT NULL, `accountId` TEXT NOT NULL, `cachedAt` INTEGER NOT NULL, `readSyncStatus` TEXT NOT NULL, `starSyncStatus` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`feedId`) REFERENCES `news_feeds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -290,8 +290,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "syncStatus",
-            "columnName": "syncStatus",
+            "fieldPath": "readSyncStatus",
+            "columnName": "readSyncStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "starSyncStatus",
+            "columnName": "starSyncStatus",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -349,13 +355,22 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_news_items_accountId` ON `${TABLE_NAME}` (`accountId`)"
           },
           {
-            "name": "index_news_items_syncStatus",
+            "name": "index_news_items_readSyncStatus",
             "unique": false,
             "columnNames": [
-              "syncStatus"
+              "readSyncStatus"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_news_items_syncStatus` ON `${TABLE_NAME}` (`syncStatus`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_news_items_readSyncStatus` ON `${TABLE_NAME}` (`readSyncStatus`)"
+          },
+          {
+            "name": "index_news_items_starSyncStatus",
+            "unique": false,
+            "columnNames": [
+              "starSyncStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_news_items_starSyncStatus` ON `${TABLE_NAME}` (`starSyncStatus`)"
           }
         ],
         "foreignKeys": [
@@ -375,7 +390,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '357eb97181c9a13722ac996fb1ae290a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '56ff3400fd1f522ff42535a22ef3775e')"
     ]
   }
 }

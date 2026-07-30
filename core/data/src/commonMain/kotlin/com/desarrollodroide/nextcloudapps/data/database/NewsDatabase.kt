@@ -19,7 +19,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
         NewsFeedEntity::class,
         NewsItemEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @ConstructedBy(NewsDatabaseConstructor::class)
