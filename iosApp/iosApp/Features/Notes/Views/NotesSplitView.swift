@@ -1,13 +1,24 @@
 import SwiftUI
 import ComposeApp
 
-/// iPad split view for Notes using NavigationSplitView.
+/// iPad split view for Notes.
 /// Sidebar: Quick Access filters (All, Favorites) + Categories
-/// Middle: List of filtered notes (shared `NotesListPane`)
-/// Detail: NoteEditorView (viewer / editor)
+/// Detail: la lista de notas, y el editor **empujado** encima al elegir una.
+///
+/// **IOS-64 / IOS-65 — por qué son DOS columnas y no tres.** Notes era la única sección con tres
+/// (barra lateral + lista + detalle), y de ahí venían los dos fallos: en el iPad **vertical** no
+/// caben tres columnas en 820 pt, así que iPadOS escondía la barra lateral por su cuenta —había que
+/// sacarla con el botón— y sólo podía volver **superpuesta** encima de la lista. `columnVisibility
+/// = .all` no lo arregla: es una petición que el sistema reescribe cuando no hay sitio.
+///
+/// Con dos columnas el problema desaparece de raíz y Notes se comporta como Deck, News y Bookmarks,
+/// que siempre fueron de dos. El editor se empuja sobre la lista igual que en el iPhone —de hecho
+/// se reutiliza `NotesListView`, que ya trae esa navegación depurada, incluido el guardar-al-volver
+/// de `IOS-33`.
 struct NotesSplitView: View {
     var onDismiss: (() -> Void)?
 
+    @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NotesViewModelWrapper()
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showConflicts: Bool = false
@@ -23,13 +34,13 @@ struct NotesSplitView: View {
     private var snackbarContent: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
-        } content: {
-            notesListContent
         } detail: {
+            // `NotesListView` es la misma lista del iPhone: trae el push del editor, el
+            // guardar-al-volver y el reabrir-la-misma-nota ya resueltos. Sin chips, porque las
+            // categorías ya están en la barra lateral.
             NavigationStack {
-                NoteEditorView(viewModel: viewModel)
+                NotesListView(viewModel: viewModel, showChips: false, rootTitle: "All notes")
             }
-            .id(viewModel.selectedNote?.id ?? Int32(0))
         }
         .navigationSplitViewStyle(.balanced)
         .errorAlert(error: $viewModel.error)
@@ -89,7 +100,17 @@ struct NotesSplitView: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(AppBackgroundGradient())
+        // El mismo degradado teñido que usa News en su barra lateral. Antes los dos paneles
+        // llevaban `AppBackgroundGradient()` y quedaban idénticos: no se distinguía dónde acababa
+        // uno y empezaba el otro.
+        .background(
+            LinearGradient(
+                colors: themeManager.gradientColors,
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        )
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")
@@ -146,57 +167,4 @@ struct NotesSplitView: View {
         }
     }
 
-    // MARK: - Notes list (middle column)
-
-    private var notesListContent: some View {
-        ZStack {
-            AppBackgroundGradient()
-
-            NotesListPane(
-                viewModel: viewModel,
-                showsSelection: true,
-                onCreateNote: { viewModel.startNewNote() }
-            )
-        }
-        .navigationTitle(middleTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        viewModel.toggleViewMode()
-                    } label: {
-                        SwiftUI.Label(viewModel.isGridView ? "List view" : "Grid view",
-                              systemImage: viewModel.isGridView ? "list.bullet" : "square.grid.2x2")
-                    }
-
-                    Menu {
-                        ForEach(NoteSortOption.allCases) { option in
-                            Button {
-                                viewModel.updateSortBy(option)
-                            } label: {
-                                HStack {
-                                    Text(option.displayName)
-                                    if viewModel.sortBy == option {
-                                        Image(systemName: "checkmark")
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        SwiftUI.Label("Sort by", systemImage: "arrow.up.arrow.down")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .accessibilityLabel("More options")
-            }
-        }
-    }
-
-    private var middleTitle: String {
-        if viewModel.showFavoritesOnly { return "Favorites" }
-        if let cat = viewModel.selectedCategory { return cat }
-        return "All notes"
-    }
 }

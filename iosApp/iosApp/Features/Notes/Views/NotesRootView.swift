@@ -8,7 +8,7 @@ struct NotesRootView: View {
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        if horizontalSizeClass == .regular {
+        if isPadLayout(horizontalSizeClass) {
             NotesSplitView(onDismiss: onDismiss)
         } else {
             NotesPhoneRootView()

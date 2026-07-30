@@ -35,7 +35,7 @@ struct BoardListSidebarContent: View {
             }
             .navigationTitle("Boards")
             // iPhone: large title with search below, iPad: inline with pill toolbar
-            .navigationBarTitleDisplayMode(horizontalSizeClass == .regular ? .inline : .large)
+            .navigationBarTitleDisplayMode(isPadLayout(horizontalSizeClass) ? .inline : .large)
             .searchable(text: $searchText, prompt: "Search")
             .toolbar { toolbarContent }
             .onChange(of: searchText) { _, newValue in
@@ -264,7 +264,7 @@ struct BoardListSidebarContent: View {
             }
         }
 
-        if horizontalSizeClass == .regular {
+        if isPadLayout(horizontalSizeClass) {
             // iPad: Grouped buttons in a pill-shaped container on the right
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 0) {

@@ -28,6 +28,12 @@ struct BookmarksSidebarContent: View {
     var onShareFolder: (Folder) -> Void = { _ in }
     /// Present the bulk-move destination picker (parent owns it).
     var onBulkMoveFolders: () -> Void = {}
+    /// IOS-66: en el iPad esta vista es **una columna al lado de otra**, y con el fondo normal de la
+    /// app los dos paneles salían iguales — no se veía dónde acababa uno. Con esto la barra lateral
+    /// coge el degradado teñido del color de acento, el mismo recurso que ya usan News y Notes.
+    /// En el iPhone ocupa la pantalla entera y no hay nada de qué distinguirla, así que va a `false`.
+    var usesTintedSidebarBackground: Bool = false
+    @EnvironmentObject private var themeManager: ThemeManager
     /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
     /// so it survives navigation pushes — Android parity (`rememberSaveable`).
     @State private var expandedFolderIds: Set<Int32> = []
@@ -185,7 +191,18 @@ struct BookmarksSidebarContent: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(AppBackgroundGradient())
+        .background {
+            if usesTintedSidebarBackground {
+                LinearGradient(
+                    colors: themeManager.gradientColors,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            } else {
+                AppBackgroundGradient()
+            }
+        }
         .navigationTitle("Bookmarks")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")

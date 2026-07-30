@@ -11,7 +11,7 @@ struct BookmarksRootView: View {
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        if horizontalSizeClass == .regular {
+        if isPadLayout(horizontalSizeClass) {
             // iPad: split view with sidebar
             BookmarksSplitView(onDismiss: onDismiss)
         } else {

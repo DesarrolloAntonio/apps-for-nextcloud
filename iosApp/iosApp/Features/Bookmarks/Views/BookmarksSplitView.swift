@@ -151,7 +151,8 @@ struct BookmarksSplitView: View {
                 viewModel.showShareFolder(folder)
                 folderToShare = folder
             },
-            onBulkMoveFolders: { showBulkMoveSheet = true }
+            onBulkMoveFolders: { showBulkMoveSheet = true },
+            usesTintedSidebarBackground: true
         )
         .toolbar { sidebarToolbarContent }
     }
