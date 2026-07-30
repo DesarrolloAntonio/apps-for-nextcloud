@@ -15,6 +15,11 @@ struct BookmarksListPane: View {
     /// alert (irreversible action was firing with no prompt, reported 2026-07-17).
     @State private var bookmarkToPurge: Bookmark?
 
+    /// Experimento de diseño — ver `BookmarkRowStyle`. El contenedor cambia con la fila: `news` va
+    /// pegada y con separador, los otros dos necesitan aire entre elementos.
+    @AppStorage("bookmarkRowStyle") private var rowStyleRaw: String = BookmarkRowStyle.news.rawValue
+    private var rowStyle: BookmarkRowStyle { BookmarkRowStyle(rawValue: rowStyleRaw) ?? .news }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -77,9 +82,9 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, 16)
         } else {
-            // Igual que la lista de artículos de News: filas seguidas con una línea entre medias,
-            // sin tarjetas. El separador se salta la última para no dejar una línea suelta al final.
-            LazyVStack(spacing: 0) {
+            // `news`: filas seguidas con una línea entre medias, como los artículos de News. Los
+            // otros dos diseños separan con espacio y no llevan línea.
+            LazyVStack(spacing: rowStyle == .news ? 0 : (rowStyle == .elevated ? 12 : 8)) {
                 ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
                     BookmarkListRow(
                         bookmark: bookmark,
@@ -91,7 +96,7 @@ struct BookmarksListPane: View {
                         onRestore: { viewModel.restoreBookmark(bookmark) }
                     )
 
-                    if index < viewModel.bookmarks.count - 1 {
+                    if rowStyle == .news, index < viewModel.bookmarks.count - 1 {
                         Divider()
                     }
                 }

@@ -188,6 +188,12 @@ struct BookmarkListRow: View {
     /// Required when `trashMode == true`. Restores the bookmark from trash.
     var onRestore: (() -> Void)? = nil
 
+    /// Experimento de diseño — ver `BookmarkRowStyle`.
+    @AppStorage("bookmarkRowStyle") private var rowStyleRaw: String = BookmarkRowStyle.news.rawValue
+    private var rowStyle: BookmarkRowStyle { BookmarkRowStyle(rawValue: rowStyleRaw) ?? .news }
+
+    private var tint: Color { bookmarkDomainTint(for: bookmark.url) }
+
     var body: some View {
         Button {
             if let onShowDetail = onShowDetail {
@@ -197,24 +203,36 @@ struct BookmarkListRow: View {
                 URLUtils.open(bookmark.url)
             }
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "globe")
-                    .font(.title3)
-                    .foregroundStyle(Color.nextcloudBlue)
-                    .frame(width: 40, height: 40)
-                    .background(Color.nextcloudBlue.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: rowStyle == .editorial ? 14 : 12) {
+                if rowStyle == .editorial {
+                    // Barra de color por dominio: el ancla visual que hace reconocible la lista sin
+                    // tener que leer el host.
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(tint)
+                        .frame(width: 4)
+                        .frame(maxHeight: .infinity)
+                }
 
-                VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "globe")
+                    .font(rowStyle == .news ? .title3 : .title2)
+                    .foregroundStyle(rowStyle == .news ? Color.nextcloudBlue : tint)
+                    .frame(width: rowStyle == .news ? 40 : 48, height: rowStyle == .news ? 40 : 48)
+                    .background((rowStyle == .news ? Color.nextcloudBlue : tint).opacity(0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: rowStyle == .news ? 8 : 12))
+
+                VStack(alignment: .leading, spacing: rowStyle == .editorial ? 5 : 4) {
                     Text(bookmark.title)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
+                        .font(rowStyle == .editorial ? .title3 : .subheadline)
+                        .fontWeight(rowStyle == .news ? .medium : .semibold)
+                        .lineLimit(rowStyle == .editorial ? 2 : 1)
+                        .multilineTextAlignment(.leading)
                         .foregroundStyle(.primary)
 
                     Text(URLUtils.formatForDisplay(bookmark.url))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(rowStyle == .editorial ? .caption.monospaced() : .caption)
+                        .textCase(rowStyle == .editorial ? .uppercase : nil)
+                        .tracking(rowStyle == .editorial ? 0.6 : 0)
+                        .foregroundStyle(rowStyle == .editorial ? tint : Color.secondary)
                         .lineLimit(1)
                 }
 
@@ -237,7 +255,12 @@ struct BookmarkListRow: View {
                     Text("\(bookmark.clickcount)")
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(rowStyle == .news ? Color.secondary : tint)
+                .padding(.horizontal, rowStyle == .news ? 0 : 8)
+                .padding(.vertical, rowStyle == .news ? 0 : 4)
+                .background(
+                    Capsule().fill(rowStyle == .news ? Color.clear : tint.opacity(0.12))
+                )
 
                 Menu {
                     if let onShowDetail = onShowDetail {
@@ -303,12 +326,24 @@ struct BookmarkListRow: View {
                         .contentShape(Rectangle())
                 }
             }
-            // Replicando News: la fila NO es una tarjeta. Allí las filas van sueltas sobre el
-            // degradado y las separa una línea. Aquí iban en `systemBackground`, que en modo
-            // oscuro es negro puro, así que sobre el fondo teñido no se distinguía nada.
-            .padding(.vertical, 10)
-            .padding(.horizontal, 4)
+            .padding(.vertical, rowStyle == .editorial ? 14 : (rowStyle == .elevated ? 12 : 10))
+            .padding(.horizontal, rowStyle == .news ? 4 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // `news` va plana sobre el degradado; `elevated` es una tarjeta con relieve; `editorial`
+            // pone un velo tenue del color del dominio para dar ritmo sin encerrar la fila.
+            .background {
+                switch rowStyle {
+                case .news:
+                    Color.clear
+                case .elevated:
+                    RoundedRectangle(cornerRadius: 18)
+                        .fill(.regularMaterial)
+                        .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
+                case .editorial:
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(tint.opacity(0.06))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
