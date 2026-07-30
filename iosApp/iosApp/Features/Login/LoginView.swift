@@ -9,6 +9,7 @@ struct LoginView: View {
     @StateObject private var viewModel = LoginViewModelWrapper()
     @State private var animateGradient = false
     @State private var showManualLogin = false
+    @State private var showQrScanner = false
     @FocusState private var focusedField: LoginField?
 
     enum LoginField {
@@ -71,6 +72,18 @@ struct LoginView: View {
                 onCancel: {
                     viewModel.cancelLogin()
                 }
+            )
+        }
+        .fullScreenCover(isPresented: $showQrScanner) {
+            QRScannerView(
+                onScanned: { scanned in
+                    // Se cierra ANTES de procesar: si el código es bueno el login arranca ya, y si
+                    // no lo es, el aviso tiene que verse en la pantalla de login y no detrás de la
+                    // cámara.
+                    showQrScanner = false
+                    viewModel.loginWithScannedLink(scanned)
+                },
+                onDismiss: { showQrScanner = false }
             )
         }
         .alert("Error", isPresented: $viewModel.showError) {
@@ -173,6 +186,22 @@ struct LoginView: View {
                 HStack(spacing: 8) {
                     Image(systemName: showManualLogin ? "globe" : "person.badge.key")
                     Text(showManualLogin ? "Login via Browser" : "Login with Credentials")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color(.systemGray6))
+                .foregroundStyle(.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+
+            // Login por QR: el de *Ajustes → Seguridad → Crear contraseña de aplicación*.
+            Button {
+                focusedField = nil
+                showQrScanner = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "qrcode.viewfinder")
+                    Text("Scan QR Code")
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
@@ -754,6 +783,13 @@ class LoginViewModelWrapper: ObservableObject {
 
     func toggleManualLogin() {
         viewModel.toggleManualLogin()
+    }
+
+    /// Entra con lo que haya leído la cámara. El texto es entrada no fiable — cualquiera puede
+    /// imprimir un QR —, así que quien decide si eso es un login es el parser de Kotlin, el mismo
+    /// que usa Android.
+    func loginWithScannedLink(_ raw: String) {
+        viewModel.loginWithScannedLink(raw: raw)
     }
 
     func cancelLogin() {

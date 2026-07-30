@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOutline
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
@@ -56,6 +59,8 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginWebView
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.QrLoginScanner
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.isQrLoginScannerAvailable
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
@@ -89,6 +94,7 @@ fun LoginScreenV2Route(
         onManualPasswordChange = viewModel::updateManualPassword,
         onRememberSessionChange = viewModel::updateRememberSession,
         onManualLogin = viewModel::performManualLogin,
+        onScannedLogin = viewModel::loginWithScannedLink,
         onDismissWebView = viewModel::dismissWebView,
         clearErrors = viewModel::clearErrors
     )
@@ -108,6 +114,7 @@ internal fun LoginScreenV2(
     onManualPasswordChange: (String) -> Unit,
     onRememberSessionChange: (Boolean) -> Unit,
     onManualLogin: () -> Unit,
+    onScannedLogin: (String) -> Unit,
     onDismissWebView: () -> Unit,
     clearErrors: () -> Unit
 ) {
@@ -116,6 +123,7 @@ internal fun LoginScreenV2(
     val webViewSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val credentialsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
+    var showQrScanner by remember { mutableStateOf(false) }
 
     // Handle credentials sheet visibility
     LaunchedEffect(manualLoginState.isVisible) {
@@ -205,7 +213,8 @@ internal fun LoginScreenV2(
                         focusManager.clearFocus()
                         onStartLoginFlow()
                     },
-                    onToggleManualLogin = onToggleManualLogin
+                    onToggleManualLogin = onToggleManualLogin,
+                    onScanQr = { showQrScanner = true }
                 )
             }
 
@@ -248,6 +257,26 @@ internal fun LoginScreenV2(
             onDismiss = onToggleManualLogin,
             sheetState = credentialsSheetState
         )
+    }
+
+    // Lector de QR. Va en un Dialog a pantalla completa y no en una hoja: la cámara necesita todo
+    // el alto, y con una hoja modal el usuario puede arrastrarla a medias y dejar media imagen.
+    if (showQrScanner) {
+        Dialog(
+            onDismissRequest = { showQrScanner = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            QrLoginScanner(
+                onScanned = { scanned ->
+                    // Se cierra ANTES de procesar: si el enlace es bueno el login arranca ya, y si
+                    // es malo el mensaje tiene que verse en la pantalla de login, no detrás de la
+                    // cámara.
+                    showQrScanner = false
+                    onScannedLogin(scanned)
+                },
+                onDismiss = { showQrScanner = false }
+            )
+        }
     }
 
     // WebView bottom sheet
@@ -380,7 +409,8 @@ private fun LoginCardV2(
     loginUiState: LoginUiState,
     onServerUrlChange: (String) -> Unit,
     onStartLoginFlow: () -> Unit,
-    onToggleManualLogin: () -> Unit
+    onToggleManualLogin: () -> Unit,
+    onScanQr: () -> Unit
 ) {
     val isLoading = loginUiState is LoginUiState.Loading ||
             loginUiState is LoginUiState.CheckingServer ||
@@ -550,6 +580,29 @@ private fun LoginCardV2(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Login with Credentials")
+            }
+
+            // Login por QR. Sólo donde hay lector: en iOS esta pantalla no se usa (el login es
+            // SwiftUI nativo) y el botón llevaría a una pantalla vacía.
+            if (isQrLoginScannerAvailable()) {
+                OutlinedButton(
+                    onClick = onScanQr,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.QrCodeScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = "Scan QR Code")
+                }
             }
         }
     }
@@ -971,6 +1024,7 @@ private fun LoginScreenV2PreviewEmpty() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -994,6 +1048,7 @@ private fun LoginScreenV2PreviewWithUrl() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -1021,6 +1076,7 @@ private fun LoginScreenV2PreviewManualLogin() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -1044,6 +1100,7 @@ private fun LoginScreenV2PreviewLoading() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -1067,6 +1124,7 @@ private fun LoginScreenV2PreviewError() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )

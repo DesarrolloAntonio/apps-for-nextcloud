@@ -28,6 +28,7 @@ private fun LoginScreenV2PreviewTablet7() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -51,6 +52,7 @@ private fun LoginScreenV2PreviewTablet10() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -74,6 +76,7 @@ private fun LoginScreenV2PreviewTablet10Landscape() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -101,6 +104,7 @@ private fun LoginScreenV2PreviewTablet7ManualLogin() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -124,6 +128,7 @@ private fun LoginScreenV2PreviewPixelTablet() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -149,6 +154,7 @@ private fun LoginScreenV2PreviewSmallPhone() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
@@ -176,6 +182,7 @@ private fun LoginScreenV2PreviewSmallPhoneManualLogin() {
             onManualPasswordChange = {},
             onRememberSessionChange = {},
             onManualLogin = {},
+            onScannedLogin = {},
             onDismissWebView = {},
             clearErrors = {}
         )
