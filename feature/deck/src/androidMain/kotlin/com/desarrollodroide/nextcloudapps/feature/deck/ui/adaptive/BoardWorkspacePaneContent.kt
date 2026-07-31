@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -55,6 +56,7 @@ fun BoardWorkspacePaneContent(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle() // AND-754
     val pendingSyncItems by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
     val networkSession: NextcloudNetworkSession = koinInject()
     val sessionInfo = remember { networkSession.getSessionInfo() }
@@ -167,31 +169,20 @@ fun BoardWorkspacePaneContent(
             },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
+                // AND-754: la barra de progreso va SUPERPUESTA en un Box, no apilada en un Column:
+                // así aparecer y desaparecer no cambia la altura del topBar y el tablero no pega un
+                // salto de 4dp cada vez que se refresca.
+                Column {
+                Box {
                 TopAppBar(
                     title = {
-                        if (showBoardSearch) {
-                            TextField(
-                                value = uiState.boardSearchQuery,
-                                onValueChange = { viewModel.updateBoardSearchQuery(it) },
-                                placeholder = { Text("Search cards and lists") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                )
-                            )
-                        } else {
-                            Text(
-                                text = board?.title ?: "Board",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
+                        Text(
+                            text = board?.title ?: "Board",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
@@ -305,7 +296,8 @@ fun BoardWorkspacePaneContent(
                             onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
                             onToggleCompactMode = { viewModel.toggleCompactMode() },
                             onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
-                            onReorderStacks = { showReorderStacksSheet = true }
+                            onReorderStacks = { showReorderStacksSheet = true },
+                            onRefresh = { viewModel.refresh() } // AND-754
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -313,6 +305,65 @@ fun BoardWorkspacePaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                if (isRefreshing) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(androidx.compose.ui.Alignment.BottomCenter)
+                    )
+                }
+                }
+
+                // AND-743: la búsqueda del tablero vivía DENTRO del `title` del TopAppBar, o sea
+                // en el hueco que queda entre la flecha de atrás y cuatro botones de acción: unos
+                // pocos centímetros, sin fondo, sin lupa y sin botón de borrar. De ahí lo de
+                // "es minúsculo" y "no parece una barra de search". Se saca abajo, a ancho
+                // completo, con la misma forma y el mismo `surfaceContainer` que las barras de
+                // Notes, News y la lista de tableros — que es "lo nativo mejor" que ya teníamos en
+                // casa. Además el título del tablero deja de desaparecer al buscar.
+                if (showBoardSearch) {
+                    TextField(
+                        value = uiState.boardSearchQuery,
+                        onValueChange = { viewModel.updateBoardSearchQuery(it) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 8.dp),
+                        placeholder = {
+                            Text(
+                                text = "Search cards and lists",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.boardSearchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.updateBoardSearchQuery("") }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Clear,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        shape = RoundedCornerShape(28.dp),
+                        singleLine = true
+                    )
+                }
+                }
                 }
             }
         ) { paddingValues ->

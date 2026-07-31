@@ -80,9 +80,19 @@ fun ThemeDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
+                // AND-730: "Wallpaper Colors" (color dinámico) GANA sobre la paleta — ver
+                // `Theme.kt`, donde esa rama se evalúa primero. Como venía activado por defecto,
+                // elegir un color aquí no cambiaba nada en la app y aun así la paleta se quedaba
+                // con su check puesto: el usuario veía verde marcado y la app azul, y la conclusión
+                // razonable es "la pantalla principal no sigue el tema".
+                // Elegir un color ES la intención de usarlo, así que apaga el color dinámico.
                 ThemeSelector(
                     currentSeedColor = currentSeedColor,
-                    onColorSelected = onColorSelected
+                    onColorSelected = { color ->
+                        if (useDynamicColors) onDynamicColorsChanged(false)
+                        onColorSelected(color)
+                    },
+                    dynamicColorsActive = useDynamicColors
                 )
 
                 // Dynamic colors option (only on Android 12+)

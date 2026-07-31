@@ -210,6 +210,35 @@ fun NotesAdaptiveScreen(
         }
     }
 
+    // AND-752: al cambiar de categoría/filtro en tablet, reposicionar el editor en la primera
+    // nota de la lista nueva.
+    //
+    // `selectCategory()` deja `selectedNote = null` pero NO toca el buffer del editor, así que el
+    // panel derecho se quedaba con el texto de una nota que ya no está en la lista — y encima
+    // rotulado "New Note", porque el editor deduce eso de `selectedNote == null`. El one-shot
+    // `hasAutoOpenedNote` solo cubre la primera entrada, no los cambios posteriores.
+    //
+    // Se dispara por contador, no por observar el estado: `selectCategory` + `applyFilters` son
+    // síncronos, así que cuando el efecto corre `viewModel.uiState.value` ya trae la lista nueva.
+    // Observar `uiState.notes` en su lugar haría saltar el editor también al teclear en el
+    // buscador, que no es un cambio de contexto.
+    var filterChanges by remember { mutableStateOf(0) }
+    LaunchedEffect(filterChanges) {
+        if (filterChanges == 0 || !isExpanded) return@LaunchedEffect
+        val first = viewModel.uiState.value.notes.firstOrNull()
+        if (first != null) {
+            viewModel.startEditing(first)
+            navigator.navigateTo(
+                ListDetailPaneScaffoldRole.Extra,
+                NotesDetailPaneContent.NoteDetail(first.id)
+            )
+        } else {
+            // Categoría vacía: vaciar el editor en vez de dejar el borrador anterior colgando.
+            // `selectNote(null)` autoguarda antes de limpiar; `cancelEditing()` lo tiraría.
+            viewModel.selectNote(null)
+        }
+    }
+
     // Dialog state
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var showConflicts by remember { mutableStateOf(false) }
@@ -377,6 +406,7 @@ fun NotesAdaptiveScreen(
                         isExpanded = isExpanded,
                         onAllNotesClick = {
                             viewModel.selectCategory(null)
+                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -386,6 +416,7 @@ fun NotesAdaptiveScreen(
                         },
                         onFavoritesClick = {
                             viewModel.toggleFavoritesFilter()
+                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -395,6 +426,7 @@ fun NotesAdaptiveScreen(
                         },
                         onCategoryClick = { category ->
                             viewModel.selectCategory(category)
+                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
@@ -114,46 +115,29 @@ fun BookmarksSidebarPaneContent(
                         }
                     },
                     actions = {
-                        // "+" menu with two options — New bookmark / New folder — to match the iOS
-                        // sidebar toolbar (was a single "create folder" button before).
-                        var showAddMenu by remember { mutableStateOf(false) }
-                        Box {
-                            FilledIconButton(
-                                onClick = { showAddMenu = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add"
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showAddMenu,
-                                onDismissRequest = { showAddMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("New bookmark") },
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Bookmark, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        showAddMenu = false
-                                        onAddBookmark()
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("New folder") },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.CreateNewFolder, contentDescription = null)
-                                    },
-                                    onClick = {
-                                        showAddMenu = false
-                                        onCreateFolder()
-                                    }
-                                )
+                        // AND-51: FAB en teléfono; en tablet el FAB tapaba el ⋮ de una carpeta —y una
+                        // barra lateral no se scrollea, así que quedaba tapado para siempre.
+                        if (isExpanded) {
+                            var showAddMenu by remember { mutableStateOf(false) }
+                            Box {
+                                FilledIconButton(
+                                    onClick = { showAddMenu = true },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add")
+                                }
+                                DropdownMenu(
+                                    expanded = showAddMenu,
+                                    onDismissRequest = { showAddMenu = false }
+                                ) {
+                                    BookmarksAddMenuItems(
+                                        onNewBookmark = { showAddMenu = false; onAddBookmark() },
+                                        onNewFolder = { showAddMenu = false; onCreateFolder() }
+                                    )
+                                }
                             }
                         }
                     },
@@ -162,6 +146,18 @@ fun BookmarksSidebarPaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
+            },
+            floatingActionButton = {
+                if (!isExpanded) {
+                    AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
+                        DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+                            BookmarksAddMenuItems(
+                                onNewBookmark = { dismiss(); onAddBookmark() },
+                                onNewFolder = { dismiss(); onCreateFolder() }
+                            )
+                        }
+                    }
                 }
             }
         ) { paddingValues ->
@@ -200,7 +196,7 @@ fun BookmarksSidebarPaneContent(
                         start = 16.dp,
                         end = 16.dp,
                         top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                        bottom = 16.dp
+                        bottom = if (isExpanded) 16.dp else 88.dp // AND-51: hueco para el FAB
                     ),
                     // Tight spacing so connected-group cards visually touch.
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -460,8 +456,11 @@ fun BookmarksSidebarPaneContent(
                                         }
                                     },
                                     colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                        // AND-746: mismo cambio que en la barra de búsqueda del
+                                        // panel de contenido — `surfaceContainer` para que se
+                                        // despegue del fondo.
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         focusedIndicatorColor = Color.Transparent,
                                         unfocusedIndicatorColor = Color.Transparent
                                     ),
@@ -998,4 +997,25 @@ private fun SidebarTagItem(
             }
         }
     }
+}
+
+/**
+ * AND-51: los dos platos del "+" de Bookmarks, compartidos por el botón de la barra (tablet) y el
+ * FAB (teléfono). Ver la nota gemela en `NewsFeedsPaneContent`.
+ */
+@Composable
+private fun ColumnScope.BookmarksAddMenuItems(
+    onNewBookmark: () -> Unit,
+    onNewFolder: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text("New bookmark") },
+        leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
+        onClick = onNewBookmark
+    )
+    DropdownMenuItem(
+        text = { Text("New folder") },
+        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+        onClick = onNewFolder
+    )
 }

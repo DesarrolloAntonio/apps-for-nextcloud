@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -146,26 +147,23 @@ fun NotesSidebarPaneContent(
                                 }
                             }
                         }
-                        // New-note action in the top bar (matches Boards) instead of
-                        // a floating button hovering over the notes list.
-                        FilledIconButton(
-                            onClick = onNewNote,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = "New note"
-                            )
-                        }
+                        // AND-51: la barra lateral se queda sin acción de crear a propósito.
+                        // Una categoría de Notes no es un objeto que se cree: nace al asignarle un
+                        // nombre a una nota (ver `CategoryDialog`), y la lista de aquí se deriva de
+                        // las notas — una categoría vacía ni siquiera es representable. Así que no
+                        // hay nada que crear desde este panel. (En Bookmarks sí: sus carpetas son
+                        // objetos reales y pueden estar vacías, por eso su sidebar sí lleva '+'.)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         scrolledContainerColor = Color.Transparent
                     )
                 )
+                }
+            },
+            floatingActionButton = {
+                if (!isExpanded) {
+                    AppCreateFab(contentDescription = "New note", onClick = onNewNote)
                 }
             }
         ) { paddingValues ->

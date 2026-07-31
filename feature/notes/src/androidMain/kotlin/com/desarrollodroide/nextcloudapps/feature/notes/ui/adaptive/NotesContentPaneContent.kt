@@ -35,6 +35,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
@@ -277,7 +278,14 @@ fun NotesContentPaneContent(
                                     }
                                 }
                             }
-                            if (showCategoryChips) {
+                            // AND-51: el "+" de nueva nota. En el teléfono es el FAB de abajo a la
+                            // derecha; en tablet vive AQUÍ, en la barra del panel de la lista, y va
+                            // el último a propósito: es el punto más cercano al editor, que es donde
+                            // se ve el efecto. Estaba en la barra lateral y pulsabas a la izquierda
+                            // del todo mientras el cambio ocurría a ~2000 px, en la periferia: no te
+                            // enterabas. Además la creación pertenece a la colección (la lista), no
+                            // al filtro (las categorías) — como Apple Notes o Mail.
+                            if (isExpanded) {
                                 FilledIconButton(
                                     onClick = onNewNote,
                                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -357,9 +365,20 @@ fun NotesContentPaneContent(
                     }
                 }
                 }
+            },
+            // AND-51 / AND-748: en el teléfono el "+" es el FAB de abajo a la derecha, y va en
+            // TODA pantalla que muestre notas, no solo en la raíz. Antes se condicionaba a
+            // `showCategoryChips` (o sea, solo el estilo Compact) con el argumento de que en el
+            // estilo Sidebar esto es un drill-in y el FAB "sobraría": era falso, porque dejaba la
+            // lista de una categoría SIN ninguna forma de crear una nota. Y es justo donde más
+            // sentido tiene — `startNewNote()` hereda `selectedCategory`, así que la nota nace ya
+            // dentro de la categoría que estás viendo.
+            // En tablet (`isExpanded`) no hay FAB: el "+" vive arriba, en las acciones de la barra.
+            floatingActionButton = {
+                if (!isExpanded) {
+                    AppCreateFab(contentDescription = "New note", onClick = onNewNote)
+                }
             }
-            // New-note action lives in the sidebar top bar now (see
-            // NotesSidebarPaneContent), not a floating button over the list.
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
             val bottomInset = paddingValues.calculateBottomPadding()

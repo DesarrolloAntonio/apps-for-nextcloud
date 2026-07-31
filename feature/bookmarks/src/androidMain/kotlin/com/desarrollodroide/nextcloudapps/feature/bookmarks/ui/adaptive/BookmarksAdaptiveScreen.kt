@@ -151,7 +151,8 @@ fun BookmarksAdaptiveScreen(
                     folderCounts = uiState.folderCounts,
                     totalBookmarkCount = uiState.totalBookmarkCount,
                     onFolderSelected = { folder ->
-                        viewModel.navigateToFolder(folder)
+                        // AND-750: desde la barra lateral es un salto, no un descenso.
+                        viewModel.jumpToFolder(folder)
                         // Only navigate if not already showing the detail pane — avoids
                         // adding a new backstack entry every time the user taps a folder.
                         if (navigator.currentDestination?.contentKey == null) {
