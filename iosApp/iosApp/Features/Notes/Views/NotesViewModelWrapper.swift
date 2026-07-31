@@ -61,11 +61,19 @@ class NotesViewModelWrapper: ObservableObject {
     var conflicts: [Note] { Array(uiState.conflicts) }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
-    var listStyle: NotesListStyle { uiState.listStyle }
+    /// Se guarda aparte de `uiState` A PROPÓSITO: el cambio tiene que ser **síncrono** para poder
+    /// envolverlo en `withAnimation`. Leyéndolo de `uiState`, el valor nuevo llegaba por el
+    /// observador del `StateFlow` dentro de un `Task` posterior, o sea ya fuera de la transacción
+    /// de animación, y la barra de botones pasaba de 1 a 3 de golpe. Ver `toggleListStyle()`.
+    @Published private(set) var listStyle: NotesListStyle
 
     // MARK: - Init
 
     init() {
+        // Se coge el ViewModel ANTES de armar el estado: hace falta para sembrar `listStyle` con el
+        // valor guardado. Ver `NotesViewModel.currentListStyle()` para el porqué.
+        let notesViewModel = KoinHelper.shared.getNotesViewModel()
+
         let initialState = NotesUiState(
             notes: [],
             allNotes: [],
@@ -93,12 +101,14 @@ class NotesViewModelWrapper: ObservableObject {
             pendingSyncCount: 0,
             conflictCount: 0,
             conflicts: [],
-            // iOS only ships the Compact style today (F3 = iOS Sidebar is pending); the
-            // field exists because it's shared state, but iOS ignores it.
-            listStyle: NotesListStyle.compact
+            // El estilo guardado, no el de por defecto. Si aquí se pone `.compact` a ciegas, el
+            // primer fotograma pinta la pantalla equivocada y la barra de botones se estira y se
+            // encoge al entrar en la sección.
+            listStyle: notesViewModel.currentListStyle()
         )
         self.uiState = initialState
-        self.viewModel = KoinHelper.shared.getNotesViewModel()
+        self.listStyle = initialState.listStyle
+        self.viewModel = notesViewModel
         observeState()
     }
 
@@ -116,6 +126,11 @@ class NotesViewModelWrapper: ObservableObject {
                     self?.lastSentSearchQuery = state.searchQuery
                 }
                 self?.error = state.error
+                // Normalmente ya coincide, porque `toggleListStyle()` lo cambia en el acto. Esto
+                // sólo cubre que el estilo cambie por otra vía (otra pantalla, o el arranque).
+                if state.listStyle != self?.listStyle {
+                    self?.listStyle = state.listStyle
+                }
             }
         }
     }
@@ -182,7 +197,11 @@ class NotesViewModelWrapper: ObservableObject {
     /// Flip the persisted phone list style (Compact <-> Sidebar). The state observer
     /// updates `listStyle`, which re-routes NotesPhoneRootView.
     func toggleListStyle() {
-        let next: NotesListStyle = (uiState.listStyle == .compact) ? .sidebar : .compact
+        let next: NotesListStyle = (listStyle == .compact) ? .sidebar : .compact
+        // Primero en local y dentro de la animación, para que la barra de botones anime el paso de
+        // 1 a 3 (o al revés) en vez de saltar. Kotlin sólo persiste; su eco llega después y ya
+        // coincide, así que el observador no lo vuelve a tocar.
+        withAnimation(.snappy) { listStyle = next }
         viewModel.setNotesListStyle(style: next)
     }
 

@@ -43,7 +43,20 @@ class NotesViewModel(
     /** Autoguardado por inactividad (COMMON-5). Se reprograma con cada tecla. */
     private var autosaveJob: Job? = null
 
-    private val _uiState = MutableStateFlow(NotesUiState())
+    /**
+     * El estilo de lista se siembra **de entrada**, no se espera a que emita el flujo.
+     *
+     * `getNotesListStyle()` es un `StateFlow` que ya nace con el valor leído del disco, así que
+     * `.value` es correcto desde el primer instante. Arrancar en el `COMPACT` por defecto y dejar
+     * que el colector lo corrigiera un fotograma después tenía un efecto muy visible en el iPhone:
+     * quien tuviera guardado *Sidebar* veía **primero la pantalla Compact** y acto seguido el
+     * cambio a Sidebar. Como cada estilo tiene su propia barra de botones, la barra de navegación
+     * animaba el cambio de ancho — se estiraba y se encogía al entrar en la sección. Notes era la
+     * única que lo hacía porque es la única cuya vista raíz la elige un ajuste persistido.
+     */
+    private val _uiState = MutableStateFlow(
+        NotesUiState(listStyle = settingsRepository.getNotesListStyle().value)
+    )
     val uiState: StateFlow<NotesUiState> = _uiState.asStateFlow()
 
     private var currentAccount: NextcloudAccount? = null
@@ -63,6 +76,22 @@ class NotesViewModel(
             }
         }
     }
+
+    /**
+     * El estilo guardado, **sin esperar a ningún flujo**.
+     *
+     * Lo necesita el `init` del wrapper de Swift: hasta ahora construía a mano un `NotesUiState` de
+     * maniquí con `COMPACT`, y sólo adoptaba el estado de Kotlin cuando disparaba el observador, un
+     * fotograma después. Como `listStyle` **elige la pantalla**, quien tuviera guardado *Sidebar*
+     * veía primero la Compact —6 botones en la barra— y acto seguido el cambio a Sidebar —3—: la
+     * barra de navegación animaba el cambio de ancho y se veía estirarse y encogerse al entrar.
+     *
+     * Se expone como método y no leyendo `uiState.value` desde Swift a propósito: sin SKIE, un
+     * `StateFlow` de Kotlin llega a Swift como un protocolo cuyo `value` no tipa, y ese intento
+     * **rompió la compilación de Xcode** (2026-07-30). Un método que devuelve un enum exportado
+     * cruza sin sorpresas.
+     */
+    fun currentListStyle(): NotesListStyle = _uiState.value.listStyle
 
     /** Persist the phone list style; the observer above updates the UI state. */
     fun setNotesListStyle(style: NotesListStyle) {
