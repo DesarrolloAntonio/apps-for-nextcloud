@@ -126,7 +126,7 @@ struct CardDateSection: View {
                             Text(addLabel)
                         }
                         .font(.subheadline)
-                        .foregroundStyle(Color.nextcloudBlue)
+                        .foregroundStyle(.tint)
                     }
                 }
                 .sheet(isPresented: $showDatePicker) {

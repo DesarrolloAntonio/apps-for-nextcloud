@@ -122,6 +122,7 @@ struct BookmarksListPane: View {
 /// In `trashMode` a long-press offers Restore / Delete permanently (parity with the
 /// trashed-bookmark rows and the Android folder kebab).
 struct BookmarksFolderCard: View {
+    @Environment(\.appAccent) private var accent
     let folder: Folder
     var trashMode: Bool = false
     var onRestore: () -> Void = {}
@@ -133,9 +134,9 @@ struct BookmarksFolderCard: View {
             HStack(spacing: 12) {
                 Image(systemName: "folder.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                     .frame(width: 44, height: 44)
-                    .background(Color.nextcloudBlue.opacity(0.1))
+                    .background(accent.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Text(folder.title)
                     .font(.body)

@@ -3,6 +3,7 @@ import ComposeApp
 
 /// Full settings view with Appearance, Account, and About sections
 struct SettingsFullView: View {
+    @Environment(\.appAccent) private var accent
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.colorScheme) private var colorScheme
@@ -127,12 +128,12 @@ struct SettingsFullView: View {
                 HStack(spacing: 14) {
                     ZStack {
                         Circle()
-                            .fill(Color.nextcloudBlue.opacity(colorScheme == .dark ? 0.3 : 0.15))
+                            .fill(accent.opacity(colorScheme == .dark ? 0.3 : 0.15))
                             .frame(width: 50, height: 50)
 
                         Image(systemName: "person.fill")
                             .font(.title2)
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(.tint)
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
@@ -289,6 +290,7 @@ struct SettingsSection<Content: View>: View {
 // MARK: - Theme Option Button
 
 struct ThemeOptionButton: View {
+    @Environment(\.appAccent) private var accent
     let mode: ThemeMode
     let isSelected: Bool
     let colorScheme: ColorScheme
@@ -313,7 +315,7 @@ struct ThemeOptionButton: View {
             .background(
                 RoundedRectangle(cornerRadius: 12)
                     .fill(isSelected
-                        ? Color.nextcloudBlue
+                        ? accent
                         : (colorScheme == .dark
                             ? Color(hex: "3A3A3C")
                             : Color(hex: "F2F2F7")

@@ -3,6 +3,7 @@ import ComposeApp
 
 /// Reusable board list content for both iPhone (NavigationStack) and iPad (NavigationSplitView sidebar)
 struct BoardListSidebarContent: View {
+    @Environment(\.appAccent) private var accent
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: BoardListViewModelWrapper
@@ -179,7 +180,7 @@ struct BoardListSidebarContent: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: 16)
-                .fill(Color.nextcloudBlue)
+                .fill(accent)
         )
     }
 

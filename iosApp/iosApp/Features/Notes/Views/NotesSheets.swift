@@ -34,13 +34,13 @@ struct CategoryPickerSheet: View {
                             } label: {
                                 HStack {
                                     Image(systemName: "tag.fill")
-                                        .foregroundStyle(Color.nextcloudBlue)
+                                        .foregroundStyle(.tint)
                                     Text(category)
                                         .foregroundStyle(.primary)
                                     Spacer()
                                     if category == initialCategory {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.nextcloudBlue)
+                                            .foregroundStyle(.tint)
                                     }
                                 }
                             }

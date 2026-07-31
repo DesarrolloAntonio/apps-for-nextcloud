@@ -2,6 +2,7 @@ import SwiftUI
 import ComposeApp
 
 struct DetailsTab: View {
+    @Environment(\.appAccent) private var accent
     let card: Card
     /// Sube desde `DescriptionSection` hasta la pantalla, para que el «atrás» pueda avisar.
     @Binding var descriptionHasUnsavedChanges: Bool
@@ -71,9 +72,9 @@ struct DetailsTab: View {
                     if !unselectedLabels.isEmpty && !isArchived {
                         Image(systemName: isLabelSelectorExpanded ? "xmark" : "plus")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(.tint)
                             .frame(width: 26, height: 26)
-                            .background(Color.nextcloudBlue.opacity(0.1))
+                            .background(accent.opacity(0.1))
                             .clipShape(Circle())
                     }
                 }
@@ -138,9 +139,9 @@ struct DetailsTab: View {
                     if !unassignedUsers.isEmpty && !isArchived {
                         Image(systemName: isUserSelectorExpanded ? "xmark" : "plus")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(.tint)
                             .frame(width: 26, height: 26)
-                            .background(Color.nextcloudBlue.opacity(0.1))
+                            .background(accent.opacity(0.1))
                             .clipShape(Circle())
                     }
                 }

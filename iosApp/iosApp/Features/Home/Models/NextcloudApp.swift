@@ -17,11 +17,6 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Primary accent color for this app (uses Nextcloud blue for consistency)
-    var accentColor: Color {
-        .nextcloudBlue
-    }
-
     /// Background gradient colors for this app's views
     var gradientColors: [Color] {
         // All apps use the same Nextcloud blue-tinted gradient for consistency

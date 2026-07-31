@@ -15,6 +15,7 @@ import ComposeApp
 /// iPad, push the list on iPhone. Sheets/toolbars stay with the parent so each layout
 /// can present them in its own hierarchy.
 struct BookmarksSidebarContent: View {
+    @Environment(\.appAccent) private var accent
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Binding var tagSearchQuery: String
     /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
@@ -57,7 +58,7 @@ struct BookmarksSidebarContent: View {
                     title: "All bookmarks",
                     subtitle: "Everything you've saved",
                     icon: "bookmark.fill",
-                    tint: AppColors.nextcloudBlue,
+                    tint: accent,
                     count: viewModel.totalBookmarkCount,
                     isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil,
                     showChevron: false

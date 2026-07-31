@@ -7,6 +7,7 @@ import ComposeApp
 /// and exposes actions (open, edit, copy, share, delete). Designed for iPad split-view
 /// detail pane, but also pushable on iPhone via NavigationStack.
 struct BookmarkDetailView: View {
+    @Environment(\.appAccent) private var accent
     let bookmark: Bookmark
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Environment(\.dismiss) private var dismiss
@@ -137,9 +138,9 @@ struct BookmarkDetailView: View {
             HStack(spacing: 12) {
                 Image(systemName: "globe")
                     .font(.title)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                     .frame(width: 56, height: 56)
-                    .background(Color.nextcloudBlue.opacity(0.1))
+                    .background(accent.opacity(0.1))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -164,7 +165,7 @@ struct BookmarkDetailView: View {
             HStack(spacing: 8) {
                 Text(currentBookmark.url)
                     .font(.callout)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                     .lineLimit(2)
                     .textSelection(.enabled)
 
@@ -202,7 +203,7 @@ struct BookmarkDetailView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(Color.nextcloudBlue)
+                .background(accent)
                 .foregroundStyle(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
@@ -218,11 +219,11 @@ struct BookmarkDetailView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(Color(.systemBackground))
-                .foregroundStyle(Color.nextcloudBlue)
+                .foregroundStyle(.tint)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color.nextcloudBlue, lineWidth: 1)
+                        .stroke(accent, lineWidth: 1)
                 )
             }
         }
@@ -280,7 +281,7 @@ struct BookmarkDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.caption)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                 Text(title)
                     .font(.caption)
                     .fontWeight(.semibold)

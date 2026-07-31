@@ -15,10 +15,15 @@ import SwiftUI
 struct AppBackgroundGradient: View {
     @Environment(\.colorScheme) private var colorScheme
 
+    /// IOS-63: sin esto el degradado por defecto era una paleta azul fija (`backgroundLight*`), así
+    /// que las secciones que no pasaban `accentColor` se quedaban azules por mucho que cambiaras el
+    /// acento — y encima desentonaban con las que sí lo tiñen (Notes usa `gradientColors`).
+    @Environment(\.appAccent) private var accent
+
     /// Optional custom light mode colors (uses default if nil)
     var lightColors: [Color]?
 
-    /// Optional accent color to tint the gradient
+    /// Optional accent color to tint the gradient. `nil` = el acento del tema.
     var accentColor: Color?
 
     var body: some View {
@@ -38,18 +43,14 @@ struct AppBackgroundGradient: View {
             ]
         } else if let lightColors = lightColors {
             return lightColors
-        } else if let accentColor = accentColor {
-            // Tinted gradient based on accent color
-            return [
-                accentColor.opacity(0.08),
-                accentColor.opacity(0.04),
-                accentColor.opacity(0.02)
-            ]
         } else {
+            // Mismo escalonado que `ThemeManager.gradientColors`, para que una pantalla que use
+            // este componente y otra que tire del ThemeManager se vean iguales.
+            let tint = accentColor ?? accent
             return [
-                AppColors.backgroundLightSecondary,
-                AppColors.backgroundLightTertiary.opacity(0.5),
-                AppColors.backgroundLightPrimary
+                tint.opacity(0.08),
+                tint.opacity(0.04),
+                tint.opacity(0.02)
             ]
         }
     }

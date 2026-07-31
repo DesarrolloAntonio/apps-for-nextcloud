@@ -5,6 +5,7 @@ import ComposeApp
 
 /// Capsule-shaped tag chip used in horizontal tag scroll views and detail screens.
 struct TagChip: View {
+    @Environment(\.appAccent) private var accent
     let tag: String
     let isSelected: Bool
     /// Show a leading tag icon (used in the list filter row, not in detail screens).
@@ -29,7 +30,7 @@ struct TagChip: View {
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
+                    .fill(isSelected ? accent : Color(.systemGray5))
             )
         }
     }
@@ -63,7 +64,7 @@ struct BookmarksStatsCard: View {
             HStack(spacing: 4) {
                 Image(systemName: icon)
                     .font(.caption)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                 Text(value)
                     .font(.headline)
                     .fontWeight(.bold)

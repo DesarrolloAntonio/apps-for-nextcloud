@@ -45,7 +45,7 @@ struct CommentsTab: View {
                 onAddComment()
             } label: {
                 Image(systemName: "paperplane.fill")
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
             }
             .disabled(newCommentText.trimmingCharacters(in: .whitespaces).isEmpty)
         }

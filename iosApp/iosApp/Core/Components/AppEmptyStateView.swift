@@ -30,8 +30,10 @@ struct AppEmptyStateView: View {
     /// Optional button title (no button if nil)
     var actionTitle: String?
 
-    /// Color for the action button
-    var accentColor: Color = AppColors.nextcloudBlue
+    /// Color for the action button. IOS-63: `nil` = el acento del tema.
+    var accentColor: Color? = nil
+
+    @Environment(\.appAccent) private var accent
 
     /// Action to perform when button is tapped
     var onAction: (() -> Void)?
@@ -49,7 +51,7 @@ struct AppEmptyStateView: View {
                     Text(actionTitle)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(accentColor)
+                .tint(accentColor ?? accent)
             }
         }
     }
@@ -59,7 +61,7 @@ struct AppEmptyStateView: View {
 
 extension AppEmptyStateView {
     /// Empty state for boards list
-    static func noBoards(accentColor: Color = AppColors.nextcloudBlue, onCreate: @escaping () -> Void) -> AppEmptyStateView {
+    static func noBoards(accentColor: Color? = nil, onCreate: @escaping () -> Void) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "rectangle.stack",
             title: AppStrings.noBoards,
@@ -99,7 +101,6 @@ extension AppEmptyStateView {
             title: AppStrings.noBookmarks,
             description: AppStrings.createFirstBookmark,
             actionTitle: AppStrings.addBookmark,
-            accentColor: AppColors.nextcloudBlue,
             onAction: onCreate
         )
     }
@@ -141,7 +142,6 @@ extension AppEmptyStateView {
             title: AppStrings.noNotes,
             description: AppStrings.createFirstNote,
             actionTitle: onCreate != nil ? AppStrings.createNote : nil,
-            accentColor: AppColors.nextcloudBlue,
             onAction: onCreate
         )
     }

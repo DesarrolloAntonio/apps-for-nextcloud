@@ -25,7 +25,7 @@ struct BookmarksSettingsSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                 }
             }
         }

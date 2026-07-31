@@ -5,6 +5,7 @@ import ComposeApp
 
 /// Compact list row for a Note. Shows title, content preview, category chip, modified date, favorite toggle.
 struct NoteListRow: View {
+    @Environment(\.appAccent) private var accent
     let note: Note
     let isSelected: Bool
     let onTap: () -> Void
@@ -87,7 +88,7 @@ struct NoteListRow: View {
             .padding(.horizontal, 14)
             .background(
                 RoundedRectangle(cornerRadius: 18)
-                    .fill(isSelected ? AnyShapeStyle(Color.nextcloudBlue.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
+                    .fill(isSelected ? AnyShapeStyle(accent.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
                     .shadow(color: .black.opacity(isSelected ? 0 : 0.10), radius: 8, x: 0, y: 3)
             )
             .contentShape(Rectangle())
@@ -137,6 +138,7 @@ struct NoteListRow: View {
 
 /// Card-style grid row for a Note. Slightly larger preview area.
 struct NoteGridCard: View {
+    @Environment(\.appAccent) private var accent
     let note: Note
     let isSelected: Bool
     let onTap: () -> Void
@@ -181,9 +183,9 @@ struct NoteGridCard: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(
-                                Capsule().fill(Color.nextcloudBlue.opacity(0.12))
+                                Capsule().fill(accent.opacity(0.12))
                             )
-                            .foregroundStyle(Color.nextcloudBlue)
+                            .foregroundStyle(.tint)
                     }
                     Spacer()
                     Text(NoteContentUtils.formatTimestamp(note.modified))
@@ -197,11 +199,11 @@ struct NoteGridCard: View {
             // material en lugar de `systemBackground`: así levanta del degradado en claro y oscuro.
             .background(
                 RoundedRectangle(cornerRadius: 16)
-                    .fill(isSelected ? AnyShapeStyle(Color.nextcloudBlue.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
+                    .fill(isSelected ? AnyShapeStyle(accent.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
-                    .stroke(isSelected ? Color.nextcloudBlue : Color.clear, lineWidth: 1.5)
+                    .stroke(isSelected ? accent : Color.clear, lineWidth: 1.5)
             )
         }
         .buttonStyle(.plain)

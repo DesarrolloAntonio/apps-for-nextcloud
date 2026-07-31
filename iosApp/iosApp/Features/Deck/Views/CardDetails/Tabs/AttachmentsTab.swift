@@ -32,15 +32,16 @@ struct AttachmentsTab: View {
 }
 
 struct AttachmentRow: View {
+    @Environment(\.appAccent) private var accent
     let attachment: Attachment
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: iconForMimeType(attachment.extendedData?.mimetype ?? ""))
                 .font(.title2)
-                .foregroundStyle(Color.nextcloudBlue)
+                .foregroundStyle(.tint)
                 .frame(width: 40, height: 40)
-                .background(Color.nextcloudBlue.opacity(0.1))
+                .background(accent.opacity(0.1))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 2) {

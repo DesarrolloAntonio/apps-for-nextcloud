@@ -12,10 +12,9 @@ struct FeedRowView: View {
     var isSelected: Bool = false
     var onDelete: (() -> Void)?
 
-    /// Access theme via shared instance for reusable components
-    private var accentColor: Color {
-        ThemeManager.shared.accentColor
-    }
+    /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
+    /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
+    @Environment(\.appAccent) private var accentColor
 
     /// The count to show in the badge
     private var badgeCount: Int {

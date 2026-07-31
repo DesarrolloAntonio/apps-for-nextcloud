@@ -39,6 +39,11 @@ struct NextcloudAppsApp: App {
             RootView()
                 .environmentObject(authManager)
                 .environmentObject(themeManager)
+                // IOS-63: el acento se reparte desde aquí por las dos vías. `themeManager` es un
+                // `@StateObject`, así que al cambiarlo en Ajustes este `body` se reevalúa y los dos
+                // valores bajan al árbol; sin esto, cada vista tendría que observarlo por su cuenta.
+                .tint(themeManager.accentColor)
+                .environment(\.appAccent, themeManager.accentColor)
         }
     }
 }

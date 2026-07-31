@@ -28,8 +28,10 @@ struct FaviconAsyncImage: View {
     /// SF Symbol name for placeholder icon
     var placeholderIcon: String = "globe"
 
-    /// Color for the placeholder icon
-    var accentColor: Color = AppColors.nextcloudBlue
+    /// Color for the placeholder icon. IOS-63: `nil` = el acento del tema.
+    var accentColor: Color? = nil
+
+    @Environment(\.appAccent) private var accent
 
     /// Font size for placeholder (defaults based on size)
     var placeholderFont: Font?
@@ -63,7 +65,7 @@ struct FaviconAsyncImage: View {
     private var placeholderView: some View {
         Image(systemName: placeholderIcon)
             .font(placeholderFont ?? fontForSize)
-            .foregroundStyle(accentColor)
+            .foregroundStyle(accentColor ?? accent)
             .frame(width: size, height: size)
     }
 
@@ -85,12 +87,15 @@ struct FaviconAsyncImage: View {
 struct FeedIconPlaceholder: View {
     var icon: String = "globe"
     var size: CGFloat = AppDimensions.iconSizeLarge
-    var color: Color = AppColors.nextcloudBlue
+    /// IOS-63: `nil` = el acento del tema.
+    var color: Color? = nil
+
+    @Environment(\.appAccent) private var accent
 
     var body: some View {
         Image(systemName: icon)
             .font(.title2)
-            .foregroundStyle(color)
+            .foregroundStyle(color ?? accent)
             .frame(width: size)
     }
 }
