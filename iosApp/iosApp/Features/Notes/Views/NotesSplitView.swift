@@ -16,12 +16,16 @@ import ComposeApp
 /// se reutiliza `NotesListView`, que ya trae esa navegación depurada, incluido el guardar-al-volver
 /// de `IOS-33`.
 struct NotesSplitView: View {
+    @Environment(\.appAccent) private var accent
     var onDismiss: (() -> Void)?
 
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NotesViewModelWrapper()
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showConflicts: Bool = false
+
+    /// Ver la nota en `NotesSidebarListView`: la barra lateral tenía el mismo hueco.
+    private var isInitialLoad: Bool { viewModel.isLoading && viewModel.allNotes.isEmpty }
 
     var body: some View {
         // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
@@ -59,8 +63,8 @@ struct NotesSplitView: View {
                     title: "All notes",
                     subtitle: "Everything you've written",
                     icon: "note.text",
-                    tint: AppColors.nextcloudBlue,
-                    count: viewModel.allNotesCount,
+                    tint: accent,
+                    count: isInitialLoad ? nil : viewModel.allNotesCount,
                     isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil,
                     showChevron: false
                 ) {
@@ -72,7 +76,7 @@ struct NotesSplitView: View {
                     subtitle: "Your starred notes",
                     icon: "star.fill",
                     tint: .orange,
-                    count: viewModel.favoritesCount,
+                    count: isInitialLoad ? nil : viewModel.favoritesCount,
                     isSelected: viewModel.showFavoritesOnly,
                     showChevron: false
                 ) {
@@ -82,6 +86,21 @@ struct NotesSplitView: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+
+            if isInitialLoad {
+                Section {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(AppStrings.loadingNotes)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 12)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
 
             if !viewModel.categories.isEmpty {
                 Section {

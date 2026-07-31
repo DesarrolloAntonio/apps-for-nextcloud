@@ -6,6 +6,7 @@ import ComposeApp
 /// user flips between this and the Compact chips view from the toolbar. On iPad the
 /// NavigationSplitView is used instead, so this is phone-only.
 struct NotesSidebarListView: View {
+    @Environment(\.appAccent) private var accent
     @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject var viewModel: NotesViewModelWrapper
     /// Renders the "switch to Compact" toolbar button.
@@ -13,6 +14,11 @@ struct NotesSidebarListView: View {
 
     @State private var pushList: Bool = false
     @State private var showConflicts: Bool = false
+
+    /// Carga inicial: está pidiendo al servidor y todavía no hay nada en caché que enseñar.
+    /// Mientras dure, los contadores se ocultan —un «0» ahí no es un dato, es una mentira— y se
+    /// enseña una fila de progreso.
+    private var isInitialLoad: Bool { viewModel.isLoading && viewModel.allNotes.isEmpty }
 
     var body: some View {
         ZStack {
@@ -32,8 +38,8 @@ struct NotesSidebarListView: View {
                         title: "All notes",
                         subtitle: "Everything you've written",
                         icon: "note.text",
-                        tint: AppColors.nextcloudBlue,
-                        count: viewModel.allNotesCount,
+                        tint: accent,
+                        count: isInitialLoad ? nil : viewModel.allNotesCount,
                         isSelected: false,
                         showChevron: true
                     ) {
@@ -46,7 +52,7 @@ struct NotesSidebarListView: View {
                         subtitle: "Your starred notes",
                         icon: "star.fill",
                         tint: .orange,
-                        count: viewModel.favoritesCount,
+                        count: isInitialLoad ? nil : viewModel.favoritesCount,
                         isSelected: false,
                         showChevron: true
                     ) {
@@ -57,6 +63,25 @@ struct NotesSidebarListView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+
+
+                // El usuario entra, el servidor tarda unos segundos, y hasta ahora esta pantalla no
+                // decía NADA: sólo las dos tarjetas con un 0 y ninguna categoría. Parecía que la
+                // cuenta estaba vacía, no que estuviera cargando. Reportado en un iPhone real.
+                if isInitialLoad {
+                    Section {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text(AppStrings.loadingNotes)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 12)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
 
                 if !viewModel.categories.isEmpty {
                     Section {
