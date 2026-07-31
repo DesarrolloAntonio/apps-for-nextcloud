@@ -72,8 +72,13 @@ fun BoardWorkspaceContent(
             .padding(top = topPadding)
     ) {
     when {
-        // Show loading only if we don't have board data yet
-        isLoading && board == null -> {
+        // AND-745: el indicador de carga se mostraba SOLO con `board == null`, y esa condición
+        // dura un suspiro: `loadBoard` pone el tablero a null y lo repone de la caché local en el
+        // mismo respiro, así que al cambiar de tablero no se veía actividad ninguna. Lo que tarda
+        // no es el tablero, son sus tarjetas — que es justo lo que dice `isLoading`
+        // (= `!stacksReady`). Volver a un tablero ya cargado sigue siendo instantáneo: ahí
+        // `stacksReady` ya es true y esta rama ni se pisa.
+        isLoading -> {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center

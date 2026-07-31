@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -38,6 +39,7 @@ fun NewsFeedsPaneContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
+    error: String? = null, // IOS-70
     expandedFolders: Set<Long>,
     isExpanded: Boolean = false,
     searchQuery: String = "",
@@ -64,9 +66,9 @@ fun NewsFeedsPaneContent(
     showRefreshIndicator: Boolean = true,
     feedsListState: LazyListState = rememberLazyListState()
 ) {
+    var showAddMenu by remember { mutableStateOf(false) } // sólo para el botón de la barra (tablet)
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
-    var showAddMenu by remember { mutableStateOf(false) }
     var folderToRename by remember { mutableStateOf<NewsFolder?>(null) }
     var folderToDelete by remember { mutableStateOf<NewsFolder?>(null) }
     val backdropBlur = rememberBackdropBlurState()
@@ -122,41 +124,28 @@ fun NewsFeedsPaneContent(
                             }
                         }
 
-                        // Create: one "+" menu (New feed / New folder), matching iOS' NewsAddMenu —
-                        // frees a slot for the sync indicator and declutters the top bar.
-                        Box {
-                            FilledIconButton(
-                                onClick = { showAddMenu = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Add"
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showAddMenu,
-                                onDismissRequest = { showAddMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("New feed") },
-                                    leadingIcon = { Icon(Icons.Outlined.RssFeed, contentDescription = null) },
-                                    onClick = {
-                                        showAddMenu = false
-                                        showAddFeedDialog = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("New folder") },
-                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
-                                    onClick = {
-                                        showAddMenu = false
-                                        showAddFolderDialog = true
-                                    }
-                                )
+                        // AND-51: FAB en teléfono; en tablet el FAB caería dentro del panel de feeds
+                        // y tapa filas (visto: cubría "Jake Wharton"), así que ahí vuelve a la barra.
+                        if (isExpanded) {
+                            Box {
+                                FilledIconButton(
+                                    onClick = { showAddMenu = true },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add")
+                                }
+                                DropdownMenu(
+                                    expanded = showAddMenu,
+                                    onDismissRequest = { showAddMenu = false }
+                                ) {
+                                    NewsAddMenuItems(
+                                        onNewFeed = { showAddMenu = false; showAddFeedDialog = true },
+                                        onNewFolder = { showAddMenu = false; showAddFolderDialog = true }
+                                    )
+                                }
                             }
                         }
 
@@ -180,6 +169,18 @@ fun NewsFeedsPaneContent(
                     )
                 )
                 }
+            },
+            floatingActionButton = {
+                if (!isExpanded) {
+                    AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
+                        DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+                            NewsAddMenuItems(
+                                onNewFeed = { dismiss(); showAddFeedDialog = true },
+                                onNewFolder = { dismiss(); showAddFolderDialog = true }
+                            )
+                        }
+                    }
+                }
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
@@ -190,6 +191,9 @@ fun NewsFeedsPaneContent(
                     .backdropBlurSource(backdropBlur)
             ) {
                 NewsFeedsContent(
+                    // AND-51: hueco para el FAB, o tapa la última carpeta.
+                    bottomPadding = PaddingValues(bottom = 88.dp),
+                    error = error,
                     folders = folders,
                     feeds = feeds,
                     selectedFeed = selectedFeed,
@@ -444,5 +448,27 @@ private fun RenameFolderDialog(
                 Text("Cancel")
             }
         }
+    )
+}
+
+/**
+ * AND-51: los dos platos del "+" de News. Viven aquí sueltos porque los usan dos anfitriones
+ * distintos —el botón de la barra en tablet y el FAB en teléfono— y duplicarlos era pedir que se
+ * fueran separando con el tiempo.
+ */
+@Composable
+private fun ColumnScope.NewsAddMenuItems(
+    onNewFeed: () -> Unit,
+    onNewFolder: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text("New feed") },
+        leadingIcon = { Icon(Icons.Outlined.RssFeed, contentDescription = null) },
+        onClick = onNewFeed
+    )
+    DropdownMenuItem(
+        text = { Text("New folder") },
+        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+        onClick = onNewFolder
     )
 }

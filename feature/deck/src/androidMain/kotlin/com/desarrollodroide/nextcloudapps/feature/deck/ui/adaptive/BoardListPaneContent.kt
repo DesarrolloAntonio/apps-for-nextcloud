@@ -21,6 +21,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteBoardCon
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -137,18 +138,21 @@ fun BoardListPaneContent(
                                 }
                             }
 
-                            // Add board button
-                            FilledIconButton(
-                                onClick = { showCreateBoardDialog = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Add board"
-                                )
+                            // AND-51: en el teléfono esto es un FAB; en tablet el FAB caería DENTRO
+                            // del panel de lista, tapando filas, y aquí arriba sobra sitio.
+                            if (isExpanded) {
+                                FilledIconButton(
+                                    onClick = { showCreateBoardDialog = true },
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = "Add board"
+                                    )
+                                }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -157,6 +161,14 @@ fun BoardListPaneContent(
                         )
                     )
                 }
+                }
+            },
+            floatingActionButton = {
+                if (!isExpanded) {
+                    AppCreateFab(
+                        contentDescription = "Add board",
+                        onClick = { showCreateBoardDialog = true }
+                    )
                 }
             },
         ) { paddingValues ->
@@ -179,7 +191,7 @@ fun BoardListPaneContent(
                     selectedBoardId = selectedBoardId,
                     isUpcomingSelected = isUpcomingSelected,
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
-                    bottomPadding = 0.dp,
+                    bottomPadding = if (isExpanded) 0.dp else 88.dp, // AND-51: hueco para el FAB
                     onBoardClick = onBoardClick,
                     onBoardMenuAction = { board, action ->
                         when (action) {

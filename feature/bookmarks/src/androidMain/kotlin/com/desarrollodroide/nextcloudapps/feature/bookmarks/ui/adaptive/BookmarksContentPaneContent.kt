@@ -44,6 +44,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAc
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
@@ -204,7 +205,16 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             navigationIcon = {
-                                if (selectedFolder != null) {
+                                // AND-750: la flecha sube por la jerarquía de carpetas, y cuando no
+                                // hay padre recurre a `onBackClick` — que en tablet es null porque
+                                // los dos paneles ya están a la vista. Antes eso no se notaba: la
+                                // pila SIEMPRE tenía algo, porque cada salto desde la barra lateral
+                                // se apilaba (justamente el bug). Ahora una carpeta de primer nivel
+                                // deja la pila vacía, así que sin este guard la flecha quedaría ahí
+                                // sin hacer nada. Se muestra sólo si tiene a dónde ir.
+                                val canGoUp = selectedFolder != null &&
+                                    (folderStack.isNotEmpty() || onBackClick != null)
+                                if (canGoUp) {
                                     IconButton(onClick = {
                                         if (!onNavigateUp()) {
                                             onBackClick?.invoke()
@@ -216,7 +226,7 @@ fun BookmarksContentPaneContent(
                                             tint = MaterialTheme.colorScheme.onBackground
                                         )
                                     }
-                                } else if (onBackClick != null) {
+                                } else if (selectedFolder == null && onBackClick != null) {
                                     IconButton(onClick = onBackClick) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -414,8 +424,12 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             colors = TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                // AND-746: era `surface.copy(alpha = 0.9f)`, que en M3 queda a un
+                                // paso indistinguible del `background` del Surface de detrás — la
+                                // barra desaparecía. Deck, News y Notes usan `surfaceContainer`,
+                                // que es el rol pensado para esto; Bookmarks era el único distinto.
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent
                             ),
@@ -455,16 +469,15 @@ fun BookmarksContentPaneContent(
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
                 ) {
-                    FloatingActionButton(
-                        onClick = onCreateBookmark,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add Bookmark"
-                        )
-                    }
+                    // AND-747: este era el único FAB de la app pintado con `primary`/`onPrimary`
+                    // (azul oscuro, icono blanco). El resto va por `AppCreateFab`, que usa
+                    // `primaryContainer`, así que al entrar en una carpeta de Bookmarks el botón
+                    // cambiaba de color de golpe. Un mismo gesto no puede cambiar de aspecto según
+                    // la pantalla: se unifica en el componente compartido.
+                    AppCreateFab(
+                        contentDescription = "Add Bookmark",
+                        onClick = onCreateBookmark
+                    )
                 }
             }
         ) { paddingValues ->

@@ -25,6 +25,8 @@ fun BoardDisplayOptionsMenu(
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
     onReorderStacks: () -> Unit = {},
+    /** AND-754: recargar el tablero contra el servidor. Null = sin acción de refresco. */
+    onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -68,6 +70,12 @@ fun BoardDisplayOptionsMenu(
                     onReorderStacks = {
                         expanded = false
                         onReorderStacks()
+                    },
+                    onRefresh = onRefresh?.let {
+                        {
+                            expanded = false
+                            it()
+                        }
                     }
                 )
             }
@@ -83,7 +91,8 @@ private fun ColumnScope.ViewMenuContent(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    onReorderStacks: () -> Unit = {}
+    onReorderStacks: () -> Unit = {},
+    onRefresh: (() -> Unit)? = null
 ) {
     // Show archived cards
     ViewMenuItem(
@@ -154,6 +163,17 @@ private fun ColumnScope.ViewMenuContent(
         iconBackgroundColor = Color(0xFF9C27B0),
         onClick = onReorderStacks
     )
+
+    // AND-754: recargar contra el servidor. Aquí y no como pull-to-refresh porque el gesto
+    // vertical ya lo tienen las columnas del kanban y el drag & drop de tarjetas.
+    onRefresh?.let { refresh ->
+        ViewMenuItem(
+            text = "Refresh board",
+            icon = Icons.Outlined.Refresh,
+            iconBackgroundColor = Color(0xFF00897B),
+            onClick = refresh
+        )
+    }
 
     Spacer(modifier = Modifier.height(4.dp))
 }

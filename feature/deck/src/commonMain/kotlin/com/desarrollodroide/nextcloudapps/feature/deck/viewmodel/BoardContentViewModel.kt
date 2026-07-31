@@ -67,6 +67,16 @@ class BoardContentViewModel(
     private val _initialLoadComplete = MutableStateFlow(false)
     private val _apiLoadComplete = MutableStateFlow(false) // True when API call has finished
 
+    /**
+     * AND-754: recarga manual en curso.
+     *
+     * Va aparte y NO dentro de [BoardUiState] a propósito: ese data class lo construye a mano
+     * `BoardWorkspaceView.swift`, y los valores por defecto de Kotlin no cruzan a Obj-C — añadirle
+     * un campo rompería la compilación de iOS en silencio (Android compilaría igual).
+     */
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     private val loadingStacks = mutableSetOf<String>()
     private var currentLoadingBoardId: Int? = null
     private var autoLoadImagesJob: Job? = null
@@ -140,8 +150,15 @@ class BoardContentViewModel(
     }
 
     // stacksReady is true when:
-    // 1. We have ANY stacks loaded (even if they are empty columns) - This allows showing cached empty boards immediately.
+    // 1. We have real cached CONTENT (at least one card) — se puede pintar ya.
     // 2. API load has completed (confirming that an empty state is real).
+    //
+    // AND-745: antes bastaba con `stacks.isNotEmpty()`, y ahí estaba el fallo. Las filas de
+    // `stacks` llegan del sync de tableros ANTES que sus tarjetas, así que al cambiar de tablero
+    // Room emitía columnas vacías, esto las daba por "listas" y cada columna pintaba su
+    // "No cards yet" — tarjetas que sí existen, anunciadas como inexistentes. Y como
+    // `stacksReady` ya era true, tampoco se veía indicador de carga por ninguna parte.
+    // Una columna sin tarjetas no distingue "vacía" de "aún sin cargar": sólo el API lo sabe.
     private val loadingState: Flow<LoadingState> = combine(
         _isLoading,
         _error,
@@ -149,7 +166,7 @@ class BoardContentViewModel(
         _apiLoadComplete,
         _stacks
     ) { loading, error, initial, apiComplete, stacks ->
-        val hasLocalContent = stacks.isNotEmpty()
+        val hasLocalContent = stacks.any { it.cards.isNotEmpty() }
         val stacksReady = hasLocalContent || apiComplete
         LoadingState(loading, error, initial, stacksReady, apiComplete)
     }
@@ -356,6 +373,43 @@ class BoardContentViewModel(
                     _isLoading.value = false
                     _initialLoadComplete.value = true
                 }
+            }
+        }
+    }
+
+    /**
+     * AND-754: vuelve a pedir el tablero abierto al servidor.
+     *
+     * No había NINGUNA forma de refrescar desde dentro de un tablero — el pull-to-refresh sólo
+     * existe en la lista de tableros. Mover tarjetas desde la web y no verlo en el móvil hasta
+     * salir y volver a entrar era exactamente eso: `loadBoard` sólo se dispara al montar el pane,
+     * así que salir y entrar era el único "refresh" que había.
+     *
+     * Un pull-to-refresh vertical aquí no vale: el kanban ya scrollea en horizontal y cada columna
+     * en vertical, y el gesto pelearía con el drag & drop de tarjetas. Va como acción del menú.
+     */
+    fun refresh() {
+        val boardId = _boardId.value ?: return
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                loadBoardUseCase(boardId, forceRefresh = true)
+                    .onFailure { error ->
+                        logger.e(error) { "Refresh failed for board $boardId" }
+                        _error.value = error.message
+                    }
+                if (showArchivedCards.value) {
+                    loadBoardUseCase.fetchArchivedCards(boardId)
+                        .onFailure { error ->
+                            logger.e(error) { "Failed to fetch archived cards on refresh" }
+                        }
+                }
+                observeBoardsUseCase.getBoard(boardId)?.let { _board.value = it }
+            } finally {
+                // Si mientras tanto el usuario cambió de tablero, el indicador es del otro: apagarlo
+                // igualmente, que lo contrario deja la barra girando para siempre.
+                _isRefreshing.value = false
             }
         }
     }

@@ -258,6 +258,7 @@ fun NewsAdaptiveScreen(
         listPane = {
             AnimatedPane {
                 NewsFeedsPaneContent(
+                    error = uiState.error, // IOS-70
                     folders = uiState.visibleFolders,
                     feeds = uiState.feeds,
                     selectedFeed = if (isExpanded) uiState.selectedFeed else null,

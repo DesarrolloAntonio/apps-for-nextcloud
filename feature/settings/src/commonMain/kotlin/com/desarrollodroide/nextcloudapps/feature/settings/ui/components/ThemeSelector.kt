@@ -58,13 +58,18 @@ val ThemeColors = listOf(
 )
 
 /**
- * A grid selector for choosing theme colors
+ * A grid selector for choosing theme colors.
+ *
+ * @param dynamicColorsActive cuando el usuario tiene "Wallpaper Colors" activado, la paleta elegida
+ *   NO está en uso — el esquema sale del fondo de pantalla. En ese caso ningún color se marca como
+ *   seleccionado (ver AND-730).
  */
 @Composable
 fun ThemeSelector(
     currentSeedColor: Int?,
     onColorSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dynamicColorsActive: Boolean = false
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -78,7 +83,7 @@ fun ThemeSelector(
             ) {
                 rowColors.forEach { themeColor ->
                     val colorInt = themeColor.primary.toArgb()
-                    val isSelected = currentSeedColor == colorInt
+                    val isSelected = !dynamicColorsActive && currentSeedColor == colorInt
 
                     ColorPaletteButton(
                         themeColor = themeColor,

@@ -559,6 +559,24 @@ class BookmarksViewModel(
         }
     }
 
+    /**
+     * AND-750: saltar a una carpeta desde la BARRA LATERAL, sin apilarla en el camino de vuelta.
+     *
+     * [navigateToFolder] modela un descenso: empuja la carpeta actual a `folderStack` para que
+     * atrás vuelva a la padre. Desde la barra lateral eso es mentira — el árbol de allí muestra
+     * rutas absolutas, así que tocar una carpeta es un SALTO, no un descenso. En tablet, donde la
+     * barra y la lista conviven, cambiar de carpeta A → B → C dejaba `[A, B]` apilado y el atrás
+     * recorría el historial de visitas en vez de la jerarquía real. En el teléfono no se notaba:
+     * allí la barra lateral es la raíz, `selectedFolder` es null y la pila ya salía vacía.
+     *
+     * Se deja como función aparte en lugar de un parámetro con default a propósito: los defaults de
+     * Kotlin no cruzan a Obj-C, y `navigateToFolder(folder:)` lo llama Swift en tres sitios.
+     */
+    fun jumpToFolder(folder: Folder) {
+        _uiState.update { it.copy(selectedFolder = null, folderStack = emptyList()) }
+        navigateToFolder(folder)
+    }
+
     fun navigateToFolder(folder: Folder) {
         val currentFolder = _uiState.value.selectedFolder
         _uiState.update { state ->

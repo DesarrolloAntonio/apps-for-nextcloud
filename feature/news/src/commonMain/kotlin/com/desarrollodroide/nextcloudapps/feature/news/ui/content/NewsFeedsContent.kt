@@ -46,6 +46,11 @@ fun NewsFeedsContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
+    /**
+     * IOS-70: hace falta para no confundir «no he podido cargar» con «no tienes feeds».
+     * Sin esto la lista vacía se pintaba igual en los dos casos.
+     */
+    error: String? = null,
     expandedFolders: Set<Long>,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -112,6 +117,8 @@ fun NewsFeedsContent(
             searchResultTotalCount = searchResultTotalCount,
             searchResultUnreadCount = searchResultUnreadCount,
             searchResultStarredCount = searchResultStarredCount,
+            error = error,
+            onRefresh = onRefresh,
             expandedFolders = expandedFolders,
             onFeedClick = onFeedClick,
             onFolderClick = onFolderClick,
@@ -133,6 +140,8 @@ fun NewsFeedsContent(
 @Composable
 private fun NewsFeedsInnerContent(
     isLoading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit,
     feeds: List<NewsFeed>,
     folders: List<NewsFolder>,
     feedsByFolder: Map<Long?, List<NewsFeed>>,
@@ -370,8 +379,42 @@ private fun NewsFeedsInnerContent(
                 }
             }
 
-        // Empty state
-        if (feeds.isEmpty() && !isLoading) {
+        // IOS-70: un fallo de sincronización NO es "no tienes feeds". Antes las dos situaciones
+        // pintaban lo mismo, así que si la primera sincronización fallaba y la caché estaba vacía la
+        // app invitaba a crear un feed que a lo mejor ya existe en el servidor.
+        if (feeds.isEmpty() && !isLoading && error != null) {
+            item {
+                Spacer(modifier = Modifier.height(32.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Couldn't load your feeds",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = onRefresh) { Text("Retry") }
+                }
+            }
+        }
+
+        // Empty state — de verdad no hay nada que enseñar y nada ha fallado.
+        if (feeds.isEmpty() && !isLoading && error == null) {
             item {
                 Spacer(modifier = Modifier.height(32.dp))
                 Column(

@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +47,32 @@ fun NoteEditor(
 ) {
     var isPreviewMode by remember { mutableStateOf(false) }
 
+    // El "+" que crea la nota está en OTRO panel. En la tablet el cambio ocurre lejos de donde has
+    // pulsado, y "Edit Note" → "New Note" son dos textos casi idénticos: pasa desapercibido. Dos
+    // avisos, y a propósito no sólo de color (WCAG 1.4.1: el color no puede ser el único canal).
+    val titleFocusRequester = remember { FocusRequester() }
+    // El cursor en el Título: movimiento, y justo donde vas a escribir.
+    // Se probó además un tinte de acento en el rótulo "New Note" y **no se apreciaba**: el color
+    // necesita SUPERFICIE, y ahí son ~150 px de texto vistos de reojo. Sustituido por la entrada
+    // animada de abajo — la visión periférica detecta movimiento, no matices de color.
+    val enter = remember { Animatable(1f) }
+    LaunchedEffect(isNewNote) {
+        if (isNewNote) {
+            runCatching { titleFocusRequester.requestFocus() }
+            enter.snapTo(0f)
+            enter.animateTo(1f, animationSpec = tween(durationMillis = 260))
+        } else {
+            // Esta rama NO es decorativa: sin ella el editor se queda EN BLANCO.
+            // `isNewNote` puede pasar a false a mitad de la animación (cambias de categoría en la
+            // tablet: `selectCategory` deja `selectedNote = null` un instante —isNewNote true, la
+            // animación arranca en alpha 0— y acto seguido AND-752 selecciona la primera nota).
+            // Al cambiar la key, la corrutina se CANCELA donde esté, y `enter` se queda congelado
+            // cerca de 0: el panel entero, que va con `alpha = enter.value`, es invisible aunque
+            // sus botones respondan. Reponer el alpha al salir del modo "nota nueva".
+            enter.snapTo(1f)
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -51,7 +82,14 @@ fun NoteEditor(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(if (isNewNote) "New Note" else "Edit Note")
+                        // AND-753: "Edit Note" era un rótulo de MODO, no de contenido, y encima
+                        // mentía por omisión: toda nota abierta es editable, así que no distinguía
+                        // nada. El título de la nota está justo debajo en un TextField enorme, y la
+                        // categoría, en su chip — repetir cualquiera de los dos aquí sobra.
+                        // Se deja vacío para una nota existente (como Keep o Apple Notes), y así
+                        // "New Note" pasa de ser una de dos etiquetas casi iguales a la ÚNICA que
+                        // aparece: es lo que hace que se note que acabas de crear algo.
+                        if (isNewNote) Text("New Note")
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -138,6 +176,14 @@ fun NoteEditor(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .graphicsLayer {
+                    // Entrada del contenido al crear una nota. El "+" vive en OTRO panel, así que
+                    // sin esto el cambio ocurre fuera de donde estás mirando y no te enteras.
+                    // Respeta el ANIMATOR_DURATION_SCALE del sistema: con animaciones desactivadas
+                    // es instantáneo y queda el cursor como único aviso, que es lo correcto.
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 24.dp.toPx()
+                }
         ) {
             // Title field (always editable)
             OutlinedTextField(
@@ -158,7 +204,8 @@ fun NoteEditor(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .focusRequester(titleFocusRequester),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
