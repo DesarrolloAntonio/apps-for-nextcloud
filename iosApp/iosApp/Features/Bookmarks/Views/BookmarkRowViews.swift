@@ -5,6 +5,7 @@ import ComposeApp
 
 /// Grid-style card for a bookmark — used in grid view of List/Split.
 struct BookmarkGridCard: View {
+    @Environment(\.appAccent) private var accent
     let bookmark: Bookmark
     let onTap: () -> Void
     let onEdit: () -> Void
@@ -30,9 +31,9 @@ struct BookmarkGridCard: View {
                 HStack {
                     Image(systemName: "globe")
                         .font(.title2)
-                        .foregroundStyle(Color.nextcloudBlue)
+                        .foregroundStyle(.tint)
                         .frame(width: 40, height: 40)
-                        .background(Color.nextcloudBlue.opacity(0.1))
+                        .background(accent.opacity(0.1))
                         .clipShape(RoundedRectangle(cornerRadius: 8))
 
                     Spacer()

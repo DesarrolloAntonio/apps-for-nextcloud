@@ -54,7 +54,7 @@ struct DescriptionSection: View {
                         } label: {
                             Image(systemName: isEditing ? "checkmark" : "pencil")
                                 .font(.caption)
-                                .foregroundStyle(Color.nextcloudBlue)
+                                .foregroundStyle(.tint)
                                 .padding(8)
                         }
                     }
@@ -176,7 +176,7 @@ struct MarkdownButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 14))
-                .foregroundStyle(Color.nextcloudBlue)
+                .foregroundStyle(.tint)
                 .frame(width: 32, height: 32)
                 .background(Color(.systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 6))

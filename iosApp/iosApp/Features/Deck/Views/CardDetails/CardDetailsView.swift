@@ -2,6 +2,7 @@ import SwiftUI
 import ComposeApp
 
 struct CardDetailsView: View {
+    @Environment(\.appAccent) private var accent
     let initialCard: Card
     let boardId: Int32
     let availableLabels: [ComposeApp.Label]
@@ -144,12 +145,12 @@ struct CardDetailsView: View {
                         Text(tab.title)
                             .font(.caption2)
                     }
-                    .foregroundStyle(selectedTab == tab ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(selectedTab == tab ? accent : .secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                     .background(
                         selectedTab == tab ?
-                        Color.nextcloudBlue.opacity(0.1) :
+                        accent.opacity(0.1) :
                             Color.clear
                     )
                 }

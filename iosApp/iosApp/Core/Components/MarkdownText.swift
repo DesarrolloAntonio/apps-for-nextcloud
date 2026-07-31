@@ -3,6 +3,7 @@ import SwiftUI
 /// A SwiftUI view that renders Markdown text with support for strikethrough (~~text~~)
 /// and other standard Markdown features like headings, bold, italic, links, etc.
 struct MarkdownText: View {
+    @Environment(\.appAccent) private var accent
     private let content: String
 
     init(_ content: String) {
@@ -229,7 +230,7 @@ struct MarkdownText: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: item.checked ? "checkmark.square.fill" : "square")
                             .font(.body)
-                            .foregroundStyle(item.checked ? Color.nextcloudBlue : .secondary)
+                            .foregroundStyle(item.checked ? accent : .secondary)
                         renderInlineText(item.text)
                             .font(.body)
                             .strikethrough(item.checked, color: .secondary)

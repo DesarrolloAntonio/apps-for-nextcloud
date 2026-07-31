@@ -6,6 +6,7 @@ import ComposeApp
 ///
 /// Designed for both iPhone (push from list) and iPad (detail pane in NavigationSplitView).
 struct NoteEditorView: View {
+    @Environment(\.appAccent) private var accent
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Environment(\.dismiss) private var dismiss
 
@@ -88,9 +89,9 @@ struct NoteEditorView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
-                        Capsule().fill(Color.nextcloudBlue.opacity(0.12))
+                        Capsule().fill(accent.opacity(0.12))
                     )
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
                 }
                 .buttonStyle(.plain)
                 Spacer()
@@ -141,9 +142,9 @@ struct NoteEditorView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(
-                            Capsule().fill(Color.nextcloudBlue.opacity(0.12))
+                            Capsule().fill(accent.opacity(0.12))
                         )
-                        .foregroundStyle(Color.nextcloudBlue)
+                        .foregroundStyle(.tint)
                     }
 
                     Text(NoteContentUtils.formatTimestamp(note.modified))

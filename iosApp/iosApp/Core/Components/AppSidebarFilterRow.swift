@@ -17,6 +17,7 @@ import SwiftUI
 /// }
 /// ```
 struct AppSidebarFilterRow: View {
+    @Environment(\.appAccent) private var accent
     let icon: String
     let title: String
     let isSelected: Bool
@@ -27,10 +28,10 @@ struct AppSidebarFilterRow: View {
         Button(action: action) {
             HStack {
                 Image(systemName: icon)
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(isSelected ? accent : .secondary)
                     .frame(width: 24)
                 Text(title)
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .primary)
+                    .foregroundStyle(isSelected ? accent : .primary)
                 Spacer()
                 if let count = count, count > 0 {
                     Text("\(count)")
@@ -43,7 +44,7 @@ struct AppSidebarFilterRow: View {
             }
         }
         .listRowBackground(
-            isSelected ? Color.nextcloudBlue.opacity(0.1) : Color.clear
+            isSelected ? accent.opacity(0.1) : Color.clear
         )
     }
 }

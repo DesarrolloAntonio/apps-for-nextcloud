@@ -4,6 +4,7 @@ import ComposeApp
 // MARK: - Board Details Sheet (Tabbed like Android)
 
 struct BoardDetailsSheet: View {
+    @Environment(\.appAccent) private var accent
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
@@ -53,11 +54,11 @@ struct BoardDetailsSheet: View {
             VStack(spacing: 4) {
                 Image(systemName: icon)
                     .font(.title3)
-                    .foregroundStyle(selectedTab == index ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(selectedTab == index ? accent : .secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
                 Rectangle()
-                    .fill(selectedTab == index ? Color.nextcloudBlue : .clear)
+                    .fill(selectedTab == index ? accent : .clear)
                     .frame(height: 2)
             }
         }
@@ -232,6 +233,7 @@ class BoardDetailsViewModelWrapper: ObservableObject {
 // MARK: - Share Tab
 
 struct ShareTabView: View {
+    @Environment(\.appAccent) private var accent
     let board: Board
     let searchedUsers: [User]
     let isSearchingUsers: Bool
@@ -315,8 +317,8 @@ struct ShareTabView: View {
             }
             .frame(maxWidth: .infinity)
             .padding()
-            .background(Color.nextcloudBlue.opacity(0.15))
-            .foregroundStyle(Color.nextcloudBlue)
+            .background(accent.opacity(0.15))
+            .foregroundStyle(.tint)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .padding(.horizontal)
@@ -331,7 +333,7 @@ struct ShareTabView: View {
                     .fontWeight(.medium)
                 Text("Board owner")
                     .font(.caption)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
             }
             Spacer()
         }
@@ -573,6 +575,7 @@ extension AclRule: @retroactive Identifiable {
 // MARK: - Labels Tab
 
 struct LabelsTabView: View {
+    @Environment(\.appAccent) private var accent
     let board: Board
     let onCreateLabel: (String, String) -> Void
     let onUpdateLabel: (Int32, String, String) -> Void
@@ -642,8 +645,8 @@ struct LabelsTabView: View {
             }
             .frame(maxWidth: .infinity)
             .padding()
-            .background(Color.nextcloudBlue.opacity(0.15))
-            .foregroundStyle(Color.nextcloudBlue)
+            .background(accent.opacity(0.15))
+            .foregroundStyle(.tint)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .padding(.horizontal)
@@ -814,6 +817,7 @@ extension ComposeApp.Label: @retroactive Identifiable {
 // MARK: - Activity Tab
 
 struct ActivityTabView: View {
+    @Environment(\.appAccent) private var accent
     let activities: [Activity]
     let isLoading: Bool
 
@@ -871,12 +875,12 @@ struct ActivityTabView: View {
             // User avatar
             ZStack {
                 Circle()
-                    .fill(Color.nextcloudBlue.opacity(0.2))
+                    .fill(accent.opacity(0.2))
                     .frame(width: 40, height: 40)
                 Text(String(activity.user.prefix(2)).uppercased())
                     .font(.caption)
                     .fontWeight(.bold)
-                    .foregroundStyle(Color.nextcloudBlue)
+                    .foregroundStyle(.tint)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -889,7 +893,7 @@ struct ActivityTabView: View {
                 HStack(spacing: 8) {
                     Text(activity.user)
                         .font(.caption)
-                        .foregroundStyle(Color.nextcloudBlue)
+                        .foregroundStyle(.tint)
                         .fontWeight(.medium)
                     Text(formatActivityDate(activity.datetime))
                         .font(.caption)

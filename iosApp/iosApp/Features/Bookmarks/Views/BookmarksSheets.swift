@@ -65,7 +65,7 @@ struct CreateBookmarkSheet: View {
                     Section("Folder") {
                         HStack {
                             Image(systemName: "folder.badge.minus")
-                                .foregroundStyle(Color.nextcloudBlue)
+                                .foregroundStyle(.tint)
                             Text("No folder (root)")
                             Spacer()
                         }
@@ -74,7 +74,7 @@ struct CreateBookmarkSheet: View {
                     Section("Folder") {
                         HStack {
                             Image(systemName: "folder.fill")
-                                .foregroundStyle(Color.nextcloudBlue)
+                                .foregroundStyle(.tint)
                             Text(lockedFolder.title)
                             Spacer()
                         }

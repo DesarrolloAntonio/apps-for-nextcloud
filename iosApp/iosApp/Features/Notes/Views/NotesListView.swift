@@ -4,6 +4,7 @@ import ComposeApp
 /// iPhone-sized Notes list. Category chips on top + the shared `NotesListPane`.
 /// Tapping a note pushes a `NoteEditorView` onto the navigation stack.
 struct NotesListView: View {
+    @Environment(\.appAccent) private var accent
     @ObservedObject var viewModel: NotesViewModelWrapper
     @EnvironmentObject private var themeManager: ThemeManager
     /// Compact entry shows the category chips; the Sidebar drill-in hides them.
@@ -99,7 +100,7 @@ struct NotesListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 // Quick filters — tinted so they read as special, not as categories
-                quickFilterChip(label: "All", icon: "note.text", tint: .nextcloudBlue,
+                quickFilterChip(label: "All", icon: "note.text", tint: accent,
                                 isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil) {
                     viewModel.selectCategory(nil)
                 }
@@ -159,7 +160,7 @@ struct NotesListView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
-                Capsule().fill(isSelected ? Color.nextcloudBlue : Color(.systemGray5))
+                Capsule().fill(isSelected ? accent : Color(.systemGray5))
             )
         }
     }

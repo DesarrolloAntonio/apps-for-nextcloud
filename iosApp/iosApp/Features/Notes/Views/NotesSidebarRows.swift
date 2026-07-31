@@ -5,6 +5,7 @@ import ComposeApp
 
 /// Single row in the iPad sidebar for a note category.
 struct NotesSidebarCategoryRow: View {
+    @Environment(\.appAccent) private var accent
     let category: String
     let isSelected: Bool
     let count: Int
@@ -14,10 +15,10 @@ struct NotesSidebarCategoryRow: View {
         Button(action: onSelect) {
             HStack {
                 Image(systemName: "tag.fill")
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(isSelected ? accent : .secondary)
                     .frame(width: 24)
                 Text(category)
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .primary)
+                    .foregroundStyle(isSelected ? accent : .primary)
                 Spacer()
                 if count > 0 {
                     Text("\(count)")
@@ -27,7 +28,7 @@ struct NotesSidebarCategoryRow: View {
             }
         }
         .listRowBackground(
-            isSelected ? Color.nextcloudBlue.opacity(0.1) : Color.clear
+            isSelected ? accent.opacity(0.1) : Color.clear
         )
     }
 }

@@ -22,10 +22,9 @@ struct FolderRowView: View {
     var onDeleteFolder: (() -> Void)?
     var onDeleteFeed: ((NewsFeed) -> Void)?
 
-    /// Access theme via shared instance for reusable components
-    private var accentColor: Color {
-        ThemeManager.shared.accentColor
-    }
+    /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
+    /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
+    @Environment(\.appAccent) private var accentColor
 
     var body: some View {
         switch folderTapBehavior {

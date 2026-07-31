@@ -1454,7 +1454,7 @@ struct FilterPanelView: View {
                                 Spacer()
                                 if viewModel.filterByStatus == status {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Color.nextcloudBlue)
+                                        .foregroundStyle(.tint)
                                 }
                             }
                         }
@@ -1477,7 +1477,7 @@ struct FilterPanelView: View {
                                     Spacer()
                                     if viewModel.filterByTags.contains(where: { $0.id == label.id }) {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.nextcloudBlue)
+                                            .foregroundStyle(.tint)
                                     }
                                 }
                             }
@@ -1556,7 +1556,7 @@ struct MoveCopyCardSheet: View {
                                     Spacer()
                                     if selectedBoard?.id == board.id {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.nextcloudBlue)
+                                            .foregroundStyle(.tint)
                                     }
                                 }
                             }
@@ -1596,7 +1596,7 @@ struct MoveCopyCardSheet: View {
                                     Spacer()
                                     if selectedStack?.id == stack.id {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.nextcloudBlue)
+                                            .foregroundStyle(.tint)
                                     }
                                 }
                             }

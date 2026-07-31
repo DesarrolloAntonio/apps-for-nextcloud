@@ -9,6 +9,7 @@ import ComposeApp
 /// `isExpanded` is non-nil a chevron to the LEFT of the folder icon toggles the
 /// children (nil = leaf folder, no chevron).
 struct BookmarksSidebarFolderRow: View {
+    @Environment(\.appAccent) private var accent
     let folder: Folder
     let isSelected: Bool
     /// Optional bookmark count for this folder. Hidden when nil or 0.
@@ -36,13 +37,13 @@ struct BookmarksSidebarFolderRow: View {
             HStack {
                 if isSelectionMode {
                     Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(isChecked ? Color.nextcloudBlue : .secondary)
+                        .foregroundStyle(isChecked ? accent : .secondary)
                 }
                 Image(systemName: "folder.fill")
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(isSelected ? accent : .secondary)
                     .frame(width: 24)
                 Text(folder.title)
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .primary)
+                    .foregroundStyle(isSelected ? accent : .primary)
                 Spacer()
                 if let count = count, count > 0 {
                     Text("\(count)")
@@ -78,7 +79,7 @@ struct BookmarksSidebarFolderRow: View {
             .padding(.leading, CGFloat(level) * 16)
         }
         .listRowBackground(
-            isSelected ? Color.nextcloudBlue.opacity(0.1) : Color.clear
+            isSelected ? accent.opacity(0.1) : Color.clear
         )
         .contextMenu {
             folderActions
@@ -182,6 +183,7 @@ struct BookmarksSidebarFolderTree: View {
 
 /// Single row in the iPad sidebar for a tag. Includes context menu for rename/delete.
 struct BookmarksSidebarTagRow: View {
+    @Environment(\.appAccent) private var accent
     let tag: String
     let isSelected: Bool
     let count: Int?
@@ -193,10 +195,10 @@ struct BookmarksSidebarTagRow: View {
         Button(action: onToggle) {
             HStack {
                 Image(systemName: "tag.fill")
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .secondary)
+                    .foregroundStyle(isSelected ? accent : .secondary)
                     .frame(width: 24)
                 Text(tag)
-                    .foregroundStyle(isSelected ? Color.nextcloudBlue : .primary)
+                    .foregroundStyle(isSelected ? accent : .primary)
                 Spacer()
                 if let count = count, count > 0 {
                     Text("\(count)")
@@ -206,7 +208,7 @@ struct BookmarksSidebarTagRow: View {
             }
         }
         .listRowBackground(
-            isSelected ? Color.nextcloudBlue.opacity(0.1) : Color.clear
+            isSelected ? accent.opacity(0.1) : Color.clear
         )
         .contextMenu {
             Button(action: onRename) {

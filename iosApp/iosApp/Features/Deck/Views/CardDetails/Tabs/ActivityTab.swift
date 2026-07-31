@@ -37,7 +37,7 @@ struct ActivityRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: iconForType(activity.type))
                 .font(.subheadline)
-                .foregroundStyle(Color.nextcloudBlue)
+                .foregroundStyle(.tint)
                 .frame(width: 24, height: 24)
 
             VStack(alignment: .leading, spacing: 4) {

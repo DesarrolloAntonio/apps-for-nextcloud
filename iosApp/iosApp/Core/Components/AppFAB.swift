@@ -16,8 +16,14 @@ import SwiftUI
 struct AppFAB: View {
     let icon: String
     let accessibilityLabel: String
-    var tint: Color = AppColors.nextcloudBlue
+    /// IOS-63: `nil` significa «el acento del tema». Es opcional y no un valor por defecto porque
+    /// un valor por defecto se evalúa fuera de la vista y ahí no se puede leer el entorno.
+    var tint: Color? = nil
     let action: () -> Void
+
+    @Environment(\.appAccent) private var accent
+
+    private var resolvedTint: Color { tint ?? accent }
 
     var body: some View {
         Button(action: action) {
@@ -27,8 +33,8 @@ struct AppFAB: View {
                 .frame(width: 56, height: 56)
                 .background(
                     Circle()
-                        .fill(tint)
-                        .shadow(color: tint.opacity(0.4), radius: 8, x: 0, y: 4)
+                        .fill(resolvedTint)
+                        .shadow(color: resolvedTint.opacity(0.4), radius: 8, x: 0, y: 4)
                 )
         }
         .accessibilityLabel(accessibilityLabel)
