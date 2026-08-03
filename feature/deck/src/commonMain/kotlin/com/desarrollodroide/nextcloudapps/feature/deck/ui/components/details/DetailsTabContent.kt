@@ -692,11 +692,15 @@ private fun DescriptionSection(
                         }
                     )
                 } else {
-                    // View mode - rendered Markdown
+                    // View mode - rendered Markdown, con las casillas de tarea clicables.
                     if (description.isNotEmpty()) {
-                        Markdown(
+                        TaskListMarkdown(
                             content = description,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            // Marcar una casilla guarda al momento: es un gesto de un toque, no una
+                            // edición de texto, así que pedir "guardar" después sería absurdo.
+                            // En archivada se pasa null y quedan como estaban: sólo lectura.
+                            onToggleTask = if (isArchived) null else onDescriptionChange
                         )
                     } else {
                         Text(

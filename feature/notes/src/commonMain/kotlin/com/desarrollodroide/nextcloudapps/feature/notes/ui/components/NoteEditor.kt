@@ -24,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.mikepenz.markdown.m3.Markdown
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,6 +186,11 @@ fun NoteEditor(
                     translationY = (1f - enter.value) * 24.dp.toPx()
                 }
         ) {
+            // AND-749 ("también se abre el teclado al entrar al detalle"): el campo Título es el
+            // primer enfocable del pane, así que la captura automática lo elegía y abría el
+            // teclado sólo por abrir una nota. El sink se lo lleva. NO estorba a la nota nueva:
+            // ahí el foco se pide explícitamente con `titleFocusRequester`.
+            FocusSink()
             // Title field (always editable)
             OutlinedTextField(
                 value = title,

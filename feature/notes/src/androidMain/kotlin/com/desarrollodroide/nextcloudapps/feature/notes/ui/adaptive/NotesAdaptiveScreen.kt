@@ -101,22 +101,16 @@ fun NotesAdaptiveScreen(
         WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
-    // 3-pane layout on tablet expanded: sidebar (categories) + list (notes) + extra (editor).
-    // maxHorizontalPartitions = 3 matches iOS NavigationSplitView's three-column setup.
-    // On compact / phone it stays at 1 partition and panes navigate forward like usual.
-    val baseDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
-    val directive = if (isExpanded) {
-        PaneScaffoldDirective(
-            maxHorizontalPartitions = 3,
-            horizontalPartitionSpacerSize = baseDirective.horizontalPartitionSpacerSize,
-            maxVerticalPartitions = baseDirective.maxVerticalPartitions,
-            verticalPartitionSpacerSize = baseDirective.verticalPartitionSpacerSize,
-            defaultPanePreferredWidth = baseDirective.defaultPanePreferredWidth,
-            excludedBounds = baseDirective.excludedBounds
-        )
-    } else {
-        baseDirective
-    }
+    // AND-755: DOS paneles en tablet — barra lateral + lista —, con el editor EMPUJADO encima de
+    // la lista, igual que el `NotesSplitView` de iOS.
+    //
+    // Antes esto forzaba `maxHorizontalPartitions = 3` para imitar un split view de tres columnas
+    // que en iOS ya no existe: allí se quitó en IOS-64/IOS-65 porque en el iPad vertical no caben
+    // tres columnas en 820 pt y el sistema escondía la barra lateral por su cuenta. El resto de la
+    // app (Deck, News, Bookmarks) siempre fue de dos, así que Notes era la única distinta en las
+    // dos plataformas. Sin el override, `calculatePaneScaffoldDirective` ya da 2 particiones en
+    // expanded y 1 en compacto, que es justo lo que se quiere.
+    val directive = calculatePaneScaffoldDirective(windowAdaptiveInfo)
 
     val navigator = rememberListDetailPaneScaffoldNavigator<NotesDetailPaneContent>(
         scaffoldDirective = directive
@@ -128,11 +122,15 @@ fun NotesAdaptiveScreen(
     // navigates into the pane. Re-clear on every pane change instead.
     ClearFocusOnEntry(key = navigator.currentDestination)
 
-    // Auto-open on tablet 3-pane (expanded): show the notes list in the Detail
-    // pane AND preselect the first note so the editor (Extra) pane isn't empty
-    // on entry. One-shot per entry; won't override a real user selection.
-    // Single-pane (phone / tablet portrait) stays list-first — no auto-open.
-    var hasAutoOpenedNote by remember { mutableStateOf(false) }
+    // AND-755: ya NO se preselecciona la primera nota al entrar en tablet.
+    //
+    // Aquello existía porque con tres columnas la tercera (el editor) se quedaba en blanco nada
+    // más entrar, y un panel vacío parece una app rota. Con dos columnas no hay tercera: el detalle
+    // ES la lista, y el editor sólo aparece cuando eliges una nota — igual que en iOS, donde el
+    // `detail` del split view arranca en `NotesListView` sin abrir nada.
+    //
+    // Esto deja sin sentido a AND-752 ("al cambiar de categoría, posicionarse en la primera nota"):
+    // ya no hay editor que reposicionar, cambiar de categoría simplemente cambia la lista.
 
     // AND-3: no navegar hacia atrás hasta que el guardado haya terminado BIEN.
     //
@@ -148,7 +146,9 @@ fun NotesAdaptiveScreen(
     LaunchedEffect(uiState.isEditing) {
         if (awaitingSaveResult && !uiState.isEditing) {
             awaitingSaveResult = false
-            if (!isExpanded) navigator.navigateBack()
+            // AND-755: el editor se empuja también en tablet, así que guardar siempre vuelve atrás
+            // (antes en expanded se quedaba fijo en la tercera columna y no había de dónde volver).
+            navigator.navigateBack()
         }
     }
     // AND-2: el scaffold guarda su destino, el ViewModel no.
@@ -178,64 +178,23 @@ fun NotesAdaptiveScreen(
         val note = uiState.allNotes.firstOrNull { it.id == restored.noteId }
         if (note != null) {
             viewModel.startEditing(note)
-        } else if (!isExpanded) {
+        } else {
             // La nota ya no existe (borrada en otro sitio), o era una nota nueva sin guardar
             // (`noteId = -1`), cuyo borrador murió con el proceso. Volver a la lista.
+            // AND-755: ahora también en tablet, donde el editor ya no es una columna fija.
             navigator.navigateBack()
         }
     }
 
-    LaunchedEffect(isExpanded, uiState.notes) {
+    // En tablet el panel de detalle arranca SIEMPRE en la lista de notas, nunca en un editor
+    // (AND-755). Sin esto el detalle sale vacío hasta que tocas algo en la barra lateral.
+    LaunchedEffect(isExpanded) {
         if (!isExpanded) return@LaunchedEffect
-        // Note: do NOT gate on uiState.isLoading — notes come from the Room
-        // cache instantly, while isLoading stays true during the background
-        // network sync (~2s). Waiting on it delays the auto-select noticeably.
-        // Establish the notes-list pane once.
         if (navigator.currentDestination?.contentKey == null) {
             navigator.navigateTo(
                 ListDetailPaneScaffoldRole.Detail,
                 NotesDetailPaneContent.NotesList()
             )
-        }
-        // Preselect the first note (one-shot) once the list has content.
-        if (!hasAutoOpenedNote && uiState.selectedNote == null) {
-            uiState.notes.firstOrNull()?.let { firstNote ->
-                hasAutoOpenedNote = true
-                viewModel.startEditing(firstNote)
-                navigator.navigateTo(
-                    ListDetailPaneScaffoldRole.Extra,
-                    NotesDetailPaneContent.NoteDetail(firstNote.id)
-                )
-            }
-        }
-    }
-
-    // AND-752: al cambiar de categoría/filtro en tablet, reposicionar el editor en la primera
-    // nota de la lista nueva.
-    //
-    // `selectCategory()` deja `selectedNote = null` pero NO toca el buffer del editor, así que el
-    // panel derecho se quedaba con el texto de una nota que ya no está en la lista — y encima
-    // rotulado "New Note", porque el editor deduce eso de `selectedNote == null`. El one-shot
-    // `hasAutoOpenedNote` solo cubre la primera entrada, no los cambios posteriores.
-    //
-    // Se dispara por contador, no por observar el estado: `selectCategory` + `applyFilters` son
-    // síncronos, así que cuando el efecto corre `viewModel.uiState.value` ya trae la lista nueva.
-    // Observar `uiState.notes` en su lugar haría saltar el editor también al teclear en el
-    // buscador, que no es un cambio de contexto.
-    var filterChanges by remember { mutableStateOf(0) }
-    LaunchedEffect(filterChanges) {
-        if (filterChanges == 0 || !isExpanded) return@LaunchedEffect
-        val first = viewModel.uiState.value.notes.firstOrNull()
-        if (first != null) {
-            viewModel.startEditing(first)
-            navigator.navigateTo(
-                ListDetailPaneScaffoldRole.Extra,
-                NotesDetailPaneContent.NoteDetail(first.id)
-            )
-        } else {
-            // Categoría vacía: vaciar el editor en vez de dejar el borrador anterior colgando.
-            // `selectNote(null)` autoguarda antes de limpiar; `cancelEditing()` lo tiraría.
-            viewModel.selectNote(null)
         }
     }
 
@@ -256,7 +215,7 @@ fun NotesAdaptiveScreen(
     // Sidebar (categories screen → list); persisted in settings (uiState.listStyle,
     // default Compact). Tablet always uses the 3-pane sidebar layout, so the setting only
     // applies when NOT expanded. In Compact the editor lives in the Detail pane (one hop
-    // from the list); on tablet it lives in the Extra pane (third column).
+    // from the list); en tablet se empuja sobre la lista (AND-755).
     val useCompactStyle = !isExpanded && uiState.listStyle == NotesListStyle.COMPACT
 
     // Flip the persisted style (phone only). The toggle lives in the Notes top bar, on
@@ -267,7 +226,15 @@ fun NotesAdaptiveScreen(
             else NotesListStyle.COMPACT
         )
     }
-    val editorRole = if (useCompactStyle) {
+    // AND-755: dónde vive el editor.
+    //
+    // En tablet (dos paneles a la vista) y en Compact va en `Detail`. En el estilo Sidebar de
+    // TELÉFONO tiene que seguir en `Extra`, y esto no es capricho: con un solo panel a la vista,
+    // navegar a `Detail` estando YA en `Detail` no apila, SUSTITUYE. El resultado era que el
+    // atrás del editor se saltaba la lista de la categoría y aterrizaba en la barra lateral.
+    // Con roles distintos (List → Detail → Extra) cada paso es una entrada real del historial.
+    val editorInDetail = isExpanded || useCompactStyle
+    val editorRole = if (editorInDetail) {
         ListDetailPaneScaffoldRole.Detail
     } else {
         ListDetailPaneScaffoldRole.Extra
@@ -285,7 +252,7 @@ fun NotesAdaptiveScreen(
         }
     }
 
-    // The editor content, reused by the Detail pane (Compact) and the Extra pane (tablet).
+    // The editor content. Siempre en el panel de detalle (AND-755).
     val editorPane: @Composable () -> Unit = {
         if (uiState.isEditing) {
             NoteEditor(
@@ -302,16 +269,13 @@ fun NotesAdaptiveScreen(
                 },
                 onSave = {
                     // AND-3: la vuelta atrás la dispara el LaunchedEffect de arriba, y SOLO si el
-                    // guardado termina bien. En expanded el editor se queda visible y basta con
-                    // que salga del modo edición.
+                    // guardado termina bien.
                     awaitingSaveResult = true
                     viewModel.saveNote()
                 },
                 onCancel = {
                     viewModel.cancelEditing()
-                    if (!isExpanded) {
-                        scope.launch { navigator.navigateBack() }
-                    }
+                    scope.launch { navigator.navigateBack() }
                 },
                 onToggleFavorite = uiState.selectedNote?.let { note ->
                     { viewModel.toggleFavorite(note) }
@@ -319,9 +283,9 @@ fun NotesAdaptiveScreen(
                 onDelete = uiState.selectedNote?.let { note ->
                     { noteToDelete = note }
                 },
-                // In the 3-pane tablet layout the editor is always visible,
-                // so there is nothing to navigate back from.
-                showBackButton = !isExpanded
+                // AND-755: el editor siempre se empuja, también en tablet, así que siempre hay
+                // de dónde volver. Antes en expanded era una columna fija y la flecha sobraba.
+                showBackButton = true
             )
         } else {
             // Red de seguridad de AND-2: si por lo que sea se llega aquí sin editor —el estado
@@ -406,7 +370,6 @@ fun NotesAdaptiveScreen(
                         isExpanded = isExpanded,
                         onAllNotesClick = {
                             viewModel.selectCategory(null)
-                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -416,7 +379,6 @@ fun NotesAdaptiveScreen(
                         },
                         onFavoritesClick = {
                             viewModel.toggleFavoritesFilter()
-                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -426,7 +388,6 @@ fun NotesAdaptiveScreen(
                         },
                         onCategoryClick = { category ->
                             viewModel.selectCategory(category)
-                            filterChanges++ // AND-752
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -443,7 +404,7 @@ fun NotesAdaptiveScreen(
                         isRefreshing = uiState.isRefreshing,
                         onRefresh = { viewModel.refresh() },
                         // Phone Sidebar entry → offer "switch to Compact". Hidden on tablet
-                        // (the setting is phone-only; tablet is always 3-pane).
+                        // (the setting is phone-only; tablet siempre va en dos paneles).
                         onToggleListStyle = if (!isExpanded) onToggleListStyle else null
                     )
                 }
@@ -455,22 +416,33 @@ fun NotesAdaptiveScreen(
                     // Compact: the editor lives here (one hop from the list).
                     editorPane()
                 } else {
-                    // Tablet: the notes list (filtered by the sidebar; no chips).
-                    notesListPane(false, if (isExpanded) null else {
-                        {
-                            viewModel.selectCategory(null)
-                            scope.launch { navigator.navigateBack() }
-                        }
-                    })
+                    // AND-755: en TABLET este panel es la lista O el editor, según a dónde haya
+                    // navegado el scaffold: es lo que hace que el editor se empuje encima de la
+                    // lista en vez de ocupar una tercera columna — el gemelo del `NavigationStack`
+                    // que iOS mete en el `detail` de su split view. En el teléfono no, que ahí el
+                    // editor va en `Extra` (ver `editorRole`).
+                    val onDetail = isExpanded &&
+                        navigator.currentDestination?.contentKey is NotesDetailPaneContent.NoteDetail
+                    if (onDetail) {
+                        editorPane()
+                    } else {
+                        // La lista filtrada por la barra lateral (sin chips). En tablet los dos
+                        // paneles conviven, así que no hay atrás; en el teléfono sí.
+                        notesListPane(false, if (isExpanded) null else {
+                            {
+                                viewModel.selectCategory(null)
+                                scope.launch { navigator.navigateBack() }
+                            }
+                        })
+                    }
                 }
             }
         },
         extraPane = {
             AnimatedPane {
-                // Tablet only — Compact keeps the editor in the Detail pane.
-                if (!useCompactStyle) {
-                    editorPane()
-                }
+                // Sólo el estilo Sidebar de teléfono: ahí el editor necesita su propio rol para
+                // que el atrás vuelva a la lista de la categoría y no a la barra lateral.
+                if (!editorInDetail) editorPane()
             }
         }
     )
