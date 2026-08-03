@@ -48,6 +48,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
@@ -175,6 +176,10 @@ fun BookmarksContentPaneContent(
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
+                    // AND-749: pararrayos del foco. Va el PRIMERO a propósito — la captura
+                    // automática del pane cae aquí en vez de en el buscador, y así el teclado
+                    // no se abre solo al entrar.
+                    FocusSink()
                     if (isBulkMode) {
                         BulkEditingBar(
                             selectedCount = selectedBookmarks.size,
@@ -215,23 +220,36 @@ fun BookmarksContentPaneContent(
                                 val canGoUp = selectedFolder != null &&
                                     (folderStack.isNotEmpty() || onBackClick != null)
                                 if (canGoUp) {
-                                    IconButton(onClick = {
-                                        if (!onNavigateUp()) {
-                                            onBackClick?.invoke()
-                                        }
-                                    }) {
+                                    // La flecha va en `FilledIconButton` como en Notes, Deck y
+                                    // News: Bookmarks era la única con un `IconButton` pelado,
+                                    // sin el círculo de fondo.
+                                    FilledIconButton(
+                                        onClick = {
+                                            if (!onNavigateUp()) {
+                                                onBackClick?.invoke()
+                                            }
+                                        },
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back",
-                                            tint = MaterialTheme.colorScheme.onBackground
+                                            contentDescription = "Back"
                                         )
                                     }
                                 } else if (selectedFolder == null && onBackClick != null) {
-                                    IconButton(onClick = onBackClick) {
+                                    FilledIconButton(
+                                        onClick = onBackClick,
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back",
-                                            tint = MaterialTheme.colorScheme.onBackground
+                                            contentDescription = "Back"
                                         )
                                     }
                                 }

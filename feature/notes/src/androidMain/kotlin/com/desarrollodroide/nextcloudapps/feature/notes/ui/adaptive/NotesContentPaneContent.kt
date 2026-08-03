@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteGridCa
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableNoteCard
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
@@ -131,6 +132,8 @@ fun NotesContentPaneContent(
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
+                    // AND-749: absorbe el foco inicial para que no lo pille el buscador de abajo.
+                    FocusSink()
                     TopAppBar(
                         title = {
                             Text(

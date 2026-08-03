@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.listGroupPosition
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -380,6 +381,8 @@ private fun BoardListSearchBar(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    // AND-749: sin esto, este campo se lleva el foco al entrar en el pane y abre el teclado solo.
+    FocusSink()
     TextField(
         value = searchQuery,
         onValueChange = onSearchQueryChange,

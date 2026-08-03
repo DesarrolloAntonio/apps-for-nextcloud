@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
@@ -218,6 +219,7 @@ private fun NewsFeedsInnerContent(
     ) {
             // Search bar
             item {
+                FocusSink() // AND-749: evita que este campo se lleve el foco al entrar.
                 TextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
