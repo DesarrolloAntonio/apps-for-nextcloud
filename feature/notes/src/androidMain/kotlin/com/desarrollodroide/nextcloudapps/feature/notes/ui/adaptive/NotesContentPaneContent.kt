@@ -37,7 +37,6 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -91,8 +90,6 @@ fun NotesContentPaneContent(
     /** Se invoca cuando el snackbar ya se ha mostrado, para que el VM limpie el mensaje. */
     onSnackbarShown: () -> Unit = {}
 ) {
-    ClearFocusOnEntry()
-
     var showSortMenu by remember { mutableStateOf(false) }
     // Show the pull spinner only when the pull started in THIS pane — both panes
     // share uiState.isRefreshing, so without this the sidebar pull would light up

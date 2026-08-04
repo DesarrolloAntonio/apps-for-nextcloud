@@ -46,7 +46,6 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -108,8 +107,6 @@ fun BookmarksContentPaneContent(
     /** Monotonic counter; when it changes, the list scrolls to the first item. */
     scrollToTopEvent: Int = 0
 ) {
-    ClearFocusOnEntry()
-
     var showSortMenu by remember { mutableStateOf(false) }
     var showFab by remember { mutableStateOf(true) }
     var previousScrollOffset by remember { mutableStateOf(0) }

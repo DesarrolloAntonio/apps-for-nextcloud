@@ -20,7 +20,6 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialo
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.NoteConflictSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import kotlinx.coroutines.launch
 
@@ -116,11 +115,6 @@ fun NotesAdaptiveScreen(
         scaffoldDirective = directive
     )
     val scope = rememberCoroutineScope()
-
-    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
-    // while still hidden and the search field grabs focus when the user
-    // navigates into the pane. Re-clear on every pane change instead.
-    ClearFocusOnEntry(key = navigator.currentDestination)
 
     // AND-755: ya NO se preselecciona la primera nota al entrar en tablet.
     //

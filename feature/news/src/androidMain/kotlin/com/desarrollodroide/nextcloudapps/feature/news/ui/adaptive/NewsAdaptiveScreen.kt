@@ -20,7 +20,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.coroutines.flow.drop
@@ -124,8 +123,6 @@ fun NewsAdaptiveScreen(
     // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
     // while still hidden and the search field grabs focus when the user
     // navigates into the pane. Re-clear on every pane change instead.
-    ClearFocusOnEntry(key = navigator.currentDestination)
-
     // Check if we're in expanded mode (tablet) where both panes are visible
     // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
     // EXPANDED breakpoint is 840dp — only truly wide windows (tablet landscape,
