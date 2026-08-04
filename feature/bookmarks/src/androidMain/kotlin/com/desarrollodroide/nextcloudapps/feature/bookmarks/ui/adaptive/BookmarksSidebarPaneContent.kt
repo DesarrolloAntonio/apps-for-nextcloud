@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
@@ -77,8 +76,6 @@ fun BookmarksSidebarPaneContent(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
 ) {
-    ClearFocusOnEntry()
-
     val backdropBlur = rememberBackdropBlurState()
 
     Surface(

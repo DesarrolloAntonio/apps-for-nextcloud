@@ -23,7 +23,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncIte
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ClearFocusOnEntry
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -72,8 +71,6 @@ fun BoardListPaneContent(
     var showPendingSyncSheet by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-
-    ClearFocusOnEntry()
 
     val backdropBlur = rememberBackdropBlurState()
 
