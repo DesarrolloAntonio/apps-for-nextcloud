@@ -64,7 +64,10 @@ fun BoardWorkspaceContent(
     cardMenuActions: CardMenuActions,
     onLoadStackImages: (Int) -> Unit,
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    searchQuery: String = ""
+    searchQuery: String = "",
+    /** Columna a la que saltar (viene de tocar un resultado de búsqueda). */
+    scrollToStackId: Int? = null,
+    onScrolledToStack: () -> Unit = {}
 ) {
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
@@ -149,7 +152,9 @@ fun BoardWorkspaceContent(
                 onDeleteStack = onDeleteStack,
                 cardMenuActions = cardMenuActions,
                 onLoadStackImages = onLoadStackImages,
-                searchQuery = searchQuery
+                searchQuery = searchQuery,
+                scrollToStackId = scrollToStackId,
+                onScrolledToStack = onScrolledToStack
             )
         }
     }
