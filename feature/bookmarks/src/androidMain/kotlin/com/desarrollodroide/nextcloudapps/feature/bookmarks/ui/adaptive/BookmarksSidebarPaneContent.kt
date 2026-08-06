@@ -26,6 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -126,7 +130,7 @@ fun BookmarksSidebarPaneContent(
                                 ) {
                                     Icon(imageVector = Icons.Default.Add, contentDescription = "Add")
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showAddMenu,
                                     onDismissRequest = { showAddMenu = false }
                                 ) {
@@ -148,7 +152,7 @@ fun BookmarksSidebarPaneContent(
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
-                        DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+                        AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
                             BookmarksAddMenuItems(
                                 onNewBookmark = { dismiss(); onAddBookmark() },
                                 onNewFolder = { dismiss(); onCreateFolder() }
@@ -742,83 +746,68 @@ private fun SidebarFolderTreeItem(
                     )
                 }
 
-                DropdownMenu(
+                AppDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Details") },
+                    AppDropdownMenuItem(
+                        text = "Details",
+                        icon = Icons.Default.Info,
+                        accent = AppMenuAccent.Blue,
                         onClick = {
-                            onDetails()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Info, contentDescription = null)
+                            onDetails()
                         }
                     )
                     if (isOwnFolder) {
-                    DropdownMenuItem(
-                        text = { Text("Select") },
-                        onClick = {
-                            onSelect()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.CheckBox, contentDescription = null)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Share") },
-                        onClick = {
-                            onShare()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Share, contentDescription = null)
-                        }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
-                        onClick = {
-                            onEdit()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Edit, contentDescription = null)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Move") },
-                        onClick = {
-                            onMove()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
-                        }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Delete",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        onClick = {
-                            onDelete()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    )
-                    } // end if (isOwnFolder)
+                        AppDropdownMenuItem(
+                            text = "Select",
+                            icon = Icons.Default.CheckBox,
+                            accent = AppMenuAccent.Teal,
+                            onClick = {
+                                showMenu = false
+                                onSelect()
+                            }
+                        )
+                        AppDropdownMenuItem(
+                            text = "Share",
+                            icon = Icons.Default.Share,
+                            accent = AppMenuAccent.Purple,
+                            onClick = {
+                                showMenu = false
+                                onShare()
+                            }
+                        )
+                        AppDropdownMenuDivider()
+                        AppDropdownMenuItem(
+                            text = "Rename",
+                            icon = Icons.Default.Edit,
+                            accent = AppMenuAccent.Green,
+                            onClick = {
+                                showMenu = false
+                                onEdit()
+                            }
+                        )
+                        AppDropdownMenuItem(
+                            text = "Move",
+                            icon = Icons.AutoMirrored.Filled.DriveFileMove,
+                            accent = AppMenuAccent.Orange,
+                            onClick = {
+                                showMenu = false
+                                onMove()
+                            }
+                        )
+                        AppDropdownMenuDivider()
+                        AppDropdownMenuItem(
+                            text = "Delete",
+                            icon = Icons.Default.Delete,
+                            isDestructive = true,
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -957,37 +946,27 @@ private fun SidebarTagItem(
                     )
                 }
 
-                DropdownMenu(
+                AppDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
+                    AppDropdownMenuItem(
+                        text = "Rename",
+                        icon = Icons.Default.Edit,
+                        accent = AppMenuAccent.Green,
                         onClick = {
-                            onRename()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Edit, contentDescription = null)
+                            onRename()
                         }
                     )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Delete",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
+                    AppDropdownMenuDivider()
+                    AppDropdownMenuItem(
+                        text = "Delete",
+                        icon = Icons.Default.Delete,
+                        isDestructive = true,
                         onClick = {
-                            onDelete()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            onDelete()
                         }
                     )
                 }
@@ -1005,14 +984,16 @@ private fun ColumnScope.BookmarksAddMenuItems(
     onNewBookmark: () -> Unit,
     onNewFolder: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text("New bookmark") },
-        leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
+    AppDropdownMenuItem(
+        text = "New bookmark",
+        icon = Icons.Default.Bookmark,
+        accent = AppMenuAccent.Blue,
         onClick = onNewBookmark
     )
-    DropdownMenuItem(
-        text = { Text("New folder") },
-        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+    AppDropdownMenuItem(
+        text = "New folder",
+        icon = Icons.Outlined.CreateNewFolder,
+        accent = AppMenuAccent.Orange,
         onClick = onNewFolder
     )
 }

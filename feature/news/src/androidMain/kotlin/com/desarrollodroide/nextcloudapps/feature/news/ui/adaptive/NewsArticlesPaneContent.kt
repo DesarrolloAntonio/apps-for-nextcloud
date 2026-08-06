@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
@@ -323,25 +325,18 @@ fun NewsArticlesPaneContent(
                                         contentDescription = "Sort"
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showSortMenu,
                                     onDismissRequest = { showSortMenu = false }
                                 ) {
                                     NewsSortOption.entries.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option.displayName) },
+                                        AppDropdownMenuSelectableItem(
+                                            text = option.displayName,
+                                            selected = currentSortOption == option,
                                             onClick = {
                                                 onSortChange(option)
                                                 showSortMenu = false
                                                 scrollScope.launch { articlesListState.scrollToItem(0) }
-                                            },
-                                            leadingIcon = {
-                                                if (currentSortOption == option) {
-                                                    Icon(
-                                                        Icons.Outlined.Check,
-                                                        contentDescription = null
-                                                    )
-                                                }
                                             }
                                         )
                                     }
