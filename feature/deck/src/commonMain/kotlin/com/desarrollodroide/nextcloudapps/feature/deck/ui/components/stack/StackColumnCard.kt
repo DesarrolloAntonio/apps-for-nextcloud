@@ -22,6 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuHeader
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -238,51 +243,38 @@ private fun StackHeader(
                 )
             }
 
-            DropdownMenu(
+            AppDropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false }
             ) {
-                Text(
-                    text = stack.title,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Rename") },
+                AppDropdownMenuHeader(text = stack.title)
+                AppDropdownMenuItem(
+                    text = "Rename",
+                    icon = Icons.Outlined.Edit,
+                    accent = AppMenuAccent.Green,
                     onClick = {
                         showMenu = false
                         onRenameStack()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Edit, contentDescription = null)
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("Archive all cards") },
+                AppDropdownMenuItem(
+                    text = "Archive all cards",
+                    icon = Icons.Outlined.Archive,
+                    accent = AppMenuAccent.Orange,
                     onClick = {
                         showMenu = false
                         onArchiveAllCards()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Archive, contentDescription = null)
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("Delete list") },
+                AppDropdownMenuDivider()
+                AppDropdownMenuItem(
+                    text = "Delete list",
+                    icon = Icons.Outlined.Delete,
+                    isDestructive = true,
                     onClick = {
                         showMenu = false
                         onDeleteStack()
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Delete, contentDescription = null)
-                    },
-                    colors = MenuDefaults.itemColors(
-                        textColor = MaterialTheme.colorScheme.error,
-                        leadingIconColor = MaterialTheme.colorScheme.error
-                    )
+                    }
                 )
             }
         }

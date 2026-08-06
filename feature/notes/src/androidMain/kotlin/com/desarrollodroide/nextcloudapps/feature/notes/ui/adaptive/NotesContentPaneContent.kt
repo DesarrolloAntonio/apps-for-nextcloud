@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesContent
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesReason
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteCard
@@ -211,33 +213,21 @@ fun NotesContentPaneContent(
                                 )
                             }
 
-                            DropdownMenu(
+                            AppDropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { showSortMenu = false }
                             ) {
                                 NoteSortBy.entries.forEach { sort ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                when (sort) {
-                                                    NoteSortBy.LAST_MODIFIED -> "Last Modified"
-                                                    NoteSortBy.TITLE_ASC -> "Title (A-Z)"
-                                                    NoteSortBy.TITLE_DESC -> "Title (Z-A)"
-                                                }
-                                            )
+                                    AppDropdownMenuSelectableItem(
+                                        text = when (sort) {
+                                            NoteSortBy.LAST_MODIFIED -> "Last Modified"
+                                            NoteSortBy.TITLE_ASC -> "Title (A-Z)"
+                                            NoteSortBy.TITLE_DESC -> "Title (Z-A)"
                                         },
+                                        selected = sortBy == sort,
                                         onClick = {
                                             onSortByChange(sort)
                                             showSortMenu = false
-                                        },
-                                        leadingIcon = {
-                                            if (sortBy == sort) {
-                                                Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
                                         }
                                     )
                                 }

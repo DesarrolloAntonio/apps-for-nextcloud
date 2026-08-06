@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkCard
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkGridCard
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BulkEditingBar
@@ -363,35 +365,23 @@ fun BookmarksContentPaneContent(
                                     else -> sortBy
                                 }
 
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showSortMenu,
                                     onDismissRequest = { showSortMenu = false }
                                 ) {
                                     BookmarkSortBy.entries.forEach { sort ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    when (sort) {
-                                                        BookmarkSortBy.LAST_MODIFIED -> "Last Modified"
-                                                        BookmarkSortBy.TITLE -> "Title"
-                                                        BookmarkSortBy.URL -> "URL"
-                                                        BookmarkSortBy.CLICK_COUNT -> "Most Visited"
-                                                        BookmarkSortBy.ADDED -> "Date Added"
-                                                    }
-                                                )
+                                        AppDropdownMenuSelectableItem(
+                                            text = when (sort) {
+                                                BookmarkSortBy.LAST_MODIFIED -> "Last Modified"
+                                                BookmarkSortBy.TITLE -> "Title"
+                                                BookmarkSortBy.URL -> "URL"
+                                                BookmarkSortBy.CLICK_COUNT -> "Most Visited"
+                                                BookmarkSortBy.ADDED -> "Date Added"
                                             },
+                                            selected = effectiveSortBy == sort,
                                             onClick = {
                                                 onSortByChange(sort)
                                                 showSortMenu = false
-                                            },
-                                            leadingIcon = {
-                                                if (effectiveSortBy == sort) {
-                                                    Icon(
-                                                        Icons.Default.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
                                             }
                                         )
                                     }

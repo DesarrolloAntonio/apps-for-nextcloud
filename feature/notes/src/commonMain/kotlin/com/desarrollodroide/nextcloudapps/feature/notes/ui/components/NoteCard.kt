@@ -13,6 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -105,66 +109,49 @@ fun NoteCard(
                             )
                         }
 
-                        DropdownMenu(
+                        AppDropdownMenu(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Edit") },
+                            AppDropdownMenuItem(
+                                text = "Edit",
+                                icon = Icons.Default.Edit,
+                                accent = AppMenuAccent.Green,
                                 onClick = {
                                     showMenu = false
                                     onEditClick()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text("Change category") },
+                            AppDropdownMenuItem(
+                                text = "Change category",
+                                icon = Icons.Default.Label,
+                                accent = AppMenuAccent.Blue,
                                 onClick = {
                                     showMenu = false
                                     onCategoryClick()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Label, contentDescription = null)
                                 }
                             )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (note.favorite) "Remove favorite" else "Add favorite"
-                                    )
+                            AppDropdownMenuItem(
+                                text = if (note.favorite) "Remove favorite" else "Add favorite",
+                                icon = if (note.favorite) {
+                                    Icons.Default.StarBorder
+                                } else {
+                                    Icons.Default.Star
                                 },
+                                accent = AppMenuAccent.Orange,
                                 onClick = {
                                     showMenu = false
                                     onFavoriteClick()
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        if (note.favorite) Icons.Default.StarBorder
-                                        else Icons.Default.Star,
-                                        contentDescription = null
-                                    )
                                 }
                             )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Delete",
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                },
+                            AppDropdownMenuDivider()
+                            AppDropdownMenuItem(
+                                text = "Delete",
+                                icon = Icons.Default.Delete,
+                                isDestructive = true,
                                 onClick = {
                                     showMenu = false
                                     onDeleteClick()
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
                                 }
                             )
                         }

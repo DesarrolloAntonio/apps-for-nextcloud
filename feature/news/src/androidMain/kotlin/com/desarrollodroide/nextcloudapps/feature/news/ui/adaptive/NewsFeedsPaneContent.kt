@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
@@ -137,7 +140,7 @@ fun NewsFeedsPaneContent(
                                 ) {
                                     Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add")
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = showAddMenu,
                                     onDismissRequest = { showAddMenu = false }
                                 ) {
@@ -173,7 +176,7 @@ fun NewsFeedsPaneContent(
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
-                        DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+                        AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
                             NewsAddMenuItems(
                                 onNewFeed = { dismiss(); showAddFeedDialog = true },
                                 onNewFolder = { dismiss(); showAddFolderDialog = true }
@@ -461,14 +464,16 @@ private fun ColumnScope.NewsAddMenuItems(
     onNewFeed: () -> Unit,
     onNewFolder: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text("New feed") },
-        leadingIcon = { Icon(Icons.Outlined.RssFeed, contentDescription = null) },
+    AppDropdownMenuItem(
+        text = "New feed",
+        icon = Icons.Outlined.RssFeed,
+        accent = AppMenuAccent.Orange,
         onClick = onNewFeed
     )
-    DropdownMenuItem(
-        text = { Text("New folder") },
-        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+    AppDropdownMenuItem(
+        text = "New folder",
+        icon = Icons.Outlined.CreateNewFolder,
+        accent = AppMenuAccent.Blue,
         onClick = onNewFolder
     )
 }

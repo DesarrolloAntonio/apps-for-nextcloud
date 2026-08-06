@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import androidx.compose.ui.layout.ContentScale
@@ -288,16 +291,15 @@ fun NewsFolderItem(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = menuExpanded,
                                     onDismissRequest = { menuExpanded = false }
                                 ) {
                                     if (onRename != null) {
-                                        DropdownMenuItem(
-                                            text = { Text("Rename") },
-                                            leadingIcon = {
-                                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null)
-                                            },
+                                        AppDropdownMenuItem(
+                                            text = "Rename",
+                                            icon = Icons.Outlined.DriveFileRenameOutline,
+                                            accent = AppMenuAccent.Green,
                                             onClick = {
                                                 menuExpanded = false
                                                 onRename()
@@ -305,17 +307,10 @@ fun NewsFolderItem(
                                         )
                                     }
                                     if (onDelete != null) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text("Delete", color = MaterialTheme.colorScheme.error)
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            },
+                                        AppDropdownMenuItem(
+                                            text = "Delete",
+                                            icon = Icons.Default.Delete,
+                                            isDestructive = true,
                                             onClick = {
                                                 menuExpanded = false
                                                 onDelete()

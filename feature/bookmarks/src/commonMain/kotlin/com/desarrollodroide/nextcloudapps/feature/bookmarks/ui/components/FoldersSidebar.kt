@@ -21,6 +21,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 
@@ -429,48 +433,36 @@ private fun FolderTreeItem(
                     )
                 }
 
-                DropdownMenu(
+                AppDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
+                    AppDropdownMenuItem(
+                        text = "Rename",
+                        icon = Icons.Default.Edit,
+                        accent = AppMenuAccent.Green,
                         onClick = {
+                            showMenu = false
                             onEdit()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Edit, contentDescription = null)
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text("Move") },
+                    AppDropdownMenuItem(
+                        text = "Move",
+                        icon = Icons.AutoMirrored.Filled.DriveFileMove,
+                        accent = AppMenuAccent.Orange,
                         onClick = {
+                            showMenu = false
                             onMove()
-                            showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null)
                         }
                     )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Delete",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
+                    AppDropdownMenuDivider()
+                    AppDropdownMenuItem(
+                        text = "Delete",
+                        icon = Icons.Default.Delete,
+                        isDestructive = true,
                         onClick = {
-                            onDelete()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            onDelete()
                         }
                     )
                 }
@@ -573,37 +565,27 @@ private fun TagItem(
                     )
                 }
 
-                DropdownMenu(
+                AppDropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
+                    AppDropdownMenuItem(
+                        text = "Rename",
+                        icon = Icons.Default.Edit,
+                        accent = AppMenuAccent.Green,
                         onClick = {
-                            onRename()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Edit, contentDescription = null)
+                            onRename()
                         }
                     )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "Delete",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        },
+                    AppDropdownMenuDivider()
+                    AppDropdownMenuItem(
+                        text = "Delete",
+                        icon = Icons.Default.Delete,
+                        isDestructive = true,
                         onClick = {
-                            onDelete()
                             showMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
+                            onDelete()
                         }
                     )
                 }

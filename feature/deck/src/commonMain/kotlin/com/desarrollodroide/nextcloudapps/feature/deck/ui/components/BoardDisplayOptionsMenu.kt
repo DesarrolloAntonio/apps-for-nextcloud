@@ -11,9 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -45,40 +47,28 @@ fun BoardDisplayOptionsMenu(
             )
         }
 
-        MaterialTheme(
-            shapes = MaterialTheme.shapes.copy(
-                extraSmall = RoundedCornerShape(16.dp)
-            )
+        AppDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
         ) {
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier
-                    .widthIn(min = 280.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-            ) {
-                ViewMenuContent(
-                    showArchivedCards = showArchivedCards,
-                    isCompactMode = isCompactMode,
-                    showCardCoverImages = showCardCoverImages,
-                    onToggleArchivedCards = onToggleArchivedCards,
-                    onToggleCompactMode = onToggleCompactMode,
-                    onToggleCardCoverImages = onToggleCardCoverImages,
-                    onReorderStacks = {
+            ViewMenuContent(
+                showArchivedCards = showArchivedCards,
+                isCompactMode = isCompactMode,
+                showCardCoverImages = showCardCoverImages,
+                onToggleArchivedCards = onToggleArchivedCards,
+                onToggleCompactMode = onToggleCompactMode,
+                onToggleCardCoverImages = onToggleCardCoverImages,
+                onReorderStacks = {
+                    expanded = false
+                    onReorderStacks()
+                },
+                onRefresh = onRefresh?.let {
+                    {
                         expanded = false
-                        onReorderStacks()
-                    },
-                    onRefresh = onRefresh?.let {
-                        {
-                            expanded = false
-                            it()
-                        }
+                        it()
                     }
-                )
-            }
+                }
+            )
         }
     }
 }
@@ -98,7 +88,7 @@ private fun ColumnScope.ViewMenuContent(
     ViewMenuItem(
         text = "Show archived cards",
         icon = Icons.Outlined.Archive,
-        iconBackgroundColor = Color(0xFFFF9800),
+        accent = AppMenuAccent.Orange,
         onClick = onToggleArchivedCards,
         trailing = {
             Switch(
@@ -106,8 +96,8 @@ private fun ColumnScope.ViewMenuContent(
                 onCheckedChange = null,
                 modifier = Modifier.height(20.dp),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFFFF9800),
-                    checkedTrackColor = Color(0xFFFF9800).copy(alpha = 0.5f)
+                    checkedThumbColor = AppMenuAccent.Orange,
+                    checkedTrackColor = AppMenuAccent.Orange.copy(alpha = 0.5f)
                 )
             )
         }
@@ -117,7 +107,7 @@ private fun ColumnScope.ViewMenuContent(
     ViewMenuItem(
         text = "Compact mode",
         icon = Icons.Outlined.ViewCompact,
-        iconBackgroundColor = Color(0xFF2196F3),
+        accent = AppMenuAccent.Blue,
         onClick = onToggleCompactMode,
         trailing = {
             Switch(
@@ -125,8 +115,8 @@ private fun ColumnScope.ViewMenuContent(
                 onCheckedChange = null,
                 modifier = Modifier.height(20.dp),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFF2196F3),
-                    checkedTrackColor = Color(0xFF2196F3).copy(alpha = 0.5f)
+                    checkedThumbColor = AppMenuAccent.Blue,
+                    checkedTrackColor = AppMenuAccent.Blue.copy(alpha = 0.5f)
                 )
             )
         }
@@ -136,7 +126,7 @@ private fun ColumnScope.ViewMenuContent(
     ViewMenuItem(
         text = "Show cover images",
         icon = Icons.Outlined.Image,
-        iconBackgroundColor = Color(0xFF4CAF50),
+        accent = AppMenuAccent.Green,
         onClick = onToggleCardCoverImages,
         trailing = {
             Switch(
@@ -144,23 +134,20 @@ private fun ColumnScope.ViewMenuContent(
                 onCheckedChange = null,
                 modifier = Modifier.height(20.dp),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFF4CAF50),
-                    checkedTrackColor = Color(0xFF4CAF50).copy(alpha = 0.5f)
+                    checkedThumbColor = AppMenuAccent.Green,
+                    checkedTrackColor = AppMenuAccent.Green.copy(alpha = 0.5f)
                 )
             )
         }
     )
 
-    HorizontalDivider(
-        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
+    AppDropdownMenuDivider()
 
     // Reorder lists
     ViewMenuItem(
         text = "Reorder lists",
         icon = Icons.Outlined.SwapVert,
-        iconBackgroundColor = Color(0xFF9C27B0),
+        accent = AppMenuAccent.Purple,
         onClick = onReorderStacks
     )
 
@@ -170,57 +157,26 @@ private fun ColumnScope.ViewMenuContent(
         ViewMenuItem(
             text = "Refresh board",
             icon = Icons.Outlined.Refresh,
-            iconBackgroundColor = Color(0xFF00897B),
+            accent = AppMenuAccent.Teal,
             onClick = refresh
         )
     }
-
-    Spacer(modifier = Modifier.height(4.dp))
 }
 
 @Composable
 private fun ViewMenuItem(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    iconBackgroundColor: Color,
+    accent: Color,
     onClick: () -> Unit,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    DropdownMenuItem(
-        text = { 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                trailing?.invoke()
-            }
-        },
+    AppDropdownMenuItem(
+        text = text,
+        icon = icon,
+        accent = accent,
         onClick = onClick,
-        leadingIcon = {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconBackgroundColor.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = iconBackgroundColor
-                )
-            }
-        },
-        modifier = Modifier.padding(horizontal = 8.dp)
+        trailing = trailing
     )
 }
 
