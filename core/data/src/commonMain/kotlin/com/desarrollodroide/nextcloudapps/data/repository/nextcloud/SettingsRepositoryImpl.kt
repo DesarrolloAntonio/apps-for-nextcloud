@@ -29,6 +29,7 @@ class SettingsRepositoryImpl(
     private val _compactView by lazy { MutableStateFlow(getCompactViewFromSettings()) }
     private val _seedColor by lazy { MutableStateFlow(getSeedColorFromSettings()) }
     private val _notesListStyle by lazy { MutableStateFlow(getNotesListStyleFromSettings()) }
+    private val _useBlurEffects by lazy { MutableStateFlow(getUseBlurEffectsFromSettings()) }
 
     private fun resetStateFlows() {
         _themeMode.value = ThemeMode.AUTO
@@ -36,6 +37,7 @@ class SettingsRepositoryImpl(
         _compactView.value = false
         _seedColor.value = null
         _notesListStyle.value = NotesListStyle.COMPACT
+        _useBlurEffects.value = true
     }
 
     override fun getThemeMode(): StateFlow<ThemeMode> = _themeMode
@@ -61,6 +63,17 @@ class SettingsRepositoryImpl(
         return settings.getBoolean(KEY_USE_DYNAMIC_COLORS, true)
     }
     
+    override fun getUseBlurEffects(): StateFlow<Boolean> = _useBlurEffects
+
+    override suspend fun setUseBlurEffects(useBlurEffects: Boolean) {
+        settings.putBoolean(KEY_USE_BLUR_EFFECTS, useBlurEffects)
+        _useBlurEffects.value = useBlurEffects
+    }
+
+    private fun getUseBlurEffectsFromSettings(): Boolean {
+        return settings.getBoolean(KEY_USE_BLUR_EFFECTS, true)
+    }
+
     override fun getCompactView(): StateFlow<Boolean> = _compactView
     
     override suspend fun setCompactView(compactView: Boolean) {
@@ -127,6 +140,7 @@ class SettingsRepositoryImpl(
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
+        private const val KEY_USE_BLUR_EFFECTS = "use_blur_effects"
         private const val KEY_COMPACT_VIEW = "compact_view"
         private const val KEY_SEED_COLOR = "seed_color"
         private const val KEY_NOTES_LIST_STYLE = "notes_list_style"

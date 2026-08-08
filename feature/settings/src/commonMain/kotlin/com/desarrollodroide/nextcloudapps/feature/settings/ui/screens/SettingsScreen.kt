@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
@@ -108,12 +109,22 @@ fun SettingsScreen(
         }
     }
 
+    val isBlurSupported = remember {
+        try {
+            platformActions.isBlurSupported()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     SettingsContent(
         state = state,
         appVersion = appVersion,
         onThemeClick = { showThemeDialog = true },
         onLogoutClick = { showLogoutDialog = true },
-        onBackPress = onBackClick
+        onBackPress = onBackClick,
+        showBlurOption = isBlurSupported,
+        onBlurEffectsChanged = viewModel::setUseBlurEffects
     )
 
     if (showThemeDialog) {
@@ -163,6 +174,8 @@ fun SettingsContent(
     state: SettingsState,
     appVersion: String,
     onThemeClick: () -> Unit,
+    showBlurOption: Boolean = false,
+    onBlurEffectsChanged: (Boolean) -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
@@ -241,6 +254,12 @@ fun SettingsContent(
                     isLightTheme = isLightTheme
                 ) {
                     AppThemeCard(onClick = onThemeClick)
+                    if (showBlurOption) {
+                        BlurEffectsCard(
+                            checked = state.useBlurEffects,
+                            onCheckedChange = onBlurEffectsChanged
+                        )
+                    }
                 }
                 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -312,7 +331,78 @@ fun SettingsSection(
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             tonalElevation = if (isLightTheme) 4.dp else 2.dp
         ) {
-            content()
+            // Column y no el `content()` a pelo: dentro de un `Surface` dos tarjetas se
+            // dibujaban UNA ENCIMA DE OTRA (visto al añadir el interruptor de AND-761).
+            Column { content() }
+        }
+    }
+}
+
+/**
+ * AND-761: interruptor para apagar el desenfoque de fondo de las barras.
+ *
+ * Se ofrece porque el efecto es caro —cada barra recaptura lo que hay debajo cada frame— y
+ * en un móvil modesto se nota. Apagado, las barras se pintan opacas y todo lo demás sigue
+ * igual. Sólo se enseña donde el efecto existe (Android 12+).
+ */
+@Composable
+fun BlurEffectsCard(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onCheckedChange(!checked) },
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.BlurOn,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.size(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Blurred bars",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = if (checked) {
+                        "Top and bottom bars blur the content behind them"
+                    } else {
+                        "Bars are solid — lighter on the battery"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors()
+            )
         }
     }
 }
@@ -555,6 +645,8 @@ data class SettingsState(
     val isDarkMode: Boolean = false,
     val useDynamicColors: Boolean = true,
     val seedColor: Int? = null,
+    /** AND-761: desenfoque de fondo en las barras (sólo Android 12+). */
+    val useBlurEffects: Boolean = true,
     val isLoading: Boolean = false,
     val shouldNavigateToLogin: Boolean = false,
     /**

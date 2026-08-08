@@ -300,8 +300,13 @@ fun NotesSidebarPaneContent(
                     }
                 }
 
-                // Fade overlay at top for visual separation from TopAppBar
-                TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                // AND-761: el degradado es la separación de respaldo para las plataformas que no
+                // saben desenfocar. Antes se pintaba SIEMPRE y no se notaba porque la barra
+                // desenfocada quedaba encima; al poder apagar el desenfoque, el contenido baja y
+                // la banda teñida quedaba a la vista como «una sombra bajo la topbar».
+                if (backdropBlur.showFallbackFade) {
+                    TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
+                }
             }
         }
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListContent
@@ -191,8 +192,22 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // Sync indicator moved to the News home (feeds) top bar for consistency
-                        // across modules — see NewsFeedsPaneContent.
+                        // AND-759: el botón de sincronizar también aquí dentro, como en iOS
+                        // (`NewsArticlesView`): estando dentro de un feed es donde se marcan cosas
+                        // como leídas, y era donde más raro resultaba no tener dónde empujarlas.
+                        //
+                        // La condición lleva `|| isSyncing` a propósito, igual que iOS: sin eso el
+                        // botón desaparece a mitad de la animación en cuanto el contador baja a 0.
+                        if (pendingSyncCount > 0 || isSyncing) {
+                            SyncIconButton(
+                                isSyncing = isSyncing,
+                                onClick = onSyncPendingChanges,
+                                icon = Icons.Outlined.Sync,
+                                contentDescription = "Sync pending changes",
+                                count = pendingSyncCount
+                            )
+                        }
+
                         // Feed navigation arrows
                         if (selectedFeed != null && onFeedChange != null) {
                             FilledIconButton(
@@ -402,7 +417,7 @@ fun NewsArticlesPaneContent(
                     }
                 )
                 // Fade overlay only when no backdrop blur (blur already provides separation)
-                if (!backdropBlur.isSupported) {
+                if (backdropBlur.showFallbackFade) {
                     TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
                 }
             }

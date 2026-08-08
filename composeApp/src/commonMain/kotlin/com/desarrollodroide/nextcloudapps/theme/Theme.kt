@@ -6,12 +6,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.feature.ui.components.LocalBackdropBlurEnabled
 import org.koin.compose.koinInject
 
 private val lightScheme = lightColorScheme(
@@ -282,6 +284,8 @@ fun AppTheme(
     val themeMode by settingsRepository.getThemeMode().collectAsState()
     val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsState()
     val seedColor by settingsRepository.getSeedColor().collectAsState()
+    // AND-761: baja hasta `rememberBackdropBlurState()` sin pasar por los call sites.
+    val useBlurEffects by settingsRepository.getUseBlurEffects().collectAsState()
 
     // Determine if dark mode should be used based on the theme mode
     val isDarkTheme = when (themeMode) {
@@ -307,9 +311,11 @@ fun AppTheme(
         else -> fallbackScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = getAppTypography(),
-        content = content
-    )
+    CompositionLocalProvider(LocalBackdropBlurEnabled provides useBlurEffects) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = getAppTypography(),
+            content = content
+        )
+    }
 }

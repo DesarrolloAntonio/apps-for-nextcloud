@@ -531,6 +531,9 @@ class NewsViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onAction(NewsUiAction.SyncPendingChanges)
+        // AND-759: el indicador se queda un mínimo visible, así que hay que dejar correr
+        // el reloj virtual; si no, `isSyncing` sigue en true al llegar aquí.
+        advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isSyncing)
     }
@@ -542,6 +545,7 @@ class NewsViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onAction(NewsUiAction.SyncPendingChanges)
+        advanceUntilIdle()
 
         assertEquals("Sync failed: Sync failed", viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isSyncing)

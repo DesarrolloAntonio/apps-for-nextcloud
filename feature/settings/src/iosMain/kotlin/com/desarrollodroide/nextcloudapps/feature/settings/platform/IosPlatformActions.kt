@@ -36,4 +36,7 @@ class IosPlatformActions : PlatformActions {
         // iOS doesn't support dynamic colors from wallpaper
         return false
     }
+
+    // El desenfoque de las barras es cosa de Compose/Haze en Android; SwiftUI usa lo suyo.
+    override fun isBlurSupported(): Boolean = false
 }

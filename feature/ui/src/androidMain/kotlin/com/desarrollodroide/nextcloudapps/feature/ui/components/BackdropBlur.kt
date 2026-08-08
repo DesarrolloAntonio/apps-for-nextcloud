@@ -39,16 +39,34 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 @Stable
 class BackdropBlurState internal constructor(
     internal val hazeState: HazeState,
-    val isSupported: Boolean
+    /** El desenfoque está activo: la plataforma puede **y** el usuario quiere. */
+    val isSupported: Boolean,
+    /**
+     * Dibujar el degradado de respaldo bajo la barra ([TopFadeOverlay]).
+     *
+     * AND-761: **no** es `!isSupported`. Son dos cosas distintas que antes se confundían porque
+     * sólo existía una:
+     *  - La plataforma no sabe desenfocar (Android < 12) → el degradado hace de separación.
+     *  - El usuario ha apagado el desenfoque a propósito → quiere barras planas y baratas, no una
+     *    banda teñida. Encenderla ahí se veía como «una sombra debajo de la topbar» (reportado en
+     *    device: Notes, Bookmarks y News la pintan; Deck no, y por eso Deck se veía bien).
+     */
+    val showFallbackFade: Boolean
 )
 
 @Composable
 fun rememberBackdropBlurState(): BackdropBlurState {
     val hazeState = remember { HazeState() }
-    return remember(hazeState) {
+    val enabledByUser = LocalBackdropBlurEnabled.current
+    return remember(hazeState, enabledByUser) {
+        val platformCanBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         BackdropBlurState(
             hazeState = hazeState,
-            isSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            // Dos condiciones: que la plataforma pueda (RenderEffect, API 31+) y que el
+            // usuario quiera. `isSupported` en false ya hace que todo degrade a barras
+            // opacas, así que no hay que tocar ningún call site por el layout.
+            isSupported = platformCanBlur && enabledByUser,
+            showFallbackFade = !platformCanBlur
         )
     }
 }

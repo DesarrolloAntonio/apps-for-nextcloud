@@ -59,16 +59,18 @@ class SettingsViewModel(
             combine(
                 settingsRepository.getThemeMode(),
                 settingsRepository.getUseDynamicColors(),
-                settingsRepository.getSeedColor()
-            ) { themeMode, useDynamicColors, seedColor ->
-                Triple(themeMode, useDynamicColors, seedColor)
-            }.collect { (themeMode, useDynamicColors, seedColor) ->
+                settingsRepository.getSeedColor(),
+                settingsRepository.getUseBlurEffects()
+            ) { themeMode, useDynamicColors, seedColor, useBlurEffects ->
+                AppearanceSettings(themeMode, useDynamicColors, seedColor, useBlurEffects)
+            }.collect { appearance ->
                 _state.update {
                     it.copy(
-                        themeMode = themeMode,
-                        isDarkMode = themeMode == ThemeMode.DARK,
-                        useDynamicColors = useDynamicColors,
-                        seedColor = seedColor
+                        themeMode = appearance.themeMode,
+                        isDarkMode = appearance.themeMode == ThemeMode.DARK,
+                        useDynamicColors = appearance.useDynamicColors,
+                        seedColor = appearance.seedColor,
+                        useBlurEffects = appearance.useBlurEffects
                     )
                 }
             }
@@ -99,6 +101,13 @@ class SettingsViewModel(
         }
     }
 
+    fun setUseBlurEffects(useBlur: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setUseBlurEffects(useBlur)
+            logger.d { "Blur effects changed to: $useBlur" }
+        }
+    }
+
     fun setUseDynamicColors(useDynamic: Boolean) {
         viewModelScope.launch {
             settingsRepository.setUseDynamicColors(useDynamic)
@@ -125,3 +134,11 @@ class SettingsViewModel(
         }
     }
 }
+
+/** Sólo para juntar los cuatro flujos de apariencia sin recurrir a tuplas anónimas. */
+private data class AppearanceSettings(
+    val themeMode: ThemeMode,
+    val useDynamicColors: Boolean,
+    val seedColor: Int?,
+    val useBlurEffects: Boolean
+)
