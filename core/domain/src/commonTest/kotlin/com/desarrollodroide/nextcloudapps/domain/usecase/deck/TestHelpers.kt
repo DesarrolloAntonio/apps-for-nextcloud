@@ -448,7 +448,7 @@ class FakeAttachmentRepository : AttachmentRepository {
         fileName: String, fileData: ByteArray
     ) = uploadAttachmentResult
     override suspend fun deleteAttachment(
-        account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, attachmentId: Int
+        account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, attachmentId: Int, type: String
     ) = deleteAttachmentResult
 }
 

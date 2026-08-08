@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
@@ -35,7 +36,15 @@ fun AttachmentsTabContent(
     cardId: Int,
     stackId: Int,
     onAddAttachment: () -> Unit,
-    onDeleteAttachment: (Int) -> Unit
+    onDeleteAttachment: (Int) -> Unit,
+    /**
+     * AND-744: pegar una imagen del portapapeles. Null = la plataforma no lo ofrece
+     * (iOS por ahora), y entonces el botón ni se pinta.
+     */
+    onPasteImage: (() -> Unit)? = null,
+    /** Hay una imagen esperando en el portapapeles; si no, el botón sale apagado. */
+    canPasteImage: Boolean = false,
+    isUploading: Boolean = false
 ) {
     Column(
         modifier = Modifier
@@ -77,9 +86,12 @@ fun AttachmentsTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = onAddAttachment) {
-                                Text("Add attachment")
-                            }
+                            AttachmentActions(
+                                onAddAttachment = onAddAttachment,
+                                onPasteImage = onPasteImage,
+                                canPasteImage = canPasteImage,
+                                isUploading = isUploading
+                            )
                         }
                     }
                 }
@@ -101,20 +113,66 @@ fun AttachmentsTabContent(
                     }
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = onAddAttachment,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AttachFile,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Add attachment")
-                        }
+                        AttachmentActions(
+                            onAddAttachment = onAddAttachment,
+                            onPasteImage = onPasteImage,
+                            canPasteImage = canPasteImage,
+                            isUploading = isUploading
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Los botones de añadir: el fichero de siempre y, si la plataforma lo trae, pegar
+ * la imagen que haya en el portapapeles.
+ */
+@Composable
+private fun AttachmentActions(
+    onAddAttachment: () -> Unit,
+    onPasteImage: (() -> Unit)?,
+    canPasteImage: Boolean,
+    isUploading: Boolean
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (isUploading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        OutlinedButton(
+            onClick = onAddAttachment,
+            enabled = !isUploading,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AttachFile,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Add attachment")
+        }
+        if (onPasteImage != null) {
+            OutlinedButton(
+                onClick = onPasteImage,
+                // Apagado, no escondido: así se ve que la opción existe aunque ahora
+                // mismo no haya nada que pegar.
+                enabled = canPasteImage && !isUploading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentPaste,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(if (canPasteImage) "Paste image" else "No image in clipboard")
             }
         }
     }

@@ -72,10 +72,12 @@ class AttachmentRepositoryImpl(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String
     ): Result<Unit> {
         return try {
             attachmentsApi.deleteAttachment(
+                type = type,
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
