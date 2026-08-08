@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
@@ -63,6 +64,8 @@ fun NewsFeedsPaneContent(
     onCreateFolder: (String) -> Unit,
     pendingSyncCount: Int = 0,
     onSyncClick: () -> Unit = {},
+    /** AND-759: para que la rueda gire mientras sincroniza. */
+    isSyncing: Boolean = false,
     onRenameFolder: (Long, String) -> Unit = { _, _ -> },
     onDeleteFolder: (Long) -> Unit = { _ -> },
     initialSyncProgress: Int? = null,
@@ -110,21 +113,23 @@ fun NewsFeedsPaneContent(
                     actions = {
                         // Offline-first: pending read/star changes — tap to push now. On the home
                         // (feeds) top bar, matching iOS' NewsFeedsView toolbar.
-                        if (pendingSyncCount > 0) {
-                            BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
-                                FilledIconButton(
-                                    onClick = onSyncClick,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Sync,
-                                        contentDescription = "Sync pending changes"
-                                    )
-                                }
-                            }
+                        // En tablet este botón vive en el panel de la DERECHA (la lista de
+                        // artículos) y aquí sobra: los dos paneles se ven a la vez y saldría dos
+                        // veces el mismo botón con el mismo globo. En teléfono cada pantalla va
+                        // por su cuenta, así que sale en las dos. El panel derecho siempre está
+                        // poblado en tablet (auto-selección del primer feed sin leer, o el filtro
+                        // Unread), así que esconderlo aquí no deja al usuario sin botón.
+                        //
+                        // `|| isSyncing`: si no, el botón se esfuma a mitad del giro cuando el
+                        // contador llega a 0 (mismo criterio que iOS).
+                        if (!isExpanded && (pendingSyncCount > 0 || isSyncing)) {
+                            SyncIconButton(
+                                isSyncing = isSyncing,
+                                onClick = onSyncClick,
+                                icon = Icons.Outlined.Sync,
+                                contentDescription = "Sync pending changes",
+                                count = pendingSyncCount
+                            )
                         }
 
                         // AND-51: FAB en teléfono; en tablet el FAB caería dentro del panel de feeds
@@ -232,7 +237,7 @@ fun NewsFeedsPaneContent(
                     }
                 )
                 // Fade overlay only when no backdrop blur (blur already provides separation)
-                if (!backdropBlur.isSupported) {
+                if (backdropBlur.showFallbackFade) {
                     TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
                 }
             }

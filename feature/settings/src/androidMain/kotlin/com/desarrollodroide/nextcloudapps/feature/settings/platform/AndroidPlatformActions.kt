@@ -48,4 +48,7 @@ class AndroidPlatformActions(
     override fun isDynamicColorSupported(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
+
+    // AND-761: el desenfoque de fondo va sobre `RenderEffect`, que es de Android 12 (API 31).
+    override fun isBlurSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 }

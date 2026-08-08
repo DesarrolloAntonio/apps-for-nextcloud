@@ -38,6 +38,16 @@ interface SettingsRepository {
      * Gets whether compact view is enabled as an observable StateFlow
      * @return StateFlow of the compact view setting
      */
+    /**
+     * AND-761: si las barras usan el desenfoque de fondo (Haze) o se pintan opacas.
+     *
+     * Es un efecto caro —cada barra recaptura el contenido que hay debajo— y en un móvil
+     * justo se nota. Sólo aplica en Android 12+; en iOS y en Android viejo se ignora.
+     */
+    fun getUseBlurEffects(): StateFlow<Boolean>
+
+    suspend fun setUseBlurEffects(useBlurEffects: Boolean)
+
     fun getCompactView(): StateFlow<Boolean>
     
     /**

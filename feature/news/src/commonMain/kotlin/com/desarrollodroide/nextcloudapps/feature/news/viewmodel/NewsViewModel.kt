@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTime::class)
@@ -894,6 +896,7 @@ class NewsViewModel(
     private fun syncPendingChanges() {
         val account = currentAccount ?: return
         viewModelScope.launch {
+            val startedAt = TimeSource.Monotonic.markNow()
             _uiState.update { it.copy(isSyncing = true) }
             // El `finally` no es adorno: si esto se cancela (salir de la pantalla a mitad) o algo
             // revienta fuera del `fold`, el indicador se quedaba girando para siempre.
@@ -912,6 +915,15 @@ class NewsViewModel(
                     }
                 )
             } finally {
+                // AND-759: empujar dos o tres cambios tarda menos de lo que el ojo registra, así
+                // que el indicador aparecía y desaparecía en el mismo parpadeo — de ahí el «no
+                // parece que se anime al pulsar». Se le deja un mínimo visible: si ha ido rápido,
+                // se completa hasta [MIN_SYNC_FEEDBACK]. No retrasa nada real, sólo el momento en
+                // que la rueda deja de girar.
+                val elapsed = startedAt.elapsedNow()
+                if (elapsed < MIN_SYNC_FEEDBACK) {
+                    delay(MIN_SYNC_FEEDBACK - elapsed)
+                }
                 _uiState.update { it.copy(isSyncing = false) }
             }
         }
@@ -1069,3 +1081,6 @@ class NewsViewModel(
         const val SEARCH_DEBOUNCE_MS = 300L
     }
 }
+
+/** AND-759: lo que dura como mínimo la rueda girando, para que dé tiempo a verla. */
+private val MIN_SYNC_FEEDBACK = 600.milliseconds

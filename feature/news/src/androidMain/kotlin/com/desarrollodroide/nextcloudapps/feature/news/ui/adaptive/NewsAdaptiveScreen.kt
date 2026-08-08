@@ -335,6 +335,7 @@ fun NewsAdaptiveScreen(
                         viewModel.onAction(NewsUiAction.CreateFolder(name))
                     },
                     pendingSyncCount = uiState.pendingSyncCount,
+                    isSyncing = uiState.isSyncing,
                     onSyncClick = {
                         viewModel.onAction(NewsUiAction.SyncPendingChanges)
                     },
@@ -373,6 +374,12 @@ fun NewsAdaptiveScreen(
                             isExpanded = isExpanded,
                             searchQuery = uiState.searchQuery,
                             articlesListState = articlesListState,
+                            // AND-759: el botón de sincronizar también dentro del feed, como iOS.
+                            pendingSyncCount = uiState.pendingSyncCount,
+                            isSyncing = uiState.isSyncing,
+                            onSyncPendingChanges = {
+                                viewModel.onAction(NewsUiAction.SyncPendingChanges)
+                            },
                             onItemClick = { item ->
                                 viewModel.onAction(NewsUiAction.SelectItem(item))
                                 scope.launch {

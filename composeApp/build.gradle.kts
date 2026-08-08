@@ -87,6 +87,7 @@ kotlin {
             implementation(projects.feature.home)
             api(projects.feature.deck)
             implementation(projects.feature.settings)
+            implementation(projects.feature.ui)
             api(projects.feature.bookmarks)
             api(projects.feature.maps)
             api(projects.feature.news)
