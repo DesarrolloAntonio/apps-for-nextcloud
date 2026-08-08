@@ -1,18 +1,17 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -21,9 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardSearchContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardWorkspaceContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.searchBoard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.AddStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
@@ -36,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.ReorderStacksS
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -71,32 +69,22 @@ fun BoardWorkspacePaneContent(
     var selectedStack by remember { mutableStateOf<Stack?>(null) }
     var showAddCardDialog by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
-    // Buscador dentro del tablero. La consulta vive AQUÍ y no en el ViewModel a
-    // propósito: `updateBoardSearchQuery` filtra el kanban en sitio (lo sigue
-    // usando iOS) y eso es justo lo que se quería quitar. Aquí el tablero no se
-    // toca y la búsqueda se pinta como una lista de resultados encima.
-    var showBoardSearch by remember { mutableStateOf(false) }
-    var boardSearchQuery by rememberSaveable { mutableStateOf("") }
-    var scrollToStackId by remember { mutableStateOf<Int?>(null) }
-    val searchFocusRequester = remember { FocusRequester() }
-    val boardSearchResults = remember(uiState.stacks, boardSearchQuery) {
-        searchBoard(uiState.stacks, boardSearchQuery)
+    // Buscador dentro del tablero: barra M3 nativa abajo, SIEMPRE visible, filtrando
+    // en vivo — el mismo trato que en iOS, donde `.searchable` a pelo se coloca abajo
+    // en el iPhone. La consulta vuelve al ViewModel (`updateBoardSearchQuery`), así que
+    // Android e iOS comparten otra vez el filtrado y se ve cómo el tablero se estrecha
+    // mientras escribes.
+    val searchFieldState = rememberTextFieldState()
+    LaunchedEffect(searchFieldState) {
+        snapshotFlow { searchFieldState.text.toString() }
+            .collect { viewModel.updateBoardSearchQuery(it) }
     }
-    val closeBoardSearch = {
-        showBoardSearch = false
-        boardSearchQuery = ""
+    // El ViewModel es único para todos los tableros: sin esto el filtro viaja al
+    // siguiente tablero que abras (el mismo tropiezo que ya está anotado en iOS).
+    DisposableEffect(boardId) {
+        onDispose { viewModel.clearBoardSearch() }
     }
 
-    // El atrás cierra la búsqueda antes de salir del tablero.
-    BackHandler(enabled = showBoardSearch) { closeBoardSearch() }
-
-    // Aquí el foco SÍ se pide: lo ha pedido el usuario al tocar la lupa. Es lo
-    // contrario del `FocusSink` de las listas, que evita el foco automático.
-    LaunchedEffect(showBoardSearch) {
-        if (showBoardSearch) {
-            runCatching { searchFocusRequester.requestFocus() }
-        }
-    }
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
@@ -204,16 +192,6 @@ fun BoardWorkspacePaneContent(
                 // salto de 4dp cada vez que se refresca.
                 Column {
                 Box {
-                if (showBoardSearch) {
-                    // Buscando, la barra ES el campo: el título del tablero no aporta nada
-                    // mientras se busca y así el campo entra sin empujar el contenido.
-                    BoardSearchTopBar(
-                        query = boardSearchQuery,
-                        onQueryChange = { boardSearchQuery = it },
-                        onClose = closeBoardSearch,
-                        focusRequester = searchFocusRequester
-                    )
-                } else {
                 TopAppBar(
                     title = {
                         Text(
@@ -241,18 +219,6 @@ fun BoardWorkspacePaneContent(
                         }
                     },
                     actions = {
-                        FilledIconButton(
-                            onClick = { showBoardSearch = true },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = "Search cards and lists"
-                            )
-                        }
 
                         // Pending sync button (conditional)
                         if (pendingSyncCount > 0) {
@@ -340,7 +306,6 @@ fun BoardWorkspacePaneContent(
                         scrolledContainerColor = Color.Transparent
                     )
                 )
-                }
                 if (isRefreshing) {
                     LinearProgressIndicator(
                         modifier = Modifier
@@ -352,6 +317,17 @@ fun BoardWorkspacePaneContent(
 
                 }
                 }
+            },
+            bottomBar = {
+                BoardSearchInputBar(
+                    state = searchFieldState,
+                    // `safeDrawing` de abajo cubre de una vez la barra de gestos y el
+                    // teclado; poner `navigationBarsPadding()` + `imePadding()` los suma
+                    // y con el teclado abierto la barra queda flotando.
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                    )
+                )
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
@@ -363,6 +339,9 @@ fun BoardWorkspacePaneContent(
                     // param) so the Haze source still extends behind the
                     // top bar to give it real content to blur.
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
+                    // La barra de búsqueda de abajo es opaca: sin esto las últimas
+                    // tarjetas de una columna larga quedan escondidas detrás.
+                    .padding(bottom = paddingValues.calculateBottomPadding())
                     .backdropBlurSource(backdropBlur)
             ) {
                 BoardWorkspaceContent(
@@ -408,36 +387,13 @@ fun BoardWorkspacePaneContent(
                     cardMenuActions = cardMenuActions,
                     onLoadStackImages = { stackId ->
                         viewModel.loadImagesForStack(stackId)
-                    },
-                    scrollToStackId = scrollToStackId,
-                    onScrolledToStack = { scrollToStackId = null }
+                    }
                 )
 
-                // Los resultados van ENCIMA del tablero, opacos: el tablero se queda
-                // como estaba (nada de columnas que desaparecen) y al cerrar la
-                // búsqueda reaparece en el mismo sitio, sin saltos.
-                if (showBoardSearch) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        BoardSearchContent(
-                            query = boardSearchQuery,
-                            results = boardSearchResults,
-                            contentPadding = PaddingValues(
-                                top = if (backdropBlur.isSupported) topInset else 0.dp
-                            ),
-                            onCardClick = { hit ->
-                                closeBoardSearch()
-                                onCardClick(hit.card.id)
-                            },
-                            onListClick = { hit ->
-                                closeBoardSearch()
-                                scrollToStackId = hit.stackId
-                            }
-                        )
-                    }
-                }
+                // 749/678/AND-50: con un campo de texto siempre presente, el pane le
+                // regala el foco inicial y el teclado sale solo al entrar al tablero.
+                // Este sumidero de 1 dp se lo queda antes.
+                FocusSink()
 
                 // Filter panel bottom sheet
                 FilterPanel(
@@ -598,69 +554,64 @@ fun BoardWorkspacePaneContent(
 }
 
 /**
- * La barra superior cuando se está buscando: atrás, campo con el foco puesto y
- * botón de borrar. Sustituye a la barra normal en vez de apilarse debajo — así
- * abrir la búsqueda no cambia la altura del `topBar` ni empuja el tablero.
+ * La barra de búsqueda del tablero: pegada abajo y siempre visible, como el
+ * `.searchable` nativo de iOS en el iPhone.
+ *
+ * Usa el campo del componente de búsqueda de Material 3 —`SearchBarDefaults.InputField`—
+ * y no el `SearchBar` entero a propósito: `SearchBar` se expande a una superficie de
+ * sugerencias que taparía justo lo que aquí queremos ver, el tablero estrechándose
+ * mientras escribes. Por eso `expanded = false` y `onExpandedChange` vacío: se queda
+ * en su forma de píldora y sólo recoge texto.
+ *
+ * Abajo y no arriba porque es donde llega el pulgar, y porque el tablero se desplaza
+ * en horizontal: una barra atada al scroll vertical aquí no serviría de nada.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoardSearchTopBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-    focusRequester: FocusRequester
+private fun BoardSearchInputBar(
+    state: TextFieldState,
+    modifier: Modifier = Modifier
 ) {
-    TopAppBar(
-        title = {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                placeholder = {
-                    Text(
-                        text = "Search cards and lists",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Clear,
-                                contentDescription = "Clear search",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
-                ),
-                singleLine = true
-            )
-        },
-        navigationIcon = {
-            FilledIconButton(
-                onClick = onClose,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        // El `InputField` de M3 viene con el contenedor TRANSPARENTE porque, dentro de
+        // un `SearchBar`, la superficie la pone el padre. Suelto se veía plano sobre el
+        // fondo, así que aquí se le pone la misma envoltura que le pondría el `SearchBar`:
+        // su forma y su color de contenedor, ni inventados ni a ojo.
+        Surface(
+            shape = SearchBarDefaults.inputFieldShape,
+            color = SearchBarDefaults.colors().containerColor,
+            tonalElevation = SearchBarDefaults.TonalElevation,
+            shadowElevation = SearchBarDefaults.ShadowElevation,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+        SearchBarDefaults.InputField(
+            state = state,
+            onSearch = {},
+            expanded = false,
+            onExpandedChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search cards and lists") },
+            leadingIcon = {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Close search"
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null
                 )
+            },
+            trailingIcon = {
+                if (state.text.isNotEmpty()) {
+                    IconButton(onClick = { state.clearText() }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear search"
+                        )
+                    }
+                }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent
         )
-    )
+        }
+    }
 }
