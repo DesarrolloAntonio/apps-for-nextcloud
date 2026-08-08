@@ -64,10 +64,7 @@ fun BoardTabsContent(
     cardMenuActions: CardMenuActions? = null,
     onLoadStackImages: ((stackId: Int) -> Unit)? = null,
     /** Lo que hay escrito en el buscador del tablero, para no confundir «sin resultados» con «sin columnas». */
-    searchQuery: String = "",
-    /** Columna a la que saltar (viene de tocar un resultado de búsqueda). */
-    scrollToStackId: Int? = null,
-    onScrolledToStack: () -> Unit = {}
+    searchQuery: String = ""
 ) {
     if (stacks.isEmpty()) {
         if (searchQuery.isNotBlank()) {
@@ -133,18 +130,6 @@ fun BoardTabsContent(
     // Local mutable copy of stacks for column reorder
     var localStacks by remember(stacks) { mutableStateOf(stacks) }
     LaunchedEffect(stacks) { localStacks = stacks }
-
-    // Salto a una columna concreta desde los resultados de búsqueda. Se avisa al
-    // terminar para que el emisor limpie el destino y un mismo resultado se pueda
-    // volver a tocar.
-    LaunchedEffect(scrollToStackId, localStacks) {
-        val target = scrollToStackId ?: return@LaunchedEffect
-        val index = localStacks.indexOfFirst { it.id == target }
-        if (index >= 0) {
-            lazyRowState.animateScrollToItem(index)
-        }
-        onScrolledToStack()
-    }
 
     // Kanban reorder state — ONE state for the entire board
     val kanbanState = rememberKanbanReorderState<Card>(
