@@ -1526,12 +1526,41 @@ class BoardContentViewModel(
         return manageAttachmentsUseCase.getAttachments(account, boardId, stackId, cardId)
     }
 
-    suspend fun deleteAttachment(cardId: Int, stackId: Int, attachmentId: Int): Result<Unit> {
+    /**
+     * Sube un fichero como adjunto de la tarjeta. AND-744: lo estrena el «pegar
+     * imagen del portapapeles», pero la ruta sirve para cualquier fichero.
+     */
+    suspend fun uploadAttachment(
+        cardId: Int,
+        stackId: Int,
+        fileName: String,
+        fileData: ByteArray
+    ): Result<Attachment> {
         val boardId = _boardId.value
             ?: return Result.failure(IllegalStateException("No board loaded"))
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
-        return manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId)
+        return manageAttachmentsUseCase.uploadAttachment(
+            account = account,
+            boardId = boardId,
+            stackId = stackId,
+            cardId = cardId,
+            fileName = fileName,
+            fileData = fileData
+        )
+    }
+
+    suspend fun deleteAttachment(
+        cardId: Int,
+        stackId: Int,
+        attachmentId: Int,
+        type: String = "deck_file"
+    ): Result<Unit> {
+        val boardId = _boardId.value
+            ?: return Result.failure(IllegalStateException("No board loaded"))
+        val account = sessionUseCase.getCurrentSession()
+            ?: return Result.failure(IllegalStateException("No active session"))
+        return manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId, type)
     }
 }
 

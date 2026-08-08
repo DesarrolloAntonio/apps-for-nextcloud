@@ -8,9 +8,10 @@ import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.*
+import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.http.*
 import kotlinx.serialization.json.Json
 
@@ -85,22 +86,19 @@ internal class KtorDeckAttachmentsApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments"
         logger.d { "Uploading attachment: $fileName to card: $cardId" }
 
-        val response = httpClient.submitFormWithBinaryData(
-            url = url,
-            formData = formData {
-                append("type", type)
-                append("file", fileData, Headers.build {
-                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
-                })
-            }
-        ) {
+        // El `data` que viaja en [multipartBody] es obligatorio: sin él, Deck 1.18.3 responde
+        // 400 con el cuerpo vacío. Ver la nota allí.
+        val response = httpClient.post(url) {
             nextcloudHeaders(session)
+            setBody(multipartBody(type, fileName, fileData))
         }
 
         if (!response.status.isSuccess()) {
+            // El cuerpo dice POR QUÉ; sin él un 400 de Deck no se puede diagnosticar.
+            val body = runCatching { response.bodyAsText() }.getOrDefault("")
             throw HttpException(
                 response.status.value,
-                "Failed to upload attachment with status: ${response.status}"
+                "Failed to upload attachment with status: ${response.status} — $body"
             )
         }
 
@@ -117,20 +115,15 @@ internal class KtorDeckAttachmentsApi(
         type: String
     ): AttachmentDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId"
+        // En v1.1 la ruta lleva el TIPO antes del id: `/attachments/{type}/{id}`. Con la forma
+        // de v1.0 (`/attachments/{id}`) el servidor responde **405 Method Not Allowed**
+        // —comprobado el 2026-08-06—, que es lo que le pasaba al botón de borrar.
+        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$type/$attachmentId"
         logger.d { "Updating attachment: $attachmentId" }
 
-        val response = httpClient.submitFormWithBinaryData(
-            url = url,
-            formData = formData {
-                append("type", type)
-                append("file", fileData, Headers.build {
-                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
-                })
-            }
-        ) {
+        val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            method = HttpMethod.Put
+            setBody(multipartBody(type, fileName, fileData))
         }
 
         if (!response.status.isSuccess()) {
@@ -147,10 +140,14 @@ internal class KtorDeckAttachmentsApi(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String
     ) {
         val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId"
+        // En v1.1 la ruta lleva el TIPO antes del id: `/attachments/{type}/{id}`. Con la forma
+        // de v1.0 (`/attachments/{id}`) el servidor responde **405 Method Not Allowed**
+        // —comprobado el 2026-08-06—, que es lo que le pasaba al botón de borrar.
+        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$type/$attachmentId"
         logger.d { "Deleting attachment: $attachmentId" }
 
         val response = httpClient.delete(url) {
@@ -169,7 +166,8 @@ internal class KtorDeckAttachmentsApi(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String
     ) {
         val session = sessionProvider()
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId/rest"
@@ -186,4 +184,41 @@ internal class KtorDeckAttachmentsApi(
             )
         }
     }
+    /**
+     * El cuerpo multipart del adjunto.
+     *
+     * Se construye a mano en vez de con `submitFormWithBinaryData` por dos motivos menores:
+     * el boundary de Ktor sale de concatenar 32 `Random.nextInt().toString(16)` —y `nextInt()`
+     * es con signo, así que el separador acaba lleno de guiones y rozando el máximo de 70
+     * caracteres del RFC 2046—, y la parte del fichero iba sin `Content-Type`, con lo que el
+     * servidor tenía que adivinar el mimetype. **Ninguna de las dos era la causa del 400**
+     * (ver [uploadAttachment]); es sólo que así no se deja nada al azar.
+     */
+    private fun multipartBody(type: String, fileName: String, fileData: ByteArray) =
+        MultiPartFormDataContent(
+            parts = formData {
+                append("type", type)
+                // Sin este campo, Deck 1.18.3 devuelve **400 con el cuerpo vacío**: `data` es un
+                // parámetro obligatorio del controlador y, si no llega, Nextcloud ni siquiera
+                // construye la llamada (de ahí que no haya mensaje de error). Para `deck_file` su
+                // valor da igual —el servidor lo rellena con el nombre del fichero subido—, pero
+                // tiene que venir. Comprobado contra el servidor el 2026-08-06: sin `data`, 400;
+                // con `data` vacío, 200.
+                append("data", "")
+                append(
+                    key = "file",
+                    value = fileData,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, guessContentType(fileName).toString())
+                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                    }
+                )
+            },
+            boundary = "NextcloudAppsAttachmentBoundary"
+        )
+
+    /** Tipo por extensión; lo que no se reconoce va como binario genérico. */
+    private fun guessContentType(fileName: String): ContentType =
+        ContentType.defaultForFilePath(fileName)
+
 }

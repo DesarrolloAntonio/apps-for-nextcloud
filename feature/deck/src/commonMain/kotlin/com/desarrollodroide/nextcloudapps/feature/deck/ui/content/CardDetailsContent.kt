@@ -89,7 +89,11 @@ fun CardDetailsContent(
     onLoadActivity: () -> Unit,
     onLoadComments: () -> Unit,
     onLoadAttachments: () -> Unit,
-    initialTabIndex: Int = 0
+    initialTabIndex: Int = 0,
+    /** AND-744: pegar imagen del portapapeles. Null en las plataformas que no lo traen. */
+    onPasteImage: (() -> Unit)? = null,
+    canPasteImage: Boolean = false,
+    isUploadingAttachment: Boolean = false
 ) {
     var selectedTabIndex by remember { mutableStateOf(initialTabIndex) }
     var localDescription by remember(description) { mutableStateOf(description) }
@@ -196,7 +200,10 @@ fun CardDetailsContent(
                 cardId = card.id,
                 stackId = card.stackId,
                 onAddAttachment = onAddAttachment,
-                onDeleteAttachment = onDeleteAttachment
+                onDeleteAttachment = onDeleteAttachment,
+                onPasteImage = onPasteImage,
+                canPasteImage = canPasteImage,
+                isUploading = isUploadingAttachment
             )
             2 -> CommentsTabContent(
                 comments = comments,

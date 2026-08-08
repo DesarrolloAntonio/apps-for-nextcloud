@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -10,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +68,13 @@ fun CardDetailsPaneContent(
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var isLoadingAttachments by remember { mutableStateOf(false) }
 
+    // AND-744: adjuntar desde el portapapeles (y, ya que la ruta de subida es la
+    // misma, estrenar el botón «Add attachment», que era un TODO desde siempre).
+    val context = LocalContext.current
+    val clipboardHasImage = rememberClipboardHasImage()
+    var isUploadingAttachment by remember { mutableStateOf(false) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+
     if (card == null) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -72,6 +83,35 @@ fun CardDetailsPaneContent(
             Text("Card not found")
         }
         return
+    }
+
+    // Subir un fichero como adjunto. Se comparte entre el portapapeles y el selector
+    // del sistema porque la única diferencia entre los dos es de dónde salen los bytes.
+    val uploadAttachment: (PickedFile?) -> Unit = { picked ->
+        if (picked == null) {
+            attachmentError = "Couldn't read that file"
+        } else {
+            isUploadingAttachment = true
+            coroutineScope.launch {
+                viewModel.uploadAttachment(cardId, card.stackId, picked.fileName, picked.bytes)
+                    .onSuccess { attachments = attachments + it }
+                    .onFailure { attachmentError = it.message ?: "Upload failed" }
+                isUploadingAttachment = false
+            }
+        }
+    }
+
+    val pickFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) uploadAttachment(readPickedFile(context, uri))
+    }
+
+    attachmentError?.let { message ->
+        LaunchedEffect(message) {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            attachmentError = null
+        }
     }
 
     // State for description and title
@@ -186,10 +226,16 @@ fun CardDetailsPaneContent(
                     onColorChange = { colorHex ->
                         viewModel.setCardColor(card, colorHex)
                     },
-                    onAddAttachment = { /* TODO: File picker */ },
+                    onAddAttachment = { pickFileLauncher.launch("*/*") },
+                    onPasteImage = { uploadAttachment(readClipboardImage(context)) },
+                    canPasteImage = clipboardHasImage,
+                    isUploadingAttachment = isUploadingAttachment,
                     onDeleteAttachment = { attachmentId ->
+                        // El tipo va en la RUTA en la API v1.1, así que hay que pasarlo.
+                        val attachmentType = attachments.find { it.id == attachmentId }?.type
+                            ?: "deck_file"
                         coroutineScope.launch {
-                            viewModel.deleteAttachment(cardId, card.stackId, attachmentId)
+                            viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
                                 .onSuccess {
                                     attachments = attachments.filter { it.id != attachmentId }
                                 }

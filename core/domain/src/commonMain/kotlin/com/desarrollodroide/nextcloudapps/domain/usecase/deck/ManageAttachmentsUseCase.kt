@@ -38,8 +38,9 @@ class ManageAttachmentsUseCase(
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String = "deck_file"
     ): Result<Unit> {
-        return attachmentRepository.deleteAttachment(account, boardId, stackId, cardId, attachmentId)
+        return attachmentRepository.deleteAttachment(account, boardId, stackId, cardId, attachmentId, type)
     }
 }

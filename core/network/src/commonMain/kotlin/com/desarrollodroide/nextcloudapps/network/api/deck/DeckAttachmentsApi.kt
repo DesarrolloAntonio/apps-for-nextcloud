@@ -23,7 +23,12 @@ interface DeckAttachmentsApi {
     ): ByteArray
     
     /**
-     * Upload attachment
+     * Upload attachment.
+     *
+     * `deck_file` y no `file`: para Deck, `file` significa «apunta a un fichero que ya
+     * existe en Nextcloud» y espera su id en `data`, así que subir bytes con ese tipo
+     * devuelve **400 Bad request** (visto contra el servidor el 2026-08-06). Los bytes
+     * en multipart van siempre como `deck_file`.
      */
     suspend fun uploadAttachment(
         boardId: Int,
@@ -31,11 +36,11 @@ interface DeckAttachmentsApi {
         cardId: Int,
         fileName: String,
         fileData: ByteArray,
-        type: String = "file"
+        type: String = "deck_file"
     ): AttachmentDTO
     
     /**
-     * Update attachment
+     * Update attachment. Mismo motivo que en [uploadAttachment] para `deck_file`.
      */
     suspend fun updateAttachment(
         boardId: Int,
@@ -44,7 +49,7 @@ interface DeckAttachmentsApi {
         attachmentId: Int,
         fileName: String,
         fileData: ByteArray,
-        type: String = "file"
+        type: String = "deck_file"
     ): AttachmentDTO
     
     /**
@@ -54,7 +59,8 @@ interface DeckAttachmentsApi {
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String = "deck_file"
     )
     
     /**
@@ -64,6 +70,7 @@ interface DeckAttachmentsApi {
         boardId: Int,
         stackId: Int,
         cardId: Int,
-        attachmentId: Int
+        attachmentId: Int,
+        type: String = "deck_file"
     )
 }
