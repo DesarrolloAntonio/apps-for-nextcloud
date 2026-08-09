@@ -334,6 +334,7 @@ class FakeSettingsRepository(
     private val compactView = MutableStateFlow(false)
     private val seedColor = MutableStateFlow<Int?>(null)
     private val notesListStyle = MutableStateFlow(initialStyle)
+    private val useBlurEffects = MutableStateFlow(true)
 
     override fun getThemeMode(): StateFlow<ThemeMode> = theme
     override suspend fun setThemeMode(themeMode: ThemeMode) { theme.value = themeMode }
@@ -345,4 +346,6 @@ class FakeSettingsRepository(
     override suspend fun setSeedColor(seedColor: Int?) { this.seedColor.value = seedColor }
     override fun getNotesListStyle(): StateFlow<NotesListStyle> = notesListStyle
     override suspend fun setNotesListStyle(style: NotesListStyle) { notesListStyle.value = style }
+    override fun getUseBlurEffects(): StateFlow<Boolean> = useBlurEffects
+    override suspend fun setUseBlurEffects(useBlurEffects: Boolean) { this.useBlurEffects.value = useBlurEffects }
 }

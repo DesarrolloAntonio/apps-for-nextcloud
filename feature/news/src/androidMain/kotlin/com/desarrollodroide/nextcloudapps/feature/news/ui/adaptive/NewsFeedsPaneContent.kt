@@ -21,7 +21,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsConte
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -236,10 +235,6 @@ fun NewsFeedsPaneContent(
                         PaddingValues(0.dp)
                     }
                 )
-                // Fade overlay only when no backdrop blur (blur already provides separation)
-                if (backdropBlur.showFallbackFade) {
-                    TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
-                }
             }
         }
     }

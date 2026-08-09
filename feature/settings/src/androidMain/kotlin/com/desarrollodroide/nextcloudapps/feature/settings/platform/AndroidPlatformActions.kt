@@ -3,7 +3,6 @@ package com.desarrollodroide.nextcloudapps.feature.settings.platform
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 
 class AndroidPlatformActions(
@@ -45,10 +44,10 @@ class AndroidPlatformActions(
         }
     }
 
-    override fun isDynamicColorSupported(): Boolean {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    }
+    // Las dos cosas son de Android 12 (API 31) —el color dinámico, y el desenfoque porque va sobre
+    // `RenderEffect`—, y desde el 2026-08-09 ése es el `minSdk`. La interfaz se queda porque iOS
+    // responde otra cosa (`IosPlatformActions`), pero en Android ya no hay rama que decidir.
+    override fun isDynamicColorSupported(): Boolean = true
 
-    // AND-761: el desenfoque de fondo va sobre `RenderEffect`, que es de Android 12 (API 31).
-    override fun isBlurSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    override fun isBlurSupported(): Boolean = true
 }

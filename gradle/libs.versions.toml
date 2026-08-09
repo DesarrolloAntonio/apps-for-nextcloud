@@ -1,7 +1,10 @@
 [versions]
 agp = "8.12.3"
 android-compileSdk = "36"
-android-minSdk = "24"
+# Android 12 (API 31). Subido desde 24 el 2026-08-09: todo lo que la app condicionaba por versión
+# era API 31 —color dinámico y el desenfoque de Haze, que va sobre `RenderEffect`—, así que por
+# debajo de 12 se enseñaba una versión descafeinada que además no se probaba nunca.
+android-minSdk = "31"
 android-targetSdk = "36"
 androidx-activityCompose = "1.10.1"
 androidx-appcompat = "1.8.0"
