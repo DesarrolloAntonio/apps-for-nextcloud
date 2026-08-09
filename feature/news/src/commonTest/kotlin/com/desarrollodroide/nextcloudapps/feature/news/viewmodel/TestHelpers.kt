@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -399,8 +400,34 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
     val pushPendingCalls = mutableListOf<String>()
     val fullSyncCalls = mutableListOf<String>()
 
-    override suspend fun pushPendingChanges(accountId: String): Result<Int> {
+    /** AND-727: qué valor de `waitForInFlight` trajo cada llamada, en orden. */
+    val pushPendingWaitFlags = mutableListOf<Boolean>()
+
+    /**
+     * Si se rellena, el push se **queda colgado** hasta que el test lo complete. Sirve para tener
+     * un push «en vuelo» de verdad y comprobar qué hace el indicador mientras tanto (AND-727).
+     *
+     * Con la puerta puesta, la fake imita el cerrojo del [NewsSyncManager] de verdad, que es lo
+     * único que hace interesante al caso: el que se encuentra un push en vuelo **se rinde y vuelve
+     * en el acto** con `success(0)` salvo que traiga `waitForInFlight`. Sin esto, en el test los
+     * dos pushes se quedaban esperando la misma puerta y no se reproducía nada.
+     */
+    var pushGate: CompletableDeferred<Unit>? = null
+    private var pushInFlight = false
+
+    override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean): Result<Int> {
         pushPendingCalls.add(accountId)
+        pushPendingWaitFlags.add(waitForInFlight)
+        val gate = pushGate
+        if (gate != null) {
+            if (pushInFlight && !waitForInFlight) return Result.success(0)
+            pushInFlight = true
+            try {
+                gate.await()
+            } finally {
+                pushInFlight = false
+            }
+        }
         return pushPendingResult
     }
 

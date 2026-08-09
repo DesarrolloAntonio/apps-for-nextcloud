@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -697,6 +698,65 @@ class NewsViewModelTest {
         assertTrue(
             viewModel.uiState.value.settings.hideEmptyFolders,
             "el ajuste guardado tiene que aparecer ya activado al arrancar"
+        )
+    }
+
+    // MARK: - AND-727 · el botón de sync se quedaba visible
+
+    @Test
+    fun `AND-727 el indicador sigue girando mientras quede un push en vuelo`() = runTest {
+        // La tarjeta: «marcas como leídos un feed grande y cambias a otro mientras sincroniza, se
+        // queda el botón sync visible». Cambiar de feed lanza un push silencioso; cambiar OTRA VEZ
+        // lanza un segundo que se encuentra el cerrojo cogido y vuelve en el acto sin subir nada.
+        // Con `isSyncing` de booleano, ese segundo camino apagaba el indicador de los dos: rueda
+        // parada, cola llena y el botón plantado en pantalla.
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val gate = CompletableDeferred<Unit>()
+        syncManager.pushGate = gate
+
+        viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 2, title = "Feed 2")))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isSyncing, "el push silencioso debería estar en vuelo")
+
+        // Segundo cambio de feed a mitad: este se rinde y termina enseguida.
+        viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 3, title = "Feed 3")))
+        advanceUntilIdle()
+        assertTrue(
+            viewModel.uiState.value.isSyncing,
+            "el que se rinde no puede apagar el indicador: el primero sigue subiendo"
+        )
+
+        // Se abre la puerta: ahora sí termina el que quedaba y el indicador se apaga.
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(
+            viewModel.uiState.value.isSyncing,
+            "al terminar todos los pushes el indicador tiene que apagarse"
+        )
+    }
+
+    @Test
+    fun `AND-727 el toque del usuario espera al push de fondo en vez de rendirse`() = runTest {
+        // El contrapunto del anterior: sin `waitForInFlight`, el `tryLock` del SyncManager devolvía
+        // `success(0)` en el acto y el toque no subía nada. Con la bandera, el toque hace cola.
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        syncManager.pushPendingCalls.clear()
+        syncManager.pushPendingWaitFlags.clear()
+
+        viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 2, title = "Feed 2")))
+        advanceUntilIdle()
+        viewModel.onAction(NewsUiAction.SyncPendingChanges)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(false, true),
+            syncManager.pushPendingWaitFlags,
+            "el push de fondo puede rendirse; el del usuario tiene que esperar"
         )
     }
 }

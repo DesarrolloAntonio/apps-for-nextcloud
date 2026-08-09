@@ -11,13 +11,18 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -310,6 +315,45 @@ class NewsSyncManagerTest {
         assertEquals(4, result.getOrNull())
     }
 
+    // ==================== AND-727: el toque del usuario no se rinde ====================
+
+    @Test
+    fun pushPendingChanges_waitForInFlight_esperaAlPushEnVuelo() = runTest {
+        // Con el push de fondo dentro del API, un segundo push sin la bandera se rinde en el acto
+        // (`tryLock`) y devuelve success(0): el usuario tocaba el botón y no subía nada, así que la
+        // cola seguía llena y el botón se quedaba visible. Con `waitForInFlight` hace cola.
+        fakeItemDao.pendingSyncItems = listOf(
+            createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
+        )
+        val gate = CompletableDeferred<Unit>()
+        fakeNewsApi.markReadGate = gate
+
+        val inFlight = async { syncManager.pushPendingChanges(testAccountId) }
+        runCurrent()
+
+        val givesUp = async { syncManager.pushPendingChanges(testAccountId) }
+        runCurrent()
+        assertTrue(
+            givesUp.isCompleted,
+            "el push de fondo se encuentra el cerrojo y vuelve sin hacer nada"
+        )
+        assertEquals(0, givesUp.await().getOrNull())
+
+        val waits = async { syncManager.pushPendingChanges(testAccountId, waitForInFlight = true) }
+        runCurrent()
+        assertFalse(
+            waits.isCompleted,
+            "el push del usuario tiene que esperar su turno, no rendirse"
+        )
+
+        fakeNewsApi.markReadGate = null
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(inFlight.await().isSuccess)
+        assertTrue(waits.await().isSuccess, "y al final se ejecuta de verdad")
+    }
+
     @Test
     fun pushPendingChanges_apiFails_returnsFailure() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
@@ -515,12 +559,16 @@ class FakeNewsApi : NewsApi {
     override suspend fun markItemUnread(itemId: Long) {}
     /** DATA-65: gancho para simular que llega más cola mientras el push está subiendo. */
     var onMarkRead: (() -> Unit)? = null
+
+    /** AND-727: deja el push **dentro** del API hasta que el test abra la puerta. */
+    var markReadGate: CompletableDeferred<Unit>? = null
     var markReadCalls = 0
     override suspend fun markMultipleItemsRead(itemIds: List<Long>) {
         if (shouldFail || shouldFailOnMarkRead) throw Exception("API failure")
         markReadCalls++
         markedReadIds.addAll(itemIds)
         onMarkRead?.invoke()
+        markReadGate?.await()
     }
     override suspend fun markMultipleItemsUnread(itemIds: List<Long>) {
         if (shouldFail) throw Exception("API failure")

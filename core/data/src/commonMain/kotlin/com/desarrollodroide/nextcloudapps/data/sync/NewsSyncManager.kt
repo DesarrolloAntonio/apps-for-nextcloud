@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
  * Interface for News sync operations, decoupled from concrete implementation.
  */
 interface NewsSyncManagerContract {
-    suspend fun pushPendingChanges(accountId: String): Result<Int>
+    suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean = false): Result<Int>
     suspend fun pullUpdates(accountId: String): Result<Unit>
     suspend fun performFullSync(accountId: String): Result<Unit>
     fun observePendingSyncCount(accountId: String): Flow<Int>
@@ -65,9 +65,21 @@ class NewsSyncManager(
      * On success, marks the items as SYNCED in Room.
      * Uses a Mutex to prevent duplicate concurrent pushes.
      *
+     * @param waitForInFlight espera al push que ya esté corriendo en vez de rendirse.
+     *
+     * AND-727: los pushes de fondo (cambiar de feed, volver a la pantalla) se rinden si se
+     * encuentran el cerrojo cogido, y está bien: el de dentro recogerá lo suyo. Pero cuando el que
+     * pide es **el usuario tocando el botón**, rendirse es mentir — el `success(0)` volvía en el
+     * acto, la rueda paraba y la cola seguía llena, así que el botón se quedaba ahí y volver a
+     * tocarlo tampoco hacía nada. Con `waitForInFlight` el toque espera su turno y luego vuelve a
+     * mirar la cola, que es lo que el usuario cree que está pidiendo.
+     *
      * @return the number of items successfully synced.
      */
-    override suspend fun pushPendingChanges(accountId: String): Result<Int> {
+    override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean): Result<Int> {
+        if (waitForInFlight) {
+            return syncMutex.withLock { drainPendingChanges(accountId) }
+        }
         if (!syncMutex.tryLock()) {
             logger.d { "Push already in progress, skipping duplicate" }
             return Result.success(0)
