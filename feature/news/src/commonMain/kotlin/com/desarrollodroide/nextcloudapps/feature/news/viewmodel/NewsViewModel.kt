@@ -890,6 +890,32 @@ class NewsViewModel(
     }
 
     /**
+     * Cuántos pushes hay en vuelo ahora mismo.
+     *
+     * AND-727: `isSyncing` era un booleano que escribían **dos caminos independientes** —el push
+     * silencioso de cambiar de feed y el botón—, y el segundo en terminar lo apagaba aunque el
+     * primero siguiera subiendo. Cambiar de feed a mitad de una sincronización dejaba justo eso: la
+     * rueda parada, la cola llena y el botón ahí plantado. Con un contador, el indicador se apaga
+     * cuando no queda **ninguno** en vuelo.
+     *
+     * No hace falta que sea atómico: `viewModelScope` despacha en el hilo principal, así que estas
+     * dos líneas nunca se solapan.
+     */
+    private var syncsInFlight = 0
+
+    private fun beginSync() {
+        syncsInFlight++
+        _uiState.update { it.copy(isSyncing = true) }
+    }
+
+    private fun endSync() {
+        syncsInFlight = (syncsInFlight - 1).coerceAtLeast(0)
+        if (syncsInFlight == 0) {
+            _uiState.update { it.copy(isSyncing = false) }
+        }
+    }
+
+    /**
      * Manual sync triggered by the user pressing the CloudSync button.
      * Pushes all pending changes to the API.
      */
@@ -897,11 +923,13 @@ class NewsViewModel(
         val account = currentAccount ?: return
         viewModelScope.launch {
             val startedAt = TimeSource.Monotonic.markNow()
-            _uiState.update { it.copy(isSyncing = true) }
+            beginSync()
             // El `finally` no es adorno: si esto se cancela (salir de la pantalla a mitad) o algo
             // revienta fuera del `fold`, el indicador se quedaba girando para siempre.
             try {
-                newsSyncManager.pushPendingChanges(account.id).fold(
+                // AND-727: `waitForInFlight` — si hay un push de fondo corriendo, el toque espera
+                // su turno en vez de volver con un `success(0)` inmediato que no sube nada.
+                newsSyncManager.pushPendingChanges(account.id, waitForInFlight = true).fold(
                     onSuccess = { count ->
                         logger.d { "Manual sync pushed $count items" }
                         // Clear committed tracking so items won't be re-written to PENDING_READ
@@ -924,7 +952,7 @@ class NewsViewModel(
                 if (elapsed < MIN_SYNC_FEEDBACK) {
                     delay(MIN_SYNC_FEEDBACK - elapsed)
                 }
-                _uiState.update { it.copy(isSyncing = false) }
+                endSync()
             }
         }
     }
@@ -1001,7 +1029,7 @@ class NewsViewModel(
     private fun pushPendingSilently() {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true) }
+            beginSync()
             try {
                 newsSyncManager.pushPendingChanges(account.id).fold(
                     onSuccess = { count ->
@@ -1015,7 +1043,7 @@ class NewsViewModel(
                     }
                 )
             } finally {
-                _uiState.update { it.copy(isSyncing = false) }
+                endSync()
             }
         }
     }
