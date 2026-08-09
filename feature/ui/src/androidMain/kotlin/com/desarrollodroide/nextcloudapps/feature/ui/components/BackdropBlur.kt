@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.ui.components
 
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,26 +31,24 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 // across the fade region — eliminating the "blur edge" line that bare alpha
 // masking can leave behind.
 //
-// Requires Android 12+ (API 31) for the underlying RenderEffect blur. On older
-// versions [BackdropBlurState.isSupported] is false and the helpers degrade to
-// no-ops; callers should fall back to a normal opaque/translucent bar.
+// The underlying RenderEffect blur needs Android 12+ (API 31), which is the app's minSdk since
+// 2026-08-09 — so the only thing that turns it off now is the user's own setting. When
+// [BackdropBlurState.isSupported] is false the helpers degrade to no-ops and callers get a plain
+// opaque bar.
 
 @Stable
 class BackdropBlurState internal constructor(
     internal val hazeState: HazeState,
-    /** El desenfoque está activo: la plataforma puede **y** el usuario quiere. */
-    val isSupported: Boolean,
     /**
-     * Dibujar el degradado de respaldo bajo la barra ([TopFadeOverlay]).
+     * El desenfoque está activo.
      *
-     * AND-761: **no** es `!isSupported`. Son dos cosas distintas que antes se confundían porque
-     * sólo existía una:
-     *  - La plataforma no sabe desenfocar (Android < 12) → el degradado hace de separación.
-     *  - El usuario ha apagado el desenfoque a propósito → quiere barras planas y baratas, no una
-     *    banda teñida. Encenderla ahí se veía como «una sombra debajo de la topbar» (reportado en
-     *    device: Notes, Bookmarks y News la pintan; Deck no, y por eso Deck se veía bien).
+     * Desde que el `minSdk` es 31 (2026-08-09) esto sólo depende del usuario: la plataforma
+     * siempre puede. Antes había un segundo flag, `showFallbackFade`, para pintar un degradado de
+     * separación donde no se podía desenfocar; con Android 12 garantizado ese caso no existe y se
+     * ha borrado —junto con `TopFadeOverlay`—, que además era el que se colaba como «una sombra
+     * debajo de la topbar» cuando el usuario apagaba el blur a propósito (AND-761).
      */
-    val showFallbackFade: Boolean
+    val isSupported: Boolean
 )
 
 @Composable
@@ -59,15 +56,9 @@ fun rememberBackdropBlurState(): BackdropBlurState {
     val hazeState = remember { HazeState() }
     val enabledByUser = LocalBackdropBlurEnabled.current
     return remember(hazeState, enabledByUser) {
-        val platformCanBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        BackdropBlurState(
-            hazeState = hazeState,
-            // Dos condiciones: que la plataforma pueda (RenderEffect, API 31+) y que el
-            // usuario quiera. `isSupported` en false ya hace que todo degrade a barras
-            // opacas, así que no hay que tocar ningún call site por el layout.
-            isSupported = platformCanBlur && enabledByUser,
-            showFallbackFade = !platformCanBlur
-        )
+        // `isSupported` en false hace que todo degrade a barras opacas, así que apagar el
+        // desenfoque no obliga a tocar ningún call site por el layout.
+        BackdropBlurState(hazeState = hazeState, isSupported = enabledByUser)
     }
 }
 

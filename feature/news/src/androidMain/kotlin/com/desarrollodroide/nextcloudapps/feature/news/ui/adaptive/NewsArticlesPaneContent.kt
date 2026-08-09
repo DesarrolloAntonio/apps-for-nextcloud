@@ -30,7 +30,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopFadeOverlay
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -416,10 +415,6 @@ fun NewsArticlesPaneContent(
                         PaddingValues(0.dp)
                     }
                 )
-                // Fade overlay only when no backdrop blur (blur already provides separation)
-                if (backdropBlur.showFallbackFade) {
-                    TopFadeOverlay(modifier = Modifier.align(Alignment.TopCenter))
-                }
             }
         }
     }
