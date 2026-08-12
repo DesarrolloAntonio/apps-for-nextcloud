@@ -14,23 +14,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
-data class PendingSyncItem(
-    val type: PendingSyncOperationType,
-    val title: String,
-    val description: String,
-    val icon: ImageVector
-)
-
+/**
+ * La hoja de cambios pendientes de subir.
+ *
+ * Antes recibía un `PendingSyncItem`, una copia de [PendingSyncOperation] con sólo tipo, título,
+ * descripción e icono. Esa copia **tiraba el `id`**, así que la hoja no podía decir a qué operación
+ * correspondía cada fila y por eso aquí no había forma de descartar nada: las filas eran adornos.
+ * Había hasta un `onSyncItem` declarado que el `Card` no llegaba a usar nunca, y un
+ * `BoardsListViewModel.discardPendingOperation` que no llamaba nadie.
+ *
+ * Ahora entra el modelo de dominio tal cual y el icono se calcula aquí (que es donde importa cómo
+ * se pinta). Mismo arreglo que en iOS, ver `PendingSyncSheet.swift`.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PendingSyncSheet(
     isVisible: Boolean,
-    pendingItems: List<PendingSyncItem>,
+    pendingItems: List<PendingSyncOperation>,
     onDismiss: () -> Unit,
     onSyncAll: () -> Unit,
-    onSyncItem: (PendingSyncItem) -> Unit = {}
+    onDiscardItem: (PendingSyncOperation) -> Unit = {}
 ) {
     if (isVisible) {
         ModalBottomSheet(
@@ -69,7 +76,7 @@ fun PendingSyncSheet(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${pendingItems.size} items waiting to sync",
+                            text = countOf(pendingItems.size, "item") + " waiting to sync",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -131,10 +138,10 @@ fun PendingSyncSheet(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(pendingItems) { item ->
+                        items(pendingItems, key = { it.id }) { item ->
                             PendingSyncItemCard(
                                 item = item,
-                                onSyncClick = { onSyncItem(item) }
+                                onDiscard = { onDiscardItem(item) }
                             )
                         }
                     }
@@ -146,9 +153,37 @@ fun PendingSyncSheet(
 
 @Composable
 private fun PendingSyncItemCard(
-    item: PendingSyncItem,
-    onSyncClick: () -> Unit
+    item: PendingSyncOperation,
+    onDiscard: () -> Unit
 ) {
+    var confirmingDiscard by remember { mutableStateOf(false) }
+
+    if (confirmingDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmingDiscard = false },
+            title = { Text("Discard this change?") },
+            text = {
+                Text(
+                    "${item.title} — ${item.description}\n\n" +
+                        "It only exists on this device, so it will be lost."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingDiscard = false
+                        onDiscard()
+                    }
+                ) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDiscard = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -170,7 +205,7 @@ private fun PendingSyncItemCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = item.icon,
+                        imageVector = getIconForType(item.type),
                         contentDescription = null,
                         tint = getTypeColor(item.type),
                         modifier = Modifier.size(20.dp)
@@ -197,15 +232,14 @@ private fun PendingSyncItemCard(
                 )
             }
             
-            // Pending indicator
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // Descartar, VISIBLE. Aquí había una nube de "pending sync" que no hacía nada y hacía
+            // creer que la fila era tocable — la queja del usuario en iOS, idéntica aquí.
+            IconButton(onClick = { confirmingDiscard = true }) {
                 Icon(
-                    imageVector = Icons.Outlined.CloudSync,
-                    contentDescription = "Pending sync",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = "Discard ${item.title}",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

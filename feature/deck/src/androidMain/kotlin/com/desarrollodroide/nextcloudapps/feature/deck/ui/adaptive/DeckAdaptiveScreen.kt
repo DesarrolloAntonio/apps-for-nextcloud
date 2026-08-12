@@ -13,8 +13,6 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
@@ -82,18 +80,6 @@ fun DeckAdaptiveScreen(
     val uiState by boardsListViewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by boardsListViewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val pendingSyncOperations by boardsListViewModel.pendingSyncItems.collectAsStateWithLifecycle()
-
-    // Convert PendingSyncOperation to PendingSyncItem
-    val pendingSyncItems = remember(pendingSyncOperations) {
-        pendingSyncOperations.map { operation ->
-            PendingSyncItem(
-                type = operation.type,
-                title = operation.title,
-                description = operation.description,
-                icon = getIconForType(operation.type)
-            )
-        }
-    }
 
     // Create set of board IDs that have pending sync
     val boardsWithPendingSync = remember(pendingSyncOperations) {
@@ -172,7 +158,7 @@ fun DeckAdaptiveScreen(
                     showArchived = uiState.showArchived,
                     pendingSyncCount = pendingSyncCount,
                     boardsWithPendingSync = boardsWithPendingSync,
-                    pendingSyncItems = pendingSyncItems,
+                    pendingSyncItems = pendingSyncOperations,
                     selectedBoardId = selectedBoardId,
                     isUpcomingSelected = isUpcomingSelected,
                     isExpanded = isExpanded,
@@ -216,6 +202,7 @@ fun DeckAdaptiveScreen(
                     },
                     onSyncPendingClick = { showSheet -> /* handled internally */ },
                     onSyncAll = { boardsListViewModel.syncAll() },
+                    onDiscardItem = { boardsListViewModel.discardPendingOperation(it) },
                     onRefresh = { boardsListViewModel.refresh() },
                     onErrorShown = { boardsListViewModel.clearError() }
                 )

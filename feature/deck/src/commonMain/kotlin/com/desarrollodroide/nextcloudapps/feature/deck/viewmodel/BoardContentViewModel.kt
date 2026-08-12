@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 
 class BoardContentViewModel(
     private val sessionUseCase: SessionUseCase,
@@ -1315,6 +1316,26 @@ class BoardContentViewModel(
             } catch (e: Exception) {
                 _error.value = "Error copying card: ${e.message}"
             }
+        }
+    }
+
+    /**
+     * Tirar un cambio pendiente sin subirlo.
+     *
+     * `BoardsListViewModel` ya tenía su gemelo desde hacía tiempo, pero **ningún sitio lo llamaba**
+     * y aquí ni siquiera existía: la hoja de pendientes no ofrecía descartar en Android. Ver
+     * `PendingSyncSheet`.
+     */
+    fun discardPendingOperation(operation: PendingSyncOperation) {
+        viewModelScope.launch {
+            syncPendingOperationsUseCase.discardPendingOperation(operation)
+                .onSuccess {
+                    logger.d { "Discarded pending operation: ${operation.type} for ${operation.entityId}" }
+                    _boardId.value?.let { loadBoard(it) }
+                }
+                .onFailure { error ->
+                    _error.value = "Failed to discard: ${error.message}"
+                }
         }
     }
 
