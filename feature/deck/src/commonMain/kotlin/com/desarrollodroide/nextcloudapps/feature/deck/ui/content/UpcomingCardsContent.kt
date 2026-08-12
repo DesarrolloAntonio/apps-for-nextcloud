@@ -45,7 +45,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardIt
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppLoadingIndicator
 
 /**
  * Reusable content for displaying upcoming cards organized by due date categories.
@@ -71,7 +70,7 @@ fun UpcomingCardsContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            AppLoadingIndicator()
+            CircularProgressIndicator()
         }
     } else {
         val totalCards = uiState.overdueCards.size +

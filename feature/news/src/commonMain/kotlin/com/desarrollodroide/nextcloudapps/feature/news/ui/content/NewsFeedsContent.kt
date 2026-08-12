@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -30,7 +31,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.common.utils.compactCount
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppLoadingIndicator
 
 /**
  * Reusable content for the feeds list.
@@ -183,7 +183,7 @@ private fun NewsFeedsInnerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                AppLoadingIndicator()
+                CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = if (initialSyncProgress != null) {
@@ -364,10 +364,11 @@ private fun NewsFeedsInnerContent(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (isLoading || isRefreshing) {
-                            // El indicador expresivo no tiene `strokeWidth`: no es una rueda, es
-                            // una forma que muta. El tamaño va por el `Modifier` y se sube un poco
-                            // (14 → 20 dp) porque a 14 la mutación no se aprecia.
-                            AppLoadingIndicator(modifier = Modifier.size(20.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
