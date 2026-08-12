@@ -14,30 +14,47 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
+import com.desarrollodroide.nextcloudapps.model.deck.userInitial
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
+/**
+ * QA 2026-08-12: esto pintaba a **todo el mundo** del color primario del tema y con **dos**
+ * iniciales, mientras que el avatar de la tarjeta (`CardIndicators`) usaba un color por persona y
+ * **una** inicial. La misma persona salía distinta según la pantalla. Ahora las dos tiran de
+ * `userColorHex`/`userInitial` (`core/model`), que es también lo que usa iOS.
+ */
 @Composable
 fun UserAvatar(
     owner: Owner,
     size: Dp
 ) {
-    val displayText = owner.displayname ?: owner.uid
     Box(
         modifier = Modifier
             .size(size)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(MaterialTheme.colorScheme.primary),
+            .background(parseUserColor(owner.uid)),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = displayText.take(2).uppercase(),
+            text = userInitial(owner.displayname, owner.uid),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = Color.White,
             fontWeight = FontWeight.Bold
         )
     }
+}
+
+private fun parseUserColor(uid: String): Color {
+    val value = userColorHex(uid).toLong(16)
+    return Color(
+        red = ((value shr 16) and 0xFF) / 255f,
+        green = ((value shr 8) and 0xFF) / 255f,
+        blue = (value and 0xFF) / 255f
+    )
 }
 
 @Preview

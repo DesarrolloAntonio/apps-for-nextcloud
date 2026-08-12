@@ -21,6 +21,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.checklistProgressOf
+import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
+import com.desarrollodroide.nextcloudapps.model.deck.userInitial
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import kotlin.math.abs
@@ -439,11 +441,8 @@ private fun AssignedUsersIndicator(
         verticalAlignment = Alignment.CenterVertically
     ) {
         users.take(maxUsers).forEachIndexed { index, user ->
-            val initial = user.participant.displayname?.firstOrNull()?.toString()?.uppercase()
-                ?: user.participant.uid.firstOrNull()?.toString()?.uppercase()
-                ?: "?"
-            
-            val backgroundColor = generateUserColor(user.participant.uid)
+            val initial = userInitial(user.participant.displayname, user.participant.uid)
+            val backgroundColor = parseHexColor(userColorHex(user.participant.uid))
             
             Box(
                 modifier = Modifier
@@ -487,28 +486,6 @@ private fun AssignedUsersIndicator(
             }
         }
     }
-}
-
-private fun generateUserColor(username: String): Color {
-    val colors = listOf(
-        Color(0xFFE91E63), // Pink
-        Color(0xFF9C27B0), // Purple
-        Color(0xFF673AB7), // Deep Purple
-        Color(0xFF3F51B5), // Indigo
-        Color(0xFF2196F3), // Blue
-        Color(0xFF00BCD4), // Cyan
-        Color(0xFF009688), // Teal
-        Color(0xFF4CAF50), // Green
-        Color(0xFF8BC34A), // Light Green
-        Color(0xFFFF9800), // Orange
-        Color(0xFFFF5722), // Deep Orange
-        Color(0xFF795548), // Brown
-        Color(0xFF607D8B)  // Blue Grey
-    )
-    
-    val hash = username.hashCode()
-    val index = abs(hash) % colors.size
-    return colors[index]
 }
 
 private fun parseHexColor(hexColor: String): Color {
