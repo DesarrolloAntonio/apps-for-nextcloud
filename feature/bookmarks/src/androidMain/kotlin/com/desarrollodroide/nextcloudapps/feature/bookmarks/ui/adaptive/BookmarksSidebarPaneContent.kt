@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
@@ -190,6 +191,17 @@ fun BookmarksSidebarPaneContent(
                     )
                 }
             ) {
+                // AND-749/678/AND-50, otra vez y aquí: el buscador de etiquetas es un `TextField`
+                // dentro de la lista. Al ENTRAR por primera vez no molesta porque las etiquetas
+                // están fuera de pantalla y ni se componen; pero al **volver de una etiqueta** el
+                // `LazyColumn` restaura su posición con el campo ya visible, el pane pide el foco
+                // inicial y se lo lleva él: teclado en la cara y la lista saltando.
+                //
+                // Reproducido en el emulador desde un arranque limpio el 2026-08-10:
+                // `mInputShown=false` al abrir Bookmarks, y `true` nada más volver de un tag.
+                // El sumidero se lo queda antes; tocar el campo sigue enfocándolo con normalidad.
+                FocusSink()
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(

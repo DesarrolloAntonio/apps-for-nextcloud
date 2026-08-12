@@ -175,7 +175,7 @@ struct BookmarksSidebarContent: View {
                             isSelected: viewModel.selectedTags.contains(tag),
                             count: viewModel.tagCounts[tag],
                             onToggle: {
-                                viewModel.toggleTag(tag)
+                                viewModel.selectTag(tag)
                                 onNavigate()
                             },
                             onRename: {
@@ -307,10 +307,17 @@ struct BookmarksBookmarkListContent: View {
     let onEmptyTrash: () -> Void
     /// Create a bookmark with the folder picker visible (destination chosen in the sheet).
     let onAddGeneral: () -> Void
-    /// Create a bookmark locked to the given folder (no picker — item 2/3).
+    /// Create a bookmark locked to the given folder (no picker).
     let onAddInFolder: (Folder) -> Void
     /// Create a bookmark in root (no picker), used from the "No folder" list.
     let onAddInRoot: () -> Void
+    /// ¿Pinta esta lista su propio "+"?
+    ///
+    /// En el **iPhone** sí: la lista es la pantalla entera y no hay nadie más que ofrezca crear.
+    /// En el **iPad** no: los dos paneles se ven a la vez y la barra lateral ya tiene su "+"
+    /// (con menú «New bookmark» / «New folder»), así que saldrían dos idénticos en la misma
+    /// pantalla.
+    var showsAddButton: Bool = true
 
     var body: some View {
         ZStack {
@@ -454,22 +461,24 @@ struct BookmarksBookmarkListContent: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // Item 2: quick "+" that adds straight into the folder being viewed,
-            // or into root when the "No folder" list is open.
-            if let folder = viewModel.selectedFolder {
+            // UN solo "+", y SIEMPRE presente. `addBookmark()` ya decide el destino: dentro de
+            // la carpeta abierta, en la raíz si es la lista «No folder», o la hoja general.
+            //
+            // Antes eran dos botones condicionados a `viewModel.selectedFolder` /
+            // `activeFilter`, y eso daba los dos fallos reportados el 2026-08-10:
+            //  - Entrando por una **etiqueta** no se cumplía ninguna condición y la pantalla se
+            //    quedaba sin botón de añadir.
+            //  - Al entrar en una carpeta, `selectedFolder` llega del flow de Kotlin **después**
+            //    de la transición, así que el "+" se insertaba en una toolbar ya quieta: los otros
+            //    dos botones animaban y éste aparecía de golpe. Con el grupo de tamaño fijo no hay
+            //    inserción que animar.
+            if showsAddButton {
                 Button {
-                    onAddInFolder(folder)
+                    addBookmark()
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel("New bookmark in folder")
-            } else if viewModel.activeFilter == .noFolder {
-                Button {
-                    onAddInRoot()
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("New bookmark in root")
+                .accessibilityLabel("New bookmark")
             }
 
             if viewModel.isTrashFilter && !viewModel.bookmarks.isEmpty {

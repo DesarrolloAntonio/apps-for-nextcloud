@@ -284,6 +284,61 @@ class BookmarksViewModelTest {
         assertFalse(viewModel.uiState.value.selectedTags.contains("kotlin"))
     }
 
+    // MARK: - selectTag
+
+    @Test
+    fun `selectTag sustituye la seleccion en vez de acumularla`() = runTest {
+        // La fila de la barra lateral llamaba a toggleTag y navegaba, así que entrar en varias
+        // etiquetas seguidas las dejaba TODAS encendidas filtrando a la vez (visto en captura,
+        // 2026-08-10). Entrar en una etiqueta es como entrar en una carpeta: una cada vez.
+        val viewModel = createViewModel()
+        viewModel.selectTag("kotlin")
+
+        viewModel.selectTag("compose")
+
+        assertEquals(setOf("compose"), viewModel.uiState.value.selectedTags)
+    }
+
+    @Test
+    fun `toggleTag sigue acumulando — los chips son multi-seleccion`() = runTest {
+        // La pareja negativa de la anterior: si `selectTag` se hubiera implementado tocando
+        // `toggleTag`, los chips de dentro de la lista dejarían de poder filtrar por dos
+        // etiquetas y este test lo detecta.
+        val viewModel = createViewModel()
+
+        viewModel.toggleTag("kotlin")
+        viewModel.toggleTag("compose")
+
+        assertEquals(setOf("kotlin", "compose"), viewModel.uiState.value.selectedTags)
+    }
+
+    @Test
+    fun `selectTag sale de la carpeta en la que estuvieras`() = runTest {
+        // Entrar por una etiqueta no es estar dentro de ninguna carpeta; si no se limpiara,
+        // el filtro seguiría acotado a la carpeta anterior y la etiqueta parecería vacía.
+        val viewModel = createViewModel()
+
+        viewModel.selectTag("kotlin")
+
+        assertNull(viewModel.uiState.value.selectedFolder)
+        assertTrue(viewModel.uiState.value.folderStack.isEmpty())
+    }
+
+    @Test
+    fun `selectTag vuelve al filtro ALL como hace entrar en una carpeta`() = runTest {
+        // Detectado en la pasada de QA: `navigateToFolder` sí pone `activeFilter = ALL` y
+        // `selectTag` no lo hacía. Tocar una etiqueta desde «Trash» dejaba el filtro puesto y la
+        // etiqueta encima —los borrados de esa etiqueta—, y en iOS ni se veía, porque los chips
+        // sólo se pintan con ALL.
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+
+        viewModel.selectTag("kotlin")
+
+        assertEquals(BookmarkFilter.ALL, viewModel.uiState.value.activeFilter)
+        assertEquals(setOf("kotlin"), viewModel.uiState.value.selectedTags)
+    }
+
     // MARK: - navigateToFolder / navigateToRoot
     //
     // The old `selectFolder(folder)` / `selectFolder(null)` API was replaced
