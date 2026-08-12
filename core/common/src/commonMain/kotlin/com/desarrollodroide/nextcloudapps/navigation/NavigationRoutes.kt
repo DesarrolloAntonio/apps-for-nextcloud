@@ -18,12 +18,10 @@ object NavigationRoutes {
     object Deck {
         const val graph = "deck_graph"
         const val boards = "deck_boards"
-        const val boardDetail = "deck_board/{boardId}"
         const val boardDetails = "deck_board_details/{boardId}"
         const val cardDetails = "deck_card_details/{boardId}/{cardId}"
         const val upcomingCards = "deck_upcoming_cards"
 
-        fun createBoardDetailRoute(boardId: Int) = "deck_board/$boardId"
         fun createBoardDetailsRoute(boardId: Int) = "deck_board_details/$boardId"
         fun createCardDetailsRoute(boardId: Int, cardId: Int) = "deck_card_details/$boardId/$cardId"
     }

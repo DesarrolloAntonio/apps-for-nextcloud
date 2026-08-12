@@ -9,7 +9,6 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.DeckBoardsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardWorkspaceScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.UpcomingCardsScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -31,9 +30,9 @@ fun NavGraphBuilder.deckNavGraph(
 
             DeckBoardsScreen(
                 viewModel = viewModel,
-                onBoardClick = { boardId ->
-                    navigator.navigateToBoardDetail(boardId)
-                },
+                // Android abre el tablero por su cuenta (DeckAdaptiveScreen); este callback
+                // no se llega a invocar en ninguna plataforma. Ver la nota de abajo.
+                onBoardClick = { },
                 onBackClick = {
                     navigator.navigateUp()
                 },
@@ -49,31 +48,12 @@ fun NavGraphBuilder.deckNavGraph(
             )
         }
         
-        composable(
-            route = NavigationRoutes.Deck.boardDetail,
-            arguments = listOf(
-                navArgument("boardId") { type = NavType.IntType }
-            )
-        ) { navBackStackEntry ->
-            val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-
-            val boardContentViewModel: BoardContentViewModel = koinInject()
-
-            LaunchedEffect(boardId) {
-                boardContentViewModel.loadBoard(boardId)
-            }
-
-            BoardWorkspaceScreen(
-                boardId = boardId,
-                boardContentViewModel = boardContentViewModel,
-                onBackClick = {
-                    navigator.navigateUp()
-                },
-                onNavigateToCardDetails = { boardId, cardId ->
-                    navigator.navigateToCardDetails(boardId, cardId)
-                }
-            )
-        }
+        // La ruta `boardDetail` vivía aquí, con `BoardWorkspaceScreen`. Borrada el 2026-08-10:
+        // era **inalcanzable**. Compilaba y estaba enganchada al grafo, pero el único camino para
+        // llegar era `onBoardClick` de `DeckBoardsScreen`… y el `actual` de Android
+        // (`DeckBoardsScreen.android.kt`) se lo come sin usarlo — el tablero lo abre
+        // `DeckAdaptiveScreen` con su propio navigator. El de iOS es un stub vacío. Con ella se van
+        // `navigateToBoardDetail`, `createBoardDetailRoute` y la constante `boardDetail`.
 
         composable(
             route = NavigationRoutes.Deck.boardDetails,
