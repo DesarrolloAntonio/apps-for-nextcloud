@@ -790,8 +790,15 @@ struct CardItemView: View {
                     }
                 }
 
-                // Footer row: attachments, description, comments, spacer, avatars
+                // Footer row: due date, attachments, description, comments, spacer, avatars
                 HStack(spacing: 8) {
+                    // Fecha de vencimiento. Va la PRIMERA, como en la web y como en Android
+                    // (`CardIndicators.kt`), y se oculta si la tarjeta está hecha — mismo criterio
+                    // que allí. `done` es un ISO-8601, no un booleano: hecha = no vacío.
+                    if card.done?.isEmpty != false, let dueDate = card.duedate, !dueDate.isEmpty {
+                        dueDateBadge(dueDate: dueDate)
+                    }
+
                     // Attachments count
                     if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
                         HStack(spacing: 2) {
@@ -1018,12 +1025,11 @@ struct CardItemView: View {
         DateUtils.isOverdue(dueDate)
     }
 
+    /// Mismo formato que Android (`feature.deck.utils.DateUtils.formatDueDate`): si vence hoy,
+    /// sólo la hora (`14:30`); cualquier otro día, `dd/MM`. Antes esto devolvía los 10 primeros
+    /// caracteres del ISO (`2026-06-23`), que no es lo que pinta la otra plataforma.
     private func formatDueDate(_ dueDate: String) -> String {
-        // Simple format - would need proper date formatting
-        if dueDate.count >= 10 {
-            return String(dueDate.prefix(10))
-        }
-        return dueDate
+        DateUtils.formatDueDate(dueDate)
     }
 }
 
