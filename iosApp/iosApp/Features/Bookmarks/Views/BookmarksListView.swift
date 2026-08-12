@@ -28,7 +28,6 @@ struct BookmarksListView: View {
     @State private var folderToShare: Folder?
     @State private var showBulkMoveSheet = false
     @State private var tagSearchQuery = ""
-    @State private var showSettings = false
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
@@ -137,9 +136,6 @@ struct BookmarksListView: View {
                 viewModel.moveSelectedFolders(targetFolderId: targetId)
             }
         }
-        .sheet(isPresented: $showSettings) {
-            BookmarksSettingsSheet(viewModel: viewModel)
-        }
         .alert("Empty trash?", isPresented: $showEmptyTrashConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Empty", role: .destructive) {
@@ -171,13 +167,6 @@ struct BookmarksListView: View {
                 Image(systemName: "plus")
             }
             .accessibilityLabel("Add")
-
-            Button {
-                showSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .accessibilityLabel("Settings")
         }
     }
 }

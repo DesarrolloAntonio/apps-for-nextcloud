@@ -195,6 +195,12 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.toggleTag(tag: tag)
     }
 
+    /// Entrar en una etiqueta desde la barra lateral: sustituye la selección en vez de sumarla.
+    /// Los chips de dentro de la lista siguen con `toggleTag`, que ahí sí es multi-selección.
+    func selectTag(_ tag: String) {
+        viewModel.selectTag(tag: tag)
+    }
+
     func toggleViewMode() {
         let newMode: BookmarkViewMode = isGridView ? .list : .grid
         viewModel.changeViewMode(viewMode: newMode)

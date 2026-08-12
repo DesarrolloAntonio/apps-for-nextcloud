@@ -132,10 +132,14 @@ struct NotesSplitView: View {
         )
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $viewModel.searchQuery, prompt: "Search")
-        .onChange(of: viewModel.searchQuery) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
+        // Aquí NO va `.searchable`. En el iPad las dos columnas se ven a la vez y `NotesListView`
+        // —que es la del iPhone, reutilizada como panel derecho desde IOS-64/65— ya trae la suya
+        // atada a `$viewModel.searchQuery`. Al estar las dos sobre el mismo estado salían dos
+        // barras espejo: escribías en una y la otra se rellenaba sola.
+        //
+        // Se queda la del panel derecho porque es donde están las notas: escribes y los resultados
+        // salen en esa misma columna. Esta barra lateral lista categorías, y un «Search» encima de
+        // categorías da a entender que busca categorías.
         .toolbar { sidebarToolbarContent }
         .refreshable {
             await viewModel.refresh()

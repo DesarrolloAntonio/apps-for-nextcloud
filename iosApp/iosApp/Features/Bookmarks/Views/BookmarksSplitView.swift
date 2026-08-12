@@ -31,7 +31,6 @@ struct BookmarksSplitView: View {
     @State private var folderToShare: Folder?
     @State private var showBulkMoveSheet = false
     @State private var tagSearchQuery = ""
-    @State private var showSettings = false
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
@@ -118,9 +117,6 @@ struct BookmarksSplitView: View {
                 viewModel.moveSelectedFolders(targetFolderId: targetId)
             }
         }
-        .sheet(isPresented: $showSettings) {
-            BookmarksSettingsSheet(viewModel: viewModel)
-        }
         .alert("Empty trash?", isPresented: $showEmptyTrashConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Empty", role: .destructive) {
@@ -187,13 +183,6 @@ struct BookmarksSplitView: View {
                 Image(systemName: "plus")
             }
             .accessibilityLabel("Add")
-
-            Button {
-                showSettings = true
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .accessibilityLabel("Settings")
         }
     }
 
@@ -208,7 +197,9 @@ struct BookmarksSplitView: View {
                 onEmptyTrash: { showEmptyTrashConfirm = true },
                 onAddGeneral: { lockedCreateFolder = nil; lockCreateToRoot = false; showCreateSheet = true },
                 onAddInFolder: { folder in lockedCreateFolder = folder; lockCreateToRoot = false; showCreateSheet = true },
-                onAddInRoot: { lockedCreateFolder = nil; lockCreateToRoot = true; showCreateSheet = true }
+                onAddInRoot: { lockedCreateFolder = nil; lockCreateToRoot = true; showCreateSheet = true },
+                // El "+" lo pone la barra lateral, que se ve a la vez que este panel.
+                showsAddButton: false
             )
             .navigationDestination(item: $detailBookmark) { bookmark in
                 BookmarkDetailView(bookmark: bookmark, viewModel: viewModel)

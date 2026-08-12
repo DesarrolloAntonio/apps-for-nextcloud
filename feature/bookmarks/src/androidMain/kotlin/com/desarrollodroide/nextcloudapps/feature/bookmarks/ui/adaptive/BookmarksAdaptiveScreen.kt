@@ -178,7 +178,12 @@ fun BookmarksAdaptiveScreen(
                         }
                     },
                     onTagToggled = { tag ->
-                        viewModel.toggleTag(tag)
+                        // La fila de la BARRA LATERAL entra en una etiqueta: sustituye la
+                        // selección. Con `toggleTag` se acumulaban —entrar en cuatro etiquetas
+                        // seguidas dejaba las cuatro encendidas y filtrando a la vez—. Los chips
+                        // de dentro de la lista (más abajo) sí son multi-selección y siguen con
+                        // `toggleTag`.
+                        viewModel.selectTag(tag)
                         if (navigator.currentDestination?.contentKey == null) {
                             scope.launch {
                                 navigator.navigateTo(
