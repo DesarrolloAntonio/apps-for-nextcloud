@@ -19,7 +19,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOpti
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CreateBoardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteBoardConfirmationDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditBoardDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -42,7 +42,7 @@ fun BoardListPaneContent(
     showArchived: Boolean,
     pendingSyncCount: Int,
     boardsWithPendingSync: Set<Int>,
-    pendingSyncItems: List<PendingSyncItem>,
+    pendingSyncItems: List<PendingSyncOperation>,
     selectedBoardId: Int?,
     isUpcomingSelected: Boolean = false,
     isExpanded: Boolean = false,
@@ -60,6 +60,7 @@ fun BoardListPaneContent(
     onDeleteBoard: (Int) -> Unit,
     onSyncPendingClick: (Boolean) -> Unit,
     onSyncAll: () -> Unit,
+    onDiscardItem: (PendingSyncOperation) -> Unit,
     onRefresh: () -> Unit,
     onErrorShown: () -> Unit
 ) {
@@ -265,6 +266,7 @@ fun BoardListPaneContent(
         onSyncAll = {
             onSyncAll()
             showPendingSyncSheet = false
-        }
+        },
+        onDiscardItem = onDiscardItem
     )
 }

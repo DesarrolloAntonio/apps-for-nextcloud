@@ -27,10 +27,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleD
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.MoveCopyCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameStackDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteStackConfirmationDialog
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncSheet
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.ReorderStacksSheet
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.getIconForType
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
@@ -414,25 +412,15 @@ fun BoardWorkspacePaneContent(
 
                 // Pending sync sheet
                 if (showPendingSyncSheet) {
-                    val displayItems = remember(pendingSyncItems) {
-                        pendingSyncItems.map { operation ->
-                            PendingSyncItem(
-                                type = operation.type,
-                                title = operation.title,
-                                description = operation.description,
-                                icon = getIconForType(operation.type)
-                            )
-                        }
-                    }
-
                     PendingSyncSheet(
                         isVisible = showPendingSyncSheet,
-                        pendingItems = displayItems,
+                        pendingItems = pendingSyncItems,
                         onDismiss = { showPendingSyncSheet = false },
                         onSyncAll = {
                             viewModel.syncAll()
                             showPendingSyncSheet = false
-                        }
+                        },
+                        onDiscardItem = { viewModel.discardPendingOperation(it) }
                     )
                 }
             }
