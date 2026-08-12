@@ -39,15 +39,48 @@ object HtmlUtils {
         return html.decodeEntities()
     }
 
+    /** `&#039;`, `&#8217;`, `&#x2019;`… — decimales y hexadecimales, con o sin ceros delante. */
+    private val NUMERIC_ENTITY = Regex("&#(x|X)?([0-9a-fA-F]+);")
+
+    /**
+     * QA 2026-08-11: en la lista de artículos se leía **«Marvel&#039;s»** tal cual.
+     *
+     * La lista era literal, y sólo traía `&#39;` — la forma **sin** el cero de relleno. Los feeds
+     * escriben las dos indistintamente, y además usan muchísimo `&#8217;` (la comilla tipográfica),
+     * `&#8230;` (…) y las hexadecimales. Todas esas salían crudas en pantalla.
+     *
+     * Ahora las numéricas van por expresión regular, así que valen todas. Las con nombre siguen a
+     * mano porque no hay una tabla de entidades HTML en el stdlib de KMP y las cinco de siempre
+     * cubren lo que aparece.
+     *
+     * **`&amp;` se decodifica la ÚLTIMA a propósito.** Si fuera antes, `&amp;#39;` —que es el texto
+     * literal «&#39;», no una comilla— se convertiría en `&#39;` y la pasada siguiente lo volvería
+     * una comilla: doble decodificación, y el texto original perdido.
+     */
     private fun String.decodeEntities(): String {
         return this
             .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&quot;", "\"")
-            .replace("&#39;", "'")
             .replace("&apos;", "'")
+            .replace(NUMERIC_ENTITY) { match ->
+                val isHex = match.groupValues[1].isNotEmpty()
+                val code = match.groupValues[2].toIntOrNull(if (isHex) 16 else 10)
+                when {
+                    code == null || code !in 1..0x10FFFF -> match.value
+                    code <= 0xFFFF -> code.toChar().toString()
+                    else -> {
+                        // Fuera del BMP (emoji): pareja de sustitutos, que `Char` no cubre.
+                        val v = code - 0x10000
+                        charArrayOf(
+                            (0xD800 + (v shr 10)).toChar(),
+                            (0xDC00 + (v and 0x3FF)).toChar()
+                        ).concatToString()
+                    }
+                }
+            }
+            .replace("&amp;", "&")
     }
 
     /**

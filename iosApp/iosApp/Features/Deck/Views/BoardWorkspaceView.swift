@@ -269,23 +269,16 @@ struct BoardWorkspaceView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             HStack(spacing: 12) {
-                // Filter button
-                Button {
-                    showFilterPanel = true
-                } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Image(systemName: "line.3.horizontal.decrease.circle")
-
-                        if viewModel.hasActiveFilters {
-                            Circle()
-                                .fill(Color.red)
-                                .frame(width: 8, height: 8)
-                                .offset(x: 4, y: -4)
-                        }
-                    }
-                }
-
-                // Sync button
+                // El botón de sincronizar va el PRIMERO del grupo, no en medio.
+                //
+                // Es el único condicional de los tres (`pendingSyncCount > 0`), y el grupo se
+                // alinea a la derecha: metido en medio, cada vez que aparecía o se iba **movía de
+                // sitio el botón de filtrar** — justo cuando el usuario acaba de hacer un cambio
+                // sin red y va a tocar algo. Delante, sólo el transitorio ocupa y libera hueco por
+                // fuera, y los dos fijos no se mueven nunca.
+                //
+                // Es además lo que ya hacían News (`NewsFeedsView`) y Notes (`NotesSplitView`):
+                // el condicional primero, los permanentes al final. Deck era el raro.
                 if viewModel.pendingSyncCount > 0 {
                     Button {
                         showPendingSyncSheet = true
@@ -302,6 +295,22 @@ struct BoardWorkspaceView: View {
                         }
                     }
                     .accessibilityIdentifier("pending_sync_button")
+                }
+
+                // Filter button
+                Button {
+                    showFilterPanel = true
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+
+                        if viewModel.hasActiveFilters {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 8, height: 8)
+                                .offset(x: 4, y: -4)
+                        }
+                    }
                 }
 
                 // Display options menu
@@ -1399,7 +1408,7 @@ struct ReorderStacksSheet: View {
                             Text(stack.title)
                                 .font(.body)
 
-                            Text("\(stack.cards.count) cards")
+                            Text(countOf(stack.cards.count, "card"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -1588,7 +1597,7 @@ struct MoveCopyCardSheet: View {
                                         Text(stack.title)
                                             .foregroundStyle(.primary)
                                         if !stack.cards.isEmpty {
-                                            Text("\(stack.cards.count) cards")
+                                            Text(countOf(stack.cards.count, "card"))
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }

@@ -35,6 +35,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdrop
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.common.utils.compactCount
 
 /**
  * Content for the articles list pane in the adaptive layout.
@@ -283,12 +284,12 @@ fun NewsArticlesPaneContent(
                                 FilterEntry(
                                     NewsFilter.UNREAD,
                                     Icons.Outlined.MarkEmailUnread,
-                                    if (unreadCount > 0) "Unread ${formatCount(unreadCount)}" else "Unread"
+                                    if (unreadCount > 0) "Unread ${compactCount(unreadCount)}" else "Unread"
                                 ),
                                 FilterEntry(
                                     NewsFilter.STARRED,
                                     Icons.Outlined.StarOutline,
-                                    if (starredCount > 0) "Starred ${formatCount(starredCount)}" else "Starred"
+                                    if (starredCount > 0) "Starred ${compactCount(starredCount)}" else "Starred"
                                 )
                             )
                             entries.forEach { entry ->
@@ -448,12 +449,4 @@ fun NewsArticlesPaneContent(
             }
         )
     }
-}
-
-// ── Utilities ────────────────────────────────────────────────────────────────
-
-private fun formatCount(count: Int): String = when {
-    count > 999 -> "${count / 1000}k"
-    count > 99 -> "99+"
-    else -> count.toString()
 }

@@ -45,6 +45,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.common.utils.compactCount
 
 /**
  * @param feed The feed to display
@@ -115,7 +116,7 @@ fun NewsFeedItem(
                             MaterialTheme.colorScheme.primary
                     ) {
                         Text(
-                            text = if (displayCount > 999) "999+" else displayCount.toString(),
+                            text = compactCount(displayCount),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isSearching)
@@ -264,7 +265,7 @@ fun NewsFolderItem(
                                     MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
-                                    text = if (totalUnread > 999) "999+" else totalUnread.toString(),
+                                    text = compactCount(totalUnread),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSearching)

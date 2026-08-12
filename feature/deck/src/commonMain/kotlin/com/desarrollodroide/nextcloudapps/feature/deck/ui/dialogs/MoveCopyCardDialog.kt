@@ -26,6 +26,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @Composable
 fun MoveCopyCardDialog(
@@ -383,7 +384,7 @@ fun MoveCopyCardDialog(
                                         )
                                         if (stack.cards.isNotEmpty()) {
                                             Text(
-                                                text = "${stack.cards.size} cards",
+                                                text = countOf(stack.cards.size, "card"),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
