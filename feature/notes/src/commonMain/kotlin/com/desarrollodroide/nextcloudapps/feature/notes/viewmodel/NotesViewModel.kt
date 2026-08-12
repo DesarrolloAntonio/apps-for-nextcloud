@@ -207,7 +207,16 @@ class NotesViewModel(
                         isLoading = false,
                         isRefreshing = false,
                         error = if (hasCachedData) null
-                            else (error.message ?: "Failed to load notes")
+                            else (error.message ?: "Failed to load notes"),
+                        // QA 2026-08-11: quedarse con la caché está bien; callárselo no. Sin esto,
+                        // tirar de la lista sin red no decía absolutamente nada. Mismo criterio que
+                        // Bookmarks y Deck (snackbar) y que News (banda): avisar sin tapar lo
+                        // cacheado, que es lo que el usuario sigue queriendo leer.
+                        snackbarMessage = if (hasCachedData) {
+                            "Couldn't sync — showing saved notes"
+                        } else {
+                            it.snackbarMessage
+                        }
                     )
                 }
             }

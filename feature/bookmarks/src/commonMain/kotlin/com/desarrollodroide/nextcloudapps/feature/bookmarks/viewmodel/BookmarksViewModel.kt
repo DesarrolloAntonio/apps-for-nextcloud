@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 class BookmarksViewModel(
     private val getBookmarksUseCase: GetBookmarksUseCase,
@@ -342,7 +343,14 @@ class BookmarksViewModel(
                 _uiState.update {
                     it.copy(isLoading = false, error = if (hasData) null else errorMessage)
                 }
-                if (hasData) logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
+                if (hasData) {
+                    logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
+                    // QA 2026-08-11: guardar la caché está bien, callárselo no. El usuario acaba
+                    // de tirar de la lista para refrescar y no se enteraba de que había fallado.
+                    // El snackbar avisa sin quitar de en medio lo cacheado, que es justo lo que
+                    // sigue queriendo ver. (Deck ya lo hacía así; News ahora lleva una banda.)
+                    showSnackbar("Couldn't sync — showing saved bookmarks")
+                }
                 return@launch
             }
 
@@ -430,6 +438,7 @@ class BookmarksViewModel(
                     if (_uiState.value.bookmarks.isNotEmpty()) {
                         _uiState.update { it.copy(error = null, isLoading = false) }
                         logger.d { "Network failed, keeping current bookmarks" }
+                        showSnackbar("Couldn't sync — showing saved bookmarks")
                     } else {
                         _uiState.update { it.copy(error = exception.message, isLoading = false) }
                     }
@@ -933,7 +942,7 @@ class BookmarksViewModel(
             loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
             val failed = selected.size - successCount
             showSnackbar(
-                if (failed == 0) "$successCount folders deleted"
+                if (failed == 0) countOf(successCount, "folder") + " deleted"
                 else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
             )
         }
@@ -957,7 +966,7 @@ class BookmarksViewModel(
             // Surface failures — e.g. folders inside a folder SHARED WITH you belong to the
             // owner's tree and the server refuses to move them out (reported 2026-07-16).
             showSnackbar(
-                if (failed == 0) "$successCount folders moved"
+                if (failed == 0) countOf(successCount, "folder") + " moved"
                 else "$successCount moved, $failed failed" + (lastError?.let { ": $it" } ?: "")
             )
         }
@@ -1573,6 +1582,36 @@ class BookmarksViewModel(
         applyBookmarksFilter()
     }
 
+    /**
+     * Entrar en UNA etiqueta desde la barra lateral: **sustituye** la selección, no la acumula.
+     *
+     * La fila de la barra lateral llamaba a [toggleTag] y navegaba, y como `toggleTag` es un toggle
+     * sobre un `Set` que nadie limpia, entrar en cuatro etiquetas seguidas dejaba las cuatro
+     * encendidas y filtrando a la vez (reportado con captura el 2026-08-10). Los **chips** de
+     * dentro de la lista sí son multi-selección de verdad y siguen usando [toggleTag].
+     *
+     * Limpia el contexto de carpeta por el mismo motivo que [selectFilter]: al entrar por una
+     * etiqueta no se está dentro de ninguna carpeta.
+     */
+    fun selectTag(tag: String) {
+        _uiState.update {
+            it.copy(
+                selectedTags = setOf(tag),
+                selectedFolder = null,
+                folderStack = emptyList(),
+                // Vuelta a ALL, igual que [navigateToFolder]. Sin esto, tocar una etiqueta estando
+                // en «Trash» o «Archived» dejaba el filtro puesto y la etiqueta se aplicaba ENCIMA:
+                // salían los borrados de esa etiqueta, y en iOS ni se veía qué pasaba porque los
+                // chips sólo se pintan con el filtro en ALL. Un filtro invisible es peor que uno
+                // molesto.
+                activeFilter = BookmarkFilter.ALL,
+                folderEntryFilter = null,
+                searchQuery = ""
+            )
+        }
+        applyBookmarksFilter()
+    }
+
     fun selectFilter(filter: BookmarkFilter) {
         _uiState.update {
             it.copy(
@@ -1698,7 +1737,7 @@ class BookmarksViewModel(
             loadBookmarks()
             val failed = selected.size - successCount
             showSnackbar(
-                if (failed == 0) "$successCount bookmarks deleted"
+                if (failed == 0) countOf(successCount, "bookmark") + " deleted"
                 else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
             )
         }
@@ -1768,7 +1807,7 @@ class BookmarksViewModel(
             loadTags()
             val failed = selected.size - successCount
             showSnackbar(
-                if (failed == 0) "Tags added to $successCount bookmarks"
+                if (failed == 0) "Tags added to " + countOf(successCount, "bookmark")
                 else "Tagged $successCount, $failed failed" + (lastError?.let { ": $it" } ?: "")
             )
         }
