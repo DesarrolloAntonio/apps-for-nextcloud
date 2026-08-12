@@ -103,4 +103,49 @@ object HtmlUtils {
 
         return imageUrl
     }
+
+    /**
+     * QA 2026-08-12 — «en iOS, sólo en este feed, no se ven las imágenes».
+     *
+     * El feed en cuestión (un WordPress) escribe `src="http://..."` mientras que su propio
+     * `srcset`, en la misma etiqueta, va por `https`. En Android se ven porque la app permite
+     * tráfico sin cifrar (`network_security_config.xml`, y está permitido **a propósito**: mucha
+     * gente tiene su Nextcloud en el router de casa por HTTP). En iOS no: App Transport Security
+     * corta la petición en claro **antes** de que el servidor pueda contestar con su redirección a
+     * https, así que la imagen ni se intenta. De 1715 artículos con imagen, 21 —todos de ese
+     * feed— venían por http.
+     *
+     * Se sube el esquema en vez de abrir un agujero en ATS porque esto son imágenes de webs
+     * ajenas, no el servidor del usuario: no hay motivo para pedirlas en claro. El servidor del
+     * usuario va por otro camino y **conserva** su permiso de HTTP.
+     *
+     * **No se tocan los hosts locales** ([isLocalHost]): un blog en la LAN por http no va a tener
+     * certificado, y subirlo a https lo rompería en Android, que hoy sí lo muestra.
+     */
+    fun upgradeToHttps(url: String?): String? {
+        if (url == null || !url.startsWith("http://", ignoreCase = true)) return url
+        val host = url.substringAfter("://").substringBefore('/').substringBefore(':')
+        return if (isLocalHost(host)) url else "https://" + url.substring("http://".length)
+    }
+
+    /** El mismo salto, pero para todos los `src` de un cuerpo HTML. Ver [upgradeToHttps]. */
+    fun upgradeHtmlImagesToHttps(html: String?): String? {
+        if (html == null || !html.contains("http://", ignoreCase = true)) return html
+        return html.replace(IMG_SRC) { match ->
+            val (prefix, url) = match.destructured
+            prefix + upgradeToHttps(url)
+        }
+    }
+
+    /** `src="..."` / `src='...'`, capturando por separado lo de antes de la URL para recomponerlo. */
+    private val IMG_SRC = Regex("""(src\s*=\s*["'])(http://[^"']+)""", RegexOption.IGNORE_CASE)
+
+    /** Nombres y rangos privados: nada de esto puede tener un certificado público. */
+    private fun isLocalHost(host: String): Boolean {
+        if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan")) return true
+        val octets = host.split('.')
+        if (octets.size != 4 || octets.any { it.toIntOrNull() == null }) return false
+        val (a, b) = octets[0].toInt() to octets[1].toInt()
+        return a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b in 16..31)
+    }
 }
