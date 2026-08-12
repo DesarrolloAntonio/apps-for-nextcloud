@@ -139,6 +139,21 @@ enum DateUtils {
         return dateString
     }
 
+    /// Formatea una fecha de vencimiento como la pinta Android.
+    ///
+    /// Gemelo de `feature.deck.utils.DateUtils.formatDueDate` (Kotlin): **hoy** → sólo la hora
+    /// (`14:30`); cualquier otro día → `dd/MM`. Está duplicado en Swift a propósito: el objeto
+    /// Kotlin se llama igual que este `enum`, así que llamarlo desde aquí obligaría a cualificar
+    /// por módulo. Si se cambia el formato en un lado, hay que cambiarlo en el otro.
+    static func formatDueDate(_ dateString: String) -> String {
+        guard let date = parseISO8601(dateString) else { return "" }
+
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.dateFormat = calendar.isDateInToday(date) ? "HH:mm" : "dd/MM"
+        return formatter.string(from: date)
+    }
+
     /// Checks if a date string represents an overdue date
     static func isOverdue(_ dateString: String) -> Bool {
         // Try to parse as ISO 8601 first

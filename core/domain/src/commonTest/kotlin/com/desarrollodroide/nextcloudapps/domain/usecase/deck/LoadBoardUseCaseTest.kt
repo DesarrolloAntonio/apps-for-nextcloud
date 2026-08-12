@@ -70,32 +70,17 @@ class LoadBoardUseCaseTest {
     }
 
     @Test
-    fun `invoke with local cards and valid cache skips server fetch`() = runTest {
+    fun `con un 304 de boards y cards en local no se piden los stacks`() = runTest {
+        // El ETag de `/boards?details=true` sí cubre lo de dentro del tablero: comprobado contra
+        // el NAS, asignando una etiqueta a una tarjeta el mismo `If-None-Match` pasó de 304 a 200.
+        // Así que un 304 es respuesta suficiente y no hay que volver a preguntar.
         stackRepository.hasLocalCardsResult = true
-        // Set lastNotModified to a very recent time (within 300s)
-        // We need this to be "recent" relative to Clock.System.now()
-        // Since we can't control Clock, we set it to a very high value
-        // that ensures (currentTime - lastNotModified) < 300
-        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
-
-        val result = useCase(boardId = 1)
-
-        assertTrue(result.isSuccess)
-        // Should NOT have called getStacks
-        assertEquals(0, stackRepository.getStacksCalls.size)
-    }
-
-    @Test
-    fun `invoke with local cards but expired cache fetches from server`() = runTest {
-        stackRepository.hasLocalCardsResult = true
-        // Set lastNotModified to a very old timestamp (cache expired)
         preferencesRepository._lastBoardsSyncNotModifiedValue = 1L
 
         val result = useCase(boardId = 1)
 
         assertTrue(result.isSuccess)
-        // Should have called getStacks because cache is stale
-        assertEquals(1, stackRepository.getStacksCalls.size)
+        assertEquals(0, stackRepository.getStacksCalls.size)
     }
 
     @Test

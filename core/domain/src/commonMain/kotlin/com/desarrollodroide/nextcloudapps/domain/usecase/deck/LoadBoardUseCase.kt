@@ -4,8 +4,6 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 class LoadBoardUseCase(
     private val authRepository: AuthRepository,
@@ -13,11 +11,6 @@ class LoadBoardUseCase(
     private val stackRepository: StackRepository
 ) {
     private val logger = Logger.withTag("LoadBoardUseCase")
-
-    companion object {
-        // If the last 304 was more than 5 minutes ago, fetch from server anyway
-        private const val MAX_CACHE_AGE_SECONDS = 300L
-    }
 
     /**
      * Checks if there is local data available for this board.
@@ -33,7 +26,6 @@ class LoadBoardUseCase(
      *        Use after local mutations (create/delete stack) that need server reconciliation.
      * @return Result<Unit>
      */
-    @OptIn(ExperimentalTime::class)
     suspend operator fun invoke(boardId: Int, forceRefresh: Boolean = false): Result<Unit> {
         val account = authRepository.getCurrentSession()
             ?: return Result.failure(Exception("No active session"))
@@ -45,27 +37,30 @@ class LoadBoardUseCase(
         // propagarse o si hay datos locales con los que seguir funcionando.
         val hasLocalCards = stackRepository.hasLocalCards(boardId)
 
+        // El atajo: si el último `syncBoards` devolvió 304 y ya hay cards en Room, no hace falta
+        // pedir los stacks. **El ETag de `/boards?details=true` sí cubre lo que hay dentro del
+        // tablero** — comprobado contra el NAS: asignando una etiqueta a una tarjeta y mandando el
+        // mismo `If-None-Match` de antes, el servidor pasó de 304 a 200. Así que un 304 es
+        // respuesta suficiente y no hay nada que volver a preguntar.
+        //
+        // QA 2026-08-12: aquí había una ventana de 5 minutos que **no expiraba nunca**, porque
+        // `ManageBoardUseCase` reescribe la marca del 304 a «ahora» en cada 304, y eso pasa en cada
+        // arranque. Con cards en Room, `getStacks` no volvía a ejecutarse jamás. Eso destapó otra
+        // cosa: había 125 cards en Room y 0 filas en `card_label_cross_ref`, o sea que **una
+        // escritura anterior se dejó las etiquetas**, y sin releer no había forma de arreglarlo.
+        //
+        // Llegué a poner un reloj que sí envejecía, para que se reparase solo cada 5 minutos. Se
+        // ha quitado: es un parche sobre un fallo que no está identificado, y encima lo **esconde**
+        // —se arregla solo antes de que a nadie le dé tiempo a verlo—. El ETag basta; lo que falta
+        // es encontrar por qué se perdieron las etiquetas al escribir. Ver QA-12 en
+        // `docs/TESTING_PENDING.md`.
         if (!forceRefresh) {
-            // Check if we recently got a 304 from syncBoards
-            val lastNotModified = preferencesRepository.getLastBoardsSyncNotModified()
-            val currentTime = Clock.System.now().epochSeconds
-            val cacheAge = currentTime - lastNotModified
-            val cacheIsValid = lastNotModified > 0 && cacheAge < MAX_CACHE_AGE_SECONDS
-
-            if (hasLocalCards && cacheIsValid) {
-                // We have local cards AND the last syncBoards returned 304 recently
-                // No need to call getStacks - data is already up to date
-                logger.d { "⏭️ Skipping getStacks for board $boardId - cache valid (304 was ${cacheAge}s ago)" }
+            val boardsUnchanged = preferencesRepository.getLastBoardsSyncNotModified() > 0
+            if (hasLocalCards && boardsUnchanged) {
+                logger.d { "⏭️ Skipping getStacks for board $boardId - boards devolvió 304" }
                 return Result.success(Unit)
             }
-
-            // Either we don't have local cards, or the cache is stale - fetch from server
-            val reason = when {
-                !hasLocalCards -> "no local cards"
-                !cacheIsValid -> "cache expired (${cacheAge}s old)"
-                else -> "unknown"
-            }
-            logger.d { "🔄 Fetching stacks for board $boardId - $reason" }
+            logger.d { "🔄 Fetching stacks for board $boardId" }
         } else {
             logger.d { "🔄 Force-refreshing stacks for board $boardId" }
         }
