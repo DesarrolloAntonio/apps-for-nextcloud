@@ -323,12 +323,15 @@ class AuthRepositoryImpl(
             // la pantalla de login — perdiendo de paso todo lo que tuviera pendiente de subir. El
             // catch de abajo, el que decía «fallo de red, mantenemos la sesión», era **inalcanzable**.
             //
-            // Mientras no se pueda distinguir, lo correcto es no borrar: una sesión revocada de
-            // verdad va a fallar en la siguiente llamada real y el usuario siempre puede salir a
-            // mano. Perder la sesión estando sin red es mucho peor que conservar una caducada.
+            // QA 2026-08-11: el `catch` de abajo **ya funciona**. `getUserInfo` propaga ahora la
+            // excepción de red en vez de devolver `null`, así que llegar aquí con `isValid = false`
+            // significa que el servidor ha contestado y ha dicho que no — y sólo entonces tiene
+            // sentido que el llamante cierre la sesión.
             isValid
         } catch (e: Exception) {
-            logger.w(e) { "Error validating session (network issue?), keeping session for offline use" }
+            // No se pudo llegar al servidor. La sesión se conserva: es una app offline-first y
+            // quedarse sin red no puede costarte la cuenta ni lo que tengas sin subir.
+            logger.w(e) { "No se pudo validar la sesión (sin red); se conserva para uso offline" }
             true
         }
     }
