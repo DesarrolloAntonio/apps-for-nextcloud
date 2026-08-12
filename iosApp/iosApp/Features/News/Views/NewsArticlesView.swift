@@ -200,6 +200,22 @@ struct NewsArticlesView: View {
 
     /// Compute filtered and sorted items (used for async update)
     /// Uses sticky IDs so items remain visible after being marked as read during scroll
+    /// Pone el chip a lo que diga el ViewModel.
+    ///
+    /// Sólo asigna cuando difiere: el chip no escribe en el ViewModel (ver el `onChange` de
+    /// `selectedFilter`), pero la guarda evita recomposiciones de más.
+    private func syncFilterChipFromViewModel() {
+        let fromViewModel: ArticleFilterOption
+        switch viewModel.uiState.currentFilter {
+        case .unread: fromViewModel = .unread
+        case .starred: fromViewModel = .starred
+        default: fromViewModel = .all
+        }
+        if selectedFilter != fromViewModel {
+            selectedFilter = fromViewModel
+        }
+    }
+
     private func computeDisplayedItems() -> [NewsItem] {
         let items = viewModel.items
 
@@ -386,6 +402,13 @@ struct NewsArticlesView: View {
             displayedItems = computeDisplayedItems()
         }
         .onAppear {
+            // QA 2026-08-11: el chip arrancaba SIEMPRE en `.all` y nadie lo sembraba desde el
+            // ViewModel. Entrando por la tarjeta «Unread» del inicio, el VM sí filtraba —su
+            // consulta pasa a `observeUnreadItems`— pero la barra decía «All». Y como «All» ya
+            // salía seleccionado, tocarlo no emitía cambio: **no había forma de volver a ver
+            // todos los artículos** desde esta pantalla. Comprobado en el simulador.
+            syncFilterChipFromViewModel()
+
             // Only select if not already selected — this fires on every appear,
             // including when returning from a pushed article detail. Calling selectFeed
             // unconditionally would clear items in the ViewModel and destroy the List,
@@ -577,6 +600,18 @@ struct NewsArticlesView: View {
             // disparaba sobre artículos que el usuario no había visto jamás: hasta 50 de golpe.
             // En el iPad es peor todavía, porque ahí alternar Unread↔Starred deja feed y folder
             // en `nil` y no había ningún reset posible.
+            // `onAppear` no basta: `updateFilter` va a Kotlin y el estado se publica **después**,
+            // así que al sembrar el chip se lee todavía el valor viejo. Comprobado en el
+            // simulador: seguía diciendo «All». Esto lo sigue cuando de verdad cambia.
+            .onChange(of: viewModel.uiState.currentFilter) { _, _ in
+                syncFilterChipFromViewModel()
+            }
+            // OJO: aquí NO se llama a `viewModel.updateFilter`. Se intentó, para que el chip
+            // mandase de verdad, y **vacía la pantalla**: con `ALL` y sin feed ni carpeta
+            // seleccionados el ViewModel no carga nada a propósito (ver el `else` de
+            // `observeItems`, «No selection, no filter → feeds list only»). Entrando por la
+            // tarjeta «Unread» no hay selección, así que pasar a `ALL` deja «No Articles».
+            // Comprobado en el simulador el 2026-08-11. El chip filtra sólo en local.
             .onChange(of: selectedFilter) { _, _ in
                 resetScrollState()
                 withAnimation {

@@ -29,6 +29,8 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderI
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.common.utils.compactCount
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppLoadingIndicator
 
 /**
  * Reusable content for the feeds list.
@@ -181,7 +183,7 @@ private fun NewsFeedsInnerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                CircularProgressIndicator()
+                AppLoadingIndicator()
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = if (initialSyncProgress != null) {
@@ -214,6 +216,54 @@ private fun NewsFeedsInnerContent(
         // separation between sections.
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
+            // QA 2026-08-11: un refresco que FALLA teniendo caché no decía nada de nada.
+            //
+            // El aviso de abajo (IOS-70) sólo se pinta con `feeds.isEmpty()`, o sea la primera
+            // sincronización. Con feeds ya cacheados —el caso normal— `refresh()` ponía
+            // `error = "Failed to sync: …"` y **ninguna pantalla lo leía**: tirabas de la lista,
+            // el pull fallaba con `ConnectException` y no aparecía ni un mensaje. Comprobado en el
+            // emulador con la wifi apagada: en el log salía «Pull failed», en pantalla nada.
+            //
+            // Esto es la otra mitad: una banda discreta arriba, sin tapar el contenido cacheado,
+            // que es lo que el usuario sí quiere seguir viendo. `refresh()` limpia el error al
+            // empezar el siguiente intento, así que desaparece sola.
+            if (error != null && feeds.isNotEmpty()) {
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Couldn't sync — showing saved articles",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onRefresh) {
+                                Text(
+                                    text = "Retry",
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Search bar
             item {
                 FocusSink() // AND-749: evita que este campo se lleve el foco al entrar.
@@ -314,11 +364,10 @@ private fun NewsFeedsInnerContent(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (isLoading || isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            // El indicador expresivo no tiene `strokeWidth`: no es una rueda, es
+                            // una forma que muta. El tamaño va por el `Modifier` y se sube un poco
+                            // (14 → 20 dp) porque a 14 la mutación no se aprecia.
+                            AppLoadingIndicator(modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -503,7 +552,7 @@ internal fun QuickFilterItem(
                     }
                 ) {
                     Text(
-                        text = if (count > 999) "999+" else count.toString(),
+                        text = compactCount(count),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isSearching) {

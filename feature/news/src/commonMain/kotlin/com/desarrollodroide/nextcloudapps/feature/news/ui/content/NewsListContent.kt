@@ -22,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppLoadingIndicator
 
 /**
  * Reusable content for the articles list.
@@ -92,7 +93,7 @@ fun NewsListContent(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    AppLoadingIndicator()
                 }
             }
 
