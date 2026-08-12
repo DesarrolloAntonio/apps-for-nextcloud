@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.database.mappers
 
+import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
@@ -36,6 +37,10 @@ fun NewsFeedEntity.toDomain(): NewsFeed = NewsFeed(
     lastUpdateError = lastUpdateError
 )
 
+/**
+ * Las imágenes se pasan a `https` aquí, al leer, y no al guardar: así valen también las filas que
+ * ya están en la base, sin migración. El porqué, en `HtmlUtils.upgradeToHttps`.
+ */
 fun NewsItemEntity.toDomain(): NewsItem = NewsItem(
     id = id,
     guid = guid,
@@ -44,10 +49,10 @@ fun NewsItemEntity.toDomain(): NewsItem = NewsItem(
     title = title,
     author = author,
     pubDate = pubDate,
-    body = body,
+    body = HtmlUtils.upgradeHtmlImagesToHttps(body),
     enclosureMime = enclosureMime,
-    enclosureLink = enclosureLink,
-    mediaThumbnail = mediaThumbnail,
+    enclosureLink = HtmlUtils.upgradeToHttps(enclosureLink),
+    mediaThumbnail = HtmlUtils.upgradeToHttps(mediaThumbnail),
     mediaDescription = mediaDescription,
     feedId = feedId,
     unread = unread,
