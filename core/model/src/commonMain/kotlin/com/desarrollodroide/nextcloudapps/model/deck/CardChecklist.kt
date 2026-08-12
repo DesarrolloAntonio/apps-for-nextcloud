@@ -48,3 +48,59 @@ fun checklistProgressOf(description: String?): ChecklistProgress? {
     }
     return if (total == 0) null else ChecklistProgress(done = done, total = total)
 }
+
+/**
+ * Una línea de la descripción que **es** una casilla, con el número de línea para poder tocarla.
+ *
+ * @param lineIndex el índice en `content.split("\n")` — el que hay que pasarle a [toggleTaskAt].
+ */
+data class ChecklistLine(
+    val lineIndex: Int,
+    val checked: Boolean,
+    val label: String
+)
+
+/**
+ * `- [ ] texto` / `* [x] texto`, con sangría delante y espacios de más permitidos, igual que
+ * [checklistProgressOf]. Los grupos se capturan enteros para poder reescribir la línea **sin
+ * tocarle el formato** al usuario.
+ */
+private val TASK_LINE = Regex("""^(\s*)([-*+])(\s+)\[([ xX])](\s?)(.*)$""")
+
+/**
+ * Las casillas de [content], en orden.
+ *
+ * Existe para que iOS pueda pintar las líneas de tarea por su cuenta —con su gesto— y mandar el
+ * resto del texto al renderer de markdown, que es el mismo reparto que hace Android en
+ * `TaskListMarkdown`. Desde Swift: `CardChecklistKt.checklistLinesOf(content:)`.
+ */
+fun checklistLinesOf(content: String?): List<ChecklistLine> {
+    if (content.isNullOrEmpty()) return emptyList()
+    return content.split("\n").mapIndexedNotNull { index, line ->
+        val match = TASK_LINE.matchEntire(line) ?: return@mapIndexedNotNull null
+        ChecklistLine(
+            lineIndex = index,
+            checked = match.groupValues[4] != " ",
+            label = match.groupValues[6]
+        )
+    }
+}
+
+/**
+ * Marca/desmarca la línea [lineIndex] y devuelve la descripción entera reescrita.
+ *
+ * Toca SÓLO esa línea, y dentro de ella sólo el carácter de dentro de los corchetes: la descripción
+ * es texto libre y puede llevar tablas, código o enlaces que no nos toca reinterpretar. Se conservan
+ * la sangría, la viñeta y los espacios tal cual estaban.
+ */
+fun toggleTaskAt(content: String, lineIndex: Int): String {
+    val lines = content.split("\n").toMutableList()
+    val line = lines.getOrNull(lineIndex) ?: return content
+    val match = TASK_LINE.matchEntire(line) ?: return content
+
+    val (indent, bullet, gap, mark, space) = match.destructured
+    val label = match.groupValues[6]
+    val newMark = if (mark == " ") "x" else " "
+    lines[lineIndex] = "$indent$bullet$gap[$newMark]$space$label"
+    return lines.joinToString("\n")
+}

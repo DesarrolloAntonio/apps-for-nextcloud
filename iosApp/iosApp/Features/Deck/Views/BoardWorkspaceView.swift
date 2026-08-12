@@ -781,6 +781,19 @@ struct CardItemView: View {
                     cardMenu
                 }
 
+                // Tarjeta hecha: check verde + cuándo se hizo. Va ANTES de las etiquetas, igual
+                // que en Android (`CardIndicators.kt`), y con el mismo verde. `done` es un
+                // ISO-8601, no un booleano: hecha = no vacío.
+                if let done = card.done, !done.isEmpty {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle")
+                        Text(DateUtils.formatDueDate(done))
+                    }
+                    .font(.caption2)
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color(red: 0.30, green: 0.69, blue: 0.31))
+                }
+
                 // Labels - FlowLayout like Android
                 if let labels = card.labels, !labels.isEmpty {
                     CardFlowLayout(spacing: 4) {
@@ -1006,6 +1019,9 @@ struct CardItemView: View {
         return assignedUsers.contains { $0.participant.uid == currentUserId }
     }
 
+    /// QA 2026-08-12: vencida, esto era una **cápsula roja rellena con el texto en blanco**,
+    /// mientras que Android y la web ponen sólo el texto en rojo. Se alinea con esos dos: la web
+    /// es el árbitro y ahí no hay pastilla, sólo el icono y la fecha en rojo.
     private func dueDateBadge(dueDate: String) -> some View {
         let isOverdue = isDueDateOverdue(dueDate)
         return HStack(spacing: 2) {
@@ -1013,12 +1029,8 @@ struct CardItemView: View {
             Text(formatDueDate(dueDate))
         }
         .font(.caption2)
-        .foregroundStyle(isOverdue ? .white : .secondary)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(
-            Capsule().fill(isOverdue ? Color.red : Color.clear)
-        )
+        .fontWeight(isOverdue ? .medium : .regular)
+        .foregroundStyle(isOverdue ? Color.red : Color.secondary)
     }
 
     private func isDueDateOverdue(_ dueDate: String) -> Bool {
@@ -1061,7 +1073,8 @@ struct UserAvatarView: View {
             Circle()
                 .fill(Color(hex: stringToColor(user.uid)))
 
-            Text(String((user.displayname ?? "?").prefix(1)).uppercased())
+            // Misma inicial que Android: si no hay nombre visible, la del `uid` — antes salía «?».
+            Text(UserColorsKt.userInitial(displayName: user.displayname, uid: user.uid))
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.white)
         }
@@ -1072,10 +1085,15 @@ struct UserAvatarView: View {
         )
     }
 
+    /// QA 2026-08-12. Esto usaba `string.hashValue` con su propia paleta de 8 colores, y tenía dos
+    /// problemas: no coincidía con la de Android **y**, peor, en Swift `hashValue` va con una
+    /// **semilla aleatoria por proceso**, así que el color de una persona cambiaba en cada arranque
+    /// de la app. Un color que cambia no identifica a nadie.
+    ///
+    /// Ahora lo calcula `UserColorsKt.userColorHex` (`core/model`), que es la misma función que usa
+    /// Android: misma paleta, mismo hash, mismo color para la misma persona en las dos plataformas.
     private func stringToColor(_ string: String) -> String {
-        let colors = ["0082c9", "317CBA", "4169E1", "9C27B0", "E91E63", "4CAF50", "FF9800", "795548"]
-        let hash = abs(string.hashValue) % colors.count
-        return colors[hash]
+        UserColorsKt.userColorHex(uid: string)
     }
 }
 

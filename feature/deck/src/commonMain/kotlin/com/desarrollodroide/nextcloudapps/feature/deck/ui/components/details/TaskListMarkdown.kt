@@ -16,35 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.model.deck.ChecklistLine
+import com.desarrollodroide.nextcloudapps.model.deck.checklistLinesOf
+import com.desarrollodroide.nextcloudapps.model.deck.toggleTaskAt
 import com.mikepenz.markdown.m3.Markdown
-
-/** `- [ ] texto` / `* [x] texto`, con sangría opcional. */
-private val TASK_LINE = Regex("""^(\s*)([-*+]) \[([ xX])] (.*)$""")
-
-private data class TaskLine(
-    val indent: String,
-    val bullet: String,
-    val checked: Boolean,
-    val label: String
-)
-
-private fun parse(line: String): TaskLine? {
-    val (indent, bullet, mark, label) = (TASK_LINE.matchEntire(line) ?: return null).destructured
-    return TaskLine(indent, bullet, mark != " ", label)
-}
-
-/**
- * Marca/desmarca la línea [lineIndex] y devuelve la descripción entera reescrita.
- *
- * Toca SÓLO esa línea: la descripción es texto libre y puede llevar tablas, código o enlaces que no
- * nos toca reinterpretar.
- */
-internal fun toggleTaskAt(content: String, lineIndex: Int): String {
-    val lines = content.split("\n").toMutableList()
-    val task = lines.getOrNull(lineIndex)?.let(::parse) ?: return content
-    lines[lineIndex] = "${task.indent}${task.bullet} [${if (task.checked) " " else "x"}] ${task.label}"
-    return lines.joinToString("\n")
-}
 
 /**
  * Markdown de lectura con las casillas de tarea REALES.
@@ -63,7 +38,7 @@ fun TaskListMarkdown(
     onToggleTask: ((newContent: String) -> Unit)? = null
 ) {
     val lines = content.split("\n")
-    if (lines.none { parse(it) != null }) {
+    if (checklistLinesOf(content).isEmpty()) {
         Markdown(content = content, modifier = modifier)
         return
     }
@@ -80,13 +55,17 @@ fun TaskListMarkdown(
             pending.clear()
         }
 
+        val tasksByLine = checklistLinesOf(content).associateBy { it.lineIndex }
         lines.forEachIndexed { index, line ->
-            val task = parse(line)
+            val task = tasksByLine[index]
             if (task == null) {
                 pending.append(line).append('\n')
             } else {
                 flush()
-                TaskRow(task) { onToggleTask?.invoke(toggleTaskAt(content, index)) }
+                TaskRow(
+                    task = task,
+                    indent = line.takeWhile { it.isWhitespace() }.length
+                ) { onToggleTask?.invoke(toggleTaskAt(content, index)) }
             }
         }
         flush()
@@ -94,13 +73,13 @@ fun TaskListMarkdown(
 }
 
 @Composable
-private fun TaskRow(task: TaskLine, onToggle: () -> Unit) {
+private fun TaskRow(task: ChecklistLine, indent: Int, onToggle: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (task.indent.isNotEmpty()) {
-            Spacer(Modifier.width((task.indent.length * 8).dp))
+        if (indent > 0) {
+            Spacer(Modifier.width((indent * 8).dp))
         }
         Checkbox(
             checked = task.checked,
