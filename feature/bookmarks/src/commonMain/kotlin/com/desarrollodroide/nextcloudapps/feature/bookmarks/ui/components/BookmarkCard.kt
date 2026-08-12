@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -170,7 +171,7 @@ fun BookmarkCard(
                         if (bookmark.folders.size > 1) {
                             Icon(
                                 imageVector = Icons.Default.FolderCopy,
-                                contentDescription = "In ${bookmark.folders.size} folders",
+                                contentDescription = "In " + countOf(bookmark.folders.size, "folder"),
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )

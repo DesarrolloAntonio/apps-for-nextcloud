@@ -207,6 +207,12 @@ fun NoteCard(
 
 /**
  * Strips common markdown characters for a plain-text preview.
+ *
+ * QA 2026-08-11: le faltaba **colapsar los espacios en blanco**, que es lo que sí hacía iOS
+ * (`NoteContentUtils.preview`). Una nota que empieza con línea en blanco —`"1×30\n\n11×30,66"`, y
+ * es lo normal en Markdown— dejaba la segunda línea del preview vacía, y con `maxLines = 2` el
+ * «…» del desbordamiento caía **solo**, en una línea para él. En pantalla se veía el título, una
+ * línea de texto y unos puntos suspensivos sueltos debajo.
  */
 internal fun stripMarkdown(content: String): String {
     return content
@@ -219,6 +225,7 @@ internal fun stripMarkdown(content: String): String {
         .replace(Regex("^[-*+]\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^>\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^\\d+\\.\\s+", RegexOption.MULTILINE), "")
+        .replace(Regex("\\s+"), " ")
         .trim()
 }
 

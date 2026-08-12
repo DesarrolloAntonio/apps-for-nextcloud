@@ -21,6 +21,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.reorderable.ReorderContainer
 import com.desarrollodroide.reorderable.reorderableItem
 import com.desarrollodroide.reorderable.rememberReorderState
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,7 +221,7 @@ private fun StackItemContent(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "${stack.cards.size} cards",
+                text = countOf(stack.cards.size, "card"),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

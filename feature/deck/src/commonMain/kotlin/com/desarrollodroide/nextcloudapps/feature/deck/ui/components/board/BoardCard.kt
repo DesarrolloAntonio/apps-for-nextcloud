@@ -39,6 +39,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @Composable
 fun BoardCard(
@@ -125,7 +126,7 @@ fun BoardCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${board.users.size} members",
+                        text = countOf(board.users.size, "member"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

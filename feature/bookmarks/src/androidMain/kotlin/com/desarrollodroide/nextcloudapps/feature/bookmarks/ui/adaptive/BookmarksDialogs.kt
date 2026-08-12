@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 /**
  * All dialogs shared between the adaptive screen panes.
@@ -239,8 +240,21 @@ fun BookmarksDialogs(
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Move ${uiState.selectedBookmarks.size} bookmarks to trash?") },
-            text = { Text("Selected bookmarks will be moved to the trash. You can restore them from there.") },
+            title = { Text("Move " + countOf(uiState.selectedBookmarks.size, "bookmark") + " to trash?") },
+            // QA 2026-08-11: el título ya decía «Move 1 bookmark» y el cuerpo seguía en plural
+            // —«Selected bookmarks… restore them»— en la misma tarjeta. Con uno seleccionado,
+            // singular entero.
+            text = {
+                val one = uiState.selectedBookmarks.size == 1
+                Text(
+                    if (one) {
+                        "This bookmark will be moved to the trash. You can restore it from there."
+                    } else {
+                        "Selected bookmarks will be moved to the trash. " +
+                            "You can restore them from there."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -261,7 +275,7 @@ fun BookmarksDialogs(
 
     if (showBulkMoveDialog) {
         FolderPickerDialog(
-            title = "Move ${uiState.selectedBookmarks.size} bookmarks",
+            title = "Move " + countOf(uiState.selectedBookmarks.size, "bookmark"),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
             onDismiss = onDismissBulkMove,
@@ -274,7 +288,7 @@ fun BookmarksDialogs(
 
     if (showBulkFolderMoveDialog) {
         FolderPickerDialog(
-            title = "Move ${uiState.selectedFolders.size} folders",
+            title = "Move " + countOf(uiState.selectedFolders.size, "folder"),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
             excludeFolderIds = uiState.selectedFolders,

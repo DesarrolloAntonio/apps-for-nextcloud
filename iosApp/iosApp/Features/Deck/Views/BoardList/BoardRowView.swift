@@ -39,7 +39,7 @@ struct BoardRowView: View {
                     }
                 }
 
-                Text("\(board.users.count) members")
+                Text(countOf(board.users.count, "member"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

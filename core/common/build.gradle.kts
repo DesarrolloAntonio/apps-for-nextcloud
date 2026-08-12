@@ -10,6 +10,10 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
         }
+        // El módulo no tenía tests. Los primeros son los de `Plurals.kt` (QA 2026-08-11).
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
 }
 
