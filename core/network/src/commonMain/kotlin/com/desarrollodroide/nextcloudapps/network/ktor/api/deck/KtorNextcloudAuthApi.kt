@@ -353,11 +353,29 @@ internal class KtorNextcloudAuthApi(
                     )
                 }
             } else {
+                // El servidor ha contestado y ha dicho que no (401, 403…): la sesión NO vale.
                 null
             }
         } catch (e: Exception) {
-            logger.e(e) { "Error getting user info" }
-            null
+            // QA 2026-08-11: aquí ANTES se devolvía `null`, igual que en el caso de arriba, y ahí
+            // estaba el fallo gordo: «el servidor me rechaza» y «no he podido llegar al servidor»
+            // llegaban al llamante **indistinguibles**.
+            //
+            // Consecuencia real, reportada por el usuario: con el Nextcloud apagado, al abrir la
+            // app `validateSession()` daba `false` y `LoginViewModel.checkForSavedCredentialsAnd-
+            // Session()` llamaba a `clearPersistedSession()`. O sea: **te echaba a la pantalla de
+            // login y te borraba las credenciales por no tener servidor**, con todo lo pendiente
+            // de subir dentro. En una app offline-first eso es justo lo contrario de lo que toca.
+            //
+            // `DATA-45` ya intentó arreglarlo en `AuthRepositoryImpl.validateSession`, donde hay un
+            // `catch` que conserva la sesión — pero su propio comentario avisaba de que era
+            // **inalcanzable**, porque esta función se tragaba la excepción. Propagándola, ese
+            // `catch` empieza a funcionar y la distinción vuelve a existir.
+            //
+            // Los otros dos llamantes (`loginDirect` y `createAccountFromPollResponse`) ya
+            // envuelven la llamada en su propio try/catch, así que no cambia nada para ellos.
+            logger.e(e) { "Error getting user info (no se pudo llegar al servidor)" }
+            throw e
         }
     }
 }
