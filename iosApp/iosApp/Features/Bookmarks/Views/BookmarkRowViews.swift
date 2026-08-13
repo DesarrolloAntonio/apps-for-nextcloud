@@ -226,6 +226,38 @@ struct BookmarkListRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+
+                    // QA 2026-08-12: la fila de la lista se dejaba **la descripción y las
+                    // etiquetas**, que la tarjeta equivalente de Android (`BookmarkCard.kt`) sí
+                    // pinta — y las etiquetas las pinta hasta la tarjeta de rejilla de aquí al
+                    // lado, así que ni siquiera era coherente consigo misma. Sin esto, en la lista
+                    // no hay forma de ver de qué va un marcador ni cómo está clasificado.
+                    if !bookmark.descriptionText.isEmpty {
+                        Text(bookmark.descriptionText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)          // dos líneas, como Android
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    if !bookmark.tags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(Array(bookmark.tags.prefix(2)), id: \.self) { tag in
+                                Text(tag)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color(.systemGray5))
+                                    .clipShape(Capsule())
+                            }
+                            if bookmark.tags.count > 2 {
+                                Text("+\(bookmark.tags.count - 2)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
 
                 Spacer()

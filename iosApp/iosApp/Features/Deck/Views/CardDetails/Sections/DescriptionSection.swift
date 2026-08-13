@@ -1,4 +1,7 @@
 import SwiftUI
+// `CardChecklistKt` / `ChecklistLine` viven en `core/model`, o sea en el framework de Kotlin: sin
+// este import no se ven. Antes no hacía falta porque aquí sólo se manejaban String de Swift.
+import ComposeApp
 
 struct DescriptionSection: View {
     let description: String
