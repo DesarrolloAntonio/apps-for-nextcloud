@@ -14,10 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
@@ -35,15 +39,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.cardLinkOf
+import com.desarrollodroide.nextcloudapps.model.deck.displayTitleOf
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
@@ -58,6 +69,15 @@ private const val CARD_COLOR_TINT_ALPHA = 0.10f
 
 /** Width of the solid card-colour strip on the card's leading edge. */
 private val CardColorStripWidth = 8.dp
+
+/** Tamaño del botón de enlace en línea, en `em`: crece con la letra del título. */
+private val LINK_CHIP_SIZE = 1.5.em
+
+/** Hueco del botón de enlace dentro del texto del título. */
+private const val LINK_ICON_ID = "cardLink"
+
+/** Tope de líneas del título en la tarjeta del tablero. Ver el comentario donde se usa. */
+private const val TITLE_MAX_LINES = 4
 
 @Composable
 fun CardItem(
@@ -260,21 +280,80 @@ private fun CardContentSection(
                 vertical = if (isCompact) 10.dp else 12.dp
             )
     ) {
-        // Title row with due date icon (in compact mode) and menu button
+        // El enlace de la tarjeta, si lleva alguno: en compacto no cabe el botón.
+        val cardLink = if (isCompact) null else cardLinkOf(card)
+
+        // Title row with due date icon (in compact mode), link button and menu button
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
+            // El 🔗 va DENTRO del texto, y es un botón.
+            //
+            // Cuarta colocación, y la de antes es la que explica ésta: como icono aparte al lado
+            // del ⋯, los dos juntos reservaban una columna para **todo el alto del título**, así
+            // que un título de cuatro líneas perdía tres líneas de ancho por dos iconos que sólo
+            // ocupan una. En línea no reserva nada: fluye con el texto y crece con la letra.
+            //
+            // El precio es el área táctil: un hueco en línea no puede pasar del alto de la línea,
+            // así que son ~24dp en vez de los 48dp de rigor. Fallar el toque abre el detalle de la
+            // tarjeta, que no es grave.
+            val titleText = buildAnnotatedString {
+                if (cardLink != null) {
+                    appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
+                    append(' ')
+                }
+                append(displayTitleOf(card))
+            }
+            val linkInlineContent = if (cardLink == null) emptyMap() else mapOf(
+                LINK_ICON_ID to InlineTextContent(
+                    Placeholder(
+                        width = LINK_CHIP_SIZE,
+                        height = LINK_CHIP_SIZE,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                    )
+                ) {
+                    // Círculo tonal: es lo que dice «esto se pulsa». La web lo lleva plano porque
+                    // en escritorio el hover ya avisa, y en el móvil no hay hover.
+                    //
+                    // `openUrl` (core/common) y no `uriHandler.openUri`: la URL sale de una tarjeta
+                    // que puede haber escrito cualquiera, y allí está la allowlist http/https
+                    // (O5-P0-3).
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .clickable { openUrl(cardLink) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Link,
+                            contentDescription = "Open link",
+                            modifier = Modifier.fillMaxSize(0.62f),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            )
+
             Text(
-                text = card.title,
+                // Si el título es sólo una URL y el servidor ha resuelto el enlace, se enseña el
+                // título de la página — como la web. Lo que edita el usuario sigue siendo el
+                // título de verdad; esto es sólo lo que se pinta.
+                text = titleText,
+                inlineContent = linkInlineContent,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when {
                     isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = if (isCompact) 1 else Int.MAX_VALUE,
-                overflow = if (isCompact) TextOverflow.Ellipsis else TextOverflow.Clip,
+                // Se recorta: al resolver el enlace, el título de una tarjeta-enlace pasa a ser el
+                // de la página, y ésos son larguísimos — el de GitHub ocupaba 16 líneas y se comía
+                // la columna entera. El título completo está en el detalle.
+                maxLines = if (isCompact) 1 else TITLE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis,
                 lineHeight = 20.sp,
                 modifier = Modifier.weight(1f)
             )

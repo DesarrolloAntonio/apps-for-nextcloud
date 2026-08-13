@@ -37,7 +37,10 @@ extension Card {
             commentsUnread: commentsUnread,
             commentsCount: commentsCount,
             overdue: overdue,
-            etag: etag
+            etag: etag,
+            // Ojo: `doCopy` lleva TODOS los parámetros a mano, así que cada campo nuevo del `Card`
+            // de Kotlin hay que añadirlo aquí o Xcode deja de compilar.
+            referenceData: referenceData
         )
     }
 }

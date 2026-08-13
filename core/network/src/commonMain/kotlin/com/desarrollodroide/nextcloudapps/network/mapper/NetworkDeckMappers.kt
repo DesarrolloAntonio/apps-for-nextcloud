@@ -143,7 +143,8 @@ fun CardDTO.toDomain(): Card = Card(
     commentsUnread = commentsUnread,
     commentsCount = commentsCount,
     overdue = overdue,
-    etag = etag
+    etag = etag,
+    referenceData = referenceData
 )
 
 fun AssignedUserDTO.toDomain(): AssignedUser = AssignedUser(

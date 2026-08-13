@@ -737,6 +737,38 @@ struct CardDropDelegate: DropDelegate {
 // MARK: - Card Item View
 
 struct CardItemView: View {
+    /// La URL de la tarjeta, si lleva alguna y se puede abrir.
+    ///
+    /// Sólo `http`/`https`: el título de una tarjeta lo escribe cualquiera con acceso al tablero,
+    /// así que un esquema de otra app no puede llegar a `openURL`. Es el mismo guard que el
+    /// `openUrl` compartido de `core/common` (O5-P0-3), que desde Swift no se ve — el framework
+    /// no exporta `core/common`.
+    private var cardLinkURL: URL? {
+        guard let link = CardReferenceKt.cardLinkOf(card: card),
+              let url = URL(string: link),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        return url
+    }
+
+    /// El título con la marca de enlace **dentro del texto**, y esa marca es pulsable.
+    ///
+    /// Como icono aparte al lado del ⋯ reservaba una columna para todo el alto del título: cuatro
+    /// líneas de título perdían tres líneas de ancho por un icono que ocupa una. En línea no
+    /// reserva nada.
+    ///
+    /// Por qué un emoji y no el símbolo SF que usa Android: en SwiftUI un `Text(Image(...))` no
+    /// admite acción, y `AttributedString` —que sí admite `.link` por tramos— no sabe pintar
+    /// símbolos SF. El emoji es la única marca que puede ser botón sin salirse del flujo del texto.
+    private var cardTitleText: AttributedString {
+        let title = AttributedString(CardReferenceKt.displayTitleOf(card: card))
+        guard let url = cardLinkURL else { return title }
+
+        var mark = AttributedString("🔗 ")
+        mark.link = url
+        return mark + title
+    }
+
     let card: Card
     let boardColor: String
     let boardId: Int32
@@ -783,9 +815,15 @@ struct CardItemView: View {
             VStack(alignment: .leading, spacing: 6) {
                 // Title row with menu
                 HStack(alignment: .top) {
-                    Text(card.title)
+                    // Si el título es sólo una URL y el servidor ha resuelto el enlace, se enseña
+                    // el título de la página — como la web. Lo que se edita sigue siendo el título
+                    // de verdad; esto es sólo lo que se pinta. El 🔗 delante abre el enlace.
+                    Text(cardTitleText)
                         .font(.subheadline)
                         .fontWeight(.medium)
+                        // Mismo tope que Android: el título resuelto de una web puede ser larguísimo
+                        // y se comería la columna. El completo está en el detalle.
+                        .lineLimit(4)
                         .foregroundStyle(card.archived ? .secondary : .primary)
                         .multilineTextAlignment(.leading)
 
