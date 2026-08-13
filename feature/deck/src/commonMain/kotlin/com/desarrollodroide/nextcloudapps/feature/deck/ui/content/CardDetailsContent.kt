@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ActivityTabContent
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardLinkPreview
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.AttachmentsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CommentsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.DetailsTabContent
@@ -108,6 +109,10 @@ fun CardDetailsContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
+
+        // Vista previa del enlace, si la tarjeta salió de uno. Va aquí, entre la línea de fechas y
+        // las pestañas, que es donde la pone la web.
+        CardLinkPreview(card = card, authHeader = authHeader)
 
         // Tab Row with icons only
         TabRow(
