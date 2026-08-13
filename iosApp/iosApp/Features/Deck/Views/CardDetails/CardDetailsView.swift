@@ -33,6 +33,11 @@ struct CardDetailsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Vista previa del enlace, si la tarjeta salió de uno. Va encima de las pestañas, que
+            // es donde la pone la web. Los márgenes van DENTRO del componente: puestos aquí, una
+            // tarjeta sin enlace se comería el hueco igual.
+            CardLinkPreview(card: viewModel.card)
+
             tabBar
 
             // Tab content without swipe gesture
