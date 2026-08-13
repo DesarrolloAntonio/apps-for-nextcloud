@@ -42,6 +42,8 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val attachmentCount: Int,
     val overdue: Int,
     val etag: String?,
+    /** JSON crudo del enlace resuelto por el servidor. Ver `Card.referenceData`. */
+    val referenceData: String? = null,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(), // Milliseconds
     val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

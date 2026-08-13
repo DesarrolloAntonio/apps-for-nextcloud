@@ -39,7 +39,11 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         AttachmentEntity::class,
         PendingCloneOpEntity::class
     ],
-    version = 1,
+    // 2: `CardEntity.referenceData` — el enlace que el servidor resuelve para las tarjetas cuyo
+    // título es una URL. Sin `Migration` a posta: hasta publicar se sube la versión y el
+    // `fallbackToDestructiveMigration` rehace la caché (decisión de 2026-07-29). Antes de publicar,
+    // esto necesita una migración de verdad.
+    version = 2,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

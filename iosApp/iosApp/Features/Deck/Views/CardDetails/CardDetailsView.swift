@@ -76,7 +76,10 @@ struct CardDetailsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle(viewModel.card.title)
+        // Etiqueta, no editor: aquí sí se resuelve el enlace, como hace la web en la cabecera del
+        // diálogo. El campo de editar el título usa `card.title` en crudo — si se editara el
+        // título resuelto, guardarlo se cargaría la URL.
+        .navigationTitle(CardReferenceKt.displayTitleOf(card: viewModel.card))
         .navigationBarTitleDisplayMode(.inline)
         // Sólo se sustituye el «atrás» del sistema CUANDO hay algo que perder; el resto del tiempo
         // la navegación se queda exactamente como estaba.
