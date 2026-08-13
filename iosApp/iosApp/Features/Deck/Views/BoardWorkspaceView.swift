@@ -757,16 +757,32 @@ struct CardItemView: View {
     /// líneas de título perdían tres líneas de ancho por un icono que ocupa una. En línea no
     /// reserva nada.
     ///
-    /// Por qué un emoji y no el símbolo SF que usa Android: en SwiftUI un `Text(Image(...))` no
-    /// admite acción, y `AttributedString` —que sí admite `.link` por tramos— no sabe pintar
-    /// símbolos SF. El emoji es la única marca que puede ser botón sin salirse del flujo del texto.
+    /// Por qué no el símbolo SF que usa Android: en SwiftUI un `Text(Image(...))` no admite acción,
+    /// y `AttributedString` —que sí admite `.link` por tramos— no sabe pintar símbolos SF. La marca
+    /// tiene que ser un **carácter** para poder ser botón sin salirse del flujo del texto.
+    ///
+    /// Y por eso NO es el 🔗: un emoji no admite tinte, así que se saltaba el azul con el que iOS
+    /// dice «esto se toca» y quedaba de adorno. Probado en el simulador (2026-08-13): `\u{FE0E}`
+    /// —el selector de presentación de texto— **no** funciona sobre el 🔗 (U+1F517), que sigue
+    /// saliendo en color; sí funciona sobre ⛓ y no hace falta en ⚭ (U+26AD), que no es emoji. Se
+    /// usa ⚭ porque son dos anillos entrelazados, que es lo más parecido al icono de Android; ⛓ es
+    /// una cadena vertical y a este tamaño queda sucia.
+    ///
+    /// Al ser un carácter de texto normal **hereda el azul del enlace**, y con eso basta: en iOS el
+    /// azul ya es la señal de «esto se toca», que es justo lo que le faltaba al emoji. Se probó
+    /// también con un `backgroundColor` tonal, como la pastilla de Android, y se descartó: parecía
+    /// texto resaltado más que un control, y con varias tarjetas de enlace seguidas ensuciaba la
+    /// columna. Por eso la marca no es igual en las dos plataformas.
+    ///
+    /// Pega: VoiceOver lo lee por su nombre Unicode.
     private var cardTitleText: AttributedString {
         let title = AttributedString(CardReferenceKt.displayTitleOf(card: card))
         guard let url = cardLinkURL else { return title }
 
-        var mark = AttributedString("🔗 ")
+        var mark = AttributedString("⚭")
         mark.link = url
-        return mark + title
+
+        return mark + AttributedString(" ") + title
     }
 
     let card: Card
