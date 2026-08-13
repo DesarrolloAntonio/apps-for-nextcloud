@@ -25,7 +25,9 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun EmptyListsContent(
-    onAddStack: () -> Unit
+    onAddStack: () -> Unit,
+    /** `manage` del tablero: sin él no se puede crear una columna, así que no se ofrece. */
+    canManage: Boolean = true
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -49,21 +51,28 @@ fun EmptyListsContent(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Create your first list to start adding cards",
+                text = if (canManage) {
+                    "Create your first list to start adding cards"
+                } else {
+                    // Sin `manage` no puede crearla: decirle «crea la primera» sería mandarle a un 403.
+                    "This board has no lists yet, and you don't have permission to add one"
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(
-                onClick = onAddStack
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add List")
+            if (canManage) {
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(
+                    onClick = onAddStack
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add List")
+                }
             }
         }
     }

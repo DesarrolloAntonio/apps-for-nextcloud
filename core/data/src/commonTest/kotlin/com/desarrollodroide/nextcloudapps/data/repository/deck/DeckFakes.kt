@@ -884,7 +884,11 @@ class FakeDeckApi : DeckApi {
         getStacksResult ?: throw NotImplementedError()
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
     override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
-    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
+    /** Si está puesto, `createStack` lanza esto en vez de responder. Para los tests de 403. */
+    var createStackError: Throwable? = null
+
+    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO =
+        throw (createStackError ?: NotImplementedError())
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()

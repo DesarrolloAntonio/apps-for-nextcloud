@@ -66,11 +66,16 @@ fun BoardTabsContent(
     /** Lo que hay escrito en el buscador del tablero, para no confundir «sin resultados» con «sin columnas». */
     searchQuery: String = ""
 ) {
+    // Crear/renombrar/borrar columnas es estructura del tablero: pide `manage`, no basta `edit`.
+    // En un tablero compartido donde sólo tienes `edit` el servidor las rechaza con 403, así que
+    // no se ofrecen. Las tarjetas sí van con `edit` y no se tocan aquí.
+    val canManage = board.permissions.manage
+
     if (stacks.isEmpty()) {
         if (searchQuery.isNotBlank()) {
             NoSearchResultsContent(query = searchQuery.trim())
         } else {
-            EmptyListsContent(onAddStack = onAddStack)
+            EmptyListsContent(onAddStack = onAddStack, canManage = canManage)
         }
         return
     }
@@ -280,6 +285,7 @@ fun BoardTabsContent(
                     ghostAlpha = ghostAlpha,
                     onCardClick = onCardClick,
                     onAddCard = { onAddCard(stack) },
+                    canManage = canManage,
                     onRenameStack = { onRenameStack(stack) },
                     onArchiveAllCards = { onArchiveAllCards(stack) },
                     onDeleteStack = { onDeleteStack(stack) },

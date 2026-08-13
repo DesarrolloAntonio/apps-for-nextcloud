@@ -65,6 +65,12 @@ fun StackColumnCard(
     ghostAlpha: Float = 1f,
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
+    /**
+     * `manage` del tablero. Sin él, renombrar y borrar columnas los rechaza el servidor con un
+     * 403, así que ni se ofrecen — es lo que ya hacía `LabelsTabContent` con las etiquetas.
+     * Las tarjetas NO dependen de esto: para ellas basta con `edit`.
+     */
+    canManage: Boolean = true,
     onRenameStack: () -> Unit,
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit,
@@ -116,6 +122,7 @@ fun StackColumnCard(
                 cardCount = cards.size,
                 kanbanState = kanbanState,
                 isDragDropEnabled = isDragDropEnabled && !isOverlay,
+                canManage = canManage,
                 onRenameStack = onRenameStack,
                 onArchiveAllCards = onArchiveAllCards,
                 onDeleteStack = onDeleteStack
@@ -175,6 +182,7 @@ private fun StackHeader(
     cardCount: Int,
     kanbanState: KanbanReorderState<Card>?,
     isDragDropEnabled: Boolean,
+    canManage: Boolean,
     onRenameStack: () -> Unit,
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit
@@ -248,15 +256,17 @@ private fun StackHeader(
                 onDismissRequest = { showMenu = false }
             ) {
                 AppDropdownMenuHeader(text = stack.title)
-                AppDropdownMenuItem(
-                    text = "Rename",
-                    icon = Icons.Outlined.Edit,
-                    accent = AppMenuAccent.Green,
-                    onClick = {
-                        showMenu = false
-                        onRenameStack()
-                    }
-                )
+                if (canManage) {
+                    AppDropdownMenuItem(
+                        text = "Rename",
+                        icon = Icons.Outlined.Edit,
+                        accent = AppMenuAccent.Green,
+                        onClick = {
+                            showMenu = false
+                            onRenameStack()
+                        }
+                    )
+                }
                 AppDropdownMenuItem(
                     text = "Archive all cards",
                     icon = Icons.Outlined.Archive,
@@ -266,16 +276,18 @@ private fun StackHeader(
                         onArchiveAllCards()
                     }
                 )
-                AppDropdownMenuDivider()
-                AppDropdownMenuItem(
-                    text = "Delete list",
-                    icon = Icons.Outlined.Delete,
-                    isDestructive = true,
-                    onClick = {
-                        showMenu = false
-                        onDeleteStack()
-                    }
-                )
+                if (canManage) {
+                    AppDropdownMenuDivider()
+                    AppDropdownMenuItem(
+                        text = "Delete list",
+                        icon = Icons.Outlined.Delete,
+                        isDestructive = true,
+                        onClick = {
+                            showMenu = false
+                            onDeleteStack()
+                        }
+                    )
+                }
             }
         }
     }

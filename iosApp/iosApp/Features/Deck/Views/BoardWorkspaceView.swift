@@ -223,6 +223,7 @@ struct BoardWorkspaceView: View {
             onStackAction: { action in
                 handleStackAction(action, stack: stack)
             },
+            canManage: board.permissions.manage,
             onLoadImages: {
                 viewModel.loadImagesForStack(stackId: stack.id)
             },
@@ -239,9 +240,15 @@ struct BoardWorkspaceView: View {
 
     // MARK: - FAB
 
+    /// QA 2026-08-13: crear una columna pide `manage`, no basta con `edit`. En un tablero
+    /// compartido sin ese permiso el servidor devuelve 403, así que el botón no se enseña en vez de
+    /// ofrecer algo que va a fallar. Las tarjetas van con `edit` y no se tocan.
+    @ViewBuilder
     private var fabButton: some View {
-        AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add stack", tint: Color(hex: board.color)) {
-            showAddStackSheet = true
+        if board.permissions.manage {
+            AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add stack", tint: Color(hex: board.color)) {
+                showAddStackSheet = true
+            }
         }
     }
 
@@ -414,6 +421,8 @@ struct StackColumnView: View {
     let onAddCard: () -> Void
     let onCardAction: (CardMenuAction, Card) -> Void
     let onStackAction: (StackMenuAction) -> Void
+    /// `manage` del tablero: renombrar y borrar columnas lo exigen. Ver `fabButton`.
+    var canManage: Bool = true
     let onLoadImages: () -> Void
     /// Callback when a card is dropped (from same or different stack)
     var onMoveCard: ((TransferableCard, Int32, Int32) -> Void)?
@@ -539,10 +548,12 @@ struct StackColumnView: View {
                 .background(Capsule().fill(Color(.systemGray5)))
 
             Menu {
-                Button {
-                    onStackAction(.rename)
-                } label: {
-                    Label("Rename", systemImage: "pencil")
+                if canManage {
+                    Button {
+                        onStackAction(.rename)
+                    } label: {
+                        Label("Rename", systemImage: "pencil")
+                    }
                 }
 
                 Button {
@@ -557,12 +568,14 @@ struct StackColumnView: View {
                     Label("Archive All Cards", systemImage: "archivebox")
                 }
 
-                Divider()
+                if canManage {
+                    Divider()
 
-                Button(role: .destructive) {
-                    onStackAction(.delete)
-                } label: {
-                    Label("Delete Stack", systemImage: "trash")
+                    Button(role: .destructive) {
+                        onStackAction(.delete)
+                    } label: {
+                        Label("Delete Stack", systemImage: "trash")
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis")
