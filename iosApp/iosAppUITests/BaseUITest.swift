@@ -108,8 +108,9 @@ class BaseUITest: XCTestCase {
         passwordField.tap()
         passwordField.clearAndTypeText(E2ETestConfig.appPassword)
 
-        // Enable "Remember me"
-        let rememberToggle = app.switches["Remember me"]
+        // Recordar usuario y servidor. Se busca por identificador, no por el texto visible: el
+        // texto cambió en QA-17 («Remember me» prometía guardar la contraseña, que no se guarda).
+        let rememberToggle = app.switches["rememberSessionToggle"]
         if rememberToggle.waitForExistence(timeout: 3) {
             if rememberToggle.value as? String == "0" {
                 rememberToggle.tap()

@@ -164,10 +164,25 @@ struct LoginView: View {
                         viewModel.updateRememberSession(remember: newValue)
                     }
                 )) {
-                    Text("Remember me")
-                        .font(.subheadline)
+                    // QA 2026-08-13: decía «Remember me» a secas y Antonio lo dio por roto —«el
+                    // pass no lo recuerda»—. No lo está: desde `COMMON-17` la contraseña **no se
+                    // guarda a propósito** (la sesión va con un app-password revocable; la primaria
+                    // abre el correo, los ficheros y los ajustes). Lo que fallaba era la etiqueta.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Remember username and server")
+                            .font(.subheadline)
+                        // Sin prometer de más: el llavero la guarda **si el usuario acepta** cuando
+                        // iOS se lo ofrezca. Los campos ya llevan `textContentType`, que es lo que
+                        // dispara ese ofrecimiento.
+                        Text("Your password is never saved here — the iOS keychain can store it")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .tint(Color.nextcloudBlue)
+                // Identificador fijo para el test de UI: buscarlo por el texto visible ataba el
+                // test a la redacción, y al cambiarla en QA-17 habría dejado de encontrarlo.
+                .accessibilityIdentifier("rememberSessionToggle")
             }
 
             // Connect button

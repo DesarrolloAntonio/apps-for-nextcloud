@@ -6,7 +6,9 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
@@ -16,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 /**
@@ -123,5 +126,49 @@ class StackRepositoryImplTest {
         repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
 
         assertNotNull(db.store.cards[-2], "todavía no ha llegado al servidor: no puede estar en su respuesta")
+    }
+
+    // ── QA 2026-08-13: un 403 no es estar sin red ────────────────────────────
+
+    private val stackTestAccount = NextcloudAccount(
+        id = "test-id",
+        serverUrl = "https://cloud.test.com",
+        username = "testuser",
+        displayName = "Test User",
+        email = "test@test.com",
+        appPassword = "pass",
+        avatarUrl = null,
+        isActive = true
+    )
+
+    @Test
+    fun `si el servidor rechaza por permisos la columna NO se encola`() = runTest {
+        // El caso real: cuenta con `edit` pero sin `manage` en un tablero compartido. Antes esto
+        // caía en el `catch` genérico, se guardaba como PENDING_CREATE y se quedaba «pendiente»
+        // para siempre reintentando contra un servidor que siempre iba a decir que no.
+        api.createStackError = HttpException(403, "Forbidden")
+
+        val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
+
+        assertTrue(result.isFailure, "un 403 tiene que llegar al usuario como fallo")
+        assertTrue(
+            db.store.stacks.values.none { it.syncStatus == SyncStatus.PENDING_CREATE },
+            "no puede quedarse encolada: ese reintento no va a funcionar nunca"
+        )
+    }
+
+    @Test
+    fun `sin red la columna SI se encola`() = runTest {
+        // La pareja negativa. Sin esto, `createStack` podría fallar siempre y el test de arriba
+        // seguiría pasando — y habríamos roto el modo offline, que es lo que sí debe encolar.
+        api.createStackError = RuntimeException("Connection refused")
+
+        val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
+
+        assertTrue(result.isSuccess, "sin red se sigue trabajando: es una app offline-first")
+        assertTrue(
+            db.store.stacks.values.any { it.syncStatus == SyncStatus.PENDING_CREATE },
+            "tenía que quedarse pendiente para subirla luego"
+        )
     }
 }

@@ -245,18 +245,23 @@ fun BoardWorkspacePaneContent(
                             }
                         }
 
-                        // Add stack button (first action for easy access)
-                        FilledIconButton(
-                            onClick = { showAddStackDialog = true },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = "Add stack"
-                            )
+                        // Add stack button (first action for easy access).
+                        // Crear una columna pide `manage`, no basta con `edit`: en un tablero
+                        // compartido sin ese permiso el servidor devuelve 403, así que el botón
+                        // no se enseña en vez de ofrecer algo que va a fallar.
+                        if (board?.permissions?.manage == true) {
+                            FilledIconButton(
+                                onClick = { showAddStackDialog = true },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Add stack"
+                                )
+                            }
                         }
 
                         // Filter icon with badge (reactive via uiState — M11)

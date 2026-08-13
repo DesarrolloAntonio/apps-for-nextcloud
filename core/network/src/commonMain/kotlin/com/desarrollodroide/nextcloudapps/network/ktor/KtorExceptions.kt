@@ -16,3 +16,19 @@ class HttpException(
 class ConflictException(
     override val message: String
 ) : Exception(message)
+
+/**
+ * El servidor ha contestado y ha dicho que **no**: 401 (no autenticado) o 403 (sin permiso).
+ *
+ * Existe para distinguirlo de «no se ha podido llegar al servidor», que es lo que dispara el modo
+ * offline. Los dos llegan como excepción al mismo `catch`, pero **no se tratan igual**: si no hay
+ * red, la escritura se guarda como pendiente y se reintenta; si el servidor la ha rechazado por
+ * permisos, reintentarla no va a funcionar **nunca** y encolarla sólo deja basura en la cola.
+ *
+ * QA 2026-08-13: pasó de verdad. Con una cuenta que en un tablero compartido tiene `edit` pero no
+ * `manage`, crear una columna daba 403 → `createStack` lo tomaba por «estamos sin red» → columna en
+ * `PENDING_CREATE` para siempre, reintentando contra un servidor que siempre iba a decir que no, y
+ * sin un solo aviso al usuario.
+ */
+fun Throwable.isAuthorizationFailure(): Boolean =
+    this is HttpException && (statusCode == 401 || statusCode == 403)

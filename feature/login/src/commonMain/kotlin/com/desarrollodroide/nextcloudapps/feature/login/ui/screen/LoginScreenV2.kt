@@ -45,6 +45,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -694,6 +697,7 @@ private fun CredentialsBottomSheet(
                 onValueChange = onManualUsernameChange,
                 placeholder = "Username",
                 leadingIcon = Icons.Default.Person,
+                contentType = ContentType.Username,
                 isError = manualLoginState.usernameError != null,
                 errorMessage = manualLoginState.usernameError,
                 keyboardOptions = KeyboardOptions(
@@ -712,6 +716,7 @@ private fun CredentialsBottomSheet(
                 onValueChange = onManualPasswordChange,
                 placeholder = "Password",
                 leadingIcon = Icons.Default.Lock,
+                contentType = ContentType.Password,
                 isError = manualLoginState.passwordError != null,
                 errorMessage = manualLoginState.passwordError,
                 isPassword = true,
@@ -741,11 +746,19 @@ private fun CredentialsBottomSheet(
                     )
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "Remember me",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column {
+                    Text(
+                        text = "Remember username and server",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Your password is never saved here — your device's " +
+                            "password manager can store it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             // Inline error: while the sheet is open, the host's snackbar would
@@ -826,6 +839,13 @@ private fun StyledTextFieldV2(
     validationState: ServerValidationUiState? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /**
+     * Qué es este campo para el gestor de contraseñas del sistema. Sin esto Android no ofrece ni
+     * guardar ni rellenar — que es lo que pasaba: la app no guarda la contraseña **a propósito**
+     * (`COMMON-17`) pero tampoco dejaba que se ocupara quien debe. iOS ya lo hacía con sus
+     * `textContentType`.
+     */
+    contentType: ContentType? = null,
     modifier: Modifier = Modifier
 ) {
     // Promote Invalid inline-validation to the same red-border error treatment
@@ -837,7 +857,15 @@ private fun StyledTextFieldV2(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (contentType != null) {
+                        Modifier.semantics { this.contentType = contentType }
+                    } else {
+                        Modifier
+                    }
+                ),
             placeholder = { Text(placeholder) },
             leadingIcon = {
                 Icon(

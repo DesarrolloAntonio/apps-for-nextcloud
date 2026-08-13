@@ -6,6 +6,8 @@ import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -333,6 +335,13 @@ class StackRepositoryImpl(
 
             Result.success(stack.toDomain())
         } catch (e: Exception) {
+            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
+            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
+            // `isAuthorizationFailure`.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "No se puede crear la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                return Result.failure(e)
+            }
             logger.e(e) { "Failed to create stack online, creating offline" }
             try {
                 val currentTime = Clock.System.now().epochSeconds
@@ -382,6 +391,13 @@ class StackRepositoryImpl(
 
             Result.success(stack.toDomain())
         } catch (e: Exception) {
+            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
+            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
+            // `isAuthorizationFailure`.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "No se puede renombrar la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                return Result.failure(e)
+            }
             logger.e(e) { "Failed to update stack online, updating offline" }
             val existingStack = stackDao.getStackById(stackId)
             if (existingStack != null) {
@@ -420,6 +436,13 @@ class StackRepositoryImpl(
             stackDao.deleteStackById(stackId)
             Result.success(Unit)
         } catch (e: Exception) {
+            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
+            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
+            // `isAuthorizationFailure`.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "No se puede borrar la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                return Result.failure(e)
+            }
             logger.e(e) { "Failed to delete stack online, marking for deletion" }
             val existingStack = stackDao.getStackById(stackId)
             if (existingStack != null) {
