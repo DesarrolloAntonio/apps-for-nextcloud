@@ -94,6 +94,16 @@ enum class BookmarkFilter {
     ARCHIVED,
     DUPLICATED,
     BROKEN_LINKS,
+    /**
+     * Marcadores sin ninguna etiqueta — el «Untagged» de la web.
+     *
+     * Toda la pila existía desde hacía tiempo (`BookmarksApi(untagged=…)` → repositorio →
+     * `GetBookmarksUseCase.getUntaggedBookmarks()`) y **no la llamaba nadie**: el caso de uso
+     * estaba escrito y muerto. Faltaba sólo la entrada en la barra lateral. Salió comparando con
+     * la web, no leyendo el código — que es justo el punto ciego que describe
+     * `docs/testplans/README.md §1.1`.
+     */
+    UNTAGGED,
     TRASH
 }
 

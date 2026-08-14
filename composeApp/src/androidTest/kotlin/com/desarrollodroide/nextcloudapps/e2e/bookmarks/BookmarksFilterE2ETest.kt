@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Los 9 filtros del sidebar de Bookmarks — `FIL-01`..`FIL-13` de
+ * Los 10 filtros del sidebar de Bookmarks — `FIL-01`..`FIL-13` de
  * `docs/testplans/BOOKMARKS.md`.
  *
  * ## Qué demuestra, y por qué así
@@ -71,8 +71,12 @@ class BookmarksFilterE2ETest : BaseE2ETest() {
             java.util.regex.Pattern.compile("bm_filter_\\w+")
 
         /**
-         * Los 9 filtros, con el identificador que comparten Compose y SwiftUI.
+         * Los 10 filtros, con el identificador que comparten Compose y SwiftUI.
          * El orden es el de la barra lateral.
+         *
+         * `bm_filter_untagged` se añadió el 2026-08-14 al comparar con la web: la app no lo tenía
+         * aunque toda la pila —API, repositorio y `getUntaggedBookmarks()`— llevaba tiempo escrita
+         * sin que la llamara nadie.
          */
         private val FILTERS = listOf(
             "bm_filter_all",
@@ -82,6 +86,7 @@ class BookmarksFilterE2ETest : BaseE2ETest() {
             "bm_filter_archived",
             "bm_filter_duplicated",
             "bm_filter_broken",
+            "bm_filter_untagged",
             "bm_filter_trash",
             "bm_filter_root"
         )
@@ -89,12 +94,6 @@ class BookmarksFilterE2ETest : BaseE2ETest() {
 
     // ==================== Helpers ====================
 
-    /**
-     * ⚠️ **El único selector por texto que queda**, y a posta: el acceso a Bookmarks vive en la
-     * pantalla **Home**, que no es parte de este módulo y todavía no está etiquetada. Cuando se
-     * haga la fase 0 de Home, esto pasa a `By.res("home_tile_bookmarks")` y la suite se queda sin
-     * una sola cadena en inglés.
-     */
     /**
      * Entra en Bookmarks desde Home **por identificador**.
      *
@@ -257,7 +256,7 @@ class BookmarksFilterE2ETest : BaseE2ETest() {
      * `testTag` y todos los `By.res` fallan a la vez, sin decir por qué.
      */
     @Test
-    fun losNueveFiltros_existenYSonAlcanzables() {
+    fun losFiltros_existenYSonAlcanzables() {
         launchAppAuthenticated()
         navigateToBookmarks()
 

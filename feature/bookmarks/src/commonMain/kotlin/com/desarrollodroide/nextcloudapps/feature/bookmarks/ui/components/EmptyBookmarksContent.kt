@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.PeopleOutline
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
@@ -31,6 +32,7 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> Icons.Default.PeopleOutline
         activeFilter == BookmarkFilter.ARCHIVED -> Icons.Default.Archive
         activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
+        activeFilter == BookmarkFilter.UNTAGGED -> Icons.Default.Label
         else -> Icons.Default.BookmarkBorder
     }
     val title = when {
@@ -39,6 +41,7 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Nothing shared yet"
         activeFilter == BookmarkFilter.ARCHIVED -> "No archived bookmarks"
         activeFilter == BookmarkFilter.DUPLICATED -> "No duplicated bookmarks"
+        activeFilter == BookmarkFilter.UNTAGGED -> "No untagged bookmarks"
         else -> "No bookmarks yet"
     }
     val subtitle = when {
@@ -47,13 +50,16 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "No bookmarks have been shared with you"
         activeFilter == BookmarkFilter.ARCHIVED -> "Bookmarks with a saved page archive show up here"
         activeFilter == BookmarkFilter.DUPLICATED -> "No bookmarks are in multiple folders"
+        activeFilter == BookmarkFilter.UNTAGGED -> "Every bookmark has at least one tag"
         else -> "Start saving your favorite websites and articles"
     }
     val showAddButton = !isSearching &&
             activeFilter != BookmarkFilter.BROKEN_LINKS &&
             activeFilter != BookmarkFilter.SHARED_WITH_YOU &&
             activeFilter != BookmarkFilter.ARCHIVED &&
-            activeFilter != BookmarkFilter.DUPLICATED
+            activeFilter != BookmarkFilter.DUPLICATED &&
+            // Añadir un marcador desde aquí lo crearía SIN etiquetas, o sea que // aparecería justo en esta lista. Confunde más que ayuda.
+            activeFilter != BookmarkFilter.UNTAGGED
 
     Box(
         modifier = Modifier.fillMaxSize(),
