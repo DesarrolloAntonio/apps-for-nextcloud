@@ -444,6 +444,10 @@ class BookmarksViewModel(
                     account = account,
                     limit = SERVER_FILTER_LIMIT + 1
                 )
+                BookmarkFilter.UNTAGGED -> getBookmarksUseCase.getUntaggedBookmarks(
+                    account = account,
+                    limit = SERVER_FILTER_LIMIT + 1
+                )
                 BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
                 else -> Result.success(emptyList()) // unreachable: Room-SOT filters route elsewhere
             }

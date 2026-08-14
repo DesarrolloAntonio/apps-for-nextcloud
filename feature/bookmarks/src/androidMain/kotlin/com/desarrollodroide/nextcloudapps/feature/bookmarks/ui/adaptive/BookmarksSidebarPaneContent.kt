@@ -294,6 +294,19 @@ fun BookmarksSidebarPaneContent(
                         )
                     }
 
+                    // «Untagged» — lo tiene la web y aquí faltaba, aunque toda la pila estaba
+                    // hecha y el caso de uso llevaba tiempo escrito sin que lo llamara nadie.
+                    item {
+                        SidebarFilterItem(
+                            icon = Icons.Default.Label,
+                            title = "Untagged",
+                            testTag = "bm_filter_untagged",
+                            isSelected = activeFilter == BookmarkFilter.UNTAGGED,
+                            onClick = { onFilterSelected(BookmarkFilter.UNTAGGED) },
+                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                        )
+                    }
+
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.LinkOff,
