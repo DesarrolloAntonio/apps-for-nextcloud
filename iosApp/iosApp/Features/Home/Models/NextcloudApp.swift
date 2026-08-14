@@ -17,6 +17,15 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Identificador para los tests de UI: `home_tile_deck`, `home_tile_bookmarks`…
+    ///
+    /// **Ojo: este enum es de Swift, no es el `NextcloudApp` de Kotlin.** Son dos tipos con el
+    /// mismo nombre —éste tiene `iconFilled` y aquél `ImageVector`—, así que `app.testTag` de
+    /// commonMain **no existe aquí**. Coinciden porque el `rawValue` de cada caso es el nombre del
+    /// enum de Kotlin en minúsculas, que es justo lo que genera `NextcloudApp.testTag` allí. Si se
+    /// añade una app, hay que añadirla en los dos sitios.
+    var testIdentifier: String { "home_tile_\(rawValue)" }
+
     /// Background gradient colors for this app's views
     var gradientColors: [Color] {
         // All apps use the same Nextcloud blue-tinted gradient for consistency

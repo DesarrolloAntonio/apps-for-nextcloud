@@ -88,6 +88,8 @@ struct BoardListSidebarContent: View {
                 upcomingCardsRow
             }
             .buttonStyle(.plain)
+            // Gemelo de `deck_upcoming_entry` en Compose.
+            .accessibilityIdentifier("deck_upcoming_entry")
         }
         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
         .listRowBackground(Color.clear)
