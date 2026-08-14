@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -1008,26 +1011,44 @@ private fun FooterSectionV2() {
             )
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            TextButton(onClick = { /* TODO: Privacy policy */ }) {
-                Text(
-                    text = "Privacy Policy",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.6f)
-                )
-            }
-            Text(
-                text = "·",
-                color = Color.White.copy(alpha = 0.6f)
-            )
-            TextButton(onClick = { /* TODO: Help */ }) {
-                Text(
-                    text = "Help",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.6f)
-                )
+        // `ABS-04`: estos dos botones eran `onClick = { /* TODO */ }` — se pintaban y no hacían
+        // nada. Ahora cada uno sólo existe si hay URL que abrir (ver `AppLinks`); mientras no la
+        // haya, no se pinta. El separador «·» sólo tiene sentido si están los dos.
+        if (AppLinks.hasPrivacyPolicy || AppLinks.hasHelp) {
+            val uriHandler = LocalUriHandler.current
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (AppLinks.hasPrivacyPolicy) {
+                    TextButton(
+                        onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
+                        modifier = Modifier.testTag("login_privacy")
+                    ) {
+                        Text(
+                            text = "Privacy Policy",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+                if (AppLinks.hasPrivacyPolicy && AppLinks.hasHelp) {
+                    Text(
+                        text = "·",
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                }
+                if (AppLinks.hasHelp) {
+                    TextButton(
+                        onClick = { uriHandler.openUri(AppLinks.HELP) },
+                        modifier = Modifier.testTag("login_help")
+                    ) {
+                        Text(
+                            text = "Help",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+                    }
+                }
             }
         }
     }

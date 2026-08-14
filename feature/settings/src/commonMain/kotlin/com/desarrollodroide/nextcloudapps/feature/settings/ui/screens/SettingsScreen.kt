@@ -67,7 +67,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
@@ -270,6 +272,14 @@ fun SettingsContent(
                     icon = Icons.Default.Person,
                     isLightTheme = isLightTheme
                 ) {
+                    // ABS-01: antes esta sección era SÓLO el botón de cerrar sesión.
+                    if (state.username.isNotBlank()) {
+                        AccountCard(
+                            displayName = state.displayName.ifBlank { state.username },
+                            username = state.username,
+                            serverUrl = state.serverUrl
+                        )
+                    }
                     LogoutCard(onClick = onLogoutClick)
                 }
 
@@ -514,6 +524,83 @@ fun LogoutCard(
     }
 }
 
+/**
+ * `ABS-01` — con qué cuenta y contra qué servidor está trabajando la app.
+ *
+ * No es pulsable a propósito: es información, no un ajuste. El servidor se enseña **sin el
+ * esquema** (`https://`) porque lo que el usuario reconoce es el host, y con la URL entera se
+ * corta en pantallas estrechas justo por la parte que importa.
+ */
+@Composable
+fun AccountCard(
+    displayName: String,
+    username: String,
+    serverUrl: String
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .testTag("set_account"),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.size(16.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("set_account_user")
+                )
+                // Si el nombre visible ES el usuario, repetirlo debajo no aporta nada.
+                if (!displayName.equals(username, ignoreCase = true)) {
+                    Text(
+                        text = username,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = serverUrl.removePrefix("https://").removePrefix("http://"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("set_account_server")
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun AboutCard(
     appVersion: String
@@ -649,6 +736,17 @@ data class SettingsState(
     val useBlurEffects: Boolean = true,
     val isLoading: Boolean = false,
     val shouldNavigateToLogin: Boolean = false,
+    /**
+     * `ABS-01` — a qué servidor y con qué usuario estás conectado.
+     *
+     * La sección *Account* era **sólo** el botón de cerrar sesión: la app no decía por ningún sitio
+     * con qué cuenta estaba trabajando, ni en Android ni en iOS. Y el dato ya estaba a mano — el
+     * ViewModel llamaba a `getCurrentSession()` sólo para contar cambios pendientes. Vacío = todavía
+     * no ha cargado la sesión (o no hay).
+     */
+    val serverUrl: String = "",
+    val username: String = "",
+    val displayName: String = "",
     /**
      * Cambios hechos sin red que aún no han llegado al servidor (Deck + Notes + Bookmarks).
      * El logout borra las bases de datos locales, así que estos se pierden: hay que avisar.

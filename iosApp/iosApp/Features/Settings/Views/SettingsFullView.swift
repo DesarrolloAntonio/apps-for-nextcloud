@@ -140,12 +140,17 @@ struct SettingsFullView: View {
                         Text(sessionUsername)
                             .font(.body)
                             .fontWeight(.medium)
+                            .accessibilityIdentifier("set_account_user")
 
                         Text(sessionServerUrl)
+                            .accessibilityIdentifier("set_account_server")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .truncationMode(.middle)
+                            // `.tail` y no `.middle`: si aun así no cabe, se prefiere perder el
+                            // final (puerto, ruta) y conservar el host, que es lo que identifica
+                            // el servidor. Ver `sessionServerUrl`.
+                            .truncationMode(.tail)
                     }
 
                     Spacer()
@@ -234,9 +239,18 @@ struct SettingsFullView: View {
         return username.isEmpty ? "Logged In" : username
     }
 
+    /// El servidor **sin el esquema**, igual que en Android (`AccountCard`).
+    ///
+    /// Antes se pintaba la URL entera con `.truncationMode(.middle)`, y en un iPhone eso daba
+    /// `https://nube....ple.ts.net:8086`: se comía justo el host, que es lo único que el usuario
+    /// reconoce, para dejar sitio a un `https://` que no aporta nada. Quitando el esquema cabe
+    /// entera (visto en simulador el 2026-08-14).
     private var sessionServerUrl: String {
         let url = KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
-        return url.isEmpty ? "Connected to Nextcloud" : url
+        guard !url.isEmpty else { return "Connected to Nextcloud" }
+        if url.hasPrefix("https://") { return String(url.dropFirst("https://".count)) }
+        if url.hasPrefix("http://") { return String(url.dropFirst("http://".count)) }
+        return url
     }
 }
 
