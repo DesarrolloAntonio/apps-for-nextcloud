@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -63,7 +64,15 @@ fun UpcomingCardsContent(
     serverUrl: String,
     onCardClick: (Card) -> Unit,
     onToggleSection: (DateUtils.UpcomingCategory) -> Unit,
-    topPadding: androidx.compose.ui.unit.Dp = 0.dp
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * `ABS-05c` — menú ⋮ de cada tarjeta. `null` = sin menú, y entonces no se pinta el botón.
+     *
+     * La web tiene aquí las mismas acciones que en un tablero (comprobado en
+     * `/index.php/apps/deck/upcoming`), así que esto debería venir siempre relleno; se deja
+     * anulable para no romper las previews.
+     */
+    cardMenuActions: CardMenuActions? = null
 ) {
     if (uiState.isLoading) {
         Box(
@@ -109,7 +118,8 @@ fun UpcomingCardsContent(
                             cards = uiState.overdueCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -127,7 +137,8 @@ fun UpcomingCardsContent(
                             cards = uiState.todayCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -145,7 +156,8 @@ fun UpcomingCardsContent(
                             cards = uiState.tomorrowCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -163,7 +175,8 @@ fun UpcomingCardsContent(
                             cards = uiState.next7DaysCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -181,7 +194,8 @@ fun UpcomingCardsContent(
                             cards = uiState.laterCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -199,7 +213,8 @@ fun UpcomingCardsContent(
                             cards = uiState.noDueDateCards,
                             authHeader = authHeader,
                             serverUrl = serverUrl,
-                            onCardClick = onCardClick
+                            onCardClick = onCardClick,
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }
@@ -219,7 +234,8 @@ private fun CollapsibleSection(
     cards: List<Card>,
     authHeader: String,
     serverUrl: String,
-    onCardClick: (Card) -> Unit
+    onCardClick: (Card) -> Unit,
+    cardMenuActions: CardMenuActions? = null
 ) {
     val rotationAngle by animateFloatAsState(
         targetValue = if (isExpanded) 0f else -90f,
@@ -307,7 +323,8 @@ private fun CollapsibleSection(
                             boardId = 0,
                             isCompact = false,
                             showImages = false,
-                            onClick = { onCardClick(card) }
+                            onClick = { onCardClick(card) },
+                            cardMenuActions = cardMenuActions
                         )
                     }
                 }

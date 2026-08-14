@@ -37,7 +37,10 @@ val deckFeatureModule = module {
 
     factory {
         UpcomingCardsViewModel(
-            getUpcomingCardsUseCase = get()
+            getUpcomingCardsUseCase = get(),
+            sessionUseCase = get(),
+            manageCardsUseCase = get(),
+            observeBoardsUseCase = get()
         )
     }
 }
