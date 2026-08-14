@@ -31,6 +31,7 @@ class SettingsViewModel(
 
     init {
         loadSettings()
+        loadAccount()
         observePendingOfflineChanges()
     }
 
@@ -42,6 +43,29 @@ class SettingsViewModel(
      * Deck no necesita cuenta (su cola es global); Notes y Bookmarks sí, y si no hay sesión no hay
      * nada pendiente que perder.
      */
+    /**
+     * `ABS-01` — publica servidor y usuario para que la pantalla pueda enseñarlos.
+     *
+     * La sesión ya se consultaba aquí abajo para contar pendientes, pero nunca llegaba al estado:
+     * la sección *Account* era sólo el botón de cerrar sesión y la app no decía en ningún sitio a
+     * qué servidor estabas conectado. Se hace en su propia corrutina y no dentro de
+     * [observePendingOfflineChanges] porque aquélla se queda **colgada para siempre** en el
+     * `collect` del `combine`; si el dato de la cuenta viviera ahí, un cambio en esa lógica se lo
+     * llevaría por delante.
+     */
+    private fun loadAccount() {
+        viewModelScope.launch {
+            val account = sessionUseCase.getCurrentSession() ?: return@launch
+            _state.update {
+                it.copy(
+                    serverUrl = account.serverUrl,
+                    username = account.username,
+                    displayName = account.displayName ?: account.username
+                )
+            }
+        }
+    }
+
     private fun observePendingOfflineChanges() {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch

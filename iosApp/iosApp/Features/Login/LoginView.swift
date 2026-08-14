@@ -439,17 +439,29 @@ struct LoginView: View {
             .font(.caption)
             .foregroundStyle(.white.opacity(0.7))
 
-            HStack(spacing: 16) {
-                Button("Privacy Policy") {
-                    // TODO: Open privacy policy
+            // ABS-04: estos dos botones tenían un `// TODO` por cuerpo — se pintaban y no hacían
+            // nada. Ahora cada uno sólo existe si hay URL que abrir, y la fuente de verdad es la
+            // misma que en Compose (`AppLinks`, en core/model), para que las dos plataformas no
+            // se separen. Mientras no haya política publicada, no se pinta nada.
+            if AppLinks.shared.hasPrivacyPolicy || AppLinks.shared.hasHelp {
+                HStack(spacing: 16) {
+                    if AppLinks.shared.hasPrivacyPolicy,
+                       let url = URL(string: AppLinks.shared.PRIVACY_POLICY) {
+                        Link("Privacy Policy", destination: url)
+                            .accessibilityIdentifier("login_privacy")
+                    }
+                    if AppLinks.shared.hasPrivacyPolicy && AppLinks.shared.hasHelp {
+                        Text("·")
+                    }
+                    if AppLinks.shared.hasHelp,
+                       let url = URL(string: AppLinks.shared.HELP) {
+                        Link("Help", destination: url)
+                            .accessibilityIdentifier("login_help")
+                    }
                 }
-                Text("·")
-                Button("Help") {
-                    // TODO: Open help
-                }
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.6))
             }
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.6))
         }
     }
 }
