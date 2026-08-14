@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +47,10 @@ fun FolderPickerDialog(
     }
 
     AlertDialog(
+        // Un `Dialog` abre su propia raíz de composición, así que el
+        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
+        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
+        modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
         title = {
             Row(
