@@ -145,6 +145,16 @@ enum class NextcloudApp(
         fun getAppsByCategory(category: AppCategory): List<NextcloudApp> =
             entries.filter { it.category == category }
     }
+
+    /**
+     * Identificador estable para los tests de UI (`home_tile_deck`, `home_tile_bookmarks`, …).
+     *
+     * Sale del nombre del enum, no de `displayName`: seleccionar la baldosa por su texto en inglés
+     * pegaba en el `Text` interno, que **no es clicable** — UiAutomator avisaba con
+     * *«Clicking on non-clickable object»* y el test moría luego con `StaleObjectException`.
+     * Además el texto se romperá en cuanto se traduzca la app.
+     */
+    val testTag: String get() = "home_tile_${name.lowercase()}"
 }
 
 enum class AppCategory {

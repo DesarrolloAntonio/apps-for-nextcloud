@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -293,7 +294,16 @@ class BookmarksViewModel(
      */
     private fun refreshRoomBackedBookmarks(account: NextcloudAccount) {
         loadBookmarksJob?.cancel()
-        loadBookmarksJob = viewModelScope.launch {
+        // QA-20 (2026-08-13): `cancel()` es necesario —protege de la race de `loadBookmarks`, que se
+        // llama desde ~20 sitios— pero deja un cabo suelto: **una corrutina cancelada no ejecuta
+        // ninguna de sus salidas**, y todas las salidas de aquí abajo son las que apagan
+        // `isLoading`. Con la caché vacía y dos cargas pisándose, `isLoading` se quedaba en `true`
+        // para siempre: spinner eterno, sin respuesta y sin excepción, porque no fallaba nada.
+        //
+        // Se arregla apagando el loader al COMPLETAR (pase lo que pase), no en cada `return@launch`.
+        // `LAZY` + arrancar a mano garantiza que `loadBookmarksJob` ya está asignado cuando el
+        // cuerpo empieza, así que la comparación de abajo es fiable.
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             // Only show the full-screen loader when we have nothing to show yet.
             val hasCache = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
             _uiState.update { it.copy(isLoading = !hasCache, error = null) }
@@ -386,6 +396,20 @@ class BookmarksViewModel(
             rootHash?.let { manageFoldersUseCase.setPersistedRootHash(account, it) }
             _uiState.update { it.copy(isLoading = false, error = null) }
         }
+
+        loadBookmarksJob = job
+        // Red de seguridad de QA-20: `invokeOnCompletion` corre SIEMPRE — final normal, error y
+        // también **cancelación**, que es el caso que dejaba el spinner colgado.
+        //
+        // El guard importa: si a este job lo canceló otro más nuevo, mandar el estado le toca a ESE
+        // (que acaba de poner `isLoading = true` a propósito). Sin el guard, el job moribundo
+        // apagaría el loader de la carga que sí está en marcha.
+        job.invokeOnCompletion {
+            if (loadBookmarksJob === job) {
+                _uiState.update { it.copy(isLoading = false) }
+            }
+        }
+        job.start()
     }
 
     /**

@@ -182,6 +182,7 @@ struct BookmarksSplitView: View {
             } label: {
                 Image(systemName: "plus")
             }
+            .accessibilityIdentifier("bm_fab_add")
             .accessibilityLabel("Add")
         }
     }

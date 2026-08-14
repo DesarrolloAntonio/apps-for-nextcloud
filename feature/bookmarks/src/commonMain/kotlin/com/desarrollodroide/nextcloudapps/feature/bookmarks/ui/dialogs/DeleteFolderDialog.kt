@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun DeleteFolderDialog(
@@ -26,6 +28,7 @@ fun DeleteFolderDialog(
         },
         confirmButton = {
             TextButton(
+                modifier = Modifier.testTag("bm_dlg_delete_folder_confirm"),
                 onClick = onConfirm,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
@@ -35,7 +38,7 @@ fun DeleteFolderDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_delete_folder_cancel")) {
                 Text("Cancel")
             }
         }

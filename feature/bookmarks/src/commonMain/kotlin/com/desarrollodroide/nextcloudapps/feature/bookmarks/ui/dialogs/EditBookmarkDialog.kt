@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 
@@ -45,7 +46,7 @@ fun EditBookmarkDialog(
                     value = url,
                     onValueChange = { url = it },
                     label = { Text("URL") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_edit_bookmark_url"),
                     enabled = true,
                     singleLine = true
                 )
@@ -55,7 +56,7 @@ fun EditBookmarkDialog(
                     onValueChange = { title = it },
                     label = { Text("Title") },
                     placeholder = { Text("Bookmark title") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_edit_bookmark_title"),
                     singleLine = true
                 )
                 
@@ -64,7 +65,7 @@ fun EditBookmarkDialog(
                     onValueChange = { description = it },
                     label = { Text("Description") },
                     placeholder = { Text("Optional description") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_edit_bookmark_description"),
                     minLines = 2,
                     maxLines = 3
                 )
@@ -75,7 +76,7 @@ fun EditBookmarkDialog(
                     label = { Text("Tags") },
                     placeholder = { Text("Separate with commas") },
                     supportingText = { Text("e.g., work, important, reading") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_edit_bookmark_tags"),
                     singleLine = true
                 )
                 
@@ -110,7 +111,7 @@ fun EditBookmarkDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_edit_bookmark_cancel")) {
                 Text("Cancel")
             }
         }

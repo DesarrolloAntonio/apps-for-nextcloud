@@ -27,6 +27,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -295,7 +296,7 @@ fun BookmarksContentPaneContent(
                                         // announces "Empty trash, button" even when the inner
                                         // Icon's description doesn't merge (e.g. if wrapped
                                         // in a clearAndSetSemantics ancestor).
-                                        modifier = Modifier.semantics {
+                                        modifier = Modifier.testTag("bm_empty_trash").semantics {
                                             contentDescription = "Empty trash permanently"
                                             role = Role.Button
                                         }
@@ -327,10 +328,12 @@ fun BookmarksContentPaneContent(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
-                                    modifier = Modifier.semantics {
-                                        contentDescription = viewToggleDescription
-                                        role = Role.Button
-                                    }
+                                    modifier = Modifier
+                                        .testTag("bm_viewmode_toggle")
+                                        .semantics {
+                                            contentDescription = viewToggleDescription
+                                            role = Role.Button
+                                        }
                                 ) {
                                     Icon(
                                         imageVector = if (viewMode == BookmarkViewMode.GRID)
@@ -348,7 +351,7 @@ fun BookmarksContentPaneContent(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
-                                    modifier = Modifier.semantics {
+                                    modifier = Modifier.testTag("bm_sort_menu").semantics {
                                         contentDescription = "Sort options"
                                         role = Role.Button
                                     }
@@ -382,7 +385,12 @@ fun BookmarksContentPaneContent(
                                             onClick = {
                                                 onSortByChange(sort)
                                                 showSortMenu = false
-                                            }
+                                            },
+                                            // El tag sale del enum: si manana se anade un orden,
+                                            // se etiqueta solo y ningun test se queda ciego.
+                                            modifier = Modifier.testTag(
+                                                "bm_sort_option_" + sort.name.lowercase()
+                                            )
                                         )
                                     }
                                 }
@@ -480,6 +488,7 @@ fun BookmarksContentPaneContent(
                     // cambiaba de color de golpe. Un mismo gesto no puede cambiar de aspecto según
                     // la pantalla: se unifica en el componente compartido.
                     AppCreateFab(
+                        modifier = Modifier.testTag("bm_fab_add"),
                         contentDescription = "Add Bookmark",
                         onClick = onCreateBookmark
                     )

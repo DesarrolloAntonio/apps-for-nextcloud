@@ -62,6 +62,7 @@ struct BookmarksSidebarFolderRow: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .accessibilityIdentifier("bm_folder_chevron_\(folder.id)")
                 }
                 // Visible actions menu (long-press is not discoverable — Android kebab parity).
                 Menu {
@@ -75,6 +76,7 @@ struct BookmarksSidebarFolderRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityIdentifier("bm_folder_menu_\(folder.id)")
             }
             .padding(.leading, CGFloat(level) * 16)
         }
@@ -84,6 +86,7 @@ struct BookmarksSidebarFolderRow: View {
         .contextMenu {
             folderActions
         }
+        .accessibilityIdentifier("bm_folder_row_\(folder.id)")
     }
 
     /// Shared action list — shown both in the visible ⋮ menu and on long-press.
@@ -214,9 +217,14 @@ struct BookmarksSidebarTagRow: View {
             Button(action: onRename) {
                 SwiftUI.Label("Rename", systemImage: "pencil")
             }
+            .accessibilityIdentifier("bm_tag_rename")
             Button(role: .destructive, action: onDelete) {
                 SwiftUI.Label("Delete", systemImage: "trash")
             }
+            .accessibilityIdentifier("bm_tag_delete")
         }
+        // El identificador lleva el NOMBRE de la etiqueta porque es lo que la distingue —
+        // no hay id numérico— y además no se traduce.
+        .accessibilityIdentifier("bm_tag_row_\(tag)")
     }
 }

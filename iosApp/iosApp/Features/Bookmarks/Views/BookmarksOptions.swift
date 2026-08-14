@@ -20,6 +20,13 @@ enum BookmarkSortOption: String, CaseIterable {
         case .added: return "Date Added"
         }
     }
+
+    /// Sufijo del identificador de test: `bm_sort_option_<esto>`.
+    ///
+    /// Sale del `rawValue`, que ya **es** el nombre del enum de Kotlin (`LAST_MODIFIED`, …), así que
+    /// coincide con lo que hace Compose (`sort.name.lowercase()`) sin tener que mantener dos listas
+    /// a mano. Un orden nuevo se etiqueta solo en las dos plataformas.
+    var testIdentifierSuffix: String { rawValue.lowercased() }
 }
 
 // MARK: - Filter Options
@@ -63,6 +70,28 @@ enum BookmarkFilterOption: String, CaseIterable {
         case .duplicated: return "doc.on.doc.fill"
         case .brokenLinks: return "link.badge.plus"
         case .trash: return "trash.fill"
+        }
+    }
+
+    /// Identificador estable para los tests de UI.
+    ///
+    /// **Tiene que coincidir carácter a carácter con el `testTag` de Compose** (Android usa estos
+    /// mismos nombres en `BookmarksSidebarPaneContent.kt`), para que un caso del plan de test se
+    /// escriba una vez y valga en las dos plataformas. Ver `docs/testplans/BOOKMARKS.md` §Fase 0.
+    ///
+    /// Se deriva del enum a posta: un filtro nuevo obliga al compilador a nombrarlo aquí, en vez de
+    /// quedarse sin identificador y dejar ciego al test sin que nadie se entere.
+    var testIdentifier: String {
+        switch self {
+        case .all: return "bm_filter_all"
+        case .noFolder: return "bm_filter_root"
+        case .recent: return "bm_filter_recent"
+        case .frequentlyClicked: return "bm_filter_frequent"
+        case .sharedWithYou: return "bm_filter_shared"
+        case .archived: return "bm_filter_archived"
+        case .duplicated: return "bm_filter_duplicated"
+        case .brokenLinks: return "bm_filter_broken"
+        case .trash: return "bm_filter_trash"
         }
     }
 }

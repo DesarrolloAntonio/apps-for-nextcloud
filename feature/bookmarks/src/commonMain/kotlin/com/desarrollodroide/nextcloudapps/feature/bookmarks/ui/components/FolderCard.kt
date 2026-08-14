@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ fun FolderCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .testTag("bm_folder_card_${folder.id}")
             .clickable { onClick() },
         // Match BookmarkCard (shapes.medium + solid surface color) so folder and bookmark
         // cards look identical regardless of the gradient background behind them.

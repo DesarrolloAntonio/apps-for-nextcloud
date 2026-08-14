@@ -90,6 +90,7 @@ struct BookmarksSidebarContent: View {
                         viewModel.selectFilter(option)
                         onNavigate()
                     }
+                    .accessibilityIdentifier(option.testIdentifier)
                 }
             } header: {
                 Text("Quick Access")
@@ -111,6 +112,7 @@ struct BookmarksSidebarContent: View {
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Move")
+                        .accessibilityIdentifier("bm_bulk_move")
                         Button(role: .destructive) { viewModel.deleteSelectedFolders() } label: {
                             Image(systemName: "trash")
                                 .foregroundStyle(.red)
@@ -118,12 +120,14 @@ struct BookmarksSidebarContent: View {
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Delete")
+                        .accessibilityIdentifier("bm_bulk_delete")
                         Button { viewModel.clearFolderSelection() } label: {
                             Image(systemName: "xmark")
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Cancel")
+                        .accessibilityIdentifier("bm_bulk_cancel")
                     }
                     .buttonStyle(.borderless)
                 }
@@ -140,6 +144,7 @@ struct BookmarksSidebarContent: View {
                     viewModel.selectFilter(.noFolder)
                     onNavigate()
                 }
+                .accessibilityIdentifier(BookmarkFilterOption.noFolder.testIdentifier)
 
                 ForEach(viewModel.folders, id: \.id) { folder in
                     BookmarksSidebarFolderTree(
@@ -488,6 +493,7 @@ struct BookmarksBookmarkListContent: View {
                     Image(systemName: "trash.slash")
                 }
                 .accessibilityLabel("Empty trash")
+                .accessibilityIdentifier("bm_empty_trash")
             }
 
             Button {
@@ -496,6 +502,7 @@ struct BookmarksBookmarkListContent: View {
                 Image(systemName: viewModel.isGridView ? "list.bullet" : "square.grid.2x2")
             }
             .accessibilityLabel(viewModel.isGridView ? "List view" : "Grid view")
+            .accessibilityIdentifier("bm_viewmode_toggle")
 
             Menu {
                 ForEach(BookmarkSortOption.allCases, id: \.self) { option in
@@ -509,11 +516,13 @@ struct BookmarksBookmarkListContent: View {
                             }
                         }
                     }
+                    .accessibilityIdentifier("bm_sort_option_" + option.testIdentifierSuffix)
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
             }
             .accessibilityLabel("Sort")
+            .accessibilityIdentifier("bm_sort_menu")
         }
     }
 }

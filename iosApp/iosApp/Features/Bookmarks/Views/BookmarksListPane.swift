@@ -14,6 +14,11 @@ struct BookmarksListPane: View {
     /// Set when the user asks to permanently delete a trashed bookmark — drives the confirm
     /// alert (irreversible action was firing with no prompt, reported 2026-07-17).
     @State private var bookmarkToPurge: Bookmark?
+    /// Marcador que se está moviendo — abre el selector de carpeta destino.
+    /// Paridad con Android, cuyo menú sí tenía «Move to folder» (2026-08-13).
+    @State private var movingBookmark: Bookmark?
+
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -48,6 +53,18 @@ struct BookmarksListPane: View {
         .refreshable {
             await viewModel.refresh()
         }
+        .sheet(item: $movingBookmark) { bookmark in
+            // Se reutiliza la hoja de mover carpetas: ya aplana el árbol, ofrece la raíz y
+            // descarta las carpetas ajenas. Sólo cambia el título.
+            BulkMoveFolderSheet(
+                allFolders: viewModel.folders,
+                excludedIds: [],
+                currentUserId: viewModel.currentUserId,
+                title: "Move to folder"
+            ) { targetFolderId in
+                viewModel.moveBookmarkToFolder(bookmark, targetFolderId: targetFolderId)
+            }
+        }
         .alert("Delete permanently?", isPresented: Binding(
             get: { bookmarkToPurge != nil },
             set: { if !$0 { bookmarkToPurge = nil } }
@@ -77,6 +94,8 @@ struct BookmarksListPane: View {
                         onEdit: { editingBookmark = bookmark },
                         onDelete: { handleDelete(bookmark) },
                         onShowDetail: { detailBookmark = bookmark },
+                        onOpenInBrowser: { openInBrowser(bookmark) },
+                        onMoveToFolder: { movingBookmark = bookmark },
                         trashMode: viewModel.isTrashFilter,
                         onRestore: { viewModel.restoreBookmark(bookmark) }
                     )
@@ -94,6 +113,8 @@ struct BookmarksListPane: View {
                         onEdit: { editingBookmark = bookmark },
                         onDelete: { handleDelete(bookmark) },
                         onShowDetail: { detailBookmark = bookmark },
+                        onOpenInBrowser: { openInBrowser(bookmark) },
+                        onMoveToFolder: { movingBookmark = bookmark },
                         trashMode: viewModel.isTrashFilter,
                         onRestore: { viewModel.restoreBookmark(bookmark) }
                     )
@@ -102,6 +123,15 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    /// Abre la URL fuera de la app. Sólo `http`/`https`: la URL puede venir de un marcador
+    /// compartido por otra persona, así que se aplica la misma allowlist que en Deck (O5-P0-3).
+    private func openInBrowser(_ bookmark: Bookmark) {
+        guard let url = URL(string: bookmark.url),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return }
+        openURL(url)
     }
 
     private func handleDelete(_ bookmark: Bookmark) {
