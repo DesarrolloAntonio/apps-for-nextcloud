@@ -81,6 +81,14 @@ fun AppDropdownMenu(
             offset = offset,
             modifier = modifier
                 .widthIn(min = minWidth)
+                // Un `DropdownMenu` se dibuja en su PROPIO `Popup`, y un Popup tiene su propia
+                // raíz de composición: la propiedad `testTagsAsResourceId` que `MainActivity` pone
+                // en el Box de la app **no llega hasta aquí**. Resultado: los `testTag` de las
+                // entradas existían, se veían en pantalla, y UiAutomator no encontraba ni uno —
+                // todos los `By.res` fallaban a la vez, igual que si faltara la propiedad global.
+                // Pasó el 2026-08-14 con el menú de tarjeta de Deck. Se repite aquí, y con esto
+                // vale para todos los menús de la app.
+                .exposeTestTags()
                 .background(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(MenuCornerRadius)

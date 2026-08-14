@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -25,6 +26,10 @@ fun EditBookmarkDialog(
     var tagsText by remember { mutableStateOf(bookmark.tags.joinToString(", ")) }
     
     AlertDialog(
+        // Un `Dialog` abre su propia raíz de composición, así que el
+        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
+        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
+        modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
         icon = {
             Icon(
