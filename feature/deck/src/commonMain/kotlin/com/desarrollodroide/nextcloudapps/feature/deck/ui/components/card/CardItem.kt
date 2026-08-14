@@ -383,7 +383,20 @@ private fun CardContentSection(
                 )
             }
 
-            // Menu button
+            // Menu button — sólo si hay algo que abrir.
+            //
+            // `ABS-05`: antes, cuando `cardMenuActions` venía a `null`, se pintaba igualmente un ⋮
+            // con `onClick = { /* TODO: Card options */ }`. Se veía, se pulsaba y no pasaba nada,
+            // en CADA tarjeta de *Upcoming Cards* (`UpcomingCardsContent.kt:303` y
+            // `UpcomingCardsScreen.kt:352` no pasan el parámetro) y en las pestañas de tablero
+            // (`BoardTabsContent.kt:199`, que pasa `null` a posta).
+            //
+            // No lo cazó ningún test porque los catálogos se derivan del ViewModel, y un botón
+            // cuyo handler es un `TODO` no tiene método en el ViewModel que enumerar. Misma regla
+            // que en el login (`AppLinks`): antes que un control que engaña, ninguno.
+            //
+            // Cablear el menú en Upcoming Cards es otra cosa —hace falta decidir qué acciones
+            // tienen sentido fuera de un tablero— y va aparte.
             if (cardMenuActions != null) {
                 CardOptionsMenu(
                     isCardDone = isDone,
@@ -399,18 +412,6 @@ private fun CardContentSection(
                     onUnarchiveCard = { cardMenuActions.onUnarchiveCard(card) },
                     onDeleteCard = { cardMenuActions.onDeleteCard(card) }
                 )
-            } else {
-                IconButton(
-                    onClick = { /* TODO: Card options */ },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "More options",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
 
