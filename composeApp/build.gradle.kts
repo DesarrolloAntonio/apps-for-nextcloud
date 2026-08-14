@@ -147,10 +147,24 @@ android {
         // E2E Test Runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Pass E2E credentials to instrumented tests
+        // Pass E2E credentials to instrumented tests.
+        //
+        // Tres cuentas, porque la app es de UNA sola sesión (`nextcloud_session_secure`) y los
+        // tests de carpetas compartidas necesitan dueño y destinatario a la vez, cada uno en su
+        // device. Ver `docs/testplans/README.md` §6.
+        //   A = dueña (comparte)   B = destinataria (recibe)   C = ajena (NO recibe nada)
+        // La C es el control negativo: sin ella, «B ve la carpeta» pasaría igual con un bug que
+        // se la enseñara a todo el mundo.
+        //
+        // B y C son opcionales: si no están en e2e.properties llegan vacías y los tests que las
+        // necesitan se saltan (`E2ETestConfig.hasSharingAccounts`), en lugar de fallar.
         testInstrumentationRunnerArguments["e2e_server_url"] = e2eProperties.getProperty("E2E_SERVER_URL", "")
         testInstrumentationRunnerArguments["e2e_username"] = e2eProperties.getProperty("E2E_USERNAME", "")
         testInstrumentationRunnerArguments["e2e_app_password"] = e2eProperties.getProperty("E2E_APP_PASSWORD", "")
+        testInstrumentationRunnerArguments["e2e_b_username"] = e2eProperties.getProperty("E2E_B_USERNAME", "")
+        testInstrumentationRunnerArguments["e2e_b_app_password"] = e2eProperties.getProperty("E2E_B_APP_PASSWORD", "")
+        testInstrumentationRunnerArguments["e2e_c_username"] = e2eProperties.getProperty("E2E_C_USERNAME", "")
+        testInstrumentationRunnerArguments["e2e_c_app_password"] = e2eProperties.getProperty("E2E_C_APP_PASSWORD", "")
     }
 
     testOptions {

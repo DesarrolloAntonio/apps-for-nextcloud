@@ -48,9 +48,15 @@ abstract class BaseE2ETest {
     /**
      * Launches the app with an authenticated session already injected.
      * Use this for tests that don't need to test the login flow.
+     *
+     * @param account cuál de las cuentas de test. Por defecto la **A** (dueña). Los tests de
+     *   carpetas compartidas pasan [E2ETestConfig.accountB] / [E2ETestConfig.accountC], pero como
+     *   la app sólo guarda una sesión, un device = una cuenta: ver `docs/testplans/README.md` §6.
      */
-    protected fun launchAppAuthenticated() {
-        AuthHelper.injectAuthenticatedSession()
+    protected fun launchAppAuthenticated(
+        account: E2ETestConfig.Account = E2ETestConfig.accountA
+    ) {
+        AuthHelper.injectAuthenticatedSession(account)
         launchApp()
     }
 
