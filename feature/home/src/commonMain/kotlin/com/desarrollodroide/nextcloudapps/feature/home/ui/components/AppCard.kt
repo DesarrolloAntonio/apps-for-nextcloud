@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,9 @@ fun AppCard(
     val palette = app.palette()
     Card(
         onClick = onClick,
-        modifier = modifier.height(140.dp),
+        modifier = modifier
+            .height(140.dp)
+            .testTag(app.testTag),
         shape = app.expressiveShape(),
         colors = CardDefaults.cardColors(
             containerColor = palette.container,

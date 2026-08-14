@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +43,9 @@ fun BookmarkGridCard(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            // Mismo tag que la fila de lista: asi un test de "abrir el marcador N" vale en lista
+            // Y en rejilla sin duplicarse.
+            .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -73,7 +77,9 @@ fun BookmarkGridCard(
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { onClick() },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("bm_row_checkbox_${bookmark.id}")
                     )
                 } else {
                     Box(
@@ -96,7 +102,9 @@ fun BookmarkGridCard(
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("bm_row_menu_${bookmark.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,

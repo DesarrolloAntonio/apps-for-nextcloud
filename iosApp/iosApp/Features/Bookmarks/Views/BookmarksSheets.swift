@@ -40,6 +40,7 @@ struct CreateBookmarkSheet: View {
             Form {
                 Section("URL") {
                     TextField("https://example.com", text: $url)
+                        .accessibilityIdentifier("bm_dlg_create_bookmark_url")
                         .keyboardType(.URL)
                         .autocapitalization(.none)
                         .autocorrectionDisabled()
@@ -47,6 +48,7 @@ struct CreateBookmarkSheet: View {
 
                 Section("Title") {
                     TextField("Bookmark title", text: $title)
+                        .accessibilityIdentifier("bm_dlg_create_bookmark_title")
                 }
 
                 Section("Description (Optional)") {
@@ -56,6 +58,7 @@ struct CreateBookmarkSheet: View {
 
                 Section("Tags (Optional)") {
                     TextField("tag1, tag2, tag3", text: $tagsText)
+                        .accessibilityIdentifier("bm_dlg_create_bookmark_tags")
                         .autocapitalization(.none)
                 }
 
@@ -95,6 +98,7 @@ struct CreateBookmarkSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("bm_dlg_create_bookmark_cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -106,6 +110,7 @@ struct CreateBookmarkSheet: View {
                         dismiss()
                     }
                     .disabled(url.isEmpty || title.isEmpty)
+                    .accessibilityIdentifier("bm_dlg_create_bookmark_confirm")
                 }
             }
         }
@@ -141,6 +146,7 @@ struct EditBookmarkSheet: View {
             Form {
                 Section("URL") {
                     TextField("https://example.com", text: $url)
+                        .accessibilityIdentifier("bm_dlg_edit_bookmark_url")
                         .keyboardType(.URL)
                         .autocapitalization(.none)
                         .autocorrectionDisabled()
@@ -148,6 +154,7 @@ struct EditBookmarkSheet: View {
 
                 Section("Title") {
                     TextField("Bookmark title", text: $title)
+                        .accessibilityIdentifier("bm_dlg_edit_bookmark_title")
                 }
 
                 Section("Description") {
@@ -157,6 +164,7 @@ struct EditBookmarkSheet: View {
 
                 Section("Tags") {
                     TextField("tag1, tag2, tag3", text: $tagsText)
+                        .accessibilityIdentifier("bm_dlg_edit_bookmark_tags")
                         .autocapitalization(.none)
                 }
             }
@@ -165,6 +173,7 @@ struct EditBookmarkSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("bm_dlg_edit_bookmark_cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -441,6 +450,9 @@ struct BulkMoveFolderSheet: View {
     let allFolders: [Folder]
     let excludedIds: Set<Int32>
     var currentUserId: String? = nil
+    /// Titulo de la hoja. Parametrizado porque la misma hoja sirve para mover carpetas
+    /// seleccionadas y para mover UN marcador («Move to folder», paridad con Android).
+    var title: String = "Move selected folders"
     let onMove: (Int32) -> Void
 
     private func isForeign(_ f: Folder) -> Bool {
@@ -488,7 +500,7 @@ struct BulkMoveFolderSheet: View {
                     }
                 }
             }
-            .navigationTitle("Move selected folders")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

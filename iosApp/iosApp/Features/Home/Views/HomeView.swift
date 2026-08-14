@@ -99,6 +99,9 @@ struct HomeView: View {
                         Image(systemName: "gearshape")
                             .foregroundStyle(.primary)
                     }
+                    // Mismo identificador que en Compose (`home_settings`), para que las dos
+                    // suites seleccionen igual y no haya que buscar por icono ni por píxeles.
+                    .accessibilityIdentifier("home_settings")
                 }
             }
             // iPhone (compact): push the selected app onto the home stack.

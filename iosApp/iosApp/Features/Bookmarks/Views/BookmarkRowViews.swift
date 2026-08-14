@@ -13,12 +13,23 @@ struct BookmarkGridCard: View {
     /// Optional callback when user wants to view bookmark detail.
     /// If nil, tapping the card opens the URL directly (legacy behavior).
     var onShowDetail: (() -> Void)? = nil
+    /// Abre la URL en el navegador. Paridad con Android, que sí tenía «Open in browser».
+    var onOpenInBrowser: (() -> Void)? = nil
+    /// Abre el selector de carpeta destino. Paridad con Android («Move to folder»).
+    var onMoveToFolder: (() -> Void)? = nil
     /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
     var trashMode: Bool = false
     /// Required when `trashMode == true`. Restores the bookmark from trash.
     var onRestore: (() -> Void)? = nil
 
     var body: some View {
+        // `bm_row_{id}` — el mismo identificador que el `testTag` de Compose, para que un
+        // caso del plan de test se escriba una vez y valga en las dos plataformas.
+        content
+            .accessibilityIdentifier("bm_row_\(bookmark.id)")
+    }
+
+    private var content: some View {
         Button {
             if let onShowDetail = onShowDetail {
                 onShowDetail()
@@ -114,6 +125,7 @@ struct BookmarkGridCard: View {
                 } label: {
                     SwiftUI.Label("View Details", systemImage: "info.circle")
                 }
+                .accessibilityIdentifier("bm_action_details")
             }
 
             if trashMode, let onRestore = onRestore {
@@ -122,12 +134,14 @@ struct BookmarkGridCard: View {
                 } label: {
                     SwiftUI.Label("Restore", systemImage: "arrow.uturn.backward")
                 }
+                .accessibilityIdentifier("bm_action_restore")
 
                 Button {
                     URLUtils.copyToClipboard(bookmark.url)
                 } label: {
                     SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
                 }
+                .accessibilityIdentifier("bm_action_copy")
 
                 Divider()
 
@@ -136,11 +150,31 @@ struct BookmarkGridCard: View {
                 } label: {
                     SwiftUI.Label("Delete permanently", systemImage: "trash.slash")
                 }
+                .accessibilityIdentifier("bm_action_delete_forever")
             } else {
                 Button {
                     onEdit()
                 } label: {
                     SwiftUI.Label("Edit", systemImage: "pencil")
+                }
+                .accessibilityIdentifier("bm_action_edit")
+
+                if let onOpenInBrowser {
+                    Button {
+                        onOpenInBrowser()
+                    } label: {
+                        SwiftUI.Label("Open in browser", systemImage: "safari")
+                    }
+                    .accessibilityIdentifier("bm_action_open")
+                }
+
+                if let onMoveToFolder {
+                    Button {
+                        onMoveToFolder()
+                    } label: {
+                        SwiftUI.Label("Move to folder", systemImage: "folder")
+                    }
+                    .accessibilityIdentifier("bm_action_move")
                 }
 
                 Button {
@@ -148,12 +182,14 @@ struct BookmarkGridCard: View {
                 } label: {
                     SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
                 }
+                .accessibilityIdentifier("bm_action_copy")
 
                 Button {
                     URLUtils.shareURL(bookmark.url, title: bookmark.title)
                 } label: {
                     SwiftUI.Label("Share", systemImage: "square.and.arrow.up")
                 }
+                .accessibilityIdentifier("bm_action_share")
 
                 Divider()
 
@@ -162,6 +198,7 @@ struct BookmarkGridCard: View {
                 } label: {
                     SwiftUI.Label("Delete", systemImage: "trash")
                 }
+                .accessibilityIdentifier("bm_action_delete")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -184,6 +221,10 @@ struct BookmarkListRow: View {
     /// Optional callback when user wants to view bookmark detail.
     /// If nil, tapping the row opens the URL directly (legacy behavior).
     var onShowDetail: (() -> Void)? = nil
+    /// Abre la URL en el navegador. Paridad con Android, que sí tenía «Open in browser».
+    var onOpenInBrowser: (() -> Void)? = nil
+    /// Abre el selector de carpeta destino. Paridad con Android («Move to folder»).
+    var onMoveToFolder: (() -> Void)? = nil
     /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
     var trashMode: Bool = false
     /// Required when `trashMode == true`. Restores the bookmark from trash.
@@ -199,6 +240,13 @@ struct BookmarkListRow: View {
     private var tint: Color { themeManager.accentColor }
 
     var body: some View {
+        // `bm_row_{id}` — el mismo identificador que el `testTag` de Compose, para que un
+        // caso del plan de test se escriba una vez y valga en las dos plataformas.
+        content
+            .accessibilityIdentifier("bm_row_\(bookmark.id)")
+    }
+
+    private var content: some View {
         Button {
             if let onShowDetail = onShowDetail {
                 onShowDetail()
@@ -291,6 +339,7 @@ struct BookmarkListRow: View {
                         } label: {
                             SwiftUI.Label("View Details", systemImage: "info.circle")
                         }
+                        .accessibilityIdentifier("bm_action_details")
                     }
 
                     if trashMode, let onRestore = onRestore {
@@ -299,12 +348,14 @@ struct BookmarkListRow: View {
                         } label: {
                             SwiftUI.Label("Restore", systemImage: "arrow.uturn.backward")
                         }
+                        .accessibilityIdentifier("bm_action_restore")
 
                         Button {
                             URLUtils.copyToClipboard(bookmark.url)
                         } label: {
                             SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
                         }
+                        .accessibilityIdentifier("bm_action_copy")
 
                         Divider()
 
@@ -313,11 +364,31 @@ struct BookmarkListRow: View {
                         } label: {
                             SwiftUI.Label("Delete permanently", systemImage: "trash.slash")
                         }
+                        .accessibilityIdentifier("bm_action_delete_forever")
                     } else {
                         Button {
                             onEdit()
                         } label: {
                             SwiftUI.Label("Edit", systemImage: "pencil")
+                        }
+                        .accessibilityIdentifier("bm_action_edit")
+
+                        if let onOpenInBrowser {
+                            Button {
+                                onOpenInBrowser()
+                            } label: {
+                                SwiftUI.Label("Open in browser", systemImage: "safari")
+                            }
+                            .accessibilityIdentifier("bm_action_open")
+                        }
+
+                        if let onMoveToFolder {
+                            Button {
+                                onMoveToFolder()
+                            } label: {
+                                SwiftUI.Label("Move to folder", systemImage: "folder")
+                            }
+                            .accessibilityIdentifier("bm_action_move")
                         }
 
                         Button {
@@ -325,12 +396,14 @@ struct BookmarkListRow: View {
                         } label: {
                             SwiftUI.Label("Copy URL", systemImage: "doc.on.doc")
                         }
+                        .accessibilityIdentifier("bm_action_copy")
 
                         Button {
                             URLUtils.shareURL(bookmark.url, title: bookmark.title)
                         } label: {
                             SwiftUI.Label("Share", systemImage: "square.and.arrow.up")
                         }
+                        .accessibilityIdentifier("bm_action_share")
 
                         Divider()
 
@@ -339,6 +412,7 @@ struct BookmarkListRow: View {
                         } label: {
                             SwiftUI.Label("Delete", systemImage: "trash")
                         }
+                        .accessibilityIdentifier("bm_action_delete")
                     }
                 } label: {
                     Image(systemName: "ellipsis")

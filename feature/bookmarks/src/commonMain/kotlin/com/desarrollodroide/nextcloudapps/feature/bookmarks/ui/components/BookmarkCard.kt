@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +44,9 @@ fun BookmarkCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            // `bm_row_{id}` — el id, no el titulo: el titulo lo escribe el usuario, puede repetirse
+            // y cambia al editarlo. Ver docs/testplans/BOOKMARKS.md §Fase 0.
+            .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -81,7 +85,9 @@ fun BookmarkCard(
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { onClick() },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("bm_row_checkbox_${bookmark.id}")
                     )
                 } else {
                     Box(
@@ -194,7 +200,8 @@ fun BookmarkCard(
                 if (!isBulkMode) {
                     Box {
                         IconButton(
-                            onClick = { showMenu = true }
+                            onClick = { showMenu = true },
+                            modifier = Modifier.testTag("bm_row_menu_${bookmark.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,

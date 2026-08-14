@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
 
@@ -65,7 +66,7 @@ fun CreateBookmarkDialog(
                             { { Text("https:// will be added automatically") } }
                         else -> null
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_url"),
                     singleLine = true
                 )
                 
@@ -74,7 +75,7 @@ fun CreateBookmarkDialog(
                     onValueChange = { title = it },
                     label = { Text("Title") },
                     placeholder = { Text("Bookmark title") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_title"),
                     singleLine = true
                 )
                 
@@ -83,7 +84,7 @@ fun CreateBookmarkDialog(
                     onValueChange = { description = it },
                     label = { Text("Description") },
                     placeholder = { Text("Optional description") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_description"),
                     minLines = 2,
                     maxLines = 3
                 )
@@ -94,7 +95,7 @@ fun CreateBookmarkDialog(
                     label = { Text("Tags") },
                     placeholder = { Text("Separate with commas") },
                     supportingText = { Text("e.g., work, important, reading") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_tags"),
                     singleLine = true
                 )
                 
@@ -199,7 +200,7 @@ fun CreateBookmarkDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_create_bookmark_cancel")) {
                 Text("Cancel")
             }
         }

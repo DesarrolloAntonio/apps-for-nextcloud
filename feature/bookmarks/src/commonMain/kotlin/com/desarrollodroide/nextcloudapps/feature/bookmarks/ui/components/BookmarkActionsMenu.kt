@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -40,6 +42,7 @@ fun ColumnScope.BookmarkActionsMenuItems(
     if (inTrash) {
         AppDropdownMenuItem(
             text = "Restore",
+            modifier = Modifier.testTag("bm_action_restore"),
             icon = Icons.Default.Restore,
             accent = AppMenuAccent.Green,
             onClick = act(BookmarkAction.Restore(bookmark))
@@ -47,6 +50,7 @@ fun ColumnScope.BookmarkActionsMenuItems(
         AppDropdownMenuDivider()
         AppDropdownMenuItem(
             text = "Delete permanently",
+            modifier = Modifier.testTag("bm_action_delete_forever"),
             icon = Icons.Default.DeleteForever,
             isDestructive = true,
             badge = "Permanent",
@@ -57,36 +61,42 @@ fun ColumnScope.BookmarkActionsMenuItems(
 
     AppDropdownMenuItem(
         text = "Details",
+        modifier = Modifier.testTag("bm_action_details"),
         icon = Icons.Default.Info,
         accent = AppMenuAccent.Blue,
         onClick = act(BookmarkAction.Details(bookmark))
     )
     AppDropdownMenuItem(
         text = "Open in browser",
+        modifier = Modifier.testTag("bm_action_open"),
         icon = Icons.AutoMirrored.Filled.OpenInNew,
         accent = AppMenuAccent.Teal,
         onClick = act(BookmarkAction.OpenInBrowser(bookmark))
     )
     AppDropdownMenuItem(
         text = "Edit",
+        modifier = Modifier.testTag("bm_action_edit"),
         icon = Icons.Default.Edit,
         accent = AppMenuAccent.Green,
         onClick = act(BookmarkAction.Edit(bookmark))
     )
     AppDropdownMenuItem(
         text = "Copy URL",
+        modifier = Modifier.testTag("bm_action_copy"),
         icon = Icons.Default.ContentCopy,
         accent = AppMenuAccent.Grey,
         onClick = act(BookmarkAction.CopyUrl(bookmark))
     )
     AppDropdownMenuItem(
         text = "Share",
+        modifier = Modifier.testTag("bm_action_share"),
         icon = Icons.Default.Share,
         accent = AppMenuAccent.Purple,
         onClick = act(BookmarkAction.Share(bookmark))
     )
     AppDropdownMenuItem(
         text = "Move to folder",
+        modifier = Modifier.testTag("bm_action_move"),
         icon = Icons.AutoMirrored.Filled.DriveFileMove,
         accent = AppMenuAccent.Orange,
         onClick = act(BookmarkAction.MoveToFolder(bookmark))
@@ -94,6 +104,7 @@ fun ColumnScope.BookmarkActionsMenuItems(
     AppDropdownMenuDivider()
     AppDropdownMenuItem(
         text = "Delete",
+        modifier = Modifier.testTag("bm_action_delete"),
         icon = Icons.Default.Delete,
         isDestructive = true,
         onClick = act(BookmarkAction.Delete(bookmark))

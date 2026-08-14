@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,7 +25,7 @@ fun BulkEditingBar(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testTag("bm_bulk_bar"),
         color = MaterialTheme.colorScheme.primaryContainer,
         tonalElevation = 0.dp
     ) {
@@ -34,7 +35,7 @@ fun BulkEditingBar(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onClearSelection) {
+            IconButton(onClick = onClearSelection, modifier = Modifier.testTag("bm_bulk_cancel")) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Cancel selection"
@@ -48,28 +49,28 @@ fun BulkEditingBar(
                 modifier = Modifier.weight(1f)
             )
 
-            IconButton(onClick = onSelectAll) {
+            IconButton(onClick = onSelectAll, modifier = Modifier.testTag("bm_bulk_select_all")) {
                 Icon(
                     imageVector = Icons.Default.SelectAll,
                     contentDescription = "Select all"
                 )
             }
 
-            IconButton(onClick = onAddTags) {
+            IconButton(onClick = onAddTags, modifier = Modifier.testTag("bm_bulk_add_tags")) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Label,
                     contentDescription = "Add tags"
                 )
             }
 
-            IconButton(onClick = onMoveToFolder) {
+            IconButton(onClick = onMoveToFolder, modifier = Modifier.testTag("bm_bulk_move")) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
                     contentDescription = "Move to folder"
                 )
             }
 
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDelete, modifier = Modifier.testTag("bm_bulk_delete")) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "Delete selected",

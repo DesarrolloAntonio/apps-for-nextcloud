@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -39,7 +40,7 @@ fun RenameFolderDialog(
                 supportingText = if (titleError) {
                     { Text("Folder name cannot be empty") }
                 } else null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("bm_dlg_rename_folder_name"),
                 singleLine = true
             )
         },
@@ -58,7 +59,7 @@ fun RenameFolderDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_rename_folder_cancel")) {
                 Text("Cancel")
             }
         }

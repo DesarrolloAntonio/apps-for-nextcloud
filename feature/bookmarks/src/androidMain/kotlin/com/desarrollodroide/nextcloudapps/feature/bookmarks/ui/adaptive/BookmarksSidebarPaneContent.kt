@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -151,7 +152,10 @@ fun BookmarksSidebarPaneContent(
             },
             floatingActionButton = {
                 if (!isExpanded) {
-                    AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
+                    AppCreateFab(
+                        contentDescription = "Add",
+                        modifier = Modifier.testTag("bm_new_folder")
+                    ) { expanded, dismiss ->
                         AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
                             BookmarksAddMenuItems(
                                 onNewBookmark = { dismiss(); onAddBookmark() },
@@ -227,6 +231,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.Bookmark,
                             title = "All bookmarks",
+                            testTag = "bm_filter_all",
                             isSelected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
                             onClick = onNavigateToRoot,
                             count = if (totalBookmarkCount > 0) totalBookmarkCount else null,
@@ -238,6 +243,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.AccessTime,
                             title = "Recent",
+                            testTag = "bm_filter_recent",
                             isSelected = activeFilter == BookmarkFilter.RECENT,
                             onClick = { onFilterSelected(BookmarkFilter.RECENT) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -248,6 +254,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.AutoMirrored.Filled.TrendingUp,
                             title = "Frequently clicked",
+                            testTag = "bm_filter_frequent",
                             isSelected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
                             onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -258,6 +265,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.Share,
                             title = "Shared with you",
+                            testTag = "bm_filter_shared",
                             isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
                             onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -268,6 +276,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.Archive,
                             title = "Archived",
+                            testTag = "bm_filter_archived",
                             isSelected = activeFilter == BookmarkFilter.ARCHIVED,
                             onClick = { onFilterSelected(BookmarkFilter.ARCHIVED) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -278,6 +287,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.ContentCopy,
                             title = "Duplicated",
+                            testTag = "bm_filter_duplicated",
                             isSelected = activeFilter == BookmarkFilter.DUPLICATED,
                             onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -288,6 +298,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.LinkOff,
                             title = "Broken links",
+                            testTag = "bm_filter_broken",
                             isSelected = activeFilter == BookmarkFilter.BROKEN_LINKS,
                             onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) },
                             shape = connectedListItemShape(ListGroupPosition.Middle)
@@ -298,6 +309,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.Delete,
                             title = "Trash",
+                            testTag = "bm_filter_trash",
                             isSelected = activeFilter == BookmarkFilter.TRASH,
                             onClick = { onFilterSelected(BookmarkFilter.TRASH) },
                             shape = connectedListItemShape(ListGroupPosition.Bottom)
@@ -365,6 +377,7 @@ fun BookmarksSidebarPaneContent(
                         SidebarFilterItem(
                             icon = Icons.Default.FolderOff,
                             title = "No folder",
+                            testTag = "bm_filter_root",
                             isSelected = activeFilter == BookmarkFilter.ROOT,
                             onClick = { onFilterSelected(BookmarkFilter.ROOT) },
                             // Root-only bookmarks carry folder id -1 in the Bookmarks API, so the
@@ -526,9 +539,15 @@ private fun SidebarFilterItem(
     isSelected: Boolean,
     onClick: () -> Unit,
     count: Int? = null,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
+    // Identificador estable para los tests. Va como parámetro y no puesto en cada llamada para que
+    // no se pueda olvidar: si mañana se añade un filtro, el compilador obliga a nombrarlo.
+    // El nombre NO se traduce, al revés que `title` — que es justo el problema de seleccionar por
+    // texto visible. Ver docs/testplans/BOOKMARKS.md §Fase 0.
+    testTag: String
 ) {
     Surface(
+        modifier = Modifier.testTag(testTag),
         onClick = onClick,
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
@@ -635,6 +654,7 @@ private fun SidebarFolderTreeItem(
         onClick = { if (!isFolderSelectionMode || isOwnFolder) onClick() },
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("bm_folder_row_${folder.id}")
             .padding(start = (level * 16).dp),
         color = when {
             isFolderSelected -> MaterialTheme.colorScheme.secondaryContainer
@@ -697,7 +717,9 @@ private fun SidebarFolderTreeItem(
                     onClick = { expanded = !expanded },
                     // 40dp touch target (24dp era casi imposible de acertar con el dedo
                     // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("bm_folder_chevron_${folder.id}")
                 ) {
                     Icon(
                         imageVector = if (expanded) Icons.Default.ExpandMore
@@ -742,7 +764,9 @@ private fun SidebarFolderTreeItem(
                     onClick = { showMenu = true },
                     // 40dp touch target (24dp era casi imposible de acertar con el dedo
                     // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("bm_folder_menu_${folder.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
@@ -878,6 +902,7 @@ private fun SidebarTagItem(
 
     Surface(
         onClick = onClick,
+        modifier = Modifier.testTag("bm_tag_row_$tag"),
         color = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -942,7 +967,9 @@ private fun SidebarTagItem(
                     onClick = { showMenu = true },
                     // 40dp touch target (24dp era casi imposible de acertar con el dedo
                     // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("bm_tag_menu_$tag")
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
