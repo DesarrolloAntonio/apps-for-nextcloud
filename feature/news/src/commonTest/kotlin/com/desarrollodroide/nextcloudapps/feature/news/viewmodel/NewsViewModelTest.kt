@@ -759,4 +759,68 @@ class NewsViewModelTest {
             "el push de fondo puede rendirse; el del usuario tiene que esperar"
         )
     }
+
+    // MARK: - Filtro «solo sin leer»
+
+    /**
+     * QA iPad 2026-08-13 (Antonio): con el filtro «solo sin leer», al volver del detalle de un
+     * artículo la lista se iba al principio.
+     *
+     * La causa está aquí, no en el scroll: el artículo se marca como leído al abrirlo y la consulta
+     * de Room —que sólo devuelve lo no leído— reemitía sin él, así que **la lista encogía bajo el
+     * dedo**. Ahora se repone en memoria, marcado como leído.
+     */
+    @Test
+    fun `con el filtro sin leer, un articulo que se lee sigue en la lista`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        newsRepo.unreadItemsFlow.value = listOf(
+            testNewsItem(id = 1, unread = true),
+            testNewsItem(id = 2, unread = true)
+        )
+
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.items.size, "de partida se ven los dos sin leer")
+
+        // Abrir el artículo 1 lo marca como leído: la consulta de no-leídos deja de devolverlo.
+        newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 2, unread = true))
+        advanceUntilIdle()
+
+        val items = viewModel.uiState.value.items
+        assertEquals(
+            listOf(2L, 1L),
+            items.map { it.id },
+            "el que se acaba de leer sigue en su sitio, y en su orden por fecha"
+        )
+        assertEquals(false, items.first { it.id == 1L }.unread, "y se ve como leído, no como nuevo")
+    }
+
+    /**
+     * La pareja: sin esto, «que no se caiga de la lista» lo cumpliría igual una lista que no suelta
+     * nada nunca. Lo repuesto dura la sesión de lectura, no más.
+     */
+    @Test
+    fun `al refrescar, los articulos ya leidos se sueltan`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        newsRepo.unreadItemsFlow.value = listOf(
+            testNewsItem(id = 1, unread = true),
+            testNewsItem(id = 2, unread = true)
+        )
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
+        advanceUntilIdle()
+        newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 2, unread = true))
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.items.size, "sigue repuesto antes de refrescar")
+
+        viewModel.onAction(NewsUiAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(2L),
+            viewModel.uiState.value.items.map { it.id },
+            "tras refrescar sólo queda lo que de verdad está sin leer"
+        )
+    }
 }

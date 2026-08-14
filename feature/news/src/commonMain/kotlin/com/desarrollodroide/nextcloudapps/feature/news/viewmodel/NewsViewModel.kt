@@ -252,10 +252,23 @@ class NewsViewModel(
 
         viewModelScope.launch {
             // Clear sticky IDs on refresh so marked items disappear
+            //
+            // Y con el filtro «sin leer» hay que soltar además los artículos repuestos: lo que se
+            // acaba de leer se mantiene en pantalla a partir de la lista anterior (ver
+            // `observeItems`), así que vaciar sólo el sticky los dejaría ahí para siempre.
+            //
+            // Se filtran, NO se vacía la lista: Room sólo reemite si algo cambia en la tabla, así
+            // que un refresh que no trae nada nuevo dejaría la pantalla en blanco hasta el
+            // siguiente cambio.
             _uiState.update {
                 it.copy(
                     isRefreshing = true,
                     error = null,
+                    items = if (it.currentFilter == NewsFilter.UNREAD) {
+                        it.items.filter { item -> item.unread }
+                    } else {
+                        it.items
+                    },
                     stickyUnreadIds = emptySet(),
                     stickyStarredIds = emptySet()
                 )
@@ -357,7 +370,14 @@ class NewsViewModel(
             selectedFolder != null -> getNewsItemsUseCase.observeItems(
                 account, type = NewsItemType.FOLDER, id = selectedFolder.id
             )
-            // Quick filter without feed/folder: load only matching items from Room
+            // Quick filter without feed/folder: load only matching items from Room.
+            //
+            // La consulta devuelve SÓLO lo no leído, así que al marcar un artículo como leído el
+            // Flow reemite sin él y la lista encoge bajo el dedo (iPad, filtro «solo sin leer»: al
+            // volver del detalle el scroll se iba al principio). Eso se arregla más abajo,
+            // reponiendo en memoria lo que acaba de desaparecer, y NO cargándolo todo como hace
+            // STARRED: en la cuenta de Antonio son 9.470 artículos con 50 MB de `body` frente a los
+            // 4.337 sin leer, y este es el filtro que más se usa.
             currentFilter == NewsFilter.UNREAD -> getNewsItemsUseCase.observeUnreadItems(account)
             // Load all items and filter in memory so unstarred items remain visible via stickyStarredIds
             currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeItems(account)
@@ -377,8 +397,23 @@ class NewsViewModel(
                 // Apply in-memory filter for sticky IDs (items stay visible until refresh)
                 val filteredByType = when (state.currentFilter) {
                     NewsFilter.ALL -> items
-                    NewsFilter.UNREAD -> items.filter {
-                        it.unread || state.stickyUnreadIds.contains(it.id)
+                    // Lo que estaba en pantalla y ya no llega es que se acaba de leer: se repone,
+                    // marcado como leído, para que la lista no encoja bajo el dedo mientras lees.
+                    //
+                    // El `sticky` de `updateFilter` no cubría esto: se siembra de los items YA
+                    // cargados, y entrando por el filtro rápido no hay ninguno (sin feed ni carpeta
+                    // el `else` de arriba deja `items` vacío), así que quedaba vacío. Y aunque no lo
+                    // estuviera, filtrar no sirve de nada cuando el artículo ni siquiera llega
+                    // desde Room.
+                    //
+                    // Desaparecen de verdad al cambiar de filtro, de feed o al refrescar, que es
+                    // cuando `items` se vacía y esta reposición no tiene de dónde tirar.
+                    NewsFilter.UNREAD -> {
+                        val llegan = items.mapTo(HashSet()) { it.id }
+                        val reciénLeídos = state.items
+                            .filter { it.id !in llegan }
+                            .map { it.copy(unread = false) }
+                        (items + reciénLeídos).sortedByDescending { it.pubDate ?: 0L }
                     }
                     NewsFilter.STARRED -> items.filter {
                         it.starred || state.stickyStarredIds.contains(it.id)
@@ -625,6 +660,9 @@ class NewsViewModel(
                 selectedFeed = null,
                 selectedFolder = null,
                 selectedItem = null,
+                // Se empieza limpio, como en selectFeed/selectFolder: si no, los artículos repuestos
+                // por el filtro «sin leer» sobrevivirían al cambio de filtro.
+                items = emptyList(),
                 stickyUnreadIds = newStickyUnreadIds,
                 stickyStarredIds = newStickyStarredIds
             )
