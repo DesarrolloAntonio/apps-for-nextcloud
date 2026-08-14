@@ -122,6 +122,13 @@ struct NewsArticlesView: View {
     // the wrong feed's items 1s later — marking the new feed's unreads in bulk.
     @State private var ignoreGeometryUntil: Date = .distantPast
 
+    /// Para qué filtro se sembró ya el `sticky`.
+    ///
+    /// `.task(id:)` se ejecuta también **cada vez que la vista reaparece**, no sólo cuando cambia el
+    /// id. Al volver del detalle volvía a sembrar el sticky con lo que estuviera sin leer EN ESE
+    /// MOMENTO — o sea, sin el artículo que se acababa de leer— y por eso desaparecía de la lista.
+    @State private var seededFilter: ArticleFilterOption?
+
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
 
@@ -204,16 +211,34 @@ struct NewsArticlesView: View {
     ///
     /// Sólo asigna cuando difiere: el chip no escribe en el ViewModel (ver el `onChange` de
     /// `selectedFilter`), pero la guarda evita recomposiciones de más.
-    private func syncFilterChipFromViewModel() {
-        let fromViewModel: ArticleFilterOption
+    /// El filtro del ViewModel, traducido al chip.
+    private var filterFromViewModel: ArticleFilterOption {
         switch viewModel.uiState.currentFilter {
-        case .unread: fromViewModel = .unread
-        case .starred: fromViewModel = .starred
-        default: fromViewModel = .all
+        case .unread: return .unread
+        case .starred: return .starred
+        default: return .all
         }
+    }
+
+    private func syncFilterChipFromViewModel() {
+        let fromViewModel = filterFromViewModel
         if selectedFilter != fromViewModel {
             selectedFilter = fromViewModel
         }
+    }
+
+    /// Recalcula la lista, quedándose antes con lo que se está viendo sin leer.
+    ///
+    /// El `sticky` se sembraba SÓLO al cambiar de filtro, con los artículos que hubiera cargados en
+    /// ese instante — y entrando con el filtro ya puesto (barra lateral «Unread») todavía no había
+    /// ninguno, así que quedaba vacío. Resultado: al abrir un artículo se marcaba como leído y
+    /// **desaparecía de la lista**, que se recolocaba bajo el dedo. Acumulando aquí, lo que se ha
+    /// visto sin leer aguanta hasta el próximo refresh, que es lo que el sticky prometía.
+    private func refreshDisplayedItems() {
+        if selectedFilter == .unread {
+            stickyUnreadIds.formUnion(viewModel.items.filter { $0.unread }.map { $0.id })
+        }
+        displayedItems = computeDisplayedItems()
     }
 
     private func computeDisplayedItems() -> [NewsItem] {
@@ -349,7 +374,7 @@ struct NewsArticlesView: View {
             Text("This marks every article in \(markAllReadScope) as read. This can't be undone.")
         }
         .task {
-            displayedItems = computeDisplayedItems()
+            refreshDisplayedItems()
         }
         .onChange(of: selectedArticle) { oldValue, newValue in
             if newValue != nil {
@@ -365,6 +390,10 @@ struct NewsArticlesView: View {
             }
         }
         .task(id: selectedFilter) {
+            // Sólo cuando el filtro cambia de verdad; al reaparecer la vista no se toca nada.
+            guard seededFilter != selectedFilter else { return }
+            seededFilter = selectedFilter
+
             // Reset mark-as-read tracking on filter change
             markAsReadTimer?.invalidate()
             lastReadIndex = -1
@@ -385,21 +414,21 @@ struct NewsArticlesView: View {
 
             // Small yield to allow animation to complete
             try? await Task.sleep(for: .milliseconds(50))
-            displayedItems = computeDisplayedItems()
+            refreshDisplayedItems()
         }
         .task(id: sortOption) {
             // Reset scroll tracking
             markAsReadTimer?.invalidate()
 
             try? await Task.sleep(for: .milliseconds(50))
-            displayedItems = computeDisplayedItems()
+            refreshDisplayedItems()
         }
         .onChange(of: viewModel.items) { _, _ in
             // Don't clear sticky IDs here - they should persist until filter changes or refresh
             // The sticky IDs are cleared in .task(id: selectedFilter) and .refreshable
 
             // Don't reset scroll tracking on item changes - just update displayed items
-            displayedItems = computeDisplayedItems()
+            refreshDisplayedItems()
         }
         .onAppear {
             // QA 2026-08-11: el chip arrancaba SIEMPRE en `.all` y nadie lo sembraba desde el
@@ -612,7 +641,19 @@ struct NewsArticlesView: View {
             // `observeItems`, «No selection, no filter → feeds list only»). Entrando por la
             // tarjeta «Unread» no hay selección, así que pasar a `ALL` deja «No Articles».
             // Comprobado en el simulador el 2026-08-11. El chip filtra sólo en local.
-            .onChange(of: selectedFilter) { _, _ in
+            .onChange(of: selectedFilter) { _, newFilter in
+                // Filtrar es cambiar de lista, y ahí subir al principio es lo correcto. Pero al
+                // VOLVER DEL DETALLE el chip se pone al día con el ViewModel (`onAppear` →
+                // `syncFilterChipFromViewModel`), y eso disparaba este mismo `onChange`: la lista
+                // era la misma y aun así se iba al principio. Ése era el fallo que veía Antonio en
+                // el iPad con «solo sin leer».
+                //
+                // Se distingue SIN estado: si el chip acaba justo en lo que ya dice el ViewModel,
+                // es que se ha puesto al día. Una bandera «esto lo hago yo» se queda pillada si el
+                // `onChange` que la consume no llega, y entonces deja de subir cuando sí toca.
+                if newFilter == filterFromViewModel {
+                    return
+                }
                 resetScrollState()
                 withAnimation {
                     proxy.scrollTo(topID, anchor: .top)
