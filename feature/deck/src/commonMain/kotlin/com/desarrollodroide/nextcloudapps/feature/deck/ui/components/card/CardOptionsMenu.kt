@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -55,7 +56,9 @@ fun CardOptionsMenu(
     Box(modifier = modifier) {
         IconButton(
             onClick = { expanded = true },
-            modifier = Modifier.size(28.dp)
+            // Fase 0 de Deck, empezada aquí porque es lo que hace falta para poder verificar
+            // `ABS-05c` sin seleccionar por texto inglés.
+            modifier = Modifier.size(28.dp).testTag("deck_card_menu")
         ) {
             Icon(
                 imageVector = Icons.Outlined.MoreVert,
@@ -220,7 +223,11 @@ private fun CardMenuItem(
         icon = icon,
         accent = accent,
         isDestructive = isDestructive,
-        onClick = onClick
+        onClick = onClick,
+        // Un identificador por entrada, derivado del texto: `deck_card_menu_card_details`,
+        // `deck_card_menu_mark_as_done`… Se genera aquí y no a mano en cada llamada para que no
+        // pueda faltar en una — que es como se cuelan las entradas sin cubrir.
+        modifier = Modifier.testTag("deck_card_menu_" + text.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_'))
     )
 }
 
