@@ -6,6 +6,10 @@ struct UpcomingCardsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel = UpcomingCardsViewModelWrapper()
     @State private var selectedCard: (card: Card, boardId: Int32)?
+    // ABS-05c — las dos acciones del menú que piden confirmación o texto.
+    @State private var editingCard: Card?
+    @State private var editedTitle: String = ""
+    @State private var deletingCard: Card?
 
     var body: some View {
         ZStack {
@@ -24,6 +28,32 @@ struct UpcomingCardsView: View {
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedCard) { item in
             CardDetailsView(card: item.card, boardId: item.boardId)
+        }
+        .alert("Edit title", isPresented: Binding(
+            get: { editingCard != nil },
+            set: { if !$0 { editingCard = nil } }
+        )) {
+            TextField("Title", text: $editedTitle)
+                .accessibilityIdentifier("deck_card_edit_title_field")
+            Button("Cancel", role: .cancel) { editingCard = nil }
+            Button("Save") {
+                if let card = editingCard, !editedTitle.trimmingCharacters(in: .whitespaces).isEmpty {
+                    viewModel.updateCardTitle(card, newTitle: editedTitle)
+                }
+                editingCard = nil
+            }
+        }
+        .alert("Delete card", isPresented: Binding(
+            get: { deletingCard != nil },
+            set: { if !$0 { deletingCard = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { deletingCard = nil }
+            Button("Delete", role: .destructive) {
+                if let card = deletingCard { viewModel.deleteCard(card) }
+                deletingCard = nil
+            }
+        } message: {
+            Text("Delete \"\(deletingCard?.title ?? "")\"? This can't be undone.")
         }
     }
 
@@ -49,7 +79,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.overdue) }
                     ) {
                         ForEach(viewModel.overdueCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -67,7 +97,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.today) }
                     ) {
                         ForEach(viewModel.todayCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -85,7 +115,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.tomorrow) }
                     ) {
                         ForEach(viewModel.tomorrowCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -103,7 +133,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.next7Days) }
                     ) {
                         ForEach(viewModel.next7DaysCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -121,7 +151,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.later) }
                     ) {
                         ForEach(viewModel.laterCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -139,7 +169,7 @@ struct UpcomingCardsView: View {
                         onToggle: { viewModel.toggleSection(.noDueDate) }
                     ) {
                         ForEach(viewModel.noDueDateCards, id: \.id) { card in
-                            UpcomingCardRow(card: card) {
+                            UpcomingCardRow(card: card, menu: menu(for: card)) {
                                 navigateToCard(card)
                             }
                         }
@@ -159,6 +189,38 @@ struct UpcomingCardsView: View {
 
     private var emptyStateView: some View {
         AppEmptyStateView.noUpcomingCards()
+    }
+
+    // MARK: - Menú de tarjeta (ABS-05c)
+
+    /// Construye el menú ⋯ de una tarjeta con las acciones que ofrece la web.
+    ///
+    /// *Move/copy card* no está: necesita un selector de tablero y pila, y **antes que una entrada
+    /// que no hace nada, ninguna** — es la misma regla que cerró `ABS-04` y `ABS-05`. Queda
+    /// anotado como hueco de paridad en `docs/testplans/DECK.md`.
+    private func menu(for card: Card) -> UpcomingCardMenu {
+        UpcomingCardMenu(
+            isAssignedToMe: isAssignedToMe(card),
+            onDetails: { navigateToCard(card) },
+            onEditTitle: {
+                editingCard = card
+                editedTitle = card.title
+            },
+            onAssignToMe: { viewModel.assignToMe(card) },
+            onUnassignMyself: { viewModel.unassignMyself(card) },
+            onToggleMarkDone: { viewModel.toggleMarkDone(card) },
+            onArchive: { viewModel.archiveCard(card) },
+            onDelete: { deletingCard = card }
+        )
+    }
+
+    /// El usuario de la sesión aparece entre los asignados de la tarjeta.
+    private func isAssignedToMe(_ card: Card) -> Bool {
+        let me = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        guard !me.isEmpty, let assigned = card.assignedUsers else { return false }
+        // `participant` es no-nulo en Kotlin, así que en Swift NO es opcional: un `?.` aquí no
+        // compila. Se comprueba contra `BoardWorkspaceView`, que ya hace `assignment.participant.uid`.
+        return assigned.contains { $0.participant.uid == me }
     }
 
     // MARK: - Navigation
@@ -233,9 +295,35 @@ struct CollapsibleSection<Content: View>: View {
 
 // MARK: - Upcoming Card Row
 
+/// Acciones del menú ⋯ de una tarjeta de *Upcoming cards*.
+///
+/// Se pasa entero o no se pasa: si una acción no está implementada, la entrada **no se pinta**, en
+/// vez de pintarse y no hacer nada (`ABS-04`, `ABS-05`). Hoy falta *Move/copy card*, que la web sí
+/// tiene y que necesita un selector de tablero y pila.
+struct UpcomingCardMenu {
+    let isAssignedToMe: Bool
+    let onDetails: () -> Void
+    let onEditTitle: () -> Void
+    let onAssignToMe: () -> Void
+    let onUnassignMyself: () -> Void
+    let onToggleMarkDone: () -> Void
+    let onArchive: () -> Void
+    let onDelete: () -> Void
+}
+
 struct UpcomingCardRow: View {
     let card: Card
+
+    /// `ABS-05c` — acciones del menú ⋯, las mismas que ofrece la web en esta vista.
+    /// `nil` = sin menú, y entonces no se pinta el botón (nada de controles que no hacen nada).
+    ///
+    /// Va **antes** de `onTap` a propósito: el cierre final de Swift se enlaza con el ÚLTIMO
+    /// parámetro, así que ponerlo detrás rompería las seis llamadas `UpcomingCardRow(card:) { … }`.
+    var menu: UpcomingCardMenu? = nil
+
     let onTap: () -> Void
+
+    private var isDone: Bool { card.done?.isEmpty == false }
 
     var body: some View {
         Button {
@@ -279,9 +367,36 @@ struct UpcomingCardRow: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let menu {
+                    Menu {
+                        Button { menu.onDetails() } label: { Label("Card details", systemImage: "list.bullet.rectangle") }
+                        Button { menu.onEditTitle() } label: { Label("Edit title", systemImage: "pencil") }
+                        if menu.isAssignedToMe {
+                            Button { menu.onUnassignMyself() } label: { Label("Unassign myself", systemImage: "person.slash") }
+                        } else {
+                            Button { menu.onAssignToMe() } label: { Label("Assign to me", systemImage: "person") }
+                        }
+                        Button { menu.onToggleMarkDone() } label: {
+                            Label(isDone ? "Mark as undone" : "Mark as done", systemImage: "checkmark.circle")
+                        }
+                        Divider()
+                        Button { menu.onArchive() } label: { Label("Archive card", systemImage: "archivebox") }
+                        Button(role: .destructive) { menu.onDelete() } label: {
+                            Label("Delete card", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("deck_card_menu")
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(12)
             .background(
@@ -437,6 +552,23 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
                 self?.uiState = state
             }
         }
+    }
+
+    // MARK: - Acciones del menú de tarjeta (ABS-05c)
+    //
+    // Las implementa el ViewModel compartido, el mismo que usa Android: aquí sólo se delega, para
+    // que las dos plataformas no puedan divergir en QUÉ hace cada acción.
+    //
+    // Falta «Move/copy card», que la web sí tiene: necesita un selector de tablero y pila, y eso es
+    // una hoja aparte. Se prefiere **no ofrecerla** a ofrecerla muerta — ver ABS-04/ABS-05.
+
+    func toggleMarkDone(_ card: Card) { viewModel.toggleMarkDone(card: card) }
+    func archiveCard(_ card: Card) { viewModel.archiveCard(card: card) }
+    func assignToMe(_ card: Card) { viewModel.assignToMe(card: card) }
+    func unassignMyself(_ card: Card) { viewModel.unassignMyself(card: card) }
+    func deleteCard(_ card: Card) { viewModel.deleteCard(card: card) }
+    func updateCardTitle(_ card: Card, newTitle: String) {
+        viewModel.updateCardTitle(card: card, newTitle: newTitle)
     }
 
     func isExpanded(_ category: UpcomingCategory) -> Bool {

@@ -248,6 +248,9 @@ struct AppCard: View {
             }
         }
         .buttonStyle(ScaleButtonStyle())
+        // Mismo identificador que en Compose (`home_tile_deck`, …). Ver `NextcloudApp.testIdentifier`:
+        // este enum es de Swift, no el de Kotlin, aunque se llamen igual.
+        .accessibilityIdentifier(app.testIdentifier)
         .disabled(!app.isAvailable)
     }
 }
