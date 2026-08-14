@@ -22,14 +22,24 @@ object AuthHelper {
     /**
      * Injects an authenticated session directly into the app's secure storage.
      * Call this before launching the app to start in a logged-in state.
+     *
+     * @param account cuál de las cuentas de test se inyecta. Por defecto la **A** (dueña), que es
+     *   lo que quieren todos los tests que no van de compartir. Para los shares se pasa
+     *   [E2ETestConfig.accountB] o [E2ETestConfig.accountC] — pero ojo: la app **sólo guarda una
+     *   sesión**, así que inyectar B **sustituye** a A en ese device. Dos cuentas a la vez exige
+     *   dos devices (ver `docs/testplans/README.md` §6).
      */
-    fun injectAuthenticatedSession() {
-        require(E2ETestConfig.isConfigured) {
-            "E2E test credentials not configured. Check e2e.properties file."
+    fun injectAuthenticatedSession(account: E2ETestConfig.Account = E2ETestConfig.accountA) {
+        require(E2ETestConfig.serverUrl.isNotBlank()) {
+            "E2E_SERVER_URL not configured. Check e2e.properties file."
+        }
+        require(account.isConfigured) {
+            "La cuenta de test no está configurada (usuario o app-password vacíos). " +
+                "Revisa e2e.properties — para compartir hacen falta E2E_B_* y E2E_C_*."
         }
 
         val securePrefs = getSecurePreferences()
-        val accountJson = E2ETestConfig.generateAccountJson()
+        val accountJson = E2ETestConfig.generateAccountJson(account)
 
         securePrefs.edit()
             .putString(KEY_SESSION, accountJson)
