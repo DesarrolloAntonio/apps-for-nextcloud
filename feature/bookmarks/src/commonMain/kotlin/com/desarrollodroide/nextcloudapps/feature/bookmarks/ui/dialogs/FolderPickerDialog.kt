@@ -29,14 +29,19 @@ fun FolderPickerDialog(
     excludeFolderIds: Set<Int> = emptySet(),
     /** Logged-in username — folders owned by someone else (shared WITH me) are not valid destinations. */
     currentUserId: String? = null,
+    /** Carpetas ajenas con permiso de escritura: también valen como destino. */
+    writableSharedFolders: Set<Int> = emptySet(),
     onDismiss: () -> Unit,
     onFolderSelected: (Int) -> Unit
 ) {
     var currentParent by remember { mutableStateOf<Folder?>(null) }
     var navigationStack by remember { mutableStateOf(listOf<Folder>()) }
 
+    // Ajena **y sin permiso de escritura**. Una carpeta compartida con `canWrite` es un destino
+    // válido: el servidor acepta el movimiento y la web la ofrece.
     fun Folder.isForeign(): Boolean =
-        userId != null && currentUserId != null && userId != currentUserId
+        userId != null && currentUserId != null && userId != currentUserId &&
+            id !in writableSharedFolders
 
     val displayFolders = if (currentParent == null) {
         folders.filter { it.id != excludeFolderId && it.id !in excludeFolderIds && !it.isForeign() }

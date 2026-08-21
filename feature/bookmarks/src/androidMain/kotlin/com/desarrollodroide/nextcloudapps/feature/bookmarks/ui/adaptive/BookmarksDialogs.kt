@@ -52,6 +52,7 @@ fun BookmarksDialogs(
         CreateBookmarkDialog(
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
+            writableSharedFolders = uiState.writableSharedFolders,
             // Preselect the folder the user is currently viewing (if any), like the iOS sheet.
             initialFolderId = uiState.selectedFolder?.id,
             onDismiss = onDismissCreate,
@@ -90,6 +91,7 @@ fun BookmarksDialogs(
             title = "Move bookmark",
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
+            writableSharedFolders = uiState.writableSharedFolders,
             onDismiss = onDismissMove,
             onFolderSelected = { folderId ->
                 viewModel.moveBookmarkToFolder(bookmark, folderId)
@@ -128,6 +130,7 @@ fun BookmarksDialogs(
                 title = "Move folder",
                 folders = uiState.folders,
             currentUserId = uiState.currentUserId,
+            writableSharedFolders = uiState.writableSharedFolders,
                 excludeFolderId = folder.id,
                 onDismiss = { viewModel.dismissMoveFolderPicker() },
                 onFolderSelected = { targetId ->
@@ -278,6 +281,7 @@ fun BookmarksDialogs(
             title = "Move " + countOf(uiState.selectedBookmarks.size, "bookmark"),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
+            writableSharedFolders = uiState.writableSharedFolders,
             onDismiss = onDismissBulkMove,
             onFolderSelected = { folderId ->
                 viewModel.moveSelectedToFolder(folderId)
@@ -291,6 +295,7 @@ fun BookmarksDialogs(
             title = "Move " + countOf(uiState.selectedFolders.size, "folder"),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
+            writableSharedFolders = uiState.writableSharedFolders,
             excludeFolderIds = uiState.selectedFolders,
             onDismiss = onDismissBulkFolderMove,
             onFolderSelected = { folderId ->

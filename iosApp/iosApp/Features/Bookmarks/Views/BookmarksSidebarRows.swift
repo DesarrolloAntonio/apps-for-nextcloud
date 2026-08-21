@@ -29,8 +29,11 @@ struct BookmarksSidebarFolderRow: View {
     var isSelectionMode: Bool = false
     var isChecked: Bool = false
     var onToggleSelection: () -> Void = {}
-    /// Foreign folders (shared WITH me) only get read-only actions (Details).
-    var isOwnFolder: Bool = true
+    /// ¿Se puede gestionar? Ser el dueño no basta: una carpeta compartida CON escritura también
+    /// se toca (lo dice `canWrite` del servidor). Si es `false`, sólo *Details* — y se explica.
+    var canManage: Bool = true
+    /// Quién la comparte, para poder decirlo en el menú en vez de quitar las opciones sin más.
+    var sharedByDisplayName: String? = nil
 
     var body: some View {
         Button(action: isSelectionMode ? onToggleSelection : onSelect) {
@@ -92,11 +95,19 @@ struct BookmarksSidebarFolderRow: View {
     /// Shared action list — shown both in the visible ⋮ menu and on long-press.
     @ViewBuilder
     private var folderActions: some View {
+        // Cuando faltan acciones hay que DECIR por qué: antes desaparecían cinco entradas sin
+        // explicación y parecía que la app estuviera rota.
+        if !canManage {
+            SwiftUI.Label(
+                sharedByDisplayName.map { "Shared by \($0) · read-only" } ?? "Shared with you · read-only",
+                systemImage: "lock"
+            )
+            Divider()
+        }
         Button(action: onDetails) {
             SwiftUI.Label("Details", systemImage: "info.circle")
         }
-        // Foreign folders (shared with me) — the server won't let me manage them, so only Details.
-        if isOwnFolder {
+        if canManage {
             Button(action: onToggleSelection) {
                 SwiftUI.Label("Select", systemImage: "checkmark.circle")
             }
@@ -133,8 +144,12 @@ struct BookmarksSidebarFolderTree: View {
     let onMoveFolder: (Folder) -> Void
     let onShareFolder: (Folder) -> Void
 
+    /// El padre ya era gestionable: el permiso de una carpeta compartida baja a sus hijas.
+    var inheritedWrite: Bool = false
+
     var body: some View {
         let children = folder.children ?? []
+        let canManage = viewModel.canManageFolder(folder, inherited: inheritedWrite)
         BookmarksSidebarFolderRow(
             folder: folder,
             isSelected: viewModel.selectedFolder?.id == folder.id,
@@ -160,7 +175,8 @@ struct BookmarksSidebarFolderTree: View {
             isSelectionMode: viewModel.isFolderSelectionMode,
             isChecked: viewModel.selectedFolderIds.contains(folder.id),
             onToggleSelection: { viewModel.toggleFolderSelection(folder.id) },
-            isOwnFolder: viewModel.isOwnFolder(folder)
+            canManage: canManage,
+            sharedByDisplayName: folder.userDisplayName
         )
 
         if !children.isEmpty && expandedIds.contains(folder.id) {
@@ -175,7 +191,8 @@ struct BookmarksSidebarFolderTree: View {
                     onDeleteFolder: onDeleteFolder,
                     onFolderDetails: onFolderDetails,
                     onMoveFolder: onMoveFolder,
-                    onShareFolder: onShareFolder
+                    onShareFolder: onShareFolder,
+                    inheritedWrite: canManage
                 )
             }
         }

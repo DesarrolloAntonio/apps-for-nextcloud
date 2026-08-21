@@ -217,6 +217,7 @@ fun BookmarksAdaptiveScreen(
                     selectedFolders = uiState.selectedFolders,
                     isFolderSelectionMode = uiState.isFolderSelectionMode,
                     currentUserId = uiState.currentUserId,
+                    writableSharedFolders = uiState.writableSharedFolders,
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
                     onDeleteSelectedFolders = { viewModel.deleteSelectedFolders() },
                     onMoveSelectedFolders = { showBulkFolderMoveDialog = true },

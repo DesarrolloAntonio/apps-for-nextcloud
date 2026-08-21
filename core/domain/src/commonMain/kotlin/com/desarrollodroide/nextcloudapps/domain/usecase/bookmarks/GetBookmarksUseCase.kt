@@ -135,6 +135,10 @@ class GetBookmarksUseCase(
     }
 
     /** Folders shared with the current user by other accounts. */
+    /** Sólo los ids — ver [BookmarksRepository.getSharedWithMeFolderIds]. */
+    suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> =
+        bookmarksRepository.getSharedWithMeFolderIds(account)
+
     suspend fun getSharedWithMeFolders(
         account: NextcloudAccount
     ): Result<List<Folder>> {
