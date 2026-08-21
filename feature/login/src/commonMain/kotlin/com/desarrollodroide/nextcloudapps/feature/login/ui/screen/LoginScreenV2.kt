@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -71,7 +72,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavig
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 // Nextcloud brand colors
 private val NextcloudBlue = Color(0xFF0082C9)
@@ -82,7 +83,7 @@ private val DarkNavy = Color(0xFF001F3F)
 @Composable
 fun LoginScreenV2Route(
     navigator: LoginNavigator,
-    viewModel: LoginViewModel = koinInject()
+    viewModel: LoginViewModel = koinViewModel()
 ) {
     val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
@@ -129,7 +130,7 @@ internal fun LoginScreenV2(
     val webViewSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val credentialsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
-    var showQrScanner by remember { mutableStateOf(false) }
+    var showQrScanner by rememberSaveable { mutableStateOf(false) }
 
     // Handle credentials sheet visibility
     LaunchedEffect(manualLoginState.isVisible) {
@@ -629,7 +630,7 @@ private fun CredentialsBottomSheet(
 ) {
     val usernameFocusRequester = remember { FocusRequester() }
     val passwordFocusRequester = remember { FocusRequester() }
-    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     val isLoading = loginUiState is LoginUiState.Loading ||
             loginUiState is LoginUiState.CheckingServer
