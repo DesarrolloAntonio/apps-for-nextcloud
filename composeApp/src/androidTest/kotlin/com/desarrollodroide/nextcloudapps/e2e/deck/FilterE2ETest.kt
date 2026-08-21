@@ -155,7 +155,7 @@ class FilterE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
-        val board = device.wait(Until.findObject(By.textContains(TEST_BOARD_NAME)), TIMEOUT)
+        val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
         board.click()
         waitFor(3000)

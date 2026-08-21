@@ -102,25 +102,24 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         takeScreenshot("before_fab_tap")
 
-        // Try the semantic FAB first (Compose exposes its content
-        // description via accessibility). Fall back to tapping the
-        // bottom-right corner if the description isn't stable across
-        // Compose versions.
-        val fabByDesc = device.findObjects(By.descContains("Create"))
-            .firstOrNull { it.visibleBounds.bottom > 1800 }
-            ?: device.findObjects(By.descContains("Add"))
-                .firstOrNull { it.visibleBounds.bottom > 1800 }
-
-        if (fabByDesc != null) {
-            fabByDesc.click()
-        } else {
-            // Bottom-right corner fallback (1080x2400 display). The FAB
-            // sits ~16dp from each edge: ~1020 x ~2100 on a Medium_Phone_API_35.
-            device.click(1020, 2100)
-        }
+        // Por `testTag`, no por descripción ni por píxeles. Antes se buscaba un content-desc que
+        // contuviera «Create»/«Add» y con `visibleBounds.bottom > 1800`, y si no, se pulsaba la
+        // esquina en 1020×2100 a pelo: eso ata el test a una resolución concreta y a un texto que
+        // cambia. La barra lateral usa `bm_new_folder` y la lista `bm_fab_add`; sirve cualquiera
+        // de los dos, porque ambos abren el mismo menú.
+        val fab = device.wait(Until.findObject(By.res("bm_fab_add")), 5_000)
+            ?: device.wait(Until.findObject(By.res("bm_new_folder")), 5_000)
+        assertNotNull("No se ve el botón «+» (ni bm_fab_add ni bm_new_folder)", fab)
+        device.findObject(By.res("bm_fab_add"))?.click()
+            ?: device.findObject(By.res("bm_new_folder"))?.click()
         waitFor(1_800)
 
         takeScreenshot("after_fab_tap")
+
+        // El «+» ya no abre el diálogo: abre un menú con *New bookmark* / *New folder*. Estos
+        // cinco tests llevaban rojos desde que se añadió ese menú, fallando con «no sale el
+        // diálogo» — que suena a bug de la app y era el test mirando la pantalla equivocada.
+        device.wait(Until.findObject(By.text("New bookmark")), 3_000)?.click()
 
         // The dialog title "Add Bookmark" confirms we opened the right sheet.
         val dialog = device.wait(Until.findObject(By.textContains("Add Bookmark")), TIMEOUT)
@@ -160,10 +159,18 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
      * across Compose versions.
      */
     private fun openBookmarkMenu(bookmarkTitle: String): Boolean {
-        val bookmark = device.wait(
-            Until.findObject(By.textContains(bookmarkTitle)),
-            TIMEOUT
-        ) ?: return false
+        // Bajando la lista: el marcador recién creado puede caer por debajo del borde y un
+        // `LazyColumn` no compone lo que no se ve. Ver README §1.4.
+        //
+        // Y si aun así no está, es que no estamos en la lista: crear un marcador desde el «+» de
+        // la barra lateral deja la pantalla en la propia barra, no en la lista de marcadores. Se
+        // navega una vez y se reintenta, en vez de fallar diciendo que el marcador no existe.
+        val bookmark = findScrolling(By.textContains(bookmarkTitle))
+            ?: run {
+                navigateToAllBookmarks()
+                findScrolling(By.textContains(bookmarkTitle))
+            }
+            ?: return false
 
         // The "More options" icon sits at the right edge of the card. Find
         // the closest one by Y-coordinate so we don't tap into a neighbouring
@@ -266,7 +273,11 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         val (title, _) = createTestBookmark()
 
         // Soft-delete first.
-        assertTrue(openBookmarkMenu(title))
+        assertTrue(
+            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
+                "botón «More options» no está a la altura de su fila.",
+            openBookmarkMenu(title)
+        )
         device.findObject(By.text("Delete"))?.click()
         waitFor(800)
         device.findObjects(By.textContains("Move to trash"))
@@ -325,7 +336,11 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         val (title, _) = createTestBookmark()
 
         // Soft-delete.
-        assertTrue(openBookmarkMenu(title))
+        assertTrue(
+            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
+                "botón «More options» no está a la altura de su fila.",
+            openBookmarkMenu(title)
+        )
         device.findObject(By.text("Delete"))?.click()
         waitFor(800)
         device.findObjects(By.textContains("Move to trash"))
@@ -358,7 +373,11 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         takeScreenshot("all_bookmarks_after_restore")
 
         // Clean up — send it back to trash + hard-delete.
-        assertTrue(openBookmarkMenu(title))
+        assertTrue(
+            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
+                "botón «More options» no está a la altura de su fila.",
+            openBookmarkMenu(title)
+        )
         device.findObject(By.text("Delete"))?.click()
         waitFor(800)
         device.findObjects(By.textContains("Move to trash"))
@@ -386,7 +405,11 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         val (title, _) = createTestBookmark()
 
         // Soft-delete first.
-        assertTrue(openBookmarkMenu(title))
+        assertTrue(
+            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
+                "botón «More options» no está a la altura de su fila.",
+            openBookmarkMenu(title)
+        )
         device.findObject(By.text("Delete"))?.click()
         waitFor(800)
         device.findObjects(By.textContains("Move to trash"))
@@ -444,7 +467,11 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         // Ensure Trash has at least one item so the button is enabled —
         // create + soft-delete a throwaway bookmark.
         val (title, _) = createTestBookmark()
-        assertTrue(openBookmarkMenu(title))
+        assertTrue(
+            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
+                "botón «More options» no está a la altura de su fila.",
+            openBookmarkMenu(title)
+        )
         device.findObject(By.text("Delete"))?.click()
         waitFor(800)
         device.findObjects(By.textContains("Move to trash"))

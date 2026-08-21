@@ -52,7 +52,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
-        val board = device.wait(Until.findObject(By.textContains(TEST_BOARD_NAME)), TIMEOUT)
+        val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
         board.click()
         waitFor(3000)
@@ -120,8 +120,10 @@ class CardOfflineE2ETest : BaseE2ETest() {
 
     private fun openCardMenu(cardName: String) {
         waitFor(500)
-        val cardTitle = device.wait(Until.findObject(By.textContains(cardName)), TIMEOUT)
-            ?: throw AssertionError("Could not find card: $cardName")
+        // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta por
+        // debajo del borde no existe en el árbol. Ver README §1.4.
+        val cardTitle = findScrolling(By.textContains(cardName))
+            ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
 
         val cardBounds = cardTitle.visibleBounds
 

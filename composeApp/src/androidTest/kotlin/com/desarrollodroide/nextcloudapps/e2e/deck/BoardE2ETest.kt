@@ -74,7 +74,7 @@ class BoardE2ETest : BaseE2ETest() {
         waitFor(500)
 
         // Find the board by name
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
 
         if (board == null) {
             takeScreenshot("board_not_found_$boardName")
@@ -265,7 +265,9 @@ class BoardE2ETest : BaseE2ETest() {
 
         // The clone is now in archived section - must expand it to see
         // First, expand the "Archived" section
-        val archivedSection = device.wait(Until.findObject(By.textContains("Archived")), TIMEOUT)
+        // La sección de archivados vive al FINAL de la lista de tableros, y con 31 tableros
+        // en la cuenta de pruebas nunca cabía en pantalla. Ver README §1.4.
+        val archivedSection = findScrolling(By.textContains("Archived"))
         if (archivedSection != null) {
             archivedSection.click()
             waitFor(1500)

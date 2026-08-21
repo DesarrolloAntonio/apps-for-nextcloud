@@ -32,14 +32,14 @@ class BoardDetailsE2ETest : BaseE2ETest() {
     }
 
     private fun openBoard(boardName: String) {
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
         board?.click()
         waitFor(2000)
     }
 
     private fun openBoardMenu(boardName: String) {
         waitFor(500)
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
             ?: throw AssertionError("Could not find board: $boardName")
 
         val boardBounds = board.visibleBounds

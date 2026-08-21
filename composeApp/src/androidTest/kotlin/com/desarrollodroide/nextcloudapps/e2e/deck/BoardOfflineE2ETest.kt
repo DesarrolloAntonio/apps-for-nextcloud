@@ -82,7 +82,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
 
     private fun openBoardMenu(boardName: String) {
         waitFor(500)
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
             ?: throw AssertionError("Could not find board: $boardName")
 
         val boardBounds = board.visibleBounds
