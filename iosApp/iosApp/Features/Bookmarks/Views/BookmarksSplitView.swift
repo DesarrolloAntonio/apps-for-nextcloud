@@ -59,7 +59,8 @@ struct BookmarksSplitView: View {
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
                 // Only own folders are valid create destinations (foreign ones are read-only).
-                folders: viewModel.folders.filter { viewModel.isOwnFolder($0) },
+                // Se puede mover a una carpeta compartida CON escritura, no sólo a las propias.
+                folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
                 lockToRoot: lockCreateToRoot

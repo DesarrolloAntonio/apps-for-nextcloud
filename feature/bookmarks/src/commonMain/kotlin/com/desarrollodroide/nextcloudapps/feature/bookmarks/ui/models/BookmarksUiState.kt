@@ -66,8 +66,15 @@ data class BookmarksUiState(
     val folderPublicLink: String? = null,
     val isLoadingShares: Boolean = false,
     // Current account's username, to tell own folders from ones shared WITH me
-    // (folder.userId == currentUserId → mine; different → foreign, limited actions).
-    val currentUserId: String? = null
+    // (folder.userId == currentUserId → mine; different → foreign).
+    val currentUserId: String? = null,
+    // Carpetas ajenas sobre las que el servidor SÍ da permiso de escritura, más sus descendientes.
+    //
+    // Ser el dueño no es lo mismo que poder tocarla: Nextcloud comparte cada carpeta con un
+    // `canWrite` propio (`GET /folder/{id}/shares`), y la web deja renombrar, mover y borrar dentro
+    // de una carpeta compartida con escritura. La app decidía «no eres el dueño ⇒ sólo Details»
+    // comparando nombres, así que esas carpetas salían muertas. Ver [BookmarksViewModel.canManageFolder].
+    val writableSharedFolders: Set<Int> = emptySet()
 )
 
 enum class BookmarkSortBy {

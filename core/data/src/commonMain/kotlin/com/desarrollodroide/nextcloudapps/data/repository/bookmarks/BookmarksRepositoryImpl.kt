@@ -1074,6 +1074,14 @@ class BookmarksRepositoryImpl(
         logger.d { "Cleared ${stale.size} persisted root hash(es)" }
     }
 
+    override suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> {
+        return try {
+            Result.success(bookmarksApi.getSharedFolders().data.map { it.id })
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getSharedWithMeFolders(
         account: NextcloudAccount
     ): Result<List<Folder>> {

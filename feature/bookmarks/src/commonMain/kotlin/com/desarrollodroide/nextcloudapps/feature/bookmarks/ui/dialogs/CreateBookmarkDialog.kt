@@ -23,6 +23,8 @@ fun CreateBookmarkDialog(
     initialFolderId: Int? = null,
     /** Logged-in username — folders owned by someone else (shared WITH me) aren't valid create destinations. */
     currentUserId: String? = null,
+    /** Carpetas ajenas con permiso de escritura: también valen como destino. */
+    writableSharedFolders: Set<Int> = emptySet(),
     onDismiss: () -> Unit,
     onCreate: (url: String, title: String, description: String, tags: List<String>, folderId: Int?) -> Unit
 ) {
@@ -160,8 +162,12 @@ fun CreateBookmarkDialog(
                                 folderMenuExpanded = false
                             }
                         )
-                        // Skip folders owned by someone else — the server won't let me create in them.
-                        folders.filter { it.userId == null || it.userId == currentUserId }.forEach { folder ->
+                        // Se saltan las ajenas SIN permiso de escritura: en las compartidas con
+                        // `canWrite` el servidor sí deja crear, y la web las ofrece.
+                        folders.filter {
+                            it.userId == null || it.userId == currentUserId ||
+                                it.id in writableSharedFolders
+                        }.forEach { folder ->
                             DropdownMenuItem(
                                 text = { Text(folder.title) },
                                 leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },

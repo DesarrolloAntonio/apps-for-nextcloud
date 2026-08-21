@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -69,6 +70,8 @@ fun BookmarksSidebarPaneContent(
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
     currentUserId: String? = null,
+    /** Carpetas ajenas con permiso de escritura (raíces compartidas). Ver `BookmarksUiState`. */
+    writableSharedFolders: Set<Int> = emptySet(),
     onClearFolderSelection: () -> Unit = {},
     onDeleteSelectedFolders: () -> Unit = {},
     onMoveSelectedFolders: () -> Unit = {},
@@ -439,7 +442,8 @@ fun BookmarksSidebarPaneContent(
                                 folderCounts = folderCounts,
                                 selectedFolders = selectedFolders,
                                 isFolderSelectionMode = isFolderSelectionMode,
-                                currentUserId = currentUserId
+                                currentUserId = currentUserId,
+                                writableSharedFolders = writableSharedFolders
                             )
                         }
                     }
@@ -650,10 +654,16 @@ private fun SidebarFolderTreeItem(
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
     currentUserId: String? = null,
+    writableSharedFolders: Set<Int> = emptySet(),
+    /** El padre ya era gestionable: el permiso de una carpeta compartida baja a sus hijas. */
+    inheritedWrite: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
-    // Foreign folders (shared WITH me) can't be managed by me — only Details.
+    // Ser el dueño no es la única forma de poder tocarla: el servidor comparte cada carpeta con su
+    // propio `canWrite`, y la web deja gestionar una carpeta compartida CON escritura. Antes se
+    // comparaba sólo el nombre del dueño y esas carpetas salían muertas (sólo *Details*).
     val isOwnFolder = folder.userId == null || folder.userId == currentUserId
+    val canManage = isOwnFolder || inheritedWrite || folder.id in writableSharedFolders
     // Saveable + keyed by folder id: a plain `remember` dies when the sidebar pane is
     // disposed (e.g. navigating into a folder on phone), losing the expanded state on return.
     var expanded by rememberSaveable(key = "bm_folder_expanded_${folder.id}") { mutableStateOf(false) }
@@ -664,7 +674,7 @@ private fun SidebarFolderTreeItem(
 
     Surface(
         // AND-22: en modo selección, tocar la fila de una carpeta ajena no la marca.
-        onClick = { if (!isFolderSelectionMode || isOwnFolder) onClick() },
+        onClick = { if (!isFolderSelectionMode || canManage) onClick() },
         modifier = Modifier
             .fillMaxWidth()
             .testTag("bm_folder_row_${folder.id}")
@@ -690,7 +700,7 @@ private fun SidebarFolderTreeItem(
                 Checkbox(
                     checked = isFolderSelected,
                     onCheckedChange = { onSelect() },
-                    enabled = isOwnFolder,
+                    enabled = canManage,
                     // 40dp touch target (24dp era casi imposible de acertar con el dedo
                     // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
                     modifier = Modifier.size(40.dp)
@@ -796,6 +806,19 @@ private fun SidebarFolderTreeItem(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
+                    // Cuando faltan acciones hay que DECIR por qué. Antes desaparecían cinco
+                    // entradas sin explicación y parecía que la app estuviera rota.
+                    if (!canManage) {
+                        AppDropdownMenuItem(
+                            text = folder.userDisplayName?.let { "Shared by $it · read-only" }
+                                ?: "Shared with you · read-only",
+                            icon = Icons.Default.Lock,
+                            accent = AppMenuAccent.Blue,
+                            enabled = false,
+                            onClick = {}
+                        )
+                        AppDropdownMenuDivider()
+                    }
                     AppDropdownMenuItem(
                         text = "Details",
                         icon = Icons.Default.Info,
@@ -805,7 +828,7 @@ private fun SidebarFolderTreeItem(
                             onDetails()
                         }
                     )
-                    if (isOwnFolder) {
+                    if (canManage) {
                         AppDropdownMenuItem(
                             text = "Select",
                             icon = Icons.Default.CheckBox,
@@ -891,7 +914,9 @@ private fun SidebarFolderTreeItem(
                     folderCounts = folderCounts,
                     selectedFolders = selectedFolders,
                     isFolderSelectionMode = isFolderSelectionMode,
-                    currentUserId = currentUserId
+                    currentUserId = currentUserId,
+                    writableSharedFolders = writableSharedFolders,
+                    inheritedWrite = canManage
                 )
             }
         }

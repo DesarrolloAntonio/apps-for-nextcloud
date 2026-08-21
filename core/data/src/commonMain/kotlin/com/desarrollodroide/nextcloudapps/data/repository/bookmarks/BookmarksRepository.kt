@@ -258,6 +258,15 @@ interface BookmarksRepository {
      * Returns the folders that other users have shared with the current user.
      * Calls `GET /folder/shared` to get the folder IDs and then resolves each via `GET /folder/{id}`.
      */
+    /**
+     * Sólo los **ids** de las carpetas compartidas conmigo.
+     *
+     * [getSharedWithMeFolders] trae además el detalle de cada una, y eso son N peticiones en serie
+     * (~1,4 s cada una en el emulador). Para decidir permisos no hace falta el detalle: basta el
+     * id para preguntar por su compartición. Ver `BookmarksViewModel.loadSharedFolderPermissions`.
+     */
+    suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>>
+
     suspend fun getSharedWithMeFolders(
         account: NextcloudAccount
     ): Result<List<Folder>>

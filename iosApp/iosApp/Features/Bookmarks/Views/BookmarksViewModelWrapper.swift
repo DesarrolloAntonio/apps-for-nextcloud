@@ -58,10 +58,27 @@ class BookmarksViewModelWrapper: ObservableObject {
     }
     var currentUserId: String? { uiState.currentUserId }
     /// A folder is "mine" if it has no owner set or its owner is the logged-in user.
-    /// Foreign folders (shared WITH me) can't be shared/moved/renamed/deleted by me.
     func isOwnFolder(_ folder: Folder) -> Bool {
         guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty else { return true }
         return owner == me
+    }
+
+    /// Las raíces compartidas CONMIGO sobre las que el servidor da `canWrite`.
+    private var writableSharedFolders: Set<Int32> {
+        (uiState.writableSharedFolders as? Set<Int32>) ?? Set()
+    }
+
+    /// ¿Puedo **gestionar** esta carpeta (renombrar, mover, borrar, compartir)?
+    ///
+    /// Ser el dueño no es la única forma: Nextcloud comparte cada carpeta con su propio `canWrite`,
+    /// y la web deja tocar una carpeta compartida **con escritura**. Antes esto era sólo
+    /// `isOwnFolder`, así que esas carpetas salían con *Details* como única opción.
+    ///
+    /// `inherited` lo pasa el árbol al bajar: el permiso se concede sobre la raíz del subárbol
+    /// compartido y las hijas lo heredan.
+    func canManageFolder(_ folder: Folder, inherited: Bool = false) -> Bool {
+        if isOwnFolder(folder) { return true }
+        return inherited || writableSharedFolders.contains(folder.id)
     }
 
     var isBulkMode: Bool { uiState.isBulkMode }
@@ -161,7 +178,8 @@ class BookmarksViewModelWrapper: ObservableObject {
             folderShares: [],
             folderPublicLink: nil,
             isLoadingShares: false,
-            currentUserId: nil
+            currentUserId: nil,
+            writableSharedFolders: Set()
         )
         self.viewModel = KoinHelper.shared.getBookmarksViewModel()
         observeState()
