@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewM
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Represents the content shown in the detail pane.
@@ -225,7 +226,7 @@ fun DeckAdaptiveScreen(
                         )
                     }
                     is DetailPaneContent.UpcomingCards -> {
-                        val upcomingCardsViewModel: UpcomingCardsViewModel = koinInject()
+                        val upcomingCardsViewModel: UpcomingCardsViewModel = koinViewModel()
 
                         UpcomingCardsPaneContent(
                             viewModel = upcomingCardsViewModel,

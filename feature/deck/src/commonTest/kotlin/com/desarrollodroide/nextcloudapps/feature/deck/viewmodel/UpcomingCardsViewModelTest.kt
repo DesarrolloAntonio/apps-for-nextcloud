@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.GetUpcomingCardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,7 +32,18 @@ class UpcomingCardsViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         cardRepo = FakeCardRepository()
         useCase = GetUpcomingCardsUseCase(cardRepo)
-        viewModel = UpcomingCardsViewModel(useCase)
+        // `ABS-05c` le añadió tres dependencias al ViewModel (menú de tarjeta + carga en frío).
+        // Aquí van con fakes vacíos: lo que este test mira son las secciones y el agrupado por
+        // fecha, no las acciones del menú.
+        val authRepo = FakeAuthRepository()
+        val boardRepo = FakeBoardRepository()
+        val stackRepo = FakeStackRepository()
+        viewModel = UpcomingCardsViewModel(
+            getUpcomingCardsUseCase = useCase,
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            manageCardsUseCase = ManageCardsUseCase(cardRepo),
+            observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
+        )
     }
 
     @AfterTest

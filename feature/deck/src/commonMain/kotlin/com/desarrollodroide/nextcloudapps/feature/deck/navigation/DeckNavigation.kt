@@ -16,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewM
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 fun NavGraphBuilder.deckNavGraph(
     navigator: DeckNavigator
@@ -109,7 +110,7 @@ fun NavGraphBuilder.deckNavGraph(
         }
 
         composable(NavigationRoutes.Deck.upcomingCards) {
-            val viewModel: UpcomingCardsViewModel = koinInject()
+            val viewModel: UpcomingCardsViewModel = koinViewModel()
 
             UpcomingCardsScreen(
                 viewModel = viewModel,
