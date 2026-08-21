@@ -27,9 +27,19 @@ fun DeleteFolderDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        title = { Text("Delete Folder") },
+        // Medido contra el servidor (2026-08-20), no supuesto: borrar una carpeta la manda a la
+        // PAPELERA junto con sus subcarpetas —las dos se pueden restaurar—, y los marcadores de
+        // dentro NO se borran: sobreviven sin carpeta. La web lo llama «Colocar carpeta en la
+        // papelera de reciclaje» y ni siquiera pide confirmación.
+        //
+        // Antes esto decía «se borra» y sólo hablaba de los marcadores; iOS decía justo lo
+        // contrario («se borra todo lo de dentro, no se puede deshacer»). Las dos mentían.
+        title = { Text("Move folder to trash") },
         text = {
-            Text("Are you sure you want to delete \"$folderTitle\"? Bookmarks inside will be moved to the root folder.")
+            Text(
+                "\"$folderTitle\" and its subfolders go to the trash, where you can restore " +
+                    "them. The bookmarks inside stay, but without a folder."
+            )
         },
         confirmButton = {
             TextButton(
@@ -39,7 +49,7 @@ fun DeleteFolderDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("Delete")
+                Text("Move to trash")
             }
         },
         dismissButton = {

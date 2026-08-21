@@ -244,8 +244,12 @@ struct BookmarksSidebarContent: View {
         } message: { _ in
             Text("The new name applies to every bookmark with this tag.")
         }
+        // Medido contra el servidor (2026-08-20): la carpeta y sus subcarpetas van a la PAPELERA
+        // —restaurables— y los marcadores de dentro NO se borran, se quedan sin carpeta. Esto
+        // decía «se borra todo lo de dentro, no se puede deshacer»: las dos mitades eran falsas.
+        // La web lo llama «Colocar carpeta en la papelera de reciclaje».
         .alert(
-            "Delete folder",
+            "Move folder to trash",
             isPresented: Binding(
                 get: { folderToDelete != nil },
                 set: { if !$0 { folderToDelete = nil } }
@@ -253,12 +257,12 @@ struct BookmarksSidebarContent: View {
             presenting: folderToDelete
         ) { folder in
             Button("Cancel", role: .cancel) { folderToDelete = nil }
-            Button("Delete", role: .destructive) {
+            Button("Move to trash", role: .destructive) {
                 viewModel.deleteFolder(folder)
                 folderToDelete = nil
             }
         } message: { folder in
-            Text("\"\(folder.title)\" and everything inside it will be deleted. This can't be undone.")
+            Text("\"\(folder.title)\" and its subfolders go to the trash, where you can restore them. The bookmarks inside stay, but without a folder.")
         }
         .alert(
             "Delete tag",
