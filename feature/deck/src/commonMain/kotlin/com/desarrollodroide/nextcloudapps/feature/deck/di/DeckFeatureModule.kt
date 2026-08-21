@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.di
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val deckFeatureModule = module {
@@ -35,7 +36,9 @@ val deckFeatureModule = module {
         )
     }
 
-    factory {
+    // `viewModel`, no `factory`: con `factory` cada rotación creaba otra instancia y volvía a
+    // recorrer TODOS los tableros en el `init` (ROT-02). Ver LoginModule para el mismo caso.
+    viewModel {
         UpcomingCardsViewModel(
             getUpcomingCardsUseCase = get(),
             sessionUseCase = get(),
