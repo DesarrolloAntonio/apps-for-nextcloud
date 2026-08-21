@@ -110,3 +110,29 @@ extension View {
         }
     }
 }
+
+// MARK: - Entorno en presentaciones modales
+
+extension View {
+    /// Vuelve a inyectar el entorno de la app en el contenido de un `.sheet` / `.fullScreenCover`.
+    ///
+    /// **Por qué hace falta.** Una presentación modal se monta en su propio
+    /// `PresentationHostingController`, un árbol aparte del `WindowGroup`. En iOS los
+    /// `environmentObject` del `WindowGroup` llegan igualmente, pero en **«Designed for iPad»**
+    /// (la app de iPad corriendo en macOS) **no**: la primera vista que lea un
+    /// `@EnvironmentObject` revienta con el `fatalError` de SwiftUI.
+    ///
+    /// Es lo que pasaba al abrir **Notes** desde la Home en macOS: la Home presenta la sección en
+    /// un `fullScreenCover` y `NotesSplitView.sidebarContent` lee `themeManager`
+    /// (`EXC_BREAKPOINT` en `EnvironmentObject.error()`, 2026-08-19). Afectaba igual a News,
+    /// Bookmarks y a la hoja de Ajustes; Deck se libraba por no leer ningún `EnvironmentObject`.
+    ///
+    /// En iOS es un no-op: reinyectar lo que ya está no cambia nada.
+    func appEnvironment(_ theme: ThemeManager, _ auth: AuthManager) -> some View {
+        self
+            .environmentObject(theme)
+            .environmentObject(auth)
+            .tint(theme.accentColor)
+            .environment(\.appAccent, theme.accentColor)
+    }
+}
