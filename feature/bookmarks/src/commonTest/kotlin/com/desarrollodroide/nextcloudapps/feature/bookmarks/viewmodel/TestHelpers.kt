@@ -53,6 +53,22 @@ fun testBookmark(
     folders = folders
 )
 
+fun testShare(
+    id: Int = 1,
+    folderId: Int = 1,
+    participant: String = "testuser",
+    type: Int = 0,
+    canWrite: Boolean = false,
+    canShare: Boolean = false
+) = Share(
+    id = id,
+    folderId = folderId,
+    participant = participant,
+    type = type,
+    canWrite = canWrite,
+    canShare = canShare
+)
+
 fun testFolder(
     id: Int = 1,
     title: String = "Test Folder",
@@ -97,6 +113,9 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     /** Result returned by [getSharedWithMeFolders]. Defaults to empty list. */
     var sharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+
+    /** Comparticiones por carpeta, para [getFolderShares]. Sin entrada = sin comparticiones. */
+    var folderSharesById: Map<Int, List<Share>> = emptyMap()
 
     /** Result returned by [getDeletedBookmarks]. Defaults to empty list. */
     var deletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
@@ -252,7 +271,8 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun deleteTag(account: NextcloudAccount, tag: String) = Result.success(Unit)
     override suspend fun renameTag(account: NextcloudAccount, oldTag: String, newTag: String) = Result.success(Unit)
 
-    override suspend fun getFolderShares(account: NextcloudAccount, folderId: Int) = Result.success(emptyList<Share>())
+    override suspend fun getFolderShares(account: NextcloudAccount, folderId: Int) =
+        Result.success(folderSharesById[folderId].orEmpty())
     override suspend fun createShare(account: NextcloudAccount, folderId: Int, participant: String, type: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())
     override suspend fun getShare(account: NextcloudAccount, shareId: Int) = Result.failure<Share>(NotImplementedError())
     override suspend fun updateShare(account: NextcloudAccount, shareId: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())
@@ -290,6 +310,11 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     override suspend fun clearLocalCache() {
         clearLocalCacheCalls++
+    }
+
+    override suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> {
+        getSharedWithMeFoldersCalls++
+        return sharedWithMeFoldersResult.map { folders -> folders.map { it.id } }
     }
 
     override suspend fun getSharedWithMeFolders(account: NextcloudAccount): Result<List<Folder>> {

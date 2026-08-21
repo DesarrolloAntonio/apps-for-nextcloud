@@ -15,6 +15,8 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +90,9 @@ class BookmarksViewModel(
                 // Expose the logged-in username so the UI can tell own folders from ones shared
                 // WITH me (foreign folders get a limited action set — no Share/Move/Rename/Delete).
                 _uiState.update { it.copy(currentUserId = account.username) }
+                // Qué carpetas ajenas puedo tocar de verdad. Va aquí y no en `loadFolders` porque
+                // no depende del árbol: se guarda la raíz compartida y las hijas heredan.
+                loadSharedFolderPermissions()
                 // Seed the change-detection baseline from disk (persisted per account). This is what
                 // lets a reopen of an unchanged account skip the /bookmark download entirely — without
                 // it the in-memory hash would reset to null on every ViewModel recreation and the gate
@@ -293,6 +298,21 @@ class BookmarksViewModel(
      * [applyBookmarksFilter]. Never writes the fetched list into `uiState.bookmarks` directly.
      */
     private fun refreshRoomBackedBookmarks(account: NextcloudAccount) {
+        // QA-20, segunda parte (2026-08-20). Este sync es de CUENTA ENTERA: da igual desde qué
+        // vista se pida, baja lo mismo. Cancelar el que ya estaba corriendo para empezar otro
+        // idéntico no adelanta nada — y con una descarga grande y una red lenta, **nunca termina
+        // ninguno**: `loadBookmarks()` se llama desde ~20 sitios y cada llamada mataba a la
+        // anterior.
+        //
+        // Medido en el emulador: **68 peticiones a `/bookmark` y UNA sola respuesta completa**,
+        // mientras `/folder` (pequeño) contestaba siempre. El usuario ve «Couldn't sync — showing
+        // saved bookmarks» para siempre y su marcador recién creado no aparece.
+        //
+        // Así que si ya hay uno en marcha, se le deja acabar.
+        if (loadBookmarksJob?.isActive == true) {
+            logger.d { "Ya hay un sync completo en marcha: no se relanza" }
+            return
+        }
         loadBookmarksJob?.cancel()
         // QA-20 (2026-08-13): `cancel()` es necesario —protege de la race de `loadBookmarks`, que se
         // llama desde ~20 sitios— pero deja un cabo suelto: **una corrutina cancelada no ejecuta
@@ -911,8 +931,8 @@ class BookmarksViewModel(
                     isFolderSelectionMode = newSelection.isNotEmpty()
                 )
             }
-            if (!state.isOwnFolder(folderId)) {
-                logger.d { "Carpeta $folderId es de otro usuario: no se puede incluir en el lote" }
+            if (!state.canManageFolder(folderId)) {
+                logger.d { "Carpeta $folderId es de otro usuario y sin permiso de escritura: fuera del lote" }
                 return@update state
             }
             val newSelection = state.selectedFolders + folderId
@@ -924,11 +944,33 @@ class BookmarksViewModel(
     }
 
     /**
-     * ¿Esta carpeta es del usuario de la sesión? `userId == null` es una carpeta propia que el
-     * servidor no anota; cualquier otro valor distinto del nuestro es una carpeta compartida con
-     * nosotros. Se busca por todo el árbol, porque las hijas también se pueden marcar.
+     * ¿Se puede **gestionar** esta carpeta (renombrar, mover, borrar, compartir)?
+     *
+     * Ser el dueño no es la única forma. Nextcloud comparte cada carpeta con un `canWrite` propio,
+     * y en la web una carpeta compartida **con escritura** se toca igual que una tuya. La app
+     * comparaba `folder.userId` con el nombre de la sesión y punto, así que dejaba en *sólo
+     * lectura* carpetas que el servidor sí permitía tocar. [writableSharedFolders] trae la
+     * respuesta del servidor; ver [loadSharedFolderPermissions].
+     *
+     * `userId == null` es una carpeta propia que el servidor no anota. Y si la carpeta no aparece
+     * en el árbol no se bloquea: no saber de quién es no es saber que es ajena.
      */
-    private fun BookmarksUiState.isOwnFolder(folderId: Int): Boolean {
+    private fun BookmarksUiState.canManageFolder(folderId: Int): Boolean {
+        val folder = findFolder(folderId) ?: return true
+        if (folder.userId == null || folder.userId == currentUserId) return true
+        // El permiso se concede sobre la RAÍZ del subárbol compartido, así que para una hija hay
+        // que subir. Se guarda sólo la raíz a posta: así el permiso no depende de que el árbol ya
+        // estuviera cargado cuando llegó la respuesta del servidor.
+        var current: Folder? = folder
+        val visited = mutableSetOf<Int>()
+        while (current != null && visited.add(current.id)) {
+            if (current.id in writableSharedFolders) return true
+            current = current.parentFolder.takeIf { it != -1 }?.let { findFolder(it) }
+        }
+        return false
+    }
+
+    private fun BookmarksUiState.findFolder(folderId: Int): Folder? {
         fun find(list: List<Folder>): Folder? {
             for (folder in list) {
                 if (folder.id == folderId) return folder
@@ -936,10 +978,54 @@ class BookmarksViewModel(
             }
             return null
         }
-        // Si no la encontramos no bloqueamos: no saber quién es su dueño no es saber que es ajena.
-        val folder = find(folders) ?: return true
-        return folder.userId == null || folder.userId == currentUserId
+        return find(folders)
     }
+
+    /**
+     * Pregunta al servidor por cuáles de las carpetas compartidas CONMIGO puedo escribir.
+     *
+     * `GET /folder/shared` da los ids; `GET /folder/{id}/shares` da, para cada uno, la compartición
+     * en la que yo soy el participante, con su `canWrite`. El permiso se hereda hacia abajo: la
+     * compartición se hace sobre la raíz del subárbol; las hijas heredan al subir por el árbol
+     * en [canManageFolder].
+     *
+     * Si esto falla se deja el conjunto como está: quedarse sin respuesta no es lo mismo que
+     * recibir un «no», y bloquear por no haber podido preguntar es el fallo que se está arreglando.
+     */
+    private fun loadSharedFolderPermissions() {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            val me = _uiState.value.currentUserId ?: return@launch
+            // Sólo los IDS. Pedir el detalle de cada carpeta era una petición en serie por carpeta
+            // (~1,4 s en el emulador): con cinco compartidas, el menú se pasaba casi diez segundos
+            // enseñando «sólo lectura» antes de corregirse. Para decidir permisos no hace falta el
+            // detalle. (Medido el 2026-08-20; era por lo que fallaba el test de `canWrite`.)
+            val sharedIds = getBookmarksUseCase.getSharedWithMeFolderIds(account).getOrElse {
+                logger.w(it) { "No se pudieron leer las carpetas compartidas conmigo" }
+                return@launch
+            }
+            // En PARALELO a posta. Una llamada por carpeta compartida, en serie, tardaba ~1 s
+            // cada una: con cinco carpetas el menú se pasaba cinco segundos enseñando «sólo
+            // lectura» antes de corregirse. Son independientes entre sí, así que no hay razón
+            // para encadenarlas. (Medido en el emulador el 2026-08-20: era la razón por la que
+            // el test de `canWrite` fallaba aunque el arreglo estuviera bien.)
+            val writableRoots = sharedIds.map { id ->
+                async {
+                    val puedeEscribir = manageSharesUseCase.getFolderShares(account, id)
+                        .getOrElse { emptyList() }
+                        .any { it.participant == me && it.canWrite }
+                    id.takeIf { puedeEscribir }
+                }
+            }.awaitAll().filterNotNull().toSet()
+
+            logger.d {
+                "Permisos de carpetas compartidas: yo=$me, compartidas conmigo=" +
+                    "$sharedIds, con escritura=$writableRoots"
+            }
+            _uiState.update { it.copy(writableSharedFolders = writableRoots) }
+        }
+    }
+
 
     fun clearFolderSelection() {
         _uiState.update { it.copy(selectedFolders = emptySet(), isFolderSelectionMode = false) }

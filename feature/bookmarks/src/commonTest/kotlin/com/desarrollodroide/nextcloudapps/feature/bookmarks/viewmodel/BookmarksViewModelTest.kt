@@ -841,6 +841,99 @@ class BookmarksViewModelTest {
         assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
     }
 
+    // ── canWrite: ser el dueño no es la única forma de poder tocar una carpeta ──
+
+    /**
+     * Lo reportó el usuario (2026-08-20): una subcarpeta compartida con él sólo ofrecía *Details*.
+     * La app decidía «no eres el dueño ⇒ sólo lectura» comparando nombres, y nunca preguntaba al
+     * servidor. Pero Nextcloud comparte cada carpeta con su propio `canWrite`, y la web deja
+     * renombrar, mover y borrar dentro de una carpeta compartida con escritura.
+     */
+    @Test
+    fun `una carpeta ajena CON canWrite si se puede gestionar`() = runTest {
+        bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = true))
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 7, userId = "otrousuario"))
+        advanceUntilIdle()
+
+        assertEquals(setOf(7), viewModel.uiState.value.writableSharedFolders)
+
+        viewModel.toggleFolderSelection(7)
+        advanceUntilIdle()
+
+        assertEquals(setOf(7), viewModel.uiState.value.selectedFolders)
+    }
+
+    /**
+     * La pareja negativa. Sin ella, «se puede gestionar» pasaría igual si el permiso se concediera
+     * a todo lo compartido, que es el otro extremo del mismo fallo.
+     */
+    @Test
+    fun `una carpeta ajena SIN canWrite sigue siendo de solo lectura`() = runTest {
+        bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = false))
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 7, userId = "otrousuario"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.writableSharedFolders.isEmpty())
+
+        viewModel.toggleFolderSelection(7)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
+    }
+
+    /**
+     * El permiso se concede sobre la RAÍZ del subárbol compartido, así que las hijas tienen que
+     * heredarlo. Sin esto el usuario podría tocar la carpeta compartida pero no lo de dentro, que
+     * es justo lo que él fue a hacer.
+     */
+    @Test
+    fun `la hija de una carpeta compartida con escritura tambien se puede gestionar`() = runTest {
+        bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = true))
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(
+            testFolder(
+                id = 7,
+                userId = "otrousuario",
+                children = listOf(testFolder(id = 9, parentFolder = 7, userId = "otrousuario"))
+            )
+        )
+        advanceUntilIdle()
+
+        viewModel.toggleFolderSelection(9)
+        advanceUntilIdle()
+
+        assertEquals(setOf(9), viewModel.uiState.value.selectedFolders)
+    }
+
+    /** Una compartición de OTRO participante no me da permiso a mí. */
+    @Test
+    fun `el canWrite de otro participante no me concede permiso`() = runTest {
+        bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "alguien-mas", canWrite = true))
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 7, userId = "otrousuario"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.writableSharedFolders.isEmpty())
+    }
+
     @Test
     fun `AND-22 deseleccionar siempre funciona`() = runTest {
         // Quitar algo de la selección no puede fallar nunca: si una ajena se colara por otra vía,
