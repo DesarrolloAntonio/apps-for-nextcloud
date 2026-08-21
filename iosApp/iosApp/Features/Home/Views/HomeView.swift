@@ -120,11 +120,13 @@ struct HomeView: View {
                         }
                 }
                 .presentationCornerRadius(24)
+                .appEnvironment(themeManager, authManager)
             }
         }
         // iPad (regular): present the app full-screen in its own hierarchy.
         .fullScreenCover(item: coverBinding) { app in
             appRootView(for: app, onDismiss: { selectedApp = nil })
+                .appEnvironment(themeManager, authManager)
         }
     }
 
