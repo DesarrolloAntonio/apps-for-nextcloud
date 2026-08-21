@@ -5,7 +5,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.desarrollodroide.nextcloudapps.MainActivity
 import org.junit.After
 import org.junit.Before
@@ -79,6 +83,48 @@ abstract class BaseE2ETest {
         // Wait for the app to fully load
         Thread.sleep(2000)
     }
+
+
+    /**
+     * Busca un tablero por nombre **bajando la lista**.
+     *
+     * La cuenta de pruebas acumula tableros —las propias suites dejan `OFF_*`, `REN_*`, `TWO_*`,
+     * `BADGE_*`…— y los de fixture (`card_tests`, `filter_tests`) acaban por debajo del borde. Un
+     * `LazyColumn` no compone lo que no se ve, así que `By.textContains` no los encuentra y el test
+     * falla diciendo que el tablero **no existe** cuando está perfectamente en el servidor.
+     *
+     * Es el fallo más caro que teníamos: **41 de los 51** de la pasada completa del 2026-08-20
+     * eran esto, repartidos por seis clases.
+     */
+    protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? =
+        findScrolling(By.textContains(boardName), maxScrolls)
+
+    /**
+     * La versión general de [findBoardScrolling]: vale para tarjetas, secciones y cualquier cosa
+     * dentro de una lista perezosa. Ver `docs/testplans/README.md` §1.4.
+     */
+    protected fun findScrolling(
+        selector: androidx.test.uiautomator.BySelector,
+        maxScrolls: Int = 12
+    ): UiObject2? {
+        device.wait(Until.findObject(selector), 3_000)?.let { return it }
+        val scrollable = device.findObject(By.scrollable(true))
+        repeat(maxScrolls) {
+            if (scrollable == null) {
+                device.swipe(
+                    device.displayWidth / 2, (device.displayHeight * 0.7).toInt(),
+                    device.displayWidth / 2, (device.displayHeight * 0.3).toInt(), 8
+                )
+            } else {
+                scrollable.scroll(Direction.DOWN, 0.8f)
+            }
+            device.waitForIdle(1_000)
+            device.findObject(selector)?.let { return it }
+        }
+        return null
+    }
+
+
 
     /**
      * Waits for a specified duration.

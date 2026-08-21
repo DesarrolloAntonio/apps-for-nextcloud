@@ -89,7 +89,7 @@ class StackE2ETest : BaseE2ETest() {
      * Uses partial match to handle truncated board names.
      */
     private fun openBoard(boardName: String) {
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
         if (board != null) {
             board.click()
             waitFor(3000)

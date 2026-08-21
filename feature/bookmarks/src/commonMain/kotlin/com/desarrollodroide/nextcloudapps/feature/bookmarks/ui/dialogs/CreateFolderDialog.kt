@@ -51,6 +51,10 @@ fun CreateFolderDialog(
         },
         confirmButton = {
             TextButton(
+                // El botón de confirmar no tenía `testTag` y el de cancelar sí, así que los tests
+                // sólo podían pulsarlo por su texto en inglés. Un identificador no cuesta nada y
+                // sobrevive a que alguien cambie la palabra.
+                modifier = Modifier.testTag("bm_dlg_create_folder_confirm"),
                 onClick = {
                     if (title.isBlank()) {
                         titleError = true

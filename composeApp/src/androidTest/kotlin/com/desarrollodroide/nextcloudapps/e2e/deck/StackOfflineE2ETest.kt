@@ -101,7 +101,7 @@ class StackOfflineE2ETest : BaseE2ETest() {
      * Opens a board by tapping on its name.
      */
     private fun openBoard(boardName: String) {
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
             ?: throw AssertionError("Could not find board: $boardName")
         board.click()
         waitFor(3000)

@@ -48,7 +48,7 @@ class CardDetailE2ETest : BaseE2ETest() {
     }
 
     private fun openBoard(boardName: String) {
-        val board = device.wait(Until.findObject(By.textContains(boardName)), TIMEOUT)
+        val board = findBoardScrolling(boardName)
             ?: throw AssertionError("Could not find board: $boardName")
         board.click()
         waitFor(3000)
@@ -228,8 +228,10 @@ class CardDetailE2ETest : BaseE2ETest() {
 
     private fun openCardMenu(cardName: String) {
         waitFor(500)
-        val cardTitle = device.wait(Until.findObject(By.text(cardName)), TIMEOUT)
-            ?: throw AssertionError("Could not find card: $cardName")
+        // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta por
+        // debajo del borde no existe en el árbol. Ver README §1.4.
+        val cardTitle = findScrolling(By.text(cardName))
+            ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
         val cardBounds = cardTitle.visibleBounds
         val allMenuButtons = device.findObjects(By.desc("Card options"))
         val menuButton = allMenuButtons.firstOrNull { menuBtn ->
