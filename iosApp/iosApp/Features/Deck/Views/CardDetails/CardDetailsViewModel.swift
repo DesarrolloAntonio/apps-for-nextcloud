@@ -6,6 +6,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published var card: Card
     @Published var error: String?
     @Published var newCommentText: String = ""
+    /// El nombre de la columna donde está la tarjeta, para poder decir en la cabecera dónde vive.
+    @Published private(set) var stackTitle: String?
 
     @Published private(set) var attachments: [Attachment] = []
     @Published private(set) var comments: [Comment] = []
@@ -40,6 +42,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 for stack in state.stacks {
                     if let updatedCard = stack.cards.first(where: { $0.id == self.cardId }) {
                         self.card = updatedCard
+                        self.stackTitle = stack.title
                         break
                     }
                 }
@@ -52,6 +55,16 @@ class CardDetailsViewModelWrapper: ObservableObject {
     }
 
     // MARK: - Card Actions
+
+    /// Renombrar la tarjeta desde su propio detalle. Antes sólo se podía desde el ⋯ de la tarjeta
+    /// en el tablero, así que la pantalla que existe para editarla era justo la que no dejaba
+    /// cambiarle el nombre.
+    func updateTitle(_ newTitle: String) {
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != card.title else { return }
+        viewModel.updateCardTitle(card: card, newTitle: trimmed)
+        self.card = card.copyWith(title: trimmed)
+    }
 
     func toggleDone() {
         let currentlyDone = !(card.done?.isEmpty ?? true)
