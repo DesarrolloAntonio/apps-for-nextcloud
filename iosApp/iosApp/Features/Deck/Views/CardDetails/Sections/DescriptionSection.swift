@@ -3,7 +3,18 @@ import SwiftUI
 // este import no se ven. Antes no hacía falta porque aquí sólo se manejaban String de Swift.
 import ComposeApp
 
+/// La descripción de la tarjeta: el bloque que de verdad se lee y se escribe.
+///
+/// Qué cambió (2026-08-23), y por qué:
+///
+/// - **Se entra a editar tocando la descripción**, no sólo con un lápiz de 20 pt en la esquina. El
+///   texto vacío ponía «Tap edit to add a description…», que invita a tocar… y no pasaba nada.
+/// - **Guardar y descartar son botones con su nombre**, no un ✓ y una ✕ sueltos.
+/// - El editor es el mismo `MarkdownTextView` que usa Notes, así que la barra de markdown inserta
+///   **donde está el cursor** y envuelve lo seleccionado. El de aquí hacía `text += "**bold text**"`:
+///   escribieras donde escribieras, el resultado aterrizaba al final del texto.
 struct DescriptionSection: View {
+    let cardId: Int32
     let description: String
     let isArchived: Bool
     let onDescriptionChange: (String) -> Void
@@ -13,82 +24,19 @@ struct DescriptionSection: View {
     @State private var isEditing = false
     @State private var editingDescription: String = ""
     @State private var showDiscardDialog = false
+    @StateObject private var editorController = MarkdownEditorController()
 
     /// Hay algo que perder: se está editando y el texto ya no es el guardado.
     private var isDirty: Bool { isEditing && editingDescription != description }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Description", systemImage: "doc.text")
-                    .font(.subheadline.bold())
+            header
 
-                Spacer()
-
-                if !isArchived {
-                    HStack(spacing: 4) {
-                        if isEditing {
-                            Button {
-                                // Avisar antes de tirar lo escrito: la X descartaba en silencio.
-                                if isDirty {
-                                    showDiscardDialog = true
-                                } else {
-                                    editingDescription = description
-                                    isEditing = false
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                                    .padding(8)
-                            }
-                        }
-
-                        Button {
-                            if isEditing {
-                                if editingDescription != description {
-                                    onDescriptionChange(editingDescription)
-                                }
-                                isEditing = false
-                            } else {
-                                editingDescription = description
-                                isEditing = true
-                            }
-                        } label: {
-                            Image(systemName: isEditing ? "checkmark" : "pencil")
-                                .font(.caption)
-                                .foregroundStyle(.tint)
-                                .padding(8)
-                        }
-                    }
-                }
-            }
-
-            CardSection {
-                if isEditing && !isArchived {
-                    VStack(spacing: 8) {
-                        MarkdownToolbar(text: $editingDescription)
-
-                        TextEditor(text: $editingDescription)
-                            .frame(minHeight: 150)
-                            .font(.body)
-                    }
-                } else if !description.isEmpty {
-                    // Las casillas se pintan aquí, no en `MarkdownText`: ese componente lo comparte
-                    // Notes y no tiene por qué saber de tareas de Deck.
-                    TaskListMarkdownText(
-                        content: description,
-                        onToggle: isArchived ? nil : { newContent in
-                            onDescriptionChange(newContent)
-                        }
-                    )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text(isArchived ? "No description" : "Tap edit to add a description...")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .italic()
-                }
+            if isEditing && !isArchived {
+                editor
+            } else {
+                reader
             }
         }
         .onChange(of: isDirty) { _, dirty in
@@ -100,98 +48,133 @@ struct DescriptionSection: View {
             isPresented: $showDiscardDialog,
             titleVisibility: .visible
         ) {
-            Button("Discard", role: .destructive) {
-                editingDescription = description
-                isEditing = false
-            }
+            Button("Discard", role: .destructive) { stopEditing() }
             Button("Keep editing", role: .cancel) { }
         } message: {
             Text("The description has changes that haven't been saved.")
         }
     }
-}
 
-// MARK: - Markdown Toolbar
+    // MARK: - Header
 
-struct MarkdownToolbar: View {
-    @Binding var text: String
+    private var header: some View {
+        HStack {
+            SwiftUI.Label("Description", systemImage: "text.alignleft")
+                .font(.subheadline.bold())
+                .foregroundStyle(.primary)
 
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                MarkdownButton(icon: "bold", tooltip: "Bold") {
-                    insertMarkdown(prefix: "**", suffix: "**", placeholder: "bold text")
-                }
+            Spacer()
 
-                MarkdownButton(icon: "italic", tooltip: "Italic") {
-                    insertMarkdown(prefix: "_", suffix: "_", placeholder: "italic text")
-                }
-
-                MarkdownButton(icon: "strikethrough", tooltip: "Strikethrough") {
-                    insertMarkdown(prefix: "~~", suffix: "~~", placeholder: "strikethrough")
-                }
-
-                Divider()
-                    .frame(height: 20)
-
-                MarkdownButton(icon: "number", tooltip: "Heading") {
-                    insertMarkdown(prefix: "# ", suffix: "", placeholder: "Heading")
-                }
-
-                MarkdownButton(icon: "list.bullet", tooltip: "List") {
-                    insertMarkdown(prefix: "- ", suffix: "", placeholder: "List item")
-                }
-
-                MarkdownButton(icon: "list.number", tooltip: "Numbered List") {
-                    insertMarkdown(prefix: "1. ", suffix: "", placeholder: "List item")
-                }
-
-                MarkdownButton(icon: "checklist", tooltip: "Checkbox") {
-                    insertMarkdown(prefix: "- [ ] ", suffix: "", placeholder: "Task")
-                }
-
-                Divider()
-                    .frame(height: 20)
-
-                MarkdownButton(icon: "link", tooltip: "Link") {
-                    insertMarkdown(prefix: "[", suffix: "](url)", placeholder: "link text")
-                }
-
-                MarkdownButton(icon: "text.quote", tooltip: "Quote") {
-                    insertMarkdown(prefix: "> ", suffix: "", placeholder: "quote")
-                }
-
-                MarkdownButton(icon: "chevron.left.forwardslash.chevron.right", tooltip: "Code") {
-                    insertMarkdown(prefix: "`", suffix: "`", placeholder: "code")
+            if !isArchived && !isEditing {
+                Button {
+                    startEditing()
+                } label: {
+                    SwiftUI.Label("Edit", systemImage: "pencil")
+                        .font(.subheadline)
+                        .labelStyle(.titleAndIcon)
                 }
             }
-            .padding(.horizontal, 4)
         }
-        .padding(.vertical, 4)
-        .background(Color(.tertiarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func insertMarkdown(prefix: String, suffix: String, placeholder: String) {
-        text += prefix + placeholder + suffix
-    }
-}
+    // MARK: - Lectura
 
-struct MarkdownButton: View {
-    let icon: String
-    let tooltip: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 14))
-                .foregroundStyle(.tint)
-                .frame(width: 32, height: 32)
-                .background(Color(.systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+    private var reader: some View {
+        CardSection {
+            if !description.isEmpty {
+                // Las casillas se pintan aquí, no en `MarkdownText`: ese componente lo comparte
+                // Notes y no tiene por qué saber de tareas de Deck.
+                TaskListMarkdownText(
+                    content: description,
+                    onToggle: isArchived ? nil : { newContent in
+                        onDescriptionChange(newContent)
+                    }
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 8) {
+                    if !isArchived {
+                        Image(systemName: "plus.circle")
+                            .foregroundStyle(.tint)
+                    }
+                    Text(isArchived ? "No description" : "Add a description…")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .font(.body)
+            }
         }
-        .help(tooltip)
+        // Tocar el texto entra a editar; las casillas de tarea siguen mandando sobre este gesto
+        // porque son botones y se llevan el toque antes.
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isArchived, !isEditing else { return }
+            startEditing()
+        }
+    }
+
+    // MARK: - Edición
+
+    private var editor: some View {
+        VStack(spacing: 0) {
+            MarkdownFormattingToolbar(controller: editorController)
+
+            Divider()
+
+            MarkdownTextView(
+                text: $editingDescription,
+                documentId: "deck-card-\(cardId)",
+                controller: editorController,
+                // Dentro del `ScrollView` del detalle: que scrollee la página, no el editor.
+                scrollsInternally: false
+            )
+            .frame(minHeight: 220, alignment: .top)
+
+            Divider()
+
+            HStack(spacing: 12) {
+                Button(role: .cancel) {
+                    if isDirty {
+                        showDiscardDialog = true
+                    } else {
+                        stopEditing()
+                    }
+                } label: {
+                    Text("Cancel")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    if editingDescription != description {
+                        onDescriptionChange(editingDescription)
+                    }
+                    stopEditing()
+                } label: {
+                    Text("Save")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!isDirty)
+            }
+            .padding(12)
+        }
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    // MARK: - Acciones
+
+    private func startEditing() {
+        editingDescription = description
+        isEditing = true
+    }
+
+    private func stopEditing() {
+        editingDescription = description
+        isEditing = false
     }
 }
 

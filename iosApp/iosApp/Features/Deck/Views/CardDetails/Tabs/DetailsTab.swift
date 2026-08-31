@@ -1,16 +1,30 @@
 import SwiftUI
 import ComposeApp
 
+/// La pestaña «Details» de una tarjeta.
+///
+/// Rediseño 2026-08-23. Lo que había antes: seis cajas grises del mismo tamaño y del mismo peso
+/// visual (etiquetas, personas, vencimiento, inicio, color, hecho), cada una ~110 pt **aunque
+/// estuviera vacía**, más una rejilla de once círculos de color siempre desplegada. Resultado: la
+/// primera pantalla la ocupaban cinco cosas que no estaban puestas, la descripción quedaba debajo
+/// del pliegue… y el título, lo único que casi siempre se quiere cambiar, **no se podía editar**.
+///
+/// Ahora:
+/// 1. **El título es un campo**, arriba del todo.
+/// 2. Los atributos son **una lista de filas** (46 pt) con el valor a la derecha: se ve de un
+///    vistazo lo que está puesto y lo que no, y cada uno se edita donde toca (menú, hoja, popover).
+/// 3. La descripción sube y se lleva el espacio.
+/// 4. Archivar se fue al menú ⋯ de la barra: es una acción rara y estaba como botón gigante.
 struct DetailsTab: View {
-    @Environment(\.appAccent) private var accent
     let card: Card
+    /// La columna donde vive la tarjeta. `nil` mientras no se conozca (p. ej. Upcoming cards).
+    let stackTitle: String?
     /// Sube desde `DescriptionSection` hasta la pantalla, para que el «atrás» pueda avisar.
     @Binding var descriptionHasUnsavedChanges: Bool
     let availableLabels: [ComposeApp.Label]
     let availableUsers: [Owner]
+    let onTitleChange: (String) -> Void
     let onMarkAsDone: () -> Void
-    let onArchiveCard: () -> Void
-    let onUnarchiveCard: () -> Void
     let onToggleLabel: (ComposeApp.Label) -> Void
     let onAssignUser: (Owner) -> Void
     let onUnassignUser: (String) -> Void
@@ -19,288 +33,239 @@ struct DetailsTab: View {
     let onColorChange: (String?) -> Void
     let onDescriptionChange: (String) -> Void
 
-    @State private var isLabelSelectorExpanded = false
-    @State private var isUserSelectorExpanded = false
-
     private var isDone: Bool { !(card.done?.isEmpty ?? true) }
     private var isArchived: Bool { card.archived }
     private var selectedLabels: [ComposeApp.Label] { Array(card.labels ?? []) }
     private var assignedUsers: [AssignedUser] { Array(card.assignedUsers ?? []) }
+    private var cardLink: String? { CardReferenceKt.cardLinkOf(card: card) }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                labelsSection
-                assignedSection
-                dueDateSection
-                startDateSection
-                colorSection
-                actionSection
+            VStack(alignment: .leading, spacing: 20) {
+                header
 
-                Divider()
-                    .padding(.vertical, 8)
+                if isArchived {
+                    archivedBanner
+                }
 
+                propertiesGroup
                 descriptionSection
-                metadataSection
+                metadataFooter
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 32)
+            // En iPad y en Mac la columna se quedaba estirada de lado a lado: una línea de 900 pt
+            // no se lee. Se limita el ancho del contenido y se centra.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    // MARK: - Labels Section
+    // MARK: - Cabecera
 
-    private var labelsSection: some View {
-        let unselectedLabels = availableLabels.filter { available in
-            !selectedLabels.contains { $0.id == available.id }
-        }
-
-        return CardSection {
-            Button {
-                if !isArchived {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isLabelSelectorExpanded.toggle()
-                    }
-                }
-            } label: {
-                HStack {
-                    Label("Labels", systemImage: "tag")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    if !unselectedLabels.isEmpty && !isArchived {
-                        Image(systemName: isLabelSelectorExpanded ? "xmark" : "plus")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.tint)
-                            .frame(width: 26, height: 26)
-                            .background(accent.opacity(0.1))
-                            .clipShape(Circle())
-                    }
-                }
-            }
-            .disabled(isArchived)
-
-            if !selectedLabels.isEmpty {
-                FlowLayout(spacing: 6) {
-                    ForEach(selectedLabels, id: \.id) { label in
-                        SelectableLabelChip(
-                            label: label,
-                            showRemoveIcon: !isArchived,
-                            onRemove: { onToggleLabel(label) }
-                        )
-                    }
-                }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // El color de la tarjeta, que sólo vivía dentro de su caja, aquí sirve de algo: se ve
+            // nada más abrir, igual que el borde de color de la web.
+            if let color = card.color, !color.isEmpty {
+                Capsule()
+                    .fill(Color(hex: color))
+                    .frame(width: 44, height: 5)
             }
 
-            if isLabelSelectorExpanded && !unselectedLabels.isEmpty {
-                Divider()
-                    .padding(.vertical, 4)
+            CardTitleField(
+                title: card.title,
+                resolvedTitle: CardReferenceKt.displayTitleOf(card: card),
+                // Una tarjeta-enlace lleva la URL como título y el servidor resuelve el nombre al
+                // pintarlo: dejar editar ahí escribiría encima de la URL.
+                isEditable: !isArchived && cardLink == nil,
+                onCommit: onTitleChange
+            )
 
-                Text("Tap to add:")
+            if let stackTitle, !stackTitle.isEmpty {
+                SwiftUI.Label(stackTitle, systemImage: "rectangle.stack")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-
-                FlowLayout(spacing: 6) {
-                    ForEach(unselectedLabels, id: \.id) { label in
-                        SelectableLabelChip(
-                            label: label,
-                            showRemoveIcon: false,
-                            onRemove: { onToggleLabel(label) }
-                        )
-                    }
-                }
             }
         }
     }
 
-    // MARK: - Assigned Section
-
-    private var assignedSection: some View {
-        let unassignedUsers = availableUsers.filter { user in
-            !assignedUsers.contains { $0.participant.uid == user.uid }
+    private var archivedBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "archivebox.fill")
+            Text("Archived — read only. Unarchive it from the ⋯ menu.")
+                .font(.caption)
+            Spacer()
         }
+        .foregroundStyle(.secondary)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
 
-        return CardSection {
-            Button {
-                if !isArchived {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        isUserSelectorExpanded.toggle()
-                    }
-                }
-            } label: {
-                HStack {
-                    Label("Assigned to", systemImage: "person")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.primary)
+    // MARK: - Atributos
 
-                    Spacer()
-
-                    if !unassignedUsers.isEmpty && !isArchived {
-                        Image(systemName: isUserSelectorExpanded ? "xmark" : "plus")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.tint)
-                            .frame(width: 26, height: 26)
-                            .background(accent.opacity(0.1))
-                            .clipShape(Circle())
-                    }
-                }
+    private var propertiesGroup: some View {
+        // Los dos `Group` no son decorativos: un `ViewBuilder` sólo admite diez vistas sueltas y
+        // aquí hay once (seis filas y cinco separadores).
+        CardPropertyGroup {
+            Group {
+                doneRow
+                CardPropertyDivider()
+                labelsRow
+                CardPropertyDivider()
+                assigneesRow
             }
-            .disabled(isArchived)
-
-            if !assignedUsers.isEmpty {
-                FlowLayout(spacing: 6) {
-                    ForEach(assignedUsers, id: \.participant.uid) { assignedUser in
-                        SelectableUserChip(
-                            user: assignedUser.participant,
-                            showRemoveIcon: !isArchived,
-                            onRemove: { onUnassignUser(assignedUser.participant.uid) }
-                        )
-                    }
-                }
-            }
-
-            if isUserSelectorExpanded && !unassignedUsers.isEmpty {
-                Divider()
-                    .padding(.vertical, 4)
-
-                Text("Tap to assign:")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                FlowLayout(spacing: 6) {
-                    ForEach(unassignedUsers, id: \.uid) { user in
-                        SelectableUserChip(
-                            user: user,
-                            showRemoveIcon: false,
-                            onRemove: { onAssignUser(user) }
-                        )
-                    }
-                }
+            Group {
+                CardPropertyDivider()
+                CardDateRow(
+                    kind: .due,
+                    value: card.duedate,
+                    isArchived: isArchived,
+                    onChange: onDueDateChange
+                )
+                CardPropertyDivider()
+                CardDateRow(
+                    kind: .start,
+                    value: card.startdate,
+                    isArchived: isArchived,
+                    onChange: onStartDateChange
+                )
+                CardPropertyDivider()
+                CardColorRow(
+                    color: card.color,
+                    isArchived: isArchived,
+                    onColorChange: onColorChange
+                )
             }
         }
     }
 
-    // MARK: - Due Date Section
+    /// «Hecho» deja de ser un botón gris a media pantalla y pasa a ser un interruptor, que es lo
+    /// que es: un estado que se pone y se quita.
+    private var doneRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 17))
+                .foregroundStyle(isDone ? Color.green : .secondary)
+                .frame(width: 22)
 
-    private var dueDateSection: some View {
-        DueDateSection(
-            dueDate: card.duedate,
-            isArchived: isArchived,
-            onDueDateChange: onDueDateChange
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Done")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+
+                if isDone, let doneDate = card.done, !doneDate.isEmpty {
+                    Text(formatDateTime(doneDate))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: Binding(get: { isDone }, set: { _ in onMarkAsDone() }))
+                .labelsHidden()
+                .disabled(isArchived)
+        }
+        .cardPropertyRowPadding()
+    }
+
+    private var labelsRow: some View {
+        Menu {
+            ForEach(availableLabels, id: \.id) { label in
+                Toggle(isOn: labelBinding(label)) {
+                    Text(label.title)
+                }
+            }
+        } label: {
+            CardPropertyRow(icon: "tag", title: "Labels", showsChevron: !isArchived) {
+                if selectedLabels.isEmpty {
+                    CardPropertyPlaceholder(availableLabels.isEmpty ? "No labels on this board" : "None")
+                } else {
+                    HStack(spacing: 4) {
+                        ForEach(selectedLabels.prefix(2), id: \.id) { label in
+                            labelChip(label)
+                        }
+                        if selectedLabels.count > 2 {
+                            Text("+\(selectedLabels.count - 2)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .disabled(isArchived || availableLabels.isEmpty)
+    }
+
+    private var assigneesRow: some View {
+        Menu {
+            ForEach(availableUsers, id: \.uid) { user in
+                Toggle(isOn: userBinding(user)) {
+                    Text(user.displayname ?? user.uid)
+                }
+            }
+        } label: {
+            CardPropertyRow(icon: "person", title: "Assigned to", showsChevron: !isArchived) {
+                if assignedUsers.isEmpty {
+                    CardPropertyPlaceholder(availableUsers.isEmpty ? "No members" : "None")
+                } else {
+                    HStack(spacing: -6) {
+                        ForEach(assignedUsers.prefix(3), id: \.participant.uid) { assigned in
+                            UserAvatarView(user: assigned.participant, size: 24)
+                        }
+                        if assignedUsers.count > 3 {
+                            Text("+\(assignedUsers.count - 3)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 10)
+                        }
+                    }
+                }
+            }
+        }
+        .disabled(isArchived || availableUsers.isEmpty)
+    }
+
+    private func labelBinding(_ label: ComposeApp.Label) -> Binding<Bool> {
+        Binding(
+            get: { selectedLabels.contains { $0.id == label.id } },
+            set: { _ in onToggleLabel(label) }
         )
     }
 
-    // MARK: - Start Date Section (Deck 1.18.0+)
-
-    private var startDateSection: some View {
-        StartDateSection(
-            startDate: card.startdate,
-            isArchived: isArchived,
-            onStartDateChange: onStartDateChange
+    private func userBinding(_ user: Owner) -> Binding<Bool> {
+        Binding(
+            get: { assignedUsers.contains { $0.participant.uid == user.uid } },
+            set: { isOn in
+                if isOn {
+                    onAssignUser(user)
+                } else {
+                    onUnassignUser(user.uid)
+                }
+            }
         )
     }
 
-    // MARK: - Color Section (Deck 1.18.0+)
-
-    private var colorSection: some View {
-        ColorSection(
-            color: card.color,
-            isArchived: isArchived,
-            onColorChange: onColorChange
-        )
+    private func labelChip(_ label: ComposeApp.Label) -> some View {
+        Text(label.title)
+            .font(.caption)
+            .fontWeight(.medium)
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color(hex: label.color)))
     }
 
-    // MARK: - Action Section
-
-    @ViewBuilder
-    private var actionSection: some View {
-        if isArchived {
-            HStack {
-                Image(systemName: "archivebox")
-                    .foregroundStyle(.secondary)
-                Text("This card is archived")
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding()
-            .background(Color(.secondarySystemBackground).opacity(0.5))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-            Button {
-                onUnarchiveCard()
-            } label: {
-                HStack {
-                    Image(systemName: "tray.and.arrow.up")
-                    Text("Unarchive card")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-        } else if isDone {
-            HStack {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.green)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Completed")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(Color.green)
-
-                    if let doneDate = card.done {
-                        Text(formatDateTime(doneDate))
-                            .font(.caption)
-                            .foregroundStyle(Color.green.opacity(0.7))
-                    }
-                }
-
-                Spacer()
-
-                Button {
-                    onMarkAsDone()
-                } label: {
-                    Image(systemName: "xmark")
-                        .foregroundStyle(Color.green)
-                }
-            }
-            .padding()
-            .background(Color.green.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-
-            Button {
-                onArchiveCard()
-            } label: {
-                HStack {
-                    Image(systemName: "archivebox")
-                    Text("Archive card")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-        } else {
-            Button {
-                onMarkAsDone()
-            } label: {
-                HStack {
-                    Image(systemName: "checkmark.circle")
-                    Text("Mark as done")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-        }
-    }
-
-    // MARK: - Description Section
+    // MARK: - Descripción
 
     private var descriptionSection: some View {
         DescriptionSection(
+            cardId: card.id,
             description: card.description_ ?? "",
             isArchived: isArchived,
             onDescriptionChange: onDescriptionChange,
@@ -308,36 +273,15 @@ struct DetailsTab: View {
         )
     }
 
-    // MARK: - Metadata Section
+    // MARK: - Metadatos
 
-    private var metadataSection: some View {
-        CardSection {
-            Label("Info", systemImage: "info.circle")
-                .font(.subheadline.bold())
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Created:")
-                        .foregroundStyle(.secondary)
-                    Text(formatTimestamp(card.createdAt))
-                }
-                .font(.caption)
-
-                HStack {
-                    Text("Modified:")
-                        .foregroundStyle(.secondary)
-                    Text(formatTimestamp(card.lastModified))
-                }
-                .font(.caption)
-
-                HStack {
-                    Text("Order:")
-                        .foregroundStyle(.secondary)
-                    Text("\(card.order)")
-                }
-                .font(.caption)
-            }
-        }
+    /// Creado y modificado, en letra pequeña y al final. El «Order: 999» que salía aquí era un
+    /// dato interno del servidor: no le dice nada a nadie y ocupaba una línea entera.
+    private var metadataFooter: some View {
+        Text("Created \(formatTimestamp(card.createdAt)) · Modified \(formatTimestamp(card.lastModified))")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 
     // MARK: - Helpers

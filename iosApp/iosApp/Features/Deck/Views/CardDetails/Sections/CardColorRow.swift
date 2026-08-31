@@ -15,31 +15,56 @@ let cardColorPalette: [String] = [
     "000000"  // Black
 ]
 
-/// A card's colour (Deck 1.18.0+): a "no colour" swatch followed by the predefined palette.
+/// El color de la tarjeta (Deck 1.18.0+), como una fila con la muestra puesta.
 ///
-/// `onColorChange(nil)` removes the colour. On the shared side that becomes `Patch.Set(null)`,
-/// which the repository distinguishes from "leave the colour alone" — see CARD-PUT-001.
-struct ColorSection: View {
+/// Antes eran once círculos de 40 pt en una rejilla siempre desplegada: el atributo menos
+/// importante de la tarjeta se llevaba el trozo más grande de la pantalla. Ahora la fila enseña el
+/// color elegido y la paleta se abre en un popover.
+///
+/// `onColorChange(nil)` quita el color. En el lado compartido eso es `Patch.Set(null)`, que el
+/// repositorio distingue de «no toques el color» — ver CARD-PUT-001.
+struct CardColorRow: View {
     let color: String?
     let isArchived: Bool
     let onColorChange: (String?) -> Void
 
-    private let columns = [GridItem(.adaptive(minimum: 44), spacing: 12, alignment: .leading)]
+    @State private var showPalette = false
 
-    private var hasNoColor: Bool {
-        (color ?? "").isEmpty
-    }
+    private var hasNoColor: Bool { (color ?? "").isEmpty }
 
     var body: some View {
-        CardSection {
-            HStack {
-                Label("Color", systemImage: "paintpalette")
-                    .font(.subheadline.bold())
-
-                Spacer()
+        Button {
+            showPalette = true
+        } label: {
+            CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isArchived) {
+                if hasNoColor {
+                    CardPropertyPlaceholder("None")
+                } else {
+                    Circle()
+                        .fill(Color(hex: color ?? ""))
+                        .frame(width: 22, height: 22)
+                        .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
+                }
             }
+        }
+        .buttonStyle(.plain)
+        .disabled(isArchived)
+        .popover(isPresented: $showPalette) {
+            palette
+                .presentationCompactAdaptation(.popover)
+        }
+    }
 
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+    private var palette: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Card color")
+                .font(.subheadline.bold())
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 44), spacing: 12, alignment: .leading)],
+                alignment: .leading,
+                spacing: 12
+            ) {
                 swatch(
                     fill: Color(.tertiarySystemFill),
                     isSelected: hasNoColor,
@@ -47,6 +72,7 @@ struct ColorSection: View {
                     accessibilityLabel: "No color"
                 ) {
                     onColorChange(nil)
+                    showPalette = false
                 }
 
                 ForEach(cardColorPalette, id: \.self) { hex in
@@ -57,11 +83,13 @@ struct ColorSection: View {
                         accessibilityLabel: "Color \(hex)"
                     ) {
                         onColorChange(hex)
+                        showPalette = false
                     }
                 }
             }
-            .padding(.top, 4)
+            .frame(width: 244)
         }
+        .padding()
     }
 
     private func swatch(
@@ -82,6 +110,16 @@ struct ColorSection: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .overlay {
+                    // La muestra «sin color» ya lleva su icono: dos símbolos encima del mismo
+                    // círculo no se leen. Ahí la selección la marca sólo el borde.
+                    if isSelected && systemImage == nil {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
+                            .shadow(radius: 1)
+                    }
+                }
                 .overlay(
                     Circle().stroke(
                         isSelected ? Color.accentColor : Color.gray.opacity(0.3),
@@ -90,7 +128,6 @@ struct ColorSection: View {
                 )
         }
         .buttonStyle(.plain)
-        .disabled(isArchived)
         .accessibilityLabel(accessibilityLabel)
     }
 }
