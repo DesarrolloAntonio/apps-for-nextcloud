@@ -263,31 +263,14 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      * Scrolls down if the section is not immediately visible.
      */
     private fun expandArchivedSection(): Boolean {
-        // First try to find it directly
-        var archivedSection = device.wait(Until.findObject(By.textContains("Archived")), TIMEOUT)
-
-        // If not found, try scrolling down to find it
-        if (archivedSection == null) {
-            val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.scroll(Direction.DOWN, 0.5f)
-            waitFor(1000)
-            archivedSection = device.findObject(By.textContains("Archived"))
-        }
-
-        // Try one more scroll if still not found
-        if (archivedSection == null) {
-            val scrollable = device.findObject(By.scrollable(true))
-            scrollable?.scroll(Direction.DOWN, 0.5f)
-            waitFor(1000)
-            archivedSection = device.findObject(By.textContains("Archived"))
-        }
-
-        if (archivedSection != null) {
-            archivedSection.click()
-            waitFor(1500)
-            return true
-        }
-        return false
+        // Dos scrolls a mano no bastan: la sección *Archived* vive al FINAL de la lista de
+        // tableros y la cuenta de pruebas acumula unos cuantos. `findScrolling` baja hasta
+        // encontrarla (o hasta agotar la lista) en vez de rendirse a la segunda.
+        // Ver `docs/testplans/README.md` §1.4.
+        val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
+        archivedSection.click()
+        waitFor(1500)
+        return true
     }
 
     /**

@@ -180,7 +180,17 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         val closestMenu = menus
             .filter { kotlin.math.abs(it.visibleBounds.centerY() - bookmarkBounds.centerY()) < 200 }
             .minByOrNull { kotlin.math.abs(it.visibleBounds.centerY() - bookmarkBounds.centerY()) }
-            ?: return false
+            ?: run {
+                // Diagnóstico: sin esto el fallo sólo dice «no se pudo abrir el menú» y cada
+                // hipótesis cuesta otra ejecución entera.
+                takeScreenshot("menu_no_encontrado_$bookmarkTitle")
+                println(
+                    "[E2E] '$bookmarkTitle' está en y=${bookmarkBounds.centerY()} y los " +
+                        "«More options» visibles están en " +
+                        menus.map { it.visibleBounds.centerY() }
+                )
+                return false
+            }
 
         closestMenu.click()
         waitFor(800)
