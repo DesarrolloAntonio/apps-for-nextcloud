@@ -5,18 +5,20 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
-/** Ver la nota de política en `DeckDatabaseFactory`. */
+/**
+ * Ver la nota de política en `DeckDatabaseFactory`.
+ *
+ * Bookmarks va en la `version = 1` y nunca se ha publicado otra, así que no hay ninguna `Migration`
+ * que escribir todavía. El primer cambio de esquema tendrá que traer la suya: sin destructivo
+ * general, subir el número a secas hace que Room falle al arrancar.
+ */
 fun getBookmarksRoomDatabase(
     builder: RoomDatabase.Builder<BookmarksDatabase>
 ): BookmarksDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Ojo con el orden: `fallbackToDestructiveMigrationOnDowngrade` vuelve a poner
-        // `requireMigration = true` y **anula** al `fallbackToDestructiveMigration` de antes, así que
-        // encadenarlos deja la base sin red para las SUBIDAS de versión. Y no hace falta: el
-        // destructivo general ya cubre también las bajadas.
-        .fallbackToDestructiveMigration(dropAllTables = true)
+        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }
 

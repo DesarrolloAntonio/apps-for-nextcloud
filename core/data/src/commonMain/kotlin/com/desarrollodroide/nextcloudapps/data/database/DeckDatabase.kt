@@ -40,9 +40,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         PendingCloneOpEntity::class
     ],
     // 2: `CardEntity.referenceData` — el enlace que el servidor resuelve para las tarjetas cuyo
-    // título es una URL. Sin `Migration` a posta: hasta publicar se sube la versión y el
-    // `fallbackToDestructiveMigration` rehace la caché (decisión de 2026-07-29). Antes de publicar,
-    // esto necesita una migración de verdad.
+    // título es una URL. Ya tiene su migración de verdad: `DECK_MIGRATION_1_2` en
+    // `DeckDatabaseFactory`, donde está también la política (cada bump, su `Migration`).
     version = 2,
     exportSchema = true
 )
