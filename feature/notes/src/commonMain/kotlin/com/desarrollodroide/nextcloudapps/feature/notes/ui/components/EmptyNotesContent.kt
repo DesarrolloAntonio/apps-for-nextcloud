@@ -7,9 +7,11 @@ import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Note
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -101,5 +103,44 @@ fun EmptyNotesContent(
                 }
             }
         }
+    }
+}
+
+// Las cuatro razones. En la app harían falta cuatro servidores distintos para verlas todas.
+
+@Preview
+@Composable
+fun EmptyNotesContentNoNotesPreview() {
+    MaterialTheme {
+        EmptyNotesContent(reason = EmptyNotesReason.NO_NOTES, onCreateNote = {})
+    }
+}
+
+@Preview
+@Composable
+fun EmptyNotesContentNoSearchResultsPreview() {
+    MaterialTheme {
+        EmptyNotesContent(reason = EmptyNotesReason.NO_SEARCH_RESULTS)
+    }
+}
+
+@Preview
+@Composable
+fun EmptyNotesContentNoCategoryNotesPreview() {
+    MaterialTheme {
+        // Nombre largo a posta: es el que desborda antes.
+        EmptyNotesContent(
+            reason = EmptyNotesReason.NO_CATEGORY_NOTES,
+            categoryName = "Proyectos / Nextcloud / Migración",
+            onCreateNote = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun EmptyNotesContentNoFavoritesPreview() {
+    MaterialTheme {
+        EmptyNotesContent(reason = EmptyNotesReason.NO_FAVORITES)
     }
 }

@@ -246,7 +246,16 @@ fun NotesSidebarPaneContent(
                     // through "All Notes").
                     val uncategorizedCount = notes.count { it.category.isBlank() }
                     val showUncategorized = uncategorizedCount > 0
-                    if (categories.isNotEmpty()) {
+                    // El guard era `categories.isNotEmpty()`, que se comía justo el caso que esta
+                    // sección existe para cubrir: si NINGUNA nota tiene categoría, `categories` va
+                    // vacía, y con ella se iba también la fila «Uncategorized» — las notas sin
+                    // categoría quedaban accesibles sólo por «All Notes», que es literalmente lo que
+                    // el comentario de arriba dice que no debe pasar.
+                    //
+                    // Lo delata el propio código de más abajo: `if (categories.isEmpty()) Single`
+                    // dentro de un bloque que sólo corre cuando NO está vacía. Esa rama era
+                    // inalcanzable, y es la forma que tenía que tener la fila cuando va sola.
+                    if (categories.isNotEmpty() || showUncategorized) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(

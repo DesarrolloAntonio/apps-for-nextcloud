@@ -14,6 +14,9 @@ struct NotesListView: View {
     /// Título cuando no hay filtro. En el iPhone la lista **es** la sección, así que «Notes»; en el
     /// iPad la barra lateral ya se llama «Notes» y repetirlo en el panel de al lado queda raro.
     var rootTitle: String = "Notes"
+    /// El iPad ya pinta el ⚠️ de conflictos en la barra lateral, y esta lista vive en el panel de
+    /// al lado: sin esto salían **dos** avisos idénticos a la vez (visto por el usuario 2026-08-21).
+    var showConflictsButton: Bool = true
     @State private var pushEditor: Bool = false
     @State private var showConflicts: Bool = false
 
@@ -191,7 +194,7 @@ struct NotesListView: View {
                 }
                 .accessibilityLabel("Sync pending changes")
             }
-            if viewModel.conflictCount > 0 {
+            if showConflictsButton && viewModel.conflictCount > 0 {
                 Button {
                     showConflicts = true
                 } label: {
@@ -248,6 +251,8 @@ struct NotesListView: View {
 struct NoteConflictSheetView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Binding var isPresented: Bool
+    /// Nota que se está resolviendo ahora mismo, para enseñar el indicador y no dejar pulsar dos veces.
+    @State private var resolviendo: Int32? = nil
 
     var body: some View {
         NavigationStack {
@@ -260,14 +265,27 @@ struct NoteConflictSheetView: View {
                 }
                 ForEach(viewModel.conflicts, id: \.id) { note in
                     Section(note.title.isEmpty ? "Untitled note" : note.title) {
-                        Button("Keep mine") {
-                            viewModel.resolveConflict(noteId: note.id, resolution: .keepLocal)
-                        }
-                        Button("Keep server") {
-                            viewModel.resolveConflict(noteId: note.id, resolution: .keepRemote)
-                        }
-                        Button("Keep both") {
-                            viewModel.resolveConflict(noteId: note.id, resolution: .keepBoth)
+                        // Resolver un conflicto es una llamada de red y puede tardar. Sin señal
+                        // alguna, el usuario pulsa «Keep mine» y no sabe si ha hecho algo: se
+                        // queda mirando 20-30 s hasta que aparece un aviso (reportado 2026-08-21).
+                        if resolviendo == note.id {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Resolving…").foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Button("Keep mine") {
+                                resolviendo = note.id
+                                viewModel.resolveConflict(noteId: note.id, resolution: .keepLocal)
+                            }
+                            Button("Keep server") {
+                                resolviendo = note.id
+                                viewModel.resolveConflict(noteId: note.id, resolution: .keepRemote)
+                            }
+                            Button("Keep both") {
+                                resolviendo = note.id
+                                viewModel.resolveConflict(noteId: note.id, resolution: .keepBoth)
+                            }
                         }
                     }
                 }
@@ -281,6 +299,11 @@ struct NoteConflictSheetView: View {
             }
             .onChange(of: viewModel.conflictCount) { _, count in
                 if count == 0 { isPresented = false }
+            }
+            .onChange(of: viewModel.snackbarMessage) { _, mensaje in
+                // Si la resolución falló, el aviso llega por el snackbar y la nota sigue en la
+                // lista: hay que devolver los botones en vez de dejar el spinner girando.
+                if mensaje != nil { resolviendo = nil }
             }
         }
     }

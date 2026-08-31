@@ -3,7 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
@@ -14,7 +16,6 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,6 +63,12 @@ class NotesViewModel(
     private var currentAccount: NextcloudAccount? = null
     private var loadNotesJob: Job? = null
     private var observeJob: Job? = null
+    private var pendingCountJob: Job? = null
+    private var conflictsJob: Job? = null
+
+    /** Serializa la resolución de la sesión: [init] y un pull-to-refresh temprano pueden pedirla a
+     *  la vez, y sin esto cada uno registraría su propio juego de observadores de Room. */
+    private val accountMutex = Mutex()
 
     init {
         observeListStyle()
@@ -104,18 +111,32 @@ class NotesViewModel(
         // network sync hasn't started yet.
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            currentAccount = sessionUseCase.getCurrentSession()
-            currentAccount?.let { account ->
-                // 1. Start observing Room (SOT) - reactive updates
-                observeNotesFromRoom(account)
-                // 2. Observe offline-first sync state (pending + conflicts)
-                observeSyncCounts(account)
-                // 3. Sync from network in background
-                syncFromNetwork()
-            } ?: run {
+            if (ensureAccount() == null) {
                 _uiState.update { it.copy(isLoading = false, error = "No active session found") }
+            } else {
+                syncFromNetwork()
             }
         }
+    }
+
+    /**
+     * La cuenta activa, resolviéndola si aún no la teníamos, y arrancando los observadores de Room
+     * la primera vez.
+     *
+     * Antes esto vivía sólo en el `init`, así que cualquier entrada que llegara antes de que la
+     * sesión estuviera resuelta —el pull-to-refresh nada más abrir— se encontraba `currentAccount`
+     * a null y **volvía sin hacer nada ni decir nada**: el gesto de tirar de la lista no arrancaba
+     * ni el spinner.
+     */
+    private suspend fun ensureAccount(): NextcloudAccount? = accountMutex.withLock {
+        currentAccount?.let { return@withLock it }
+        val account = sessionUseCase.getCurrentSession() ?: return@withLock null
+        currentAccount = account
+        // 1. Start observing Room (SOT) - reactive updates
+        observeNotesFromRoom(account)
+        // 2. Observe offline-first sync state (pending + conflicts)
+        observeSyncCounts(account)
+        account
     }
 
     private fun observeNotesFromRoom(account: NextcloudAccount) {
@@ -139,12 +160,16 @@ class NotesViewModel(
     }
 
     private fun observeSyncCounts(account: NextcloudAccount) {
-        viewModelScope.launch {
+        // Cancelar antes de re-registrar, igual que observeNotesFromRoom: si algún día se vuelve a
+        // llamar con otra cuenta, dos colectores vivos sobre el mismo estado se pisan.
+        pendingCountJob?.cancel()
+        pendingCountJob = viewModelScope.launch {
             syncNotesUseCase.observePendingSyncCount(account).collect { count ->
                 _uiState.update { it.copy(pendingSyncCount = count) }
             }
         }
-        viewModelScope.launch {
+        conflictsJob?.cancel()
+        conflictsJob = viewModelScope.launch {
             resolveNoteConflictUseCase.observeConflicts(account).collect { conflicts ->
                 _uiState.update { it.copy(conflicts = conflicts, conflictCount = conflicts.size) }
             }
@@ -158,13 +183,31 @@ class NotesViewModel(
     fun resolveConflict(noteId: Int, resolution: NoteConflictResolution) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            resolveNoteConflictUseCase(account, noteId, resolution)
+            // La app se estaba bloqueando a sí misma (2026-08-21). `saveNote` y el autoguardado
+            // corren bajo `editorMutex`; esto **no lo tomaba**, así que resolver un conflicto podía
+            // solaparse con un autoguardado de la MISMA nota: una escritura coge el cerrojo del
+            // fichero en el servidor y la otra se lleva un **423 Locked**. El usuario lo vio como
+            // una nota imposible de resolver durante horas, mientras la web la editaba sin
+            // problema — o sea que el bloqueo no era del servidor, era nuestro.
+            //
+            // Y se cancela el autoguardado pendiente: si no, dos segundos después vuelve a escribir
+            // la nota que se acaba de resolver y puede resucitar el conflicto.
+            autosaveJob?.cancel()
+            editorMutex.withLock {
+                resolveNoteConflictUseCase(account, noteId, resolution)
                 .onFailure { error ->
                     logger.e(error) { "Failed to resolve conflict for note $noteId" }
                     _uiState.update {
-                        it.copy(snackbarMessage = error.message ?: "Failed to resolve conflict")
+                        it.copy(
+                            snackbarMessage = mensajeDeError(
+                                error,
+                                "Couldn't resolve the conflict",
+                                esResolucionDeConflicto = true
+                            )
+                        )
                     }
                 }
+            }
             // Room observer + conflict flow reflect the resolved state automatically.
         }
     }
@@ -180,12 +223,24 @@ class NotesViewModel(
     }
 
     private fun syncFromNetwork(isRefresh: Boolean = false) {
-        val account = currentAccount ?: return
         loadNotesJob?.cancel()
         loadNotesJob = viewModelScope.launch {
             _uiState.update {
                 if (isRefresh) it.copy(isRefreshing = true, error = null)
                 else it.copy(isLoading = true, error = null)
+            }
+
+            val account = ensureAccount() ?: run {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = if (it.allNotes.isEmpty()) "No active session found" else it.error,
+                        snackbarMessage = if (it.allNotes.isEmpty()) it.snackbarMessage
+                            else "No active session found"
+                    )
+                }
+                return@launch
             }
 
             // Offline-first: drain any queued create/update/delete first so the server has our
@@ -552,7 +607,23 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 val state = _uiState.value
-                _uiState.update { it.copy(isLoading = true) }
+                // Sin nada que escribir, «guardar» es cerrar el editor. Importa en la nota NUEVA
+                // vacía: createNote la rechaza ("Note must have a title or content"), así que
+                // pulsar el botón que la propia pantalla ofrecía devolvía un error. iOS ya
+                // deshabilitaba el botón en ese caso; Android no.
+                if (!state.hasUnsavedChanges()) {
+                    _uiState.update {
+                        it.copy(
+                            isEditing = false,
+                            editingNoteId = null,
+                            editTitle = "",
+                            editContent = "",
+                            editCategory = ""
+                        )
+                    }
+                    return@withLock
+                }
+                _uiState.update { it.copy(isLoading = true, isSavingNote = true) }
 
                 persistDraft(state).onSuccess { savedNote ->
                     _uiState.update {
@@ -564,6 +635,7 @@ class NotesViewModel(
                             editContent = "",
                             editCategory = "",
                             isLoading = false,
+                            isSavingNote = false,
                             snackbarMessage = if (state.editingNoteId != null) {
                                 "Note updated"
                             } else {
@@ -580,7 +652,8 @@ class NotesViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            snackbarMessage = error.message ?: "Failed to save note"
+                            isSavingNote = false,
+                            snackbarMessage = mensajeDeError(error, "Couldn't save the note")
                         )
                     }
                 }
@@ -590,50 +663,121 @@ class NotesViewModel(
 
     fun deleteNote(noteId: Int) {
         val account = currentAccount ?: return
+        // Mismo motivo que en resolveConflict: borrar mientras el editor tiene un autoguardado
+        // pendiente sobre ESA nota son dos escrituras a la vez sobre el mismo fichero — una coge el
+        // cerrojo en el servidor y la otra se lleva un 423 Locked — y además el update puede llegar
+        // DESPUÉS del borrado. En la tablet la lista está al lado del editor, así que borrar la nota
+        // que estás escribiendo es un gesto normal, no un caso raro.
+        autosaveJob?.cancel()
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
-            manageNotesUseCase.deleteNote(account, noteId)
-                .onSuccess {
-                    // Optimistic soft-delete: observeVisibleNotes already hides PENDING_DELETE rows,
-                    // so the Room observer drops it from the list — no manual list surgery, and no
-                    // need to cancel the sync (anti-clobber protects non-SYNCED rows from the pull).
-                    _uiState.update {
-                        it.copy(
-                            selectedNote = null,
-                            isEditing = false,
-                            isLoading = false,
-                            snackbarMessage = "Note deleted"
-                        )
+            editorMutex.withLock {
+                val editorAbierto = _uiState.value.editingNoteId == noteId
+                _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
+                manageNotesUseCase.deleteNote(account, noteId)
+                    .onSuccess {
+                        // Optimistic soft-delete: observeVisibleNotes already hides PENDING_DELETE
+                        // rows, so the Room observer drops it from the list — no manual list
+                        // surgery, and no need to cancel the sync (anti-clobber protects non-SYNCED
+                        // rows from the pull).
+                        _uiState.update {
+                            val base = it.copy(
+                                selectedNote = if (it.selectedNote?.id == noteId) null
+                                    else it.selectedNote,
+                                isLoading = false,
+                                snackbarMessage = "Note deleted"
+                            )
+                            // El editor sólo se cierra si lo borrado es lo que estaba abierto: en la
+                            // tablet se borra desde la lista mientras se edita OTRA nota, y cerrar
+                            // el editor ahí tiraba el borrador ajeno. Y cuando sí se cierra, se
+                            // limpia el buffer entero: dejar editingNoteId/editTitle vivos con
+                            // isEditing=false era un estado imposible del que dependía, por
+                            // accidente, que el autoguardado no resucitara la nota.
+                            if (editorAbierto) {
+                                base.copy(
+                                    isEditing = false,
+                                    editingNoteId = null,
+                                    editTitle = "",
+                                    editContent = "",
+                                    editCategory = ""
+                                )
+                            } else {
+                                base
+                            }
+                        }
                     }
-                }
-                .onFailure { error ->
-                    logger.e(error) { "Failed to delete note" }
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            snackbarMessage = error.message ?: "Failed to delete note"
-                        )
+                    .onFailure { error ->
+                        logger.e(error) { "Failed to delete note" }
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                snackbarMessage = mensajeDeError(error, "Couldn't delete the note")
+                            )
+                        }
                     }
-                }
+            }
         }
     }
 
+    /**
+     * Un mensaje que se pueda leer, no el de la excepción.
+     *
+     * `HttpException` lleva el texto crudo del cliente —«Failed to update note 3413: 423 Locked»—
+     * y eso es lo que le apareció al usuario el 2026-08-21. Un 423 es un bloqueo transitorio del
+     * fichero en el servidor y ya se reintenta solo abajo; si aun así llega aquí, hay que decirlo
+     * en cristiano y dejar claro que su cambio no se ha perdido.
+     */
+    private fun mensajeDeError(
+        error: Throwable,
+        porDefecto: String,
+        esResolucionDeConflicto: Boolean = false
+    ): String {
+        // Sólo se traducen los códigos que el usuario no puede entender por sí solos. Para todo
+        // lo demás se conserva el mensaje de origen: decir «no se pudo borrar» y tragarse el
+        // motivo que daba el servidor es peor que el problema que se está arreglando.
+        return when ((error as? HttpException)?.statusCode) {
+            // Ojo con el matiz: en un guardado normal la nota queda PENDING_UPDATE y el
+            // SyncManager la reintenta solo, así que «se sincronizará» es cierto. Al **resolver un
+            // conflicto** no: la nota se queda en CONFLICT y nadie lo reintenta, o sea que hay que
+            // pedirle al usuario que vuelva a intentarlo. Prometer que se sincroniza sería mentir.
+            423 -> if (esResolucionDeConflicto) {
+                "The note is locked on the server right now. Nothing was lost — try again in a moment."
+            } else {
+                "The note is locked on the server right now. Your change is saved here and will sync."
+            }
+            412 -> "The note changed on the server. Check the sync conflicts."
+            else -> error.message ?: porDefecto
+        }
+    }
+
+    /**
+     * Marcar/desmarcar favorito. Corre bajo [editorMutex] **sin cancelar el autoguardado**.
+     *
+     * `updateNote` en el repositorio lee la fila local, la copia con el campo nuevo y la escribe
+     * entera: dos updates concurrentes sobre la misma nota leen la MISMA fila de partida y el
+     * segundo devuelve el contenido al estado en que estaba — la estrella se comía lo recién
+     * escrito. Tomar el cerrojo los pone en fila. Y no se cancela el autoguardado a posta: encolado
+     * detrás del cerrojo se ejecuta igual, así que la estrella no cuesta el borrador.
+     */
     fun toggleFavorite(note: Note) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            manageNotesUseCase.toggleFavorite(account, note)
-                .onSuccess { updatedNote ->
-                    if (_uiState.value.selectedNote?.id == note.id) {
-                        _uiState.update { it.copy(selectedNote = updatedNote) }
+            editorMutex.withLock {
+                manageNotesUseCase.toggleFavorite(account, note)
+                    .onSuccess { updatedNote ->
+                        if (_uiState.value.selectedNote?.id == note.id) {
+                            _uiState.update { it.copy(selectedNote = updatedNote) }
+                        }
+                        // Room observer will pick up the change automatically
                     }
-                    // Room observer will pick up the change automatically
-                }
-                .onFailure { error ->
-                    logger.e(error) { "Failed to toggle favorite" }
-                    _uiState.update {
-                        it.copy(snackbarMessage = error.message ?: "Failed to update note")
+                    .onFailure { error ->
+                        logger.e(error) { "Failed to toggle favorite" }
+                        _uiState.update {
+                            it.copy(
+                                snackbarMessage = mensajeDeError(error, "Couldn't update the note")
+                            )
+                        }
                     }
-                }
+            }
         }
     }
 

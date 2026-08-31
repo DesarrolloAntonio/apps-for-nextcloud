@@ -114,13 +114,24 @@ class NotesSyncManager(
                 synced++
             } catch (e: HttpException) {
                 if (e.statusCode == 412) {
-                    logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
+                    // Un 412 no es siempre un conflicto: el servidor invalida el `etag` en cada
+                    // PUT, así que dos guardados solapados de la MISMA nota hacen que el segundo
+                    // llegue con el etag que el primero acaba de tirar. Si el servidor ya tiene lo
+                    // que mandábamos, ganó nuestra propia escritura — refrescar el etag y callar.
+                    // Ver `NotesRepositoryImpl.stashConflict`.
                     val remote = try {
                         notesApi.getNote(note.id).toDomain()
                     } catch (_: Exception) {
                         null
                     }
-                    noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
+                    if (remote != null && remote.content == note.content) {
+                        logger.d { "412 en la nota ${note.id} pero el servidor tiene lo nuestro: no es conflicto" }
+                        noteDao.markNoteAsSynced(note.id, id, remote.etag, remote.modified, note.localModified)
+                        synced++
+                    } else {
+                        logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
+                        noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
+                    }
                 } else {
                     logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
                 }

@@ -11,6 +11,14 @@ data class NotesUiState(
     val selectedCategory: String? = null,
     val searchQuery: String = "",
     val isLoading: Boolean = false,
+    /**
+     * Guardando la nota abierta ahora mismo.
+     *
+     * Aparte de [isLoading] a posta: ése también se enciende al recargar la lista de fondo, así que
+     * usarlo en el editor pondría «Saving…» cuando no se está guardando nada. Y guardar puede
+     * tardar de verdad — el servidor bloquea el fichero y hemos visto esperas de 20-30 s (2026-08-21).
+     */
+    val isSavingNote: Boolean = false,
     /** True only during a pull-to-refresh, so the pull spinner is reliably
      *  driven by the VM (separate from [isLoading], which shows the full-screen
      *  loader on the initial/empty load). */

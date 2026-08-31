@@ -189,6 +189,15 @@ struct NoteEditorView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
+                // Guardar puede tardar: el servidor bloquea el fichero de la nota y se han medido
+                // esperas de 20-30 s. Sin señal, pulsas «Save» y no sabes si ha pasado algo — que
+                // es justo lo que reportó el usuario en la hoja de conflictos (2026-08-21).
+                if viewModel.isSavingNote {
+                    HStack(spacing: 6) {
+                        ProgressView()
+                        Text("Saving…").foregroundStyle(.secondary)
+                    }
+                } else {
                 Button("Save") {
                     viewModel.saveNote()
                 }
@@ -200,6 +209,7 @@ struct NoteEditorView: View {
                     viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                     viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
+                }
             }
         } else if let note = viewModel.selectedNote {
             ToolbarItemGroup(placement: .primaryAction) {

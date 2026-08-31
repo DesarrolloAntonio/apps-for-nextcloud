@@ -2,6 +2,12 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -192,6 +198,25 @@ fun NotesAdaptiveScreen(
         }
     }
 
+    // AND-4, la mitad que faltaba: el SnackbarHost vive AQUÍ, no dentro de un panel.
+    //
+    // Estaba sólo en `NotesContentPaneContent`, o sea en el panel de la LISTA. En el teléfono el
+    // scaffold compone un panel cada vez, así que con el editor abierto ese host no existe: los
+    // mensajes de `saveNote` en su rama de error —justo los que motivaron `mensajeDeError`, el
+    // «423 Locked» que reportaste el 2026-08-21— no se pintaban. Y como nadie llamaba a
+    // `onSnackbarShown`, el mensaje se quedaba en el estado y saltaba MÁS TARDE, al volver a la
+    // lista, descolgado de lo que lo provocó.
+    //
+    // Guardar falla dejando `isEditing = true` a propósito (AND-3), o sea que el usuario se
+    // quedaba en el editor mirando una pantalla que no decía absolutamente nada.
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.snackbarMessage) {
+        uiState.snackbarMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearSnackbar()
+        }
+    }
+
     // Dialog state
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var showConflicts by remember { mutableStateOf(false) }
@@ -249,12 +274,22 @@ fun NotesAdaptiveScreen(
     // The editor content. Siempre en el panel de detalle (AND-755).
     val editorPane: @Composable () -> Unit = {
         if (uiState.isEditing) {
+            // COMMON-6, la otra mitad: quién se está editando lo dice `editingNoteId`, no
+            // `selectedNote`. `selectedNote` es además "qué fila va resaltada en la lista", y
+            // selectCategory/toggleFavoritesFilter lo ponen a null — clics normales en la tablet,
+            // donde la barra lateral está a la vista A LA VEZ que el editor. Con eso el editor de
+            // una nota existente pasaba a anunciarse como «New Note» y **perdía los botones de
+            // estrella y papelera** a media escritura. El guardado ya ramificaba bien; lo que
+            // faltaba era que la pantalla contase lo mismo.
+            val editedNote = uiState.editingNoteId?.let { id ->
+                uiState.allNotes.firstOrNull { it.id == id }
+            }
             NoteEditor(
                 title = uiState.editTitle,
                 content = uiState.editContent,
                 category = uiState.editCategory,
-                isFavorite = uiState.selectedNote?.favorite ?: false,
-                isNewNote = uiState.selectedNote == null,
+                isFavorite = editedNote?.favorite ?: false,
+                isNewNote = uiState.editingNoteId == null,
                 onTitleChange = viewModel::updateEditTitle,
                 onContentChange = viewModel::updateEditContent,
                 onCategoryClick = {
@@ -268,13 +303,18 @@ fun NotesAdaptiveScreen(
                     viewModel.saveNote()
                 },
                 onCancel = {
+                    // Un guardado FALLIDO deja `awaitingSaveResult` a true (el editor sigue abierto
+                    // a posta, AND-3). Si luego se cancela, el LaunchedEffect vería la transición a
+                    // isEditing=false y volvería atrás OTRA vez encima de este navigateBack: dos
+                    // pantallas de un tirón, saltándose la lista.
+                    awaitingSaveResult = false
                     viewModel.cancelEditing()
                     scope.launch { navigator.navigateBack() }
                 },
-                onToggleFavorite = uiState.selectedNote?.let { note ->
+                onToggleFavorite = editedNote?.let { note ->
                     { viewModel.toggleFavorite(note) }
                 },
-                onDelete = uiState.selectedNote?.let { note ->
+                onDelete = editedNote?.let { note ->
                     { noteToDelete = note }
                 },
                 // AND-755: el editor siempre se empuja, también en tablet, así que siempre hay
@@ -340,12 +380,11 @@ fun NotesAdaptiveScreen(
                 onConflictsClick = { showConflicts = true },
                 // In Compact this list is the entry screen → offer the "switch to Sidebar"
                 // toggle. Null in the tablet Detail pane (showChips = false) so it hides.
-                onToggleListStyle = if (showChips) onToggleListStyle else null,
-                snackbarMessage = uiState.snackbarMessage,
-                onSnackbarShown = { viewModel.clearSnackbar() }
+                onToggleListStyle = if (showChips) onToggleListStyle else null
             )
         }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     NavigableListDetailPaneScaffold(
         navigator = navigator,
         defaultBackBehavior = BackNavigationBehavior.PopLatest,
@@ -441,13 +480,26 @@ fun NotesAdaptiveScreen(
         }
     )
 
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
     // Dialogs
     noteToDelete?.let { note ->
         DeleteNoteDialog(
             noteTitle = note.title,
             onConfirm = {
+                // Borrar desde DENTRO del editor cierra el editor en el ViewModel, pero el scaffold
+                // seguía plantado en el destino NoteDetail: quedaba el panel vacío de la red de
+                // seguridad de AND-2, indistinguible de una app rota, y había que darle al atrás a
+                // mano. Sólo se vuelve si lo borrado era lo que estaba abierto — desde la lista de
+                // la tablet se borra OTRA nota y ahí no hay que mover nada.
+                val cerrabaElEditor = uiState.editingNoteId == note.id
                 viewModel.deleteNote(note.id)
                 noteToDelete = null
+                if (cerrabaElEditor) scope.launch { navigator.navigateBack() }
             },
             onDismiss = { noteToDelete = null }
         )

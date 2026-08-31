@@ -1,6 +1,9 @@
 import SwiftUI
 import UIKit
 
+// Editor de markdown compartido. Vivía en `Features/Notes/`, pero lo usan Notes **y** la
+// descripción de una tarjeta de Deck, así que su sitio es `Core/Components/` (CLAUDE.md).
+
 /// Bridges a `UITextView` to SwiftUI so the markdown toolbar can insert syntax at the
 /// caret (or wrap the current selection) — something SwiftUI's `TextEditor` can't do
 /// because it doesn't expose the selection. Mirrors Android's `MarkdownToolbar`.
@@ -66,6 +69,11 @@ struct MarkdownTextView: UIViewRepresentable {
     /// Identidad de lo que se edita. Al cambiar, la vista se resincroniza a la fuerza.
     let documentId: String
     let controller: MarkdownEditorController
+    /// `false` = el editor **no** scrollea por su cuenta: crece con el texto y deja scrollear al
+    /// contenedor. Es lo que hace falta cuando va metido dentro de un `ScrollView` de SwiftUI (el
+    /// detalle de una tarjeta de Deck) — dos scrolls anidados se pelean por el dedo. En Notes
+    /// ocupa la pantalla entera y sí scrollea él.
+    var scrollsInternally: Bool = true
 
     func makeUIView(context: Context) -> UITextView {
         let tv = UITextView()
@@ -75,6 +83,13 @@ struct MarkdownTextView: UIViewRepresentable {
         tv.backgroundColor = .clear
         tv.textContainerInset = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         tv.text = text
+        tv.isScrollEnabled = scrollsInternally
+        if !scrollsInternally {
+            // Sin scroll propio, el `UITextView` tiene que poder crecer: si cede a la compresión
+            // vertical, SwiftUI lo deja en una línea.
+            tv.setContentCompressionResistancePriority(.required, for: .vertical)
+            tv.setContentHuggingPriority(.defaultLow, for: .vertical)
+        }
         context.coordinator.documentId = documentId
         controller.textView = tv
         return tv

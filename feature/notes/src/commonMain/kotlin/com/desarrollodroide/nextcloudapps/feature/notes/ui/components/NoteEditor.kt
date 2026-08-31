@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusRequester
@@ -159,6 +160,12 @@ fun NoteEditor(
                         }
                         FilledIconButton(
                             onClick = onSave,
+                            // Nextcloud Notes deriva el título de la primera línea, así que exigir
+                            // título aparte bloquearía guardar una nota con sólo cuerpo. Sólo se
+                            // bloquea cuando no hay NADA que guardar, que es además lo que el
+                            // servidor rechaza ("Note must have a title or content"). Paridad con
+                            // iOS, que ya lo deshabilitaba (NoteEditorView).
+                            enabled = title.isNotBlank() || content.isNotBlank(),
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -379,6 +386,47 @@ private fun MarkdownToolbarButton(
             contentDescription = contentDescription,
             modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Preview
+@Composable
+fun NoteEditorNewEmptyPreview() {
+    MaterialTheme {
+        // El ✓ tiene que salir APAGADO: sin título ni cuerpo no hay nada que guardar, y el
+        // servidor rechaza la nota ("Note must have a title or content").
+        NoteEditor(
+            title = "",
+            content = "",
+            category = "",
+            isNewNote = true,
+            onTitleChange = {},
+            onContentChange = {},
+            onCategoryClick = {},
+            onSave = {},
+            onCancel = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+fun NoteEditorExistingPreview() {
+    MaterialTheme {
+        NoteEditor(
+            title = "Reunión del lunes",
+            content = "# Puntos\n\n- Repasar el backlog\n- Cerrar QA-20\n",
+            category = "Trabajo",
+            isFavorite = true,
+            isNewNote = false,
+            onTitleChange = {},
+            onContentChange = {},
+            onCategoryClick = {},
+            onSave = {},
+            onCancel = {},
+            onToggleFavorite = {},
+            onDelete = {}
         )
     }
 }
