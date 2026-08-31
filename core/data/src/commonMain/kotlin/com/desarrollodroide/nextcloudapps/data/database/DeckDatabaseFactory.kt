@@ -1,39 +1,62 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * Sin migraciones mientras la app no se publique (decisión del usuario, 2026-07-29).
+ * Política de migraciones de las cuatro bases (revertida el 2026-08-27, de cara a publicar).
  *
- * Una `Migration` sólo se ejecuta si el móvil ya tiene un fichero de base con una versión menor.
- * La app **nunca ha salido a producción**, así que no existe ese fichero en ningún sitio: cada
- * instalación crea la base directamente en la versión declarada. Las seis migraciones que había
- * escritas a mano (Deck 5→6, 6→7, 7→8; Notes 1→2; Bookmarks 1→2, 2→3) eran **código inalcanzable**,
- * y testearlas (`DATA-46`) habría sido trabajo sobre algo que nunca iba a correr.
+ * Entre 2026-07-29 y hoy las cuatro fábricas llevaban `fallbackToDestructiveMigration(dropAllTables
+ * = true)`: mientras la app no estuviera publicada no había ninguna instalación con datos que
+ * migrar, así que cualquier cambio de esquema simplemente recreaba la base. Eso deja de ser cierto
+ * en la v1.0 — esa línea es un permiso permanente para vaciarle la base al usuario en **cualquier**
+ * subida de versión posterior, y encima en silencio.
  *
- * Así que las cuatro bases vuelven a `version = 1` y durante el desarrollo cualquier cambio de
- * esquema simplemente **recrea la base**: son caché, se rebajan del servidor, y lo único que se
- * pierde son los cambios locales pendientes del móvil de desarrollo.
+ * Estado actual:
+ * - **No hay ningún destructivo para las SUBIDAS.** Si un bump de versión llega sin su `Migration`,
+ *   Room revienta con `IllegalStateException` en el primer arranque de desarrollo. Falla ruidoso y
+ *   en tu máquina, en vez de silencioso y en el móvil del usuario.
+ * - `fallbackToDestructiveMigrationOnDowngrade` es la única red que queda. Una BAJADA de versión
+ *   sólo pasa si alguien instala un APK más viejo encima, y ahí no existe alternativa correcta:
+ *   el esquema nuevo no se puede des-migrar.
  *
- * ⚠️ **Al preparar la publicación hay que quitar el `fallbackToDestructiveMigration`** de las cuatro
- * fábricas. A partir de la v1.0 sí hay usuarios con ficheros en disco, y esa línea es un permiso
- * permanente para vaciarles la base en cualquier subida de versión posterior. Desde ahí, cada bump
- * con su `Migration` y su test instrumentado (`DATA-46` / `AND-32`).
+ * ⚠️ **Ojo con el ORDEN de los `fallback`.** `fallbackToDestructiveMigrationOnDowngrade` vuelve a
+ * poner `requireMigration = true`, así que encadenado DESPUÉS de un `fallbackToDestructiveMigration`
+ * lo anula. No es un problema aquí porque ya no hay destructivo general, pero es la trampa que hizo
+ * falta descubrir dos veces.
+ *
+ * **A partir de ahora, cada cambio de esquema = subir `version` + escribir su `Migration` + su test
+ * instrumentado** (`DATA-46` / `AND-32`). Los `.json` de `schemas` están exportados
+ * (`core/data/build.gradle.kts` → `room { schemaDirectory(...) }`), que es lo que permite testear
+ * una migración con `MigrationTestHelper` en vez de a ojo.
  */
+
+/**
+ * v1 → v2: añade la columna `referenceData` a `cards` (tarjetas-referencia, el título crudo trae la
+ * URL y el servidor resuelve el título de verdad).
+ *
+ * TEXT anulable y sin `DEFAULT`: es exactamente lo que produce `ADD COLUMN`, así que el esquema
+ * resultante casa con el que Room espera sin tener que recrear la tabla.
+ */
+val DECK_MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `referenceData` TEXT")
+    }
+}
+
 fun getRoomDatabase(
     builder: RoomDatabase.Builder<DeckDatabase>
 ): DeckDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Ojo con el orden: `fallbackToDestructiveMigrationOnDowngrade` vuelve a poner
-        // `requireMigration = true` y **anula** al `fallbackToDestructiveMigration` de antes, así que
-        // encadenarlos deja la base sin red para las SUBIDAS de versión. Y no hace falta: el
-        // destructivo general ya cubre también las bajadas.
-        .fallbackToDestructiveMigration(dropAllTables = true)
+        .addMigrations(DECK_MIGRATION_1_2)
+        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }
 
