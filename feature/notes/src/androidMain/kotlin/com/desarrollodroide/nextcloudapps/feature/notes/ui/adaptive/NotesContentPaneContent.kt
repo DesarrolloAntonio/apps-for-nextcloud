@@ -14,8 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -41,6 +39,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopB
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
 /**
@@ -86,11 +85,7 @@ fun NotesContentPaneContent(
     onSyncClick: () -> Unit = {},
     onConflictsClick: () -> Unit = {},
     // Non-null in Compact only → renders a "switch to Sidebar style" button in the top bar.
-    onToggleListStyle: (() -> Unit)? = null,
-    /** Mensaje pendiente de mostrar en el snackbar, o null. Ver [onSnackbarShown]. */
-    snackbarMessage: String? = null,
-    /** Se invoca cuando el snackbar ya se ha mostrado, para que el VM limpie el mensaje. */
-    onSnackbarShown: () -> Unit = {}
+    onToggleListStyle: (() -> Unit)? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     // Show the pull spinner only when the pull started in THIS pane — both panes
@@ -108,17 +103,9 @@ fun NotesContentPaneContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
-    // AND-4: androidMain de Notes no tenía snackbar NINGUNO, así que los 7 mensajes del
-    // NotesViewModel (guardado, borrado, conflicto resuelto y sus errores) se perdían por
-    // completo. El único consumidor era NotesListScreen, que en Android no se usa: la ruta
-    // adaptativa pasa por aquí. clearSnackbar() existía en el VM y no lo llamaba nadie.
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(snackbarMessage) {
-        snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            onSnackbarShown()
-        }
-    }
+    // AND-4: el SnackbarHost NO va aquí. Estuvo, y por eso los errores de guardar no se veían: en
+    // el teléfono el scaffold compone un panel cada vez, así que con el editor delante este panel
+    // no existe. Vive en `NotesAdaptiveScreen`, por encima de los tres paneles.
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -127,7 +114,6 @@ fun NotesContentPaneContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
@@ -605,4 +591,77 @@ private fun NoteCategoryChips(
             )
         }
     }
+}
+
+// Estados que cuesta alcanzar con la app en la mano: hay que tirar la red en el momento justo.
+
+private val previewNotes = listOf(
+    Note(1, "Reunión del lunes", "Repasar el backlog y cerrar QA-20.", "Trabajo", true, 1_756_000_000L),
+    Note(2, "Lista de la compra", "Pan, café, y la fruta esa que nunca me acuerdo.", "", false, 1_755_900_000L),
+    Note(3, "", "A veces la primera línea ES el título, así que la tarjeta tiene que aguantar un " +
+        "título vacío sin dejar un hueco raro.", "Personal", false, 1_755_800_000L)
+)
+
+@Composable
+private fun NotesContentPanePreviewHost(
+    notes: List<Note>,
+    isLoading: Boolean = false,
+    error: String? = null,
+    isExpanded: Boolean = false,
+    showCategoryChips: Boolean = false
+) {
+    MaterialTheme {
+        NotesContentPaneContent(
+            notes = notes,
+            selectedNote = null,
+            searchQuery = "",
+            selectedCategory = null,
+            showFavoritesOnly = false,
+            isLoading = isLoading,
+            isRefreshing = false,
+            error = error,
+            categories = listOf("Trabajo", "Personal", "Recetas"),
+            sortBy = NoteSortBy.LAST_MODIFIED,
+            viewMode = NoteViewMode.LIST,
+            isExpanded = isExpanded,
+            onSearchQueryChange = {},
+            onSortByChange = {},
+            onViewModeChange = {},
+            onNoteClick = {},
+            onFavoriteClick = {},
+            onDeleteClick = {},
+            onCategoryClick = {},
+            onNewNote = {},
+            onRefresh = {},
+            showCategoryChips = showCategoryChips
+        )
+    }
+}
+
+@Preview(name = "Teléfono con chips", device = "spec:width=411dp,height=891dp,dpi=420")
+@Composable
+fun NotesContentPanePhonePreview() {
+    NotesContentPanePreviewHost(notes = previewNotes, showCategoryChips = true)
+}
+
+@Preview(name = "Cargando", device = "spec:width=411dp,height=891dp,dpi=420")
+@Composable
+fun NotesContentPaneLoadingPreview() {
+    NotesContentPanePreviewHost(notes = emptyList(), isLoading = true)
+}
+
+@Preview(name = "Error sin caché", device = "spec:width=411dp,height=891dp,dpi=420")
+@Composable
+fun NotesContentPaneErrorPreview() {
+    NotesContentPanePreviewHost(
+        notes = emptyList(),
+        error = "Unable to resolve host \"nas.local\""
+    )
+}
+
+// Tablet: sin FAB, el "+" vive en las acciones de la barra (AND-51).
+@Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp,dpi=240")
+@Composable
+fun NotesContentPaneTabletPreview() {
+    NotesContentPanePreviewHost(notes = previewNotes, isExpanded = true)
 }

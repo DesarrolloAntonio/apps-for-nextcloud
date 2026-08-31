@@ -43,7 +43,13 @@ struct NotesSplitView: View {
             // guardar-al-volver y el reabrir-la-misma-nota ya resueltos. Sin chips, porque las
             // categorías ya están en la barra lateral.
             NavigationStack {
-                NotesListView(viewModel: viewModel, showChips: false, rootTitle: "All notes")
+                NotesListView(
+                    viewModel: viewModel,
+                    showChips: false,
+                    rootTitle: "All notes",
+                    // El ⚠️ ya está en la barra lateral; aquí sería el segundo.
+                    showConflictsButton: false
+                )
             }
         }
         .navigationSplitViewStyle(.balanced)

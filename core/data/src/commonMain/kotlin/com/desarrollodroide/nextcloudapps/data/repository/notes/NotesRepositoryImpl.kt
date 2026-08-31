@@ -15,6 +15,7 @@ import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -281,14 +282,16 @@ class NotesRepositoryImpl(
         }
 
         return try {
-            val server = notesApi.updateNote(
-                id = noteId,
-                title = title,
-                content = content,
-                category = category,
-                favorite = favorite,
-                ifMatch = existing.baseEtag.takeIf { it.isNotBlank() }
-            ).toDomain()
+            val server = reintentandoSiEstaBloqueada {
+                notesApi.updateNote(
+                    id = noteId,
+                    title = title,
+                    content = content,
+                    category = category,
+                    favorite = favorite,
+                    ifMatch = existing.baseEtag.takeIf { it.isNotBlank() }
+                )
+            }.toDomain()
             noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, updated.localModified)
             Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: server)
         } catch (e: HttpException) {
@@ -296,7 +299,7 @@ class NotesRepositoryImpl(
                 // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
-                stashConflict(noteId, id)
+                stashConflict(noteId, id, updated.content, updated.localModified)
                 Result.success(updated.toDomain())
             } else {
                 logger.w(e) { "Failed to update note $noteId online (${e.statusCode}), kept PENDING_UPDATE" }
@@ -308,13 +311,73 @@ class NotesRepositoryImpl(
         }
     }
 
-    /** Fetch the server's current version of a conflicted note and park it in CONFLICT. */
-    private suspend fun stashConflict(noteId: Int, accId: String) {
+
+    /**
+     * Reintenta una escritura que el servidor rechaza con **423 Locked**.
+     *
+     * En Nextcloud un 423 es un bloqueo **transitorio** del fichero de la nota: alguien —o la
+     * propia app, si dos guardados de la misma nota se solapan— lo tiene tomado un instante. No es
+     * un error del usuario y no debería llegarle como *«Failed to update note 3413: 423 Locked»*,
+     * que es lo que vio el 2026-08-21 al resolver un conflicto.
+     *
+     * Cuatro intentos con espera creciente (~6 s). Llegué a subirlo a seis (~25 s) creyendo que el
+     * bloqueo era del servidor, y era al revés: **lo causaba la propia app** al solapar dos
+     * escrituras de la misma nota, así que más reintentos sólo añadían más contienda. Con el
+     * cerrojo compartido en `NotesViewModel.resolveConflict` esto pasa a ser lo que debió ser
+     * siempre: una red de seguridad para un choque puntual, no el arreglo.
+     * Si sigue bloqueado, que suba el error y el llamante decida (en `updateNote` eso significa
+     * quedarse en `PENDING_UPDATE` y reintentar luego).
+     */
+    private suspend fun <T> reintentandoSiEstaBloqueada(
+        intentos: Int = 4,
+        bloque: suspend () -> T
+    ): T {
+        var espera = 400L
+        repeat(intentos) { intento ->
+            try {
+                return bloque()
+            } catch (e: HttpException) {
+                if (e.statusCode != 423 || intento == intentos - 1) throw e
+                logger.d { "Nota bloqueada en el servidor (423); reintento en ${espera}ms" }
+                delay(espera)
+                espera *= 2
+            }
+        }
+        error("inalcanzable")
+    }
+
+    /**
+     * Un 412 **no** es siempre un conflicto.
+     *
+     * El servidor de Notes cambia el `etag` en cada PUT y rechaza con 412 cualquiera que llegue con
+     * uno viejo (comprobado contra el NAS el 2026-08-21: PUT con el etag anterior → 412). Eso
+     * incluye los que se pisa la propia app: dos guardados solapados de la misma nota —el autosave
+     * mientras escribes y el guardado al salir, o `updateNote` y el `SyncManager` empujando la
+     * misma fila— hacen que el segundo llegue con el etag que el primero acaba de invalidar.
+     *
+     * El usuario lo vio así (2026-08-21, «Designed for iPad»): crear una nota, editarla, y que
+     * saltara *«Sync conflicts»* de una nota que **nadie más había tocado**.
+     *
+     * Así que antes de parkear nada se mira el contenido del servidor: si es el que acabábamos de
+     * mandar, ganó nuestra propia escritura y sólo hay que refrescar el `etag`. Sólo si difiere de
+     * verdad hay conflicto que enseñar.
+     */
+    private suspend fun stashConflict(
+        noteId: Int,
+        accId: String,
+        contenidoEnviado: String?,
+        localModifiedEnviado: Long
+    ) {
         val remote = try {
             notesApi.getNote(noteId).toDomain()
         } catch (e: Exception) {
             logger.w(e) { "Couldn't fetch remote for conflicted note $noteId" }
             null
+        }
+        if (remote != null && contenidoEnviado != null && remote.content == contenidoEnviado) {
+            logger.d { "412 en la nota $noteId pero el servidor tiene lo nuestro: no es conflicto" }
+            noteDao.markNoteAsSynced(noteId, accId, remote.etag, remote.modified, localModifiedEnviado)
+            return
         }
         noteDao.markNoteConflict(noteId, accId, remote?.content, remote?.etag)
     }
@@ -398,14 +461,16 @@ class NotesRepositoryImpl(
                 NoteConflictResolution.KEEP_LOCAL -> {
                     // Overwrite the server with the local content using its CURRENT etag.
                     val freshEtag = notesApi.getNote(noteId).etag
-                    val server = notesApi.updateNote(
-                        id = noteId,
-                        title = note.title,
-                        content = note.content,
-                        category = note.category,
-                        favorite = note.favorite,
-                        ifMatch = freshEtag.takeIf { it.isNotBlank() }
-                    ).toDomain()
+                    val server = reintentandoSiEstaBloqueada {
+                        notesApi.updateNote(
+                            id = noteId,
+                            title = note.title,
+                            content = note.content,
+                            category = note.category,
+                            favorite = note.favorite,
+                            ifMatch = freshEtag.takeIf { it.isNotBlank() }
+                        )
+                    }.toDomain()
                     noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, note.localModified)
                 }
                 NoteConflictResolution.KEEP_BOTH -> {

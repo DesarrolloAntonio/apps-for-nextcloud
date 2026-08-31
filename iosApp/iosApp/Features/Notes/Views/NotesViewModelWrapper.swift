@@ -24,6 +24,8 @@ class NotesViewModelWrapper: ObservableObject {
     var selectedCategory: String? { uiState.selectedCategory }
     var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
     var isLoading: Bool { uiState.isLoading }
+    /// Guardando la nota abierta. Aparte de `isLoading`, que también cubre recargas de la lista.
+    var isSavingNote: Bool { uiState.isSavingNote }
     var isEditing: Bool { uiState.isEditing }
     var editTitle: String { uiState.editTitle }
     var editContent: String { uiState.editContent }
@@ -82,6 +84,7 @@ class NotesViewModelWrapper: ObservableObject {
             selectedCategory: nil,
             searchQuery: "",
             isLoading: true,
+            isSavingNote: false,
             isRefreshing: false,
             error: nil,
             showFavoritesOnly: false,
