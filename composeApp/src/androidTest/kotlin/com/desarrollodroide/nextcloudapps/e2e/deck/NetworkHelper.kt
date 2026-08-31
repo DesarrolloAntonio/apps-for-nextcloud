@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.e2e.deck
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 
@@ -68,7 +71,37 @@ object NetworkHelper {
     fun goOnline() {
         enableWifi()
         enableMobileData()
-        Thread.sleep(2000) // Wait for full reconnection
+        awaitConnectivity()
+    }
+
+    /**
+     * Espera a que la red esté **de verdad** disponible, en vez de dormir un rato fijo.
+     *
+     * `enableWifi()` + 2 s no bastaba: en el emulador reconectar el WiFi tarda bastante más, y el
+     * NAS se alcanza por Tailscale **encima** de ese WiFi. El test offline terminaba, su
+     * `tearDown` «restauraba» la red y el siguiente test arrancaba sin conexión: fallaba con un
+     * «X debería existir» que parece un bug de la app y es la red que aún no había vuelto.
+     *
+     * Es la explicación más probable de que varias suites pasen en solitario y caigan en la
+     * pasada completa (2026-08-21).
+     */
+    fun awaitConnectivity(timeoutMs: Long = 45_000) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            val listo = caps != null &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            if (listo) {
+                // Un respiro extra: `VALIDATED` es que hay internet, no que Tailscale haya
+                // rehecho el túnel hasta el NAS.
+                Thread.sleep(2_000)
+                return
+            }
+            Thread.sleep(1_000)
+        }
     }
 
     /**
