@@ -164,6 +164,8 @@ struct NoteEditorView: View {
                         .font(.body)
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        // Sin esto el cuerpo de la nota en lectura no se puede copiar.
+                        .textSelection(.enabled)
                 }
             }
             .padding(20)

@@ -11,7 +11,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
  * - On phones: Shows full-screen navigation (handled by Material 3 Adaptive)
  */
 @Composable
-actual fun NewsMainScreen(
+fun NewsMainScreen(
     viewModel: NewsViewModel,
     onBackClick: () -> Unit
 ) {

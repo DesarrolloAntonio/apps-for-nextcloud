@@ -10,12 +10,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-actual fun LoginWebView(
+fun LoginWebView(
     url: String,
-    modifier: Modifier,
-    onPageStarted: (String) -> Unit,
-    onPageFinished: (String) -> Unit,
-    onError: (String) -> Unit
+    modifier: Modifier = Modifier,
+    onPageStarted: (String) -> Unit = {},
+    onPageFinished: (String) -> Unit = {},
+    onError: (String) -> Unit = {}
 ) {
     AndroidView(
         factory = { context ->

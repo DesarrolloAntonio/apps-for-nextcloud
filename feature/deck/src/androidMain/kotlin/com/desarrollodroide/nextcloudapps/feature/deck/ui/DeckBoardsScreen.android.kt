@@ -11,7 +11,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewM
  * - On phones: Shows full-screen navigation (handled by Material 3 Adaptive)
  */
 @Composable
-actual fun DeckBoardsScreen(
+fun DeckBoardsScreen(
     viewModel: BoardsListViewModel,
     onBoardClick: (Int) -> Unit,
     onBackClick: () -> Unit,

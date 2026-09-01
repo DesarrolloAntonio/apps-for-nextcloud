@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.utils
 
-import androidx.compose.ui.graphics.Color
 import kotlinx.datetime.*
 import kotlin.time.ExperimentalTime
 
@@ -108,40 +107,6 @@ object DateUtils {
         }
     }
     
-    /**
-     * Get colors based on proximity level
-     * Returns a pair of (backgroundColor, textColor)
-     */
-    fun getProximityColors(proximityLevel: Int, alpha: Float = 1f): Pair<Color, Color> {
-        return when (proximityLevel) {
-            0 -> { // Overdue - Red
-                Color(0xFFE53935).copy(alpha = 0.1f * alpha) to
-                Color(0xFFE53935).copy(alpha = alpha)
-            }
-            1 -> { // Today - Orange
-                Color(0xFFFF6F00).copy(alpha = 0.1f * alpha) to
-                Color(0xFFFF6F00).copy(alpha = alpha)
-            }
-            2 -> { // Tomorrow - Yellow
-                Color(0xFFFFA000).copy(alpha = 0.1f * alpha) to
-                Color(0xFFFFA000).copy(alpha = alpha)
-            }
-            else -> { // Future - Normal/Blue
-                Color(0xFF2196F3).copy(alpha = 0.1f * alpha) to
-                Color(0xFF2196F3).copy(alpha = alpha)
-            }
-        }
-    }
-    
-    /**
-     * Get colors directly from date string
-     * Convenience method that combines getProximityLevel and getProximityColors
-     */
-    @OptIn(ExperimentalTime::class)
-    fun getDateColors(dateString: String?, alpha: Float = 1f): Pair<Color, Color> {
-        val level = getProximityLevel(dateString)
-        return getProximityColors(level, alpha)
-    }
     
     /**
      * Format a date for display with time if it's today, otherwise just date

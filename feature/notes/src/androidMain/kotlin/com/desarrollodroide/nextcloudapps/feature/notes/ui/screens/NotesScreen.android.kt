@@ -11,7 +11,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
  * - On phones: Shows full-screen navigation (handled by Material 3 Adaptive)
  */
 @Composable
-actual fun NotesScreen(
+fun NotesScreen(
     viewModel: NotesViewModel,
     onBackClick: () -> Unit
 ) {
