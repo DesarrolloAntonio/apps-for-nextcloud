@@ -60,7 +60,7 @@ import kotlin.coroutines.resumeWithException
 
 private val logger = Logger.withTag("QrLoginScanner")
 
-actual fun isQrLoginScannerAvailable(): Boolean = true
+fun isQrLoginScannerAvailable(): Boolean = true
 
 /**
  * Lector de QR con CameraX para la vista previa y ZXing para descodificar.
@@ -70,7 +70,7 @@ actual fun isQrLoginScannerAvailable(): Boolean = true
  * diálogo, que el sistema ya no enseñaría de todas formas.
  */
 @Composable
-actual fun QrLoginScanner(
+fun QrLoginScanner(
     onScanned: (String) -> Unit,
     onDismiss: () -> Unit
 ) {

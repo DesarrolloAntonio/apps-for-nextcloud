@@ -24,7 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-actual fun MapsScreen(
+fun MapsScreen(
     viewModel: MapsViewModel,
     onBackClick: () -> Unit
 ) {

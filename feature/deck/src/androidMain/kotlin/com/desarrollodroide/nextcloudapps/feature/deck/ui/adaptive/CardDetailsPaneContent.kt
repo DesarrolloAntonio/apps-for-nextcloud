@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -174,123 +175,125 @@ fun CardDetailsPaneContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                CardDetailsContent(
-                    card = card,
-                    availableLabels = availableLabels,
-                    availableUsers = availableUsers,
-                    activities = activities,
-                    isLoadingActivity = isLoadingActivity,
-                    comments = comments,
-                    isLoadingComments = isLoadingComments,
-                    attachments = attachments,
-                    isLoadingAttachments = isLoadingAttachments,
-                    serverUrl = serverUrl,
-                    authHeader = authHeader,
-                    boardId = boardId,
-                    description = description,
-                    onDescriptionChange = { newDescription ->
-                        description = newDescription
-                        viewModel.updateCardDescription(cardId, card.stackId, newDescription)
-                    },
-                    onMarkAsDone = {
-                        val isDone = !card.done.isNullOrEmpty()
-                        viewModel.toggleCardDone(cardId, card.stackId, isDone)
-                    },
-                    onArchiveCard = {
-                        viewModel.archiveCard(cardId, card.stackId)
-                    },
-                    onUnarchiveCard = {
-                        viewModel.unarchiveCard(cardId, card.stackId)
-                    },
-                    onToggleLabel = { label ->
-                        val cardLabels = card.labels ?: emptyList()
-                        val isAssigned = cardLabels.any { it.id == label.id }
-                        if (isAssigned) {
-                            viewModel.removeLabelFromCard(card.stackId, cardId, label.id)
-                        } else {
-                            viewModel.assignLabelToCard(card.stackId, cardId, label.id)
-                        }
-                    },
-                    onAssignUser = { user ->
-                        viewModel.assignUserToCard(cardId, card.stackId, user)
-                    },
-                    onUnassignUser = { userId ->
-                        viewModel.unassignUserFromCard(cardId, card.stackId, userId)
-                    },
-                    onDueDateChange = { dueDate ->
-                        viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
-                    },
-                    onStartDateChange = { startDate ->
-                        viewModel.updateCardStartDate(cardId, card.stackId, startDate)
-                    },
-                    onColorChange = { colorHex ->
-                        viewModel.setCardColor(card, colorHex)
-                    },
-                    onAddAttachment = { pickFileLauncher.launch("*/*") },
-                    onPasteImage = { uploadAttachment(readClipboardImage(context)) },
-                    canPasteImage = clipboardHasImage,
-                    isUploadingAttachment = isUploadingAttachment,
-                    onDeleteAttachment = { attachmentId ->
-                        // El tipo va en la RUTA en la API v1.1, así que hay que pasarlo.
-                        val attachmentType = attachments.find { it.id == attachmentId }?.type
-                            ?: "deck_file"
-                        coroutineScope.launch {
-                            viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
-                                .onSuccess {
-                                    attachments = attachments.filter { it.id != attachmentId }
-                                }
-                        }
-                    },
-                    onAddComment = { message, parentId ->
-                        coroutineScope.launch {
-                            viewModel.createComment(cardId, message, parentId)
-                                .onSuccess { newComment ->
-                                    comments = listOf(newComment) + comments
-                                }
-                        }
-                    },
-                    onDeleteComment = { commentId ->
-                        coroutineScope.launch {
-                            viewModel.deleteComment(cardId, commentId)
-                                .onSuccess {
-                                    comments = comments.filter { it.id != commentId }
-                                }
-                        }
-                    },
-                    onLoadActivity = {
-                        if (activities.isEmpty() && !isLoadingActivity) {
-                            isLoadingActivity = true
+SelectionContainer {
+                    CardDetailsContent(
+                        card = card,
+                        availableLabels = availableLabels,
+                        availableUsers = availableUsers,
+                        activities = activities,
+                        isLoadingActivity = isLoadingActivity,
+                        comments = comments,
+                        isLoadingComments = isLoadingComments,
+                        attachments = attachments,
+                        isLoadingAttachments = isLoadingAttachments,
+                        serverUrl = serverUrl,
+                        authHeader = authHeader,
+                        boardId = boardId,
+                        description = description,
+                        onDescriptionChange = { newDescription ->
+                            description = newDescription
+                            viewModel.updateCardDescription(cardId, card.stackId, newDescription)
+                        },
+                        onMarkAsDone = {
+                            val isDone = !card.done.isNullOrEmpty()
+                            viewModel.toggleCardDone(cardId, card.stackId, isDone)
+                        },
+                        onArchiveCard = {
+                            viewModel.archiveCard(cardId, card.stackId)
+                        },
+                        onUnarchiveCard = {
+                            viewModel.unarchiveCard(cardId, card.stackId)
+                        },
+                        onToggleLabel = { label ->
+                            val cardLabels = card.labels ?: emptyList()
+                            val isAssigned = cardLabels.any { it.id == label.id }
+                            if (isAssigned) {
+                                viewModel.removeLabelFromCard(card.stackId, cardId, label.id)
+                            } else {
+                                viewModel.assignLabelToCard(card.stackId, cardId, label.id)
+                            }
+                        },
+                        onAssignUser = { user ->
+                            viewModel.assignUserToCard(cardId, card.stackId, user)
+                        },
+                        onUnassignUser = { userId ->
+                            viewModel.unassignUserFromCard(cardId, card.stackId, userId)
+                        },
+                        onDueDateChange = { dueDate ->
+                            viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
+                        },
+                        onStartDateChange = { startDate ->
+                            viewModel.updateCardStartDate(cardId, card.stackId, startDate)
+                        },
+                        onColorChange = { colorHex ->
+                            viewModel.setCardColor(card, colorHex)
+                        },
+                        onAddAttachment = { pickFileLauncher.launch("*/*") },
+                        onPasteImage = { uploadAttachment(readClipboardImage(context)) },
+                        canPasteImage = clipboardHasImage,
+                        isUploadingAttachment = isUploadingAttachment,
+                        onDeleteAttachment = { attachmentId ->
+                            // El tipo va en la RUTA en la API v1.1, así que hay que pasarlo.
+                            val attachmentType = attachments.find { it.id == attachmentId }?.type
+                                ?: "deck_file"
                             coroutineScope.launch {
-                                viewModel.getCardActivity(cardId)
-                                    .onSuccess { activities = it }
-                                    .onFailure { /* Handle error silently */ }
-                                isLoadingActivity = false
+                                viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
+                                    .onSuccess {
+                                        attachments = attachments.filter { it.id != attachmentId }
+                                    }
+                            }
+                        },
+                        onAddComment = { message, parentId ->
+                            coroutineScope.launch {
+                                viewModel.createComment(cardId, message, parentId)
+                                    .onSuccess { newComment ->
+                                        comments = listOf(newComment) + comments
+                                    }
+                            }
+                        },
+                        onDeleteComment = { commentId ->
+                            coroutineScope.launch {
+                                viewModel.deleteComment(cardId, commentId)
+                                    .onSuccess {
+                                        comments = comments.filter { it.id != commentId }
+                                    }
+                            }
+                        },
+                        onLoadActivity = {
+                            if (activities.isEmpty() && !isLoadingActivity) {
+                                isLoadingActivity = true
+                                coroutineScope.launch {
+                                    viewModel.getCardActivity(cardId)
+                                        .onSuccess { activities = it }
+                                        .onFailure { /* Handle error silently */ }
+                                    isLoadingActivity = false
+                                }
+                            }
+                        },
+                        onLoadComments = {
+                            if (comments.isEmpty() && !isLoadingComments) {
+                                isLoadingComments = true
+                                coroutineScope.launch {
+                                    viewModel.getComments(cardId)
+                                        .onSuccess { comments = it }
+                                        .onFailure { /* Handle error silently */ }
+                                    isLoadingComments = false
+                                }
+                            }
+                        },
+                        onLoadAttachments = {
+                            if (attachments.isEmpty() && !isLoadingAttachments) {
+                                isLoadingAttachments = true
+                                coroutineScope.launch {
+                                    viewModel.getAttachments(cardId, card.stackId)
+                                        .onSuccess { attachments = it }
+                                        .onFailure { /* Handle error silently */ }
+                                    isLoadingAttachments = false
+                                }
                             }
                         }
-                    },
-                    onLoadComments = {
-                        if (comments.isEmpty() && !isLoadingComments) {
-                            isLoadingComments = true
-                            coroutineScope.launch {
-                                viewModel.getComments(cardId)
-                                    .onSuccess { comments = it }
-                                    .onFailure { /* Handle error silently */ }
-                                isLoadingComments = false
-                            }
-                        }
-                    },
-                    onLoadAttachments = {
-                        if (attachments.isEmpty() && !isLoadingAttachments) {
-                            isLoadingAttachments = true
-                            coroutineScope.launch {
-                                viewModel.getAttachments(cardId, card.stackId)
-                                    .onSuccess { attachments = it }
-                                    .onFailure { /* Handle error silently */ }
-                                isLoadingAttachments = false
-                            }
-                        }
-                    }
-                )
+                    )
+                }
             }
         }
     }

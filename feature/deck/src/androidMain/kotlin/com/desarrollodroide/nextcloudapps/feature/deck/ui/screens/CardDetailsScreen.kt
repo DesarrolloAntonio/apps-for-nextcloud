@@ -1,0 +1,330 @@
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+@Composable
+fun CardDetailsScreen(
+    cardId: Int,
+    viewModel: BoardContentViewModel,
+    onBackClick: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val card = viewModel.getCardById(cardId)
+    val availableLabels = uiState.board?.labels ?: emptyList()
+    val availableUsers = viewModel.getAvailableBoardUsers()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Network session for image loading
+    val networkSession: NextcloudNetworkSession = koinInject()
+    val sessionInfo = remember { networkSession.getSessionInfo() }
+    val authHeader = remember { networkSession.getAuthHeader() }
+    val serverUrl = sessionInfo.baseUrl
+    val boardId = uiState.board?.id ?: 0
+
+    // Activity state
+    var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
+    var isLoadingActivity by remember { mutableStateOf(false) }
+
+    // Comments state
+    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var isLoadingComments by remember { mutableStateOf(false) }
+
+    // Attachments state
+    var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var isLoadingAttachments by remember { mutableStateOf(false) }
+
+    if (card == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Card not found")
+        }
+        return
+    }
+
+    // State for description
+    var description by remember(card.description) { mutableStateOf(card.description ?: "") }
+    var title by remember(card.title) { mutableStateOf(card.title) }
+    val isArchived = card.archived
+
+    CardDetailsScreenContent(
+        card = card,
+        title = title,
+        isArchived = isArchived,
+        availableLabels = availableLabels,
+        availableUsers = availableUsers,
+        activities = activities,
+        isLoadingActivity = isLoadingActivity,
+        comments = comments,
+        isLoadingComments = isLoadingComments,
+        attachments = attachments,
+        isLoadingAttachments = isLoadingAttachments,
+        serverUrl = serverUrl,
+        authHeader = authHeader,
+        boardId = boardId,
+        description = description,
+        onBackClick = onBackClick,
+        onTitleChange = { newTitle ->
+            title = newTitle
+            viewModel.updateCardTitle(card, newTitle)
+        },
+        onDescriptionChange = { newDescription ->
+            description = newDescription
+            viewModel.updateCardDescription(cardId, card.stackId, newDescription)
+        },
+        onMarkAsDone = {
+            val isDone = !card.done.isNullOrEmpty()
+            viewModel.toggleCardDone(cardId, card.stackId, isDone)
+        },
+        onArchiveCard = {
+            viewModel.archiveCard(cardId, card.stackId)
+        },
+        onUnarchiveCard = {
+            viewModel.unarchiveCard(cardId, card.stackId)
+        },
+        onToggleLabel = { label ->
+            val cardLabels = card.labels ?: emptyList()
+            val isAssigned = cardLabels.any { it.id == label.id }
+            if (isAssigned) {
+                viewModel.removeLabelFromCard(card.stackId, cardId, label.id)
+            } else {
+                viewModel.assignLabelToCard(card.stackId, cardId, label.id)
+            }
+        },
+        onAssignUser = { user ->
+            viewModel.assignUserToCard(cardId, card.stackId, user)
+        },
+        onUnassignUser = { userId ->
+            viewModel.unassignUserFromCard(cardId, card.stackId, userId)
+        },
+        onDueDateChange = { dueDate ->
+            viewModel.updateCardDueDate(cardId, card.stackId, dueDate)
+        },
+        onStartDateChange = { startDate ->
+            viewModel.updateCardStartDate(cardId, card.stackId, startDate)
+        },
+        onColorChange = { colorHex ->
+            viewModel.setCardColor(card, colorHex)
+        },
+        onAddAttachment = { /* TODO: File picker */ },
+        onDeleteAttachment = { attachmentId ->
+            coroutineScope.launch {
+                viewModel.deleteAttachment(cardId, card.stackId, attachmentId)
+                    .onSuccess {
+                        attachments = attachments.filter { it.id != attachmentId }
+                    }
+            }
+        },
+        onAddComment = { message, parentId ->
+            coroutineScope.launch {
+                viewModel.createComment(cardId, message, parentId)
+                    .onSuccess { newComment ->
+                        comments = listOf(newComment) + comments
+                    }
+            }
+        },
+        onDeleteComment = { commentId ->
+            coroutineScope.launch {
+                viewModel.deleteComment(cardId, commentId)
+                    .onSuccess {
+                        comments = comments.filter { it.id != commentId }
+                    }
+            }
+        },
+        onLoadActivity = {
+            if (activities.isEmpty() && !isLoadingActivity) {
+                isLoadingActivity = true
+                coroutineScope.launch {
+                    viewModel.getCardActivity(cardId)
+                        .onSuccess { activities = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingActivity = false
+                }
+            }
+        },
+        onLoadComments = {
+            if (comments.isEmpty() && !isLoadingComments) {
+                isLoadingComments = true
+                coroutineScope.launch {
+                    viewModel.getComments(cardId)
+                        .onSuccess { comments = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingComments = false
+                }
+            }
+        },
+        onLoadAttachments = {
+            if (attachments.isEmpty() && !isLoadingAttachments) {
+                isLoadingAttachments = true
+                coroutineScope.launch {
+                    viewModel.getAttachments(cardId, card.stackId)
+                        .onSuccess { attachments = it }
+                        .onFailure { /* Handle error silently */ }
+                    isLoadingAttachments = false
+                }
+            }
+        }
+    )
+}
+
+/**
+ * Internal wrapper composable that provides the Scaffold with TopAppBar
+ * and uses the reusable CardDetailsContent from the content package.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CardDetailsScreenContent(
+    card: com.desarrollodroide.nextcloudapps.model.deck.Card,
+    title: String,
+    isArchived: Boolean,
+    availableLabels: List<com.desarrollodroide.nextcloudapps.model.deck.Label>,
+    availableUsers: List<com.desarrollodroide.nextcloudapps.model.deck.Owner>,
+    activities: List<Activity>,
+    isLoadingActivity: Boolean,
+    comments: List<Comment>,
+    isLoadingComments: Boolean,
+    attachments: List<Attachment>,
+    isLoadingAttachments: Boolean,
+    serverUrl: String,
+    authHeader: String,
+    boardId: Int,
+    description: String,
+    onBackClick: () -> Unit,
+    onTitleChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onMarkAsDone: () -> Unit,
+    onArchiveCard: () -> Unit,
+    onUnarchiveCard: () -> Unit,
+    onToggleLabel: (com.desarrollodroide.nextcloudapps.model.deck.Label) -> Unit,
+    onAssignUser: (com.desarrollodroide.nextcloudapps.model.deck.Owner) -> Unit,
+    onUnassignUser: (String) -> Unit,
+    onDueDateChange: (String?) -> Unit,
+    onStartDateChange: (String?) -> Unit,
+    onColorChange: (String?) -> Unit,
+    onAddAttachment: () -> Unit,
+    onDeleteAttachment: (Int) -> Unit,
+    onAddComment: (String, Int?) -> Unit,
+    onDeleteComment: (Int) -> Unit,
+    onLoadActivity: () -> Unit,
+    onLoadComments: () -> Unit,
+    onLoadAttachments: () -> Unit
+) {
+    var localTitle by remember(title) { mutableStateOf(title) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Background gradient
+        GradientBackground()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        // Editable title (read-only if archived)
+                        BasicTextField(
+                            value = localTitle,
+                            onValueChange = {
+                                if (!isArchived && it.length <= 255) {
+                                    localTitle = it
+                                    onTitleChange(it)
+                                }
+                            },
+                            textStyle = TextStyle(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            ),
+                            singleLine = true,
+                            readOnly = isArchived,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    },
+                    actions = {},
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    )
+                )
+            }
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+SelectionContainer {
+                    CardDetailsContent(
+                        card = card,
+                        availableLabels = availableLabels,
+                        availableUsers = availableUsers,
+                        activities = activities,
+                        isLoadingActivity = isLoadingActivity,
+                        comments = comments,
+                        isLoadingComments = isLoadingComments,
+                        attachments = attachments,
+                        isLoadingAttachments = isLoadingAttachments,
+                        serverUrl = serverUrl,
+                        authHeader = authHeader,
+                        boardId = boardId,
+                        description = description,
+                        onDescriptionChange = onDescriptionChange,
+                        onMarkAsDone = onMarkAsDone,
+                        onArchiveCard = onArchiveCard,
+                        onUnarchiveCard = onUnarchiveCard,
+                        onToggleLabel = onToggleLabel,
+                        onAssignUser = onAssignUser,
+                        onUnassignUser = onUnassignUser,
+                        onDueDateChange = onDueDateChange,
+                        onStartDateChange = onStartDateChange,
+                        onColorChange = onColorChange,
+                        onAddAttachment = onAddAttachment,
+                        onDeleteAttachment = onDeleteAttachment,
+                        onAddComment = onAddComment,
+                        onDeleteComment = onDeleteComment,
+                        onLoadActivity = onLoadActivity,
+                        onLoadComments = onLoadComments,
+                        onLoadAttachments = onLoadAttachments
+                    )
+                }
+            }
+        }
+    }
+}

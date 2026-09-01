@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.android.material.color.utilities.Scheme
 
 @Composable
-actual fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme? {
+fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme? {
     return if (isDynamicColorSupported) {
         val context = LocalContext.current
         if (isDarkTheme) {
@@ -25,7 +25,7 @@ actual fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme? {
 }
 
 @Composable
-actual fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme? {
+fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme? {
     val scheme = if (isDarkTheme) {
         Scheme.dark(seedColor)
     } else {

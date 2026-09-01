@@ -1,0 +1,602 @@
+package com.desarrollodroide.nextcloudapps.feature.news.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
+import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
+import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.ExperimentalTime
+
+@Composable
+fun NewsItemCard(
+    item: NewsItem,
+    feedTitle: String?,
+    onClick: () -> Unit,
+    onStarClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    showThumbnails: Boolean = true,
+    dimReadArticles: Boolean = false,
+    imagePosition: ImagePosition = ImagePosition.RIGHT,
+    imageSize: ImageSize = ImageSize.COMPACT,
+    onToggleRead: (() -> Unit)? = null
+) {
+    val cardAlpha = if (dimReadArticles && !item.unread) 0.6f else 1f
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(cardAlpha)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                item.unread -> MaterialTheme.colorScheme.surfaceVariant
+                else -> MaterialTheme.colorScheme.surface
+            }
+        )
+    ) {
+        val thumbnailUrl = remember(item) {
+            getThumbnailUrl(item)
+        }
+        val showThumbnail = showThumbnails && thumbnailUrl != null
+
+        // For COMPACT size, use a different layout with preview in separate row
+        if (imageSize == ImageSize.COMPACT && showThumbnail) {
+            CompactLayoutCard(
+                item = item,
+                feedTitle = feedTitle,
+                thumbnailUrl = thumbnailUrl!!,
+                isSelected = isSelected,
+                imagePosition = imagePosition
+            )
+        } else {
+            // Standard layout for LARGE and SQUARE sizes
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically // Centered vertically
+            ) {
+                // Thumbnail on the LEFT with star badge
+                if (showThumbnail && imagePosition == ImagePosition.LEFT) {
+                    ThumbnailWithStarBadge(
+                        thumbnailUrl = thumbnailUrl!!,
+                        isStarred = item.starred,
+                        badgeAlignment = Alignment.TopStart,
+                        imageSize = imageSize
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Feed title row (no unread dot — moved next to article title)
+                    feedTitle?.let { title ->
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+
+                    // Article title with the unread dot inline on its left so it
+                    // doesn't eat a line of its own (same pattern as CompactLayoutCard)
+                    Row(verticalAlignment = Alignment.Top) {
+                        if (item.unread) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = item.title ?: "No title",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Body preview
+                    item.body?.let { body ->
+                        val preview = HtmlUtils.stripHtmlTagsForPreview(body).take(100)
+                        if (preview.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = preview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Author and date
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item.author?.let { author ->
+                            Text(
+                                text = author,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = " · ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        item.pubDate?.let { timestamp ->
+                            Text(
+                                text = formatRelativeDate(timestamp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Thumbnail on the RIGHT with star badge
+                if (showThumbnail && imagePosition == ImagePosition.RIGHT) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    ThumbnailWithStarBadge(
+                        thumbnailUrl = thumbnailUrl!!,
+                        isStarred = item.starred,
+                        badgeAlignment = Alignment.TopEnd,
+                        imageSize = imageSize
+                    )
+                }
+
+                // Star indicator when no thumbnail (like iOS)
+                if (!showThumbnail && item.starred) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Starred",
+                        tint = Color(0xFFFFB300),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact layout: First row has image + title/feed/date, second row has preview
+ */
+@Composable
+private fun CompactLayoutCard(
+    item: NewsItem,
+    feedTitle: String?,
+    thumbnailUrl: String,
+    isSelected: Boolean,
+    imagePosition: ImagePosition
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp)
+    ) {
+        // First row: image + (feedTitle / title with unread dot / metadata)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Thumbnail on the LEFT
+            if (imagePosition == ImagePosition.LEFT) {
+                ThumbnailWithStarBadge(
+                    thumbnailUrl = thumbnailUrl,
+                    isStarred = item.starred,
+                    badgeAlignment = Alignment.TopStart,
+                    imageSize = ImageSize.COMPACT
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
+
+            // Title and metadata column
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                // Feed title row (no unread dot — moved next to article title)
+                feedTitle?.let { title ->
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+
+                // Article title with the unread dot inline on its left so the
+                // dot sits exactly where the eye lands, not as a stray pip in
+                // the corner of the card.
+                Row(verticalAlignment = Alignment.Top) {
+                    if (item.unread) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = item.title ?: "No title",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Author and date
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item.author?.let { author ->
+                        Text(
+                            text = author,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = " · ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+
+                    item.pubDate?.let { timestamp ->
+                        Text(
+                            text = formatRelativeDate(timestamp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Thumbnail on the RIGHT
+            if (imagePosition == ImagePosition.RIGHT) {
+                Spacer(modifier = Modifier.width(12.dp))
+                ThumbnailWithStarBadge(
+                    thumbnailUrl = thumbnailUrl,
+                    isStarred = item.starred,
+                    badgeAlignment = Alignment.TopEnd,
+                    imageSize = ImageSize.COMPACT
+                )
+            }
+        }
+
+        // Second row: Body preview (full width)
+        item.body?.let { body ->
+            val preview = HtmlUtils.stripHtmlTagsForPreview(body).take(150)
+            if (preview.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Thumbnail image with an optional star badge overlay (iOS-style)
+ */
+@Composable
+private fun ThumbnailWithStarBadge(
+    thumbnailUrl: String,
+    isStarred: Boolean,
+    badgeAlignment: Alignment,
+    imageSize: ImageSize = ImageSize.COMPACT
+) {
+    Box {
+        ThumbnailImage(thumbnailUrl = thumbnailUrl, imageSize = imageSize)
+
+        // Star badge overlay
+        if (isStarred) {
+            Box(
+                modifier = Modifier
+                    .align(badgeAlignment)
+                    .offset(
+                        x = if (badgeAlignment == Alignment.TopEnd) 4.dp else (-4).dp,
+                        y = (-4).dp
+                    )
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Starred",
+                    tint = Color(0xFFFFB300),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailImage(
+    thumbnailUrl: String,
+    imageSize: ImageSize = ImageSize.COMPACT
+) {
+    // Calculate dimensions based on image size setting
+    val dimensions = when (imageSize) {
+        ImageSize.COMPACT -> 56.dp to 56.dp      // Small thumbnail
+        ImageSize.LARGE -> 140.dp to 90.dp       // Rectangular landscape image
+        ImageSize.SQUARE -> 90.dp to 90.dp       // Square thumbnail (same height as Large)
+    }
+
+    SubcomposeAsyncImage(
+        model = thumbnailUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(width = dimensions.first, height = dimensions.second)
+            .clip(RoundedCornerShape(8.dp)),
+        loading = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            }
+        },
+        error = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.BrokenImage,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        success = {
+            SubcomposeAsyncImageContent()
+        }
+    )
+}
+
+/**
+ * Formats timestamp as relative date (e.g., "2 hours ago", "Yesterday")
+ */
+@OptIn(ExperimentalTime::class)
+private fun formatRelativeDate(timestamp: Long): String {
+    return try {
+        val instant = Instant.fromEpochSeconds(timestamp)
+        val now = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+
+        // Calculate difference in days
+        val daysDiff = (now.date.toEpochDays() - localDateTime.date.toEpochDays()).toLong()
+
+        // For same day, calculate hours/minutes
+        if (daysDiff == 0L) {
+            val hoursDiff = now.hour - localDateTime.hour
+            val minutesDiff = (now.hour * 60 + now.minute) - (localDateTime.hour * 60 + localDateTime.minute)
+
+            return when {
+                minutesDiff < 1 -> "Just now"
+                minutesDiff < 60 -> "${minutesDiff}m ago"
+                hoursDiff < 24 -> "${hoursDiff}h ago"
+                else -> "Today"
+            }
+        }
+
+        when {
+            daysDiff == 1L -> "Yesterday"
+            daysDiff < 7L -> "${daysDiff}d ago"
+            localDateTime.year == now.year -> {
+                "${localDateTime.dayOfMonth} ${localDateTime.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }}"
+            }
+            else -> {
+                "${localDateTime.dayOfMonth}/${localDateTime.monthNumber}/${localDateTime.year}"
+            }
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}
+
+/**
+ * Gets the thumbnail URL for a news item.
+ * Priority: mediaThumbnail > enclosureLink (if image) > first image from body
+ */
+private fun getThumbnailUrl(item: NewsItem): String? {
+    // 1. Try mediaThumbnail first
+    if (!item.mediaThumbnail.isNullOrBlank()) {
+        return item.mediaThumbnail
+    }
+
+    // 2. Try enclosureLink if it's an image
+    if (!item.enclosureLink.isNullOrBlank() &&
+        item.enclosureMime?.startsWith("image/") == true) {
+        return item.enclosureLink
+    }
+
+    // 3. Extract first image from body HTML
+    if (!item.body.isNullOrBlank()) {
+        return HtmlUtils.extractFirstImageUrl(item.body!!)
+    }
+
+    return null
+}
+
+private val previewItem = NewsItem(
+    id = 1,
+    guid = "g1",
+    guidHash = "h1",
+    url = "https://example.org/articulo",
+    title = "Nextcloud 33 llega con inicio de sesión por QR de un solo uso",
+    author = "Redacción",
+    pubDate = 1_756_000_000L,
+    body = "El nuevo flujo canjea un token de un solo uso por una contraseña de aplicación.",
+    feedId = 7,
+    unread = true
+)
+
+@Preview
+@Composable
+fun NewsItemCardUnreadPreview() {
+    MaterialTheme {
+        NewsItemCard(item = previewItem, feedTitle = "Nextcloud Blog", onClick = {}, onStarClick = {})
+    }
+}
+
+// Leído y con la opción de atenuar: es el par que hay que mirar junto, se ajusta a ojo.
+@Preview
+@Composable
+fun NewsItemCardReadDimmedPreview() {
+    MaterialTheme {
+        NewsItemCard(
+            item = previewItem.copy(unread = false),
+            feedTitle = "Nextcloud Blog",
+            onClick = {},
+            onStarClick = {},
+            dimReadArticles = true
+        )
+    }
+}
+
+// Favorito, sin miniaturas y con título largo: los tres casos que estiran la tarjeta.
+@Preview
+@Composable
+fun NewsItemCardStarredNoThumbnailPreview() {
+    MaterialTheme {
+        NewsItemCard(
+            item = previewItem.copy(
+                starred = true,
+                title = "Un titular deliberadamente largo para comprobar dónde recorta la tarjeta " +
+                    "y si el resto de la fila sigue cuadrando"
+            ),
+            feedTitle = "Un feed con nombre también largo",
+            onClick = {},
+            onStarClick = {},
+            showThumbnails = false
+        )
+    }
+}

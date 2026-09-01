@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -213,23 +214,25 @@ fun BookmarksDialogs(
 
     // Bookmark detail sheet
     uiState.selectedBookmark?.let { bookmark ->
-        BookmarkDetailSheet(
-            bookmark = bookmark,
-            availableTags = uiState.tags,
-            allFolders = uiState.folders,
-            onDismiss = { viewModel.selectBookmark(null) },
-            onSave = { title, description, tags, url ->
-                viewModel.updateBookmark(bookmark, title, description, tags, url)
-            },
-            onOpenUrl = {
-                viewModel.clickBookmark(bookmark)
-                onBookmarkClick(bookmark)
-            },
-            onDelete = {
-                viewModel.deleteBookmark(bookmark.id)
-                viewModel.selectBookmark(null)
-            }
-        )
+SelectionContainer {
+            BookmarkDetailSheet(
+                bookmark = bookmark,
+                availableTags = uiState.tags,
+                allFolders = uiState.folders,
+                onDismiss = { viewModel.selectBookmark(null) },
+                onSave = { title, description, tags, url ->
+                    viewModel.updateBookmark(bookmark, title, description, tags, url)
+                },
+                onOpenUrl = {
+                    viewModel.clickBookmark(bookmark)
+                    onBookmarkClick(bookmark)
+                },
+                onDelete = {
+                    viewModel.deleteBookmark(bookmark.id)
+                    viewModel.selectBookmark(null)
+                }
+            )
+        }
     }
 
     // Bulk operation dialogs

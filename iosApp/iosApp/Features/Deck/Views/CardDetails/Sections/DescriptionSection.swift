@@ -91,6 +91,8 @@ struct DescriptionSection: View {
                     }
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // La descripción se lee mucho más de lo que se edita: hay que poder copiarla.
+                .textSelection(.enabled)
             } else {
                 HStack(spacing: 8) {
                     if !isArchived {

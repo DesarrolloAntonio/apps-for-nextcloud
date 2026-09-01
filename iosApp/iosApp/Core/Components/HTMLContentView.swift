@@ -92,6 +92,10 @@ struct NativeHTMLText: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // Aquí es donde de verdad hace falta: es el render por defecto del cuerpo de una nota y
+        // del detalle de News. El `.textSelection` del `Text` plano de NoteEditorView sólo aplica
+        // al modo "View source", que casi nadie abre.
+        .textSelection(.enabled)
         .task(id: colorScheme) {
             attributedString = await parseHTML(html, isDarkMode: colorScheme == .dark)
             isLoading = false
