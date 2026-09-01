@@ -103,7 +103,8 @@ kotlin {
             // Compose
             implementation(compose.material3)
             implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(compose.preview)
 
             // Navigation
             implementation(libs.navigation.compose)
