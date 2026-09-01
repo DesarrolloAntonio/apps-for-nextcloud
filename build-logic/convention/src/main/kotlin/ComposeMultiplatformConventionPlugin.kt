@@ -17,31 +17,29 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
 
         extensions.configure<KotlinMultiplatformExtension> {
             sourceSets.apply {
+                // Excepción: `components.resources`. El generador de Compose Resources emite la
+                // clase `Res` en commonMain para todos los targets aunque los ficheros vivan en
+                // androidMain, así que su runtime tiene que estar aquí o no compila el generado.
+                // Es lo único que mantiene Compose (y con él skiko) en el binario de iOS.
                 commonMain {
                     dependencies {
-                        implementation(composeDeps.runtime)
-                        implementation(composeDeps.foundation)
-                        // commonMain uses the bundled material3 (`1.9.0`).
-                        // The Expressive override only goes on androidMain
-                        // — material3 1.11-alpha is published WITHOUT klibs
-                        // for the new `uikit*` iOS targets used by CMP 1.10,
-                        // so adding it here would break the iOS build.
-                        // commonMain code therefore must NOT use APIs that
-                        // only exist in 1.11+ (e.g. `MaterialShapes`,
-                        // `MaterialExpressiveTheme`).
-                        implementation(composeDeps.material3)
-                        implementation(composeDeps.materialIconsExtended)
-                        implementation(composeDeps.material)
-                        implementation(composeDeps.ui)
                         implementation(composeDeps.components.resources)
-                        implementation(composeDeps.components.uiToolingPreview)
                     }
                 }
-                // Android-only override: bumps material3 to 1.11-alpha so
-                // androidMain code can use the M3 Expressive widgets
-                // (`HorizontalFloatingToolbar`, `ButtonGroup`, `ToggleButton`
-                // shapes…). On Android, Gradle resolves the higher version.
+                // El resto de Compose, SOLO en androidMain. iOS es SwiftUI y no pinta un pixel de Compose,
+                // así que declararlo en commonMain sólo conseguía que Kotlin/Native bajara y
+                // enlazara Compose + Skia (skiko) en el framework para nada.
+                //
+                // material3 va aquí en su versión 1.11-alpha (Expressive): al no existir ya el
+                // commonMain de Compose, desaparece la restricción de "no uses APIs de 1.11+",
+                // que existía porque esa versión no publica klibs para los targets `uikit*`.
                 findByName("androidMain")?.dependencies {
+                    implementation(composeDeps.runtime)
+                    implementation(composeDeps.foundation)
+                    implementation(composeDeps.materialIconsExtended)
+                    implementation(composeDeps.material)
+                    implementation(composeDeps.ui)
+                    implementation(libs.findLibrary("compose-ui-tooling-preview").get())
                     implementation(libs.findLibrary("compose-material3-expressive").get())
                 }
             }
