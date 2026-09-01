@@ -396,6 +396,7 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     var performInitialSyncResult: Result<Unit> = Result.success(Unit)
     var getSharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
+    var getSharedWithMeFolderIdsResult: Result<List<Int>> = Result.success(emptyList())
     var getDeletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
     var getDeletedFoldersResult: Result<List<Folder>> = Result.success(emptyList())
     var restoreBookmarkResult: Result<Unit> = Result.success(Unit)
@@ -406,6 +407,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     val performInitialSyncCalls = mutableListOf<NextcloudAccount>()
     val clearLocalCacheCalls = mutableListOf<Unit>()
     val getSharedWithMeFoldersCalls = mutableListOf<NextcloudAccount>()
+    val getSharedWithMeFolderIdsCalls = mutableListOf<NextcloudAccount>()
     val getDeletedBookmarksCalls = mutableListOf<NextcloudAccount>()
     val getDeletedFoldersCalls = mutableListOf<NextcloudAccount>()
     val restoreBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
@@ -425,6 +427,11 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getSharedWithMeFolders(account: NextcloudAccount): Result<List<Folder>> {
         getSharedWithMeFoldersCalls.add(account)
         return getSharedWithMeFoldersResult
+    }
+
+    override suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> {
+        getSharedWithMeFolderIdsCalls.add(account)
+        return getSharedWithMeFolderIdsResult
     }
 
     override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
