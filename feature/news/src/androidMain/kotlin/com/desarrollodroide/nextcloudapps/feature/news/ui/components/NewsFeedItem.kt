@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -61,11 +62,18 @@ fun NewsFeedItem(
     onClick: () -> Unit,
     searchResultCount: Int? = null,
     position: ListGroupPosition = ListGroupPosition.Single,
+    // Mismo patrón que [NewsFolderItem]: el ⋮ sólo sale si hay algo cableado, así que los
+    // llamantes viejos (y las previews) siguen igual.
+    onRename: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // When searching, use search result count; otherwise use unread count
     val displayCount = searchResultCount ?: feed.unreadCount
     val isSearching = searchResultCount != null
+    var menuExpanded by remember { mutableStateOf(false) }
+    val hasMenu = onRename != null || onMove != null || onDelete != null
 
     Surface(
         onClick = onClick,
@@ -106,25 +114,84 @@ fun NewsFeedItem(
                     overflow = TextOverflow.Ellipsis
                 )
             },
-            trailingContent = if (displayCount > 0) {
+            trailingContent = if (displayCount > 0 || hasMenu) {
                 {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (isSearching)
-                            MaterialTheme.colorScheme.tertiary
-                        else
-                            MaterialTheme.colorScheme.primary
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = compactCount(displayCount),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSearching)
-                                MaterialTheme.colorScheme.onTertiary
-                            else
-                                MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                        if (displayCount > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isSearching)
+                                    MaterialTheme.colorScheme.tertiary
+                                else
+                                    MaterialTheme.colorScheme.primary
+                            ) {
+                                Text(
+                                    text = compactCount(displayCount),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSearching)
+                                        MaterialTheme.colorScheme.onTertiary
+                                    else
+                                        MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        if (hasMenu) {
+                            Box {
+                                IconButton(
+                                    onClick = { menuExpanded = true },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "Feed options",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                AppDropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false }
+                                ) {
+                                    if (onRename != null) {
+                                        AppDropdownMenuItem(
+                                            text = "Rename",
+                                            icon = Icons.Outlined.DriveFileRenameOutline,
+                                            accent = AppMenuAccent.Green,
+                                            onClick = {
+                                                menuExpanded = false
+                                                onRename()
+                                            }
+                                        )
+                                    }
+                                    if (onMove != null) {
+                                        AppDropdownMenuItem(
+                                            text = "Move to folder",
+                                            icon = Icons.AutoMirrored.Filled.DriveFileMove,
+                                            onClick = {
+                                                menuExpanded = false
+                                                onMove()
+                                            }
+                                        )
+                                    }
+                                    if (onDelete != null) {
+                                        AppDropdownMenuItem(
+                                            text = "Unsubscribe",
+                                            icon = Icons.Default.Delete,
+                                            isDestructive = true,
+                                            onClick = {
+                                                menuExpanded = false
+                                                onDelete()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } else null,
@@ -163,6 +230,9 @@ fun NewsFolderItem(
     position: ListGroupPosition = ListGroupPosition.Single,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onFeedRename: ((NewsFeed) -> Unit)? = null,
+    onFeedMove: ((NewsFeed) -> Unit)? = null,
+    onFeedDelete: ((NewsFeed) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -362,7 +432,10 @@ fun NewsFolderItem(
                         isSelected = selectedFeed?.id == feed.id,
                         onClick = { onFeedClick(feed) },
                         searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null,
-                        position = feedPosition
+                        position = feedPosition,
+                        onRename = onFeedRename?.let { cb -> { cb(feed) } },
+                        onMove = onFeedMove?.let { cb -> { cb(feed) } },
+                        onDelete = onFeedDelete?.let { cb -> { cb(feed) } }
                     )
                 }
             }

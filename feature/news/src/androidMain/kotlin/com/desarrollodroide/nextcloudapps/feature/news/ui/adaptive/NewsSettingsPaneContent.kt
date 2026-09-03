@@ -615,17 +615,15 @@ private fun ImageSizeSettingItem(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Image size",
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = currentSize.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        // Sin subtítulo, como la fila de «Image position» de arriba. El `description` de `ImageSize`
+        // es un sinónimo corto («Compact» → «Small»), pensado para el desplegable —donde se lee
+        // «Compact (Small)» y ayuda—, no para colgarlo debajo del título: ahí quedaba una fila que
+        // se contradecía a sí misma, con «Compact» en el botón y «Small» justo al lado.
+        Text(
+            text = "Image size",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
 
         Box {
             OutlinedButton(

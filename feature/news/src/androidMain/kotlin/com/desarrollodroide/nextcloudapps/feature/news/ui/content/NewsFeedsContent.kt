@@ -68,6 +68,9 @@ fun NewsFeedsContent(
     onToggleFolderExpand: (Long) -> Unit,
     onFolderRename: ((NewsFolder) -> Unit)? = null,
     onFolderDelete: ((NewsFolder) -> Unit)? = null,
+    onFeedRename: ((NewsFeed) -> Unit)? = null,
+    onFeedMove: ((NewsFeed) -> Unit)? = null,
+    onFeedDelete: ((NewsFeed) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomPadding: PaddingValues = PaddingValues(0.dp),
     topPadding: PaddingValues = PaddingValues(0.dp),
@@ -129,6 +132,9 @@ fun NewsFeedsContent(
             onToggleFolderExpand = onToggleFolderExpand,
             onFolderRename = onFolderRename,
             onFolderDelete = onFolderDelete,
+            onFeedRename = onFeedRename,
+            onFeedMove = onFeedMove,
+            onFeedDelete = onFeedDelete,
             bottomPadding = bottomPadding,
             topPadding = topPadding,
             isRefreshing = isRefreshing,
@@ -168,6 +174,9 @@ private fun NewsFeedsInnerContent(
     onToggleFolderExpand: (Long) -> Unit,
     onFolderRename: ((NewsFolder) -> Unit)? = null,
     onFolderDelete: ((NewsFolder) -> Unit)? = null,
+    onFeedRename: ((NewsFeed) -> Unit)? = null,
+    onFeedMove: ((NewsFeed) -> Unit)? = null,
+    onFeedDelete: ((NewsFeed) -> Unit)? = null,
     bottomPadding: PaddingValues,
     topPadding: PaddingValues,
     initialSyncProgress: Int?,
@@ -400,7 +409,10 @@ private fun NewsFeedsInnerContent(
                         searchResultCountByFeed = searchResultCountByFeed,
                         position = position,
                         onRename = onFolderRename?.let { rename -> { rename(folder) } },
-                        onDelete = onFolderDelete?.let { delete -> { delete(folder) } }
+                        onDelete = onFolderDelete?.let { delete -> { delete(folder) } },
+                        onFeedRename = onFeedRename,
+                        onFeedMove = onFeedMove,
+                        onFeedDelete = onFeedDelete
                     )
                 }
             }
@@ -423,7 +435,10 @@ private fun NewsFeedsInnerContent(
                         feed = feed,
                         isSelected = selectedFeed?.id == feed.id,
                         onClick = { onFeedClick(feed) },
-                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null
+                        searchResultCount = if (isSearching) searchResultCountByFeed[feed.id] ?: 0 else null,
+                        onRename = onFeedRename?.let { cb -> { cb(feed) } },
+                        onMove = onFeedMove?.let { cb -> { cb(feed) } },
+                        onDelete = onFeedDelete?.let { cb -> { cb(feed) } }
                     )
                 }
             }

@@ -4,12 +4,17 @@ import SwiftUI
 /// and AsyncImage for images
 struct HTMLContentView: View {
     let html: String
-    /// URL of the featured image to filter from body to avoid duplicates
-    var featuredImageURL: String? = nil
+    /// URLs que la cabecera ya está pintando y que hay que quitar del cuerpo.
+    ///
+    /// Es una **lista**, no una URL: el servidor inyecta preferentemente la `enclosure` y sólo cae a
+    /// `media:thumbnail`, mientras que el cliente prefiere el `thumbnail` para la cabecera. Si el
+    /// artículo trae las dos y no coinciden, comparar contra una sola no casaba y salían apiladas
+    /// —cabecera (thumbnail) + imagen inyectada (enclosure)—.
+    var featuredImageURLs: [String] = []
 
     /// Parsed content segments (text blocks and images)
     private var segments: [ContentSegment] {
-        ContentSegment.parse(html, removingFeaturedImage: featuredImageURL)
+        ContentSegment.parse(html, removingFeaturedImages: featuredImageURLs)
     }
 
     var body: some View {
@@ -189,8 +194,8 @@ enum ContentSegment {
     case image(url: String, alt: String?)
 
     /// Parse HTML into segments, separating images from text.
-    /// Optionally removes the first image that matches the featured image URL.
-    static func parse(_ html: String, removingFeaturedImage featuredImageURL: String? = nil) -> [ContentSegment] {
+    /// Optionally removes the first image matching any of the featured image URLs.
+    static func parse(_ html: String, removingFeaturedImages featuredImageURLs: [String] = []) -> [ContentSegment] {
         var segments: [ContentSegment] = []
 
         let imgPattern = try? NSRegularExpression(
@@ -249,14 +254,16 @@ enum ContentSegment {
         }
 
         // Remove duplicate featured image from body
-        if let featured = featuredImageURL, !featured.isEmpty {
-            let featuredPath = extractImagePath(featured)
+        let featuredPaths = Set(
+            featuredImageURLs.filter { !$0.isEmpty }.map { extractImagePath($0) }
+        )
+        if !featuredPaths.isEmpty {
             if let firstImageIndex = segments.firstIndex(where: {
-                if case .image(let url, _) = $0 { return true }
+                if case .image = $0 { return true }
                 return false
             }) {
                 if case .image(let url, _) = segments[firstImageIndex],
-                   extractImagePath(url) == featuredPath {
+                   featuredPaths.contains(extractImagePath(url)) {
                     segments.remove(at: firstImageIndex)
                 }
             }

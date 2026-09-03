@@ -181,6 +181,7 @@ class NewsViewModel(
             is NewsUiAction.CreateFeed -> createFeed(action.url, action.folderId)
             is NewsUiAction.DeleteFeed -> deleteFeed(action.feedId)
             is NewsUiAction.RenameFeed -> renameFeed(action.feedId, action.newTitle)
+            is NewsUiAction.MoveFeed -> moveFeed(action.feedId, action.folderId)
             is NewsUiAction.CreateFolder -> createFolder(action.name)
             is NewsUiAction.DeleteFolder -> deleteFolder(action.folderId)
             is NewsUiAction.RenameFolder -> renameFolder(action.folderId, action.newName)
@@ -732,6 +733,30 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(error = "Failed to rename feed: ${exception.message}")
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Mueve un feed a otra carpeta (o lo saca a la raíz con `folderId = null`).
+     *
+     * La ruta existía entera —API, repositorio y caso de uso— y **no la llamaba nadie**: no había
+     * ni acción ni UI. Sin ella, un feed metido en la carpeta equivocada al darlo de alta se
+     * quedaba ahí para siempre desde la app.
+     */
+    private fun moveFeed(feedId: Long, folderId: Long?) {
+        val account = currentAccount ?: return
+
+        viewModelScope.launch {
+            manageNewsFeedsUseCase.moveFeed(account, feedId, folderId).fold(
+                onSuccess = {
+                    // Los Flow de Room reemiten solos tras persistir.
+                },
+                onFailure = { exception ->
+                    _uiState.update {
+                        it.copy(error = "Failed to move feed: ${exception.message}")
                     }
                 }
             )

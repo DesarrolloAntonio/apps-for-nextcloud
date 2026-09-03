@@ -11,6 +11,8 @@ struct FeedRowView: View {
     var isSearching: Bool = false
     var isSelected: Bool = false
     var onDelete: (() -> Void)?
+    var onRename: (() -> Void)?
+    var onMove: (() -> Void)?
 
     /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
     /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
@@ -62,12 +64,29 @@ struct FeedRowView: View {
             }
 
             // Menu button (like BoardRowView)
-            if let onDelete = onDelete {
+            if onDelete != nil || onRename != nil || onMove != nil {
                 Menu {
-                    Button(role: .destructive) {
-                        onDelete()
-                    } label: {
-                        SwiftUI.Label("Delete feed", systemImage: "trash")
+                    if let onRename = onRename {
+                        Button {
+                            onRename()
+                        } label: {
+                            SwiftUI.Label("Rename", systemImage: "pencil")
+                        }
+                    }
+                    if let onMove = onMove {
+                        Button {
+                            onMove()
+                        } label: {
+                            SwiftUI.Label("Move to folder", systemImage: "folder")
+                        }
+                    }
+                    if let onDelete = onDelete {
+                        Button(role: .destructive) {
+                            onDelete()
+                        } label: {
+                            // Mismo texto que Android: «Delete feed» sonaba a borrar sólo la fila.
+                            SwiftUI.Label("Unsubscribe", systemImage: "trash")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis")

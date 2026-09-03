@@ -37,7 +37,10 @@ struct NewsFeedsView: View {
         var message: String {
             switch self {
             case .feed:
-                return "\"\(name)\" and all its articles will be deleted. This can't be undone."
+                // Sí se puede deshacer: te vuelves a suscribir con la misma URL. Es el texto que
+                // ya usan Android y el iPad.
+                return "\"\(name)\" and its articles will be removed from the server. " +
+                    "You can subscribe again with the same URL."
             case .folder:
                 return "\"\(name)\" will be deleted. Its feeds move to the top level. " +
                     "This can't be undone."
@@ -46,6 +49,8 @@ struct NewsFeedsView: View {
     }
 
     @State private var pendingDeletion: PendingDeletion?
+    @State private var feedToRename: NewsFeed?
+    @State private var feedToMove: NewsFeed?
 
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
@@ -72,6 +77,27 @@ struct NewsFeedsView: View {
                 }
             } message: { target in
                 Text(target.message)
+            }
+            .sheet(item: $feedToRename) { feed in
+                FeedRenameSheet(
+                    feed: feed,
+                    onCancel: { feedToRename = nil },
+                    onConfirm: { nuevo in
+                        viewModel.renameFeed(feedId: feed.id, newTitle: nuevo)
+                        feedToRename = nil
+                    }
+                )
+            }
+            .sheet(item: $feedToMove) { feed in
+                FeedMoveSheet(
+                    feed: feed,
+                    folders: viewModel.folders,
+                    onCancel: { feedToMove = nil },
+                    onConfirm: { folderId in
+                        viewModel.moveFeed(feedId: feed.id, folderId: folderId)
+                        feedToMove = nil
+                    }
+                )
             }
     }
 
@@ -231,7 +257,9 @@ struct NewsFeedsView: View {
                     },
                     // IOS-15: borrar un feed o una carpeta es irreversible y no pedía nada.
                     onDeleteFolder: { pendingDeletion = .folder(folder) },
-                    onDeleteFeed: { feed in pendingDeletion = .feed(feed) }
+                    onDeleteFeed: { feed in pendingDeletion = .feed(feed) },
+                    onRenameFeed: { feed in feedToRename = feed },
+                    onMoveFeed: { feed in feedToMove = feed }
                 )
             }
 
@@ -247,7 +275,9 @@ struct NewsFeedsView: View {
                             displayCount: viewModel.displayCount(for: feed),
                             isSearching: viewModel.isSearching,
                             isSelected: false,
-                            onDelete: { pendingDeletion = .feed(feed) }
+                            onDelete: { pendingDeletion = .feed(feed) },
+                            onRename: { feedToRename = feed },
+                            onMove: { feedToMove = feed }
                         )
 
                         // Chevron for navigation on iPhone

@@ -324,6 +324,11 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.RenameFeed(feedId, newTitle))
     }
 
+    /** `folderId = null` saca el feed a la raíz. */
+    fun newsMoveFeed(feedId: Long, folderId: Long?) {
+        getNewsViewModel().onAction(NewsUiAction.MoveFeed(feedId, folderId))
+    }
+
     fun newsCreateFolder(name: String) {
         getNewsViewModel().onAction(NewsUiAction.CreateFolder(name))
     }
@@ -413,6 +418,20 @@ class KoinIOSHelper : KoinComponent {
     @Throws(Exception::class)
     suspend fun getCardAttachments(cardId: Int, stackId: Int): List<Attachment> {
         return getBoardContentViewModel().getAttachments(cardId, stackId).getOrThrow()
+    }
+
+    /**
+     * Borra un adjunto de una tarjeta.
+     *
+     * Existía en el ViewModel compartido y en Android desde siempre, pero **iOS no lo exponía**:
+     * la pestaña de adjuntos era de sólo lectura y un fichero subido por error no había forma de
+     * quitarlo desde el iPhone (medido el 2026-09-03).
+     */
+    @Throws(Exception::class)
+    suspend fun deleteCardAttachment(cardId: Int, stackId: Int, attachmentId: Int) {
+        getBoardContentViewModel()
+            .deleteAttachment(cardId = cardId, stackId = stackId, attachmentId = attachmentId)
+            .getOrThrow()
     }
 
     /**
