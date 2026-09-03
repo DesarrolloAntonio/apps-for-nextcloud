@@ -391,6 +391,13 @@ fun NewsArticlesPaneContent(
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     settings = settings,
+                    // Sin esto la lista filtraba por el término pero **no sabía que había uno**, así
+                    // que un feed con 34 artículos y una búsqueda sin resultados enseñaba «No
+                    // articles yet» —como si estuviera vacío—. El estado bueno («No results for
+                    // "x"») ya estaba escrito en `NewsListContent`; sólo faltaba pasarle el dato.
+                    // Y en el teléfono es peor: el buscador vive en el panel de al lado, así que
+                    // desde aquí ni se ve el término para poder borrarlo.
+                    searchQuery = searchQuery,
                     onItemClick = onItemClick,
                     onToggleItemRead = onToggleItemRead,
                     onToggleItemStarred = onToggleItemStarred,
