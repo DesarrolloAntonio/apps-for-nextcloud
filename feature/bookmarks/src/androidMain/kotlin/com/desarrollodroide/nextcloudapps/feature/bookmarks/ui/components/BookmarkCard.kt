@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +41,15 @@ fun BookmarkCard(
     onLongClick: (() -> Unit)? = null,
     /** When true, the card belongs to the trash screen and its menu only exposes
      *  Restore / Delete permanently. */
-    inTrash: Boolean = false
+    inTrash: Boolean = false,
+    /**
+     * Tocar una etiqueta de la tarjeta entra en esa etiqueta, como en la web.
+     *
+     * Estaban pintadas como `AssistChip` con `onClick = { }`: con su ripple y todo, invitando a
+     * pulsarlas para no hacer nada (A2 «control muerto» del barrido de ausencias). Sin callback
+     * se pintan como texto, sin ripple, y así no prometen nada.
+     */
+    onTagClick: ((String) -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -229,43 +239,31 @@ fun BookmarkCard(
 
             // Tags
             if (bookmark.tags.isNotEmpty()) {
+                // En modo selección la tarjeta ENTERA es un objetivo de selección: una etiqueta que
+                // se llevara el toque cambiaría el filtro con marcadores ya marcados y dejaría la
+                // selección descolocada. Sin callback el chip es texto y el toque cae en la tarjeta,
+                // que es lo que el usuario quiere ahí.
+                val onTagClickEfectivo = if (isBulkMode) null else onTagClick
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     bookmark.tags.take(3).forEach { tag ->
-                        AssistChip(
-                            onClick = { },
-                            label = {
-                                Text(
-                                    text = tag,
-                                    fontSize = 12.sp
-                                )
-                            },
-                            modifier = Modifier.height(28.dp),
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                labelColor = MaterialTheme.colorScheme.primary
-                            ),
-                            border = null
+                        TagChip(
+                            text = tag,
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            labelColor = MaterialTheme.colorScheme.primary,
+                            onClick = onTagClickEfectivo?.let { { it(tag) } }
                         )
                     }
                     if (bookmark.tags.size > 3) {
-                        AssistChip(
-                            onClick = { },
-                            label = {
-                                Text(
-                                    text = "+${bookmark.tags.size - 3}",
-                                    fontSize = 12.sp
-                                )
-                            },
-                            modifier = Modifier.height(28.dp),
-                            colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            border = null
+                        // El «+N» no filtra por nada en concreto: es una cuenta, no un control.
+                        TagChip(
+                            text = "+${bookmark.tags.size - 3}",
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = null
                         )
                     }
                 }
@@ -297,6 +295,36 @@ private val previewBookmark = Bookmark(
     added = 1_756_000_000L,
     tags = listOf("nextcloud", "admin", "cli")
 )
+
+/**
+ * Etiqueta de una tarjeta. Con [onClick] se comporta como un chip; sin él es sólo texto con fondo
+ * —sin ripple, sin rol de botón para TalkBack—.
+ */
+@Composable
+private fun TagChip(
+    text: String,
+    containerColor: Color,
+    labelColor: Color,
+    onClick: (() -> Unit)?
+) {
+    val base = Modifier
+        .height(28.dp)
+        .clip(RoundedCornerShape(8.dp))
+        .background(containerColor)
+    Box(
+        modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+    }
+}
 
 @Preview
 @Composable

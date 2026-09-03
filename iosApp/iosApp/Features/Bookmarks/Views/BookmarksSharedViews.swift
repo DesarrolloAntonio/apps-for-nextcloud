@@ -79,6 +79,9 @@ struct BookmarksSidebarContent: View {
                     .sharedWithYou,
                     .archived,
                     .duplicated,
+                    // Mismo orden que Android (`BookmarksSidebarPaneContent.kt`): Untagged va
+                    // entre Duplicated y Broken links.
+                    .untagged,
                     .brokenLinks,
                     .trash
                 ], id: \.self) { option in
@@ -435,6 +438,14 @@ struct BookmarksBookmarkListContent: View {
                 title: "No duplicated bookmarks",
                 description: "No bookmarks are in multiple folders"
             )
+        case .untagged:
+            // Sin botón de añadir, como el resto de vistas calculadas por el servidor: crear un
+            // marcador aquí no lo haría aparecer necesariamente.
+            AppEmptyStateView(
+                icon: "tag.slash",
+                title: "No untagged bookmarks",
+                description: "Every bookmark has at least one tag"
+            )
         case .trash:
             AppEmptyStateView(
                 icon: "trash",
@@ -481,7 +492,9 @@ struct BookmarksBookmarkListContent: View {
             //    de la transición, así que el "+" se insertaba en una toolbar ya quieta: los otros
             //    dos botones animaban y éste aparecía de golpe. Con el grupo de tamaño fijo no hay
             //    inserción que animar.
-            if showsAddButton {
+            // Dentro de la PAPELERA no se crea nada: el marcador se crearía en la raíz y
+            // desaparecería de la pantalla en el acto. Mismo criterio que Android.
+            if showsAddButton && !viewModel.isTrashFilter {
                 Button {
                     addBookmark()
                 } label: {

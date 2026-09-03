@@ -41,7 +41,13 @@ fun CreateBookmarkDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el
         // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
         // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        modifier = Modifier.exposeTestTags(),
+        // `imePadding`: con el teclado abierto los botones Add/Cancel se quedaban DEBAJO del
+        // teclado y el diálogo sólo scrolleaba hasta «Save to», así que en un teléfono de 411 dp
+        // no había forma de terminar de crear el marcador: Enter no cierra el teclado y el atrás
+        // cierra el diálogo entero, perdiendo lo escrito (medido el 2026-09-02).
+        modifier = Modifier
+            .exposeTestTags()
+            .imePadding(),
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -55,6 +61,9 @@ fun CreateBookmarkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Tope de alto: sin él la columna crece y empuja los botones fuera de la
+                    // pantalla en cuanto sube el teclado.
+                    .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

@@ -42,6 +42,10 @@ enum BookmarkFilterOption: String, CaseIterable {
     case archived = "ARCHIVED"
     case duplicated = "DUPLICATED"
     case brokenLinks = "BROKEN_LINKS"
+    /// Marcadores sin ninguna etiqueta — el «Untagged» de la web. Existía en el enum de Kotlin y
+    /// en toda la pila (API → repositorio → ViewModel), pero iOS **no lo pintaba**: la barra
+    /// lateral tenía 8 filtros donde Android tiene 9 (visto en el simulador el 2026-09-02).
+    case untagged = "UNTAGGED"
     case trash = "TRASH"
 
     var displayName: String {
@@ -54,6 +58,7 @@ enum BookmarkFilterOption: String, CaseIterable {
         case .archived: return "Archived"
         case .duplicated: return "Duplicated"
         case .brokenLinks: return "Broken Links"
+        case .untagged: return "Untagged"
         case .trash: return "Trash"
         }
     }
@@ -69,6 +74,7 @@ enum BookmarkFilterOption: String, CaseIterable {
         case .archived: return "archivebox.fill"
         case .duplicated: return "doc.on.doc.fill"
         case .brokenLinks: return "link.badge.plus"
+        case .untagged: return "tag.slash.fill"
         case .trash: return "trash.fill"
         }
     }
@@ -91,6 +97,7 @@ enum BookmarkFilterOption: String, CaseIterable {
         case .archived: return "bm_filter_archived"
         case .duplicated: return "bm_filter_duplicated"
         case .brokenLinks: return "bm_filter_broken"
+        case .untagged: return "bm_filter_untagged"
         case .trash: return "bm_filter_trash"
         }
     }

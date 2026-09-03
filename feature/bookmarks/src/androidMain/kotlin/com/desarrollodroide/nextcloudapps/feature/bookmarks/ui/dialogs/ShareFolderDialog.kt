@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,7 +36,17 @@ fun ShareFolderDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el
         // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
         // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        modifier = Modifier.exposeTestTags(),
+        // `imePadding` + contenido que hace scroll. Con el teclado abierto el diálogo se quedaba
+        // cortado por debajo de «Can edit / Can share»: la lista de «Shared with», sus botones de
+        // quitar y el propio «Close» caían DETRÁS del teclado y no se llegaba a ellos ni
+        // arrastrando —el `Column` de dentro no hacía scroll—. Con la caja de texto enfocada era
+        // imposible revocar un permiso (medido en el emulador el 2026-09-03).
+        //
+        // Las dos cosas hacen falta: sólo con `imePadding` el contenido se aplasta y los controles
+        // se solapan; sólo con scroll el diálogo sigue tapado.
+        modifier = Modifier
+            .exposeTestTags()
+            .imePadding(),
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -46,13 +57,14 @@ fun ShareFolderDialog(
         },
         title = { Text("Share: $folderTitle") },
         text = {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 400.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Add share section
+                item {
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
@@ -72,7 +84,9 @@ fun ShareFolderDialog(
                         }
                     }
                 )
+                }
 
+                item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -91,10 +105,12 @@ fun ShareFolderDialog(
                         Text("Can share", style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                }
 
-                HorizontalDivider()
+                item { HorizontalDivider() }
 
                 // Public link section
+                item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -131,39 +147,39 @@ fun ShareFolderDialog(
                         onCheckedChange = { onTogglePublicLink() }
                     )
                 }
+                }
 
                 // Loading indicator
                 if (isLoading) {
+                    item {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     }
+                    }
                 }
 
-                // Existing shares list
+                // Existing shares list — ya no es un LazyColumn anidado: son items de éste.
                 if (shares.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(
-                        text = "Shared with",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.heightIn(max = 200.dp)
-                    ) {
-                        items(shares, key = { it.id }) { share ->
-                            ShareItem(
-                                share = share,
-                                onUpdatePermissions = { canWrite, canShare ->
-                                    onUpdatePermissions(share.id, canWrite, canShare)
-                                },
-                                onDelete = { onDeleteShare(share.id) }
-                            )
-                        }
+                    item { HorizontalDivider() }
+                    item {
+                        Text(
+                            text = "Shared with",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    items(shares, key = { it.id }) { share ->
+                        ShareItem(
+                            share = share,
+                            onUpdatePermissions = { canWrite, canShare ->
+                                onUpdatePermissions(share.id, canWrite, canShare)
+                            },
+                            onDelete = { onDeleteShare(share.id) }
+                        )
                     }
                 }
             }

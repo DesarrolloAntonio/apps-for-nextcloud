@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 /**
@@ -130,9 +132,15 @@ fun BookmarksDialogs(
             FolderPickerDialog(
                 title = "Move folder",
                 folders = uiState.folders,
-            currentUserId = uiState.currentUserId,
-            writableSharedFolders = uiState.writableSharedFolders,
+                currentUserId = uiState.currentUserId,
+                writableSharedFolders = uiState.writableSharedFolders,
                 excludeFolderId = folder.id,
+                // REG-09: fuera también sus DESCENDIENTES. Excluir sólo la carpeta que mueves deja
+                // ofrecer sus hijas como destino, que es meter una carpeta dentro de sí misma. El
+                // servidor lo rechaza —comprobado el 2026-09-02: `PUT /folder/{id}` con un
+                // `parent_folder` descendiente devuelve `Unsupported operation`—, así que no se
+                // corrompe nada, pero la app te deja elegir algo que siempre va a fallar.
+                excludeFolderIds = descendientesDe(folder.id, uiState.folders),
                 onDismiss = { viewModel.dismissMoveFolderPicker() },
                 onFolderSelected = { targetId ->
                     viewModel.moveFolder(folder, targetId)
@@ -329,6 +337,8 @@ private fun BulkTagDialog(
     var tagsText by remember { mutableStateOf("") }
 
     AlertDialog(
+        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Tags") },
         text = {
@@ -380,4 +390,20 @@ private fun BulkTagDialog(
             }
         }
     )
+}
+
+/**
+ * Los ids de todo lo que cuelga de [raiz], a cualquier profundidad.
+ *
+ * Se recorre por `parentFolder` sobre la lista plana en vez de por `children`, que en `uiState`
+ * puede venir a null. El bucle para cuando una vuelta no añade nada, así que un ciclo en los datos
+ * —que el servidor no deja crear, pero la caché local podría traer— no lo cuelga.
+ */
+private fun descendientesDe(raiz: Int, todas: List<Folder>): Set<Int> {
+    val encontrados = mutableSetOf(raiz)
+    do {
+        val antes = encontrados.size
+        todas.forEach { if (it.parentFolder in encontrados) encontrados += it.id }
+    } while (encontrados.size != antes)
+    return encontrados - raiz
 }
