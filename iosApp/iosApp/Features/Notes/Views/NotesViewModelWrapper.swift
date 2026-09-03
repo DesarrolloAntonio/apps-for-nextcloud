@@ -109,6 +109,10 @@ class NotesViewModelWrapper: ObservableObject {
             pendingSyncCount: 0,
             conflictCount: 0,
             conflicts: [],
+            // Qué conflicto se está resolviendo. Nadie en iOS lo lee todavía —la bandeja de aquí no
+            // enseña spinner por fila—, pero el init de Obj-C exige todos los campos.
+            resolvingConflictId: nil,
+            resolveConflictError: nil,
             // El estilo guardado, no el de por defecto. Si aquí se pone `.compact` a ciegas, el
             // primer fotograma pinta la pantalla equivocada y la barra de botones se estira y se
             // encoge al entrar en la sección.

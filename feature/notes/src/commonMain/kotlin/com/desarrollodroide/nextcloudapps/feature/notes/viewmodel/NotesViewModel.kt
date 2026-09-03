@@ -193,21 +193,28 @@ class NotesViewModel(
             // Y se cancela el autoguardado pendiente: si no, dos segundos después vuelve a escribir
             // la nota que se acaba de resolver y puede resucitar el conflicto.
             autosaveJob?.cancel()
+            _uiState.update { it.copy(resolvingConflictId = noteId, resolveConflictError = null) }
             editorMutex.withLock {
                 resolveNoteConflictUseCase(account, noteId, resolution)
                 .onFailure { error ->
                     logger.e(error) { "Failed to resolve conflict for note $noteId" }
+                    val mensaje = mensajeDeError(
+                        error,
+                        "Couldn't resolve the conflict",
+                        esResolucionDeConflicto = true
+                    )
+                    // En los dos sitios: el snackbar para cuando la bandeja ya está cerrada, y el
+                    // campo propio para pintarlo DENTRO de la hoja, que es donde está mirando el
+                    // usuario cuando pulsa uno de los tres botones.
                     _uiState.update {
-                        it.copy(
-                            snackbarMessage = mensajeDeError(
-                                error,
-                                "Couldn't resolve the conflict",
-                                esResolucionDeConflicto = true
-                            )
-                        )
+                        it.copy(snackbarMessage = mensaje, resolveConflictError = mensaje)
                     }
                 }
             }
+            // Pase lo que pase, la fila deja de girar. Si fue bien, el conflicto desaparece solo de
+            // la lista; si fue mal, la fila sigue ahí pero con sus botones otra vez pulsables y el
+            // snackbar contando lo que pasó.
+            _uiState.update { it.copy(resolvingConflictId = null) }
             // Room observer + conflict flow reflect the resolved state automatically.
         }
     }
@@ -762,6 +769,12 @@ class NotesViewModel(
                 "The note is locked on the server right now. Your change is saved here and will sync."
             }
             412 -> "The note changed on the server. Check the sync conflicts."
+            // 403: no es un problema pasajero ni un choque de versiones — no tienes permiso para
+            // escribir ese fichero (una nota que te han compartido en sólo lectura, por ejemplo).
+            // Reintentar no va a servir nunca, así que hay que decirlo tal cual en vez de soltar el
+            // «403 Forbidden» del servidor. Medido el 2026-09-03 con una nota compartida sólo
+            // lectura: las tres opciones de la bandeja fallaban y el usuario no veía por qué.
+            403 -> "You don't have permission to edit this note — it's shared with you as read-only."
             else -> error.message ?: porDefecto
         }
     }

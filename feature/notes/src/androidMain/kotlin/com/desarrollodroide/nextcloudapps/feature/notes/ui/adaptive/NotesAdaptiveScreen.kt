@@ -541,6 +541,8 @@ fun NotesAdaptiveScreen(
         NoteConflictSheet(
             conflicts = uiState.conflicts,
             onResolve = viewModel::resolveConflict,
+            resolvingId = uiState.resolvingConflictId,
+            resolveError = uiState.resolveConflictError,
             onDismiss = { showConflicts = false }
         )
     }

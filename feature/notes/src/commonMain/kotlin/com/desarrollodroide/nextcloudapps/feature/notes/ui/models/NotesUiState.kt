@@ -54,6 +54,23 @@ data class NotesUiState(
     val conflictCount: Int = 0,
     /** Con las dos versiones de cada nota: sin ellas la bandeja se elige a ciegas. */
     val conflicts: List<NoteConflict> = emptyList(),
+    /**
+     * Qué nota se está resolviendo ahora mismo en la bandeja de conflictos, o `null`.
+     *
+     * Lo lleva el ViewModel y no la hoja porque la hoja **no puede saber cuándo termina**: sólo ve
+     * la lista de conflictos, y una resolución que falla no la cambia. Con el estado en la hoja, el
+     * «Resolving…» se quedaba girando **para siempre** en cuanto la resolución fallaba — medido con
+     * una nota compartida en sólo lectura el 2026-09-03, donde ninguna de las tres opciones puede
+     * funcionar.
+     */
+    val resolvingConflictId: Int? = null,
+    /**
+     * Por qué falló la última resolución, para pintarlo **dentro de la bandeja**.
+     *
+     * El `snackbarMessage` no sirve aquí: la bandeja es un `ModalBottomSheet` y el snackbar sale
+     * debajo, así que el usuario veía fallar los tres botones sin una sola explicación.
+     */
+    val resolveConflictError: String? = null,
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.
     val listStyle: NotesListStyle = NotesListStyle.COMPACT
 )

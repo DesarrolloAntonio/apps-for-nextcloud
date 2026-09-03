@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,12 +62,20 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 fun NoteConflictSheet(
     conflicts: List<NoteConflict>,
     onResolve: (noteId: Int, resolution: NoteConflictResolution) -> Unit,
+    /**
+     * Qué nota está resolviéndose, según el ViewModel.
+     *
+     * Antes lo llevaba la hoja: se ponía al pulsar y se daba por hecho que «al terminar, esa nota
+     * sale de `conflicts`». Eso sólo pasa **si va bien**. Si la resolución falla —una nota que no
+     * tienes permiso para escribir, por ejemplo— la fila sigue en la lista y el «Resolving…» se
+     * quedaba girando para siempre.
+     */
+    resolvingId: Int? = null,
+    /** Por qué falló el último intento. Va dentro de la hoja: el snackbar queda debajo de ella. */
+    resolveError: String? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // Qué nota se está resolviendo ahora mismo. Se limpia sola: al terminar, esa nota sale de
-    // `conflicts` y su fila desaparece.
-    var resolviendo by remember { mutableStateOf<Int?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
@@ -91,11 +102,9 @@ fun NoteConflictSheet(
             items(conflicts, key = { it.id }) { conflict ->
                 ConflictRow(
                     conflict = conflict,
-                    isResolving = resolviendo == conflict.id,
-                    onResolve = { resolution ->
-                        resolviendo = conflict.id
-                        onResolve(conflict.id, resolution)
-                    }
+                    isResolving = resolvingId == conflict.id,
+                    error = resolveError.takeIf { resolvingId == null },
+                    onResolve = { resolution -> onResolve(conflict.id, resolution) }
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
@@ -110,6 +119,7 @@ fun NoteConflictSheet(
 private fun ConflictRow(
     conflict: NoteConflict,
     isResolving: Boolean,
+    error: String? = null,
     onResolve: (NoteConflictResolution) -> Unit
 ) {
     Text(
@@ -137,6 +147,23 @@ private fun ConflictRow(
             )
         }
     } else {
+        if (error != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
