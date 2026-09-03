@@ -62,10 +62,9 @@ struct ActivityRow: View {
         }
     }
 
+    /// Mismo caso que en los comentarios: el servidor manda UTC y cortar la cadena pierde la hora
+    /// y erra el día de madrugada.
     private func formatDate(_ dateString: String) -> String {
-        if dateString.count >= 10 {
-            return String(dateString.prefix(10))
-        }
-        return dateString
+        DateUtils.formatDateTime(dateString)
     }
 }

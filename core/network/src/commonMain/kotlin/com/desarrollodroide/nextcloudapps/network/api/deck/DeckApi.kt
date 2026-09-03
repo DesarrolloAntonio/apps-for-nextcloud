@@ -421,4 +421,21 @@ interface DeckApi {
         restoreArchivedCards: Boolean = false
     ): BoardDTO
 
+    /**
+     * Traspasa la propiedad del tablero a otro usuario.
+     *
+     * Ruta **web** (`/index.php/apps/deck/...`), no OCS, como el clonado. Sólo la acepta el
+     * propietario actual: cualquier otro se lleva un **401**.
+     *
+     * ⚠️ El servidor **no comprueba que el usuario destino exista** y la operación es de ida sin
+     * vuelta: si le pasas un uid inventado, el tablero se queda con un propietario que no existe y
+     * ya no lo puede traspasar nadie (medido contra Deck 1.18.3 el 2026-09-03). Pasa siempre un uid
+     * sacado del ACL del tablero.
+     *
+     * No devuelve nada a propósito: el cuerpo de la respuesta **no es un [BoardDTO]** —trae `owner`
+     * como cadena suelta y `permissions` como lista vacía—, así que intentar deserializarlo revienta.
+     * Quien llame vuelve a leer el tablero.
+     */
+    suspend fun transferBoardOwner(boardId: Int, newOwner: String)
+
 }

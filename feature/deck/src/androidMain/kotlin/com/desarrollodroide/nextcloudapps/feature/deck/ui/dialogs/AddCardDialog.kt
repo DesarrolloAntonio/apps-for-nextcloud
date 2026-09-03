@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,10 +19,15 @@ fun AddCardDialog(
     var description by remember { mutableStateOf("") }
     
     AlertDialog(
+        // `imePadding`: con el teclado abierto los botones se quedaban DEBAJO del teclado. Mismo
+        // caso que en `CreateBookmarkDialog` (`BM-A3`) y en `ShareFolderDialog`.
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Card to $stackTitle") },
         text = {
-            Column {
+            // Con el teclado abierto el contenido no cabe y el campo de descripción **desaparecía**
+            // —justo cuando lo estás escribiendo—. El `AlertDialog` no hace scroll por su cuenta.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { if (it.length <= 255) title = it },

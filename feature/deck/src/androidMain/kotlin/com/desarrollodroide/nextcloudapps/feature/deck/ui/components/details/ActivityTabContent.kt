@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -225,22 +226,12 @@ private fun ActivityItem(
     }
 }
 
-private fun formatActivityDate(isoDateTime: String): String {
-    // Simple date formatting - the ISO-8601 datetime from API
-    // In production, use a proper date library like kotlinx-datetime
-    return try {
-        // Extract just the date and time portion for display
-        // Format: 2024-01-15T10:30:00+00:00
-        val dateTime = isoDateTime.substringBefore("+").substringBefore("Z")
-        val parts = dateTime.split("T")
-        if (parts.size == 2) {
-            val date = parts[0] // 2024-01-15
-            val time = parts[1].substringBeforeLast(":") // 10:30
-            "$date $time"
-        } else {
-            isoDateTime
-        }
-    } catch (e: Exception) {
-        isoDateTime
-    }
-}
+/**
+ * La hora de la actividad, en la zona del dispositivo.
+ *
+ * El comentario que había aquí («in production, use a proper date library») describía justo el
+ * fallo: cortaba la cadena por el `+`, tirando el desfase, y el servidor manda UTC. Mismo caso que
+ * en los comentarios.
+ */
+private fun formatActivityDate(isoDateTime: String): String =
+    DateUtils.formatServerDateTime(isoDateTime)

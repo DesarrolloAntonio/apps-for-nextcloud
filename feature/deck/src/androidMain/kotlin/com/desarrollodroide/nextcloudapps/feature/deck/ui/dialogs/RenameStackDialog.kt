@@ -26,6 +26,8 @@ fun RenameStackDialog(
     }
     
     AlertDialog(
+        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = {
             Text(

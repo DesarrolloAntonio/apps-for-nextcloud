@@ -170,7 +170,11 @@ internal class KtorDeckAttachmentsApi(
         type: String
     ) {
         val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId/rest"
+        // Mismo motivo que en [deleteAttachment]: en v1.1 el TIPO va antes del id. Además la ruta
+        // acababa en `/rest` —truncada—, así que esta llamada nunca pudo funcionar.
+        val url =
+            "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId" +
+                "/attachments/$type/$attachmentId/restore"
         logger.d { "Restoring attachment: $attachmentId" }
 
         val response = httpClient.put(url) {

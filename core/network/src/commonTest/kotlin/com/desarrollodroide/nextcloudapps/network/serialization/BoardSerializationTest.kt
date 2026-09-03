@@ -207,4 +207,69 @@ class BoardSerializationTest {
         assertEquals(1, label.boardId)
         assertEquals(null, label.cardId)
     }
+
+    // ── Propietario que ya no existe ────────────────────────────────────────────────────────────
+
+    /**
+     * Un tablero cuyo `owner` no resuelve a un usuario de verdad —se dio de baja, o alguien lo
+     * traspasó a un uid inventado, que el endpoint de traspaso **no comprueba**— llega con `owner`
+     * como **cadena** en vez de objeto.
+     *
+     * Sin el `OwnerDTOSerializer` en `BoardDTO`, ese único tablero reventaba la lista **entera**:
+     * `getBoards` lanzaba `JsonDecodingException`, la app se quedaba con la caché vieja y no volvía
+     * a ver ningún tablero nuevo (medido contra el NAS el 2026-09-03).
+     */
+    @Test
+    fun `un tablero con el propietario dado de baja no revienta la lista`() {
+        val jsonString = """
+            [
+              {
+                "id": 16,
+                "title": "Welcome to Nextcloud Deck!",
+                "owner": "usuario_que_ya_no_existe",
+                "color": "bf678b",
+                "archived": false,
+                "permissions": {"PERMISSION_READ": true, "PERMISSION_EDIT": true},
+                "lastModified": 1788412916
+              },
+              {
+                "id": 17,
+                "title": "El de al lado",
+                "owner": {"primaryKey": "ana", "uid": "ana", "displayname": "Ana", "type": 0},
+                "color": "0082c9",
+                "permissions": {"PERMISSION_READ": true},
+                "lastModified": 1788412917
+              }
+            ]
+        """.trimIndent()
+
+        val boards = json.decodeFromString<List<BoardDTO>>(jsonString)
+
+        assertEquals(2, boards.size, "el tablero roto no puede llevarse por delante a los demás")
+        assertEquals("usuario_que_ya_no_existe", boards[0].owner.uid)
+        assertEquals("ana", boards[1].owner.uid)
+        assertTrue(boards[1].permissions.read)
+    }
+
+    @Test
+    fun `el propietario en forma de objeto se sigue leyendo entero`() {
+        // La pareja del anterior: aceptar la cadena no puede haber roto el camino normal, que es el
+        // que trae el nombre para pintar.
+        val jsonString = """
+            {
+              "id": 1,
+              "title": "Normal",
+              "owner": {"primaryKey": "ana", "uid": "ana", "displayname": "Ana Pérez", "type": 0},
+              "color": "0082c9",
+              "permissions": {"PERMISSION_READ": true},
+              "lastModified": 1
+            }
+        """.trimIndent()
+
+        val board = json.decodeFromString<BoardDTO>(jsonString)
+
+        assertEquals("ana", board.owner.uid)
+        assertEquals("Ana Pérez", board.owner.displayname)
+        assertEquals(0, board.owner.type)
+    }
 }

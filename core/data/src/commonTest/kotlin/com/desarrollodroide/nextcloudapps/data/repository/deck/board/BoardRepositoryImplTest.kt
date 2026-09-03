@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
@@ -35,12 +36,14 @@ class BoardRepositoryImplTest {
 
     private lateinit var db: FakeDeckDatabase
     private lateinit var repository: BoardRepositoryImpl
+    private lateinit var api: FakeDeckApi
 
     @BeforeTest
     fun setup() {
         db = FakeDeckDatabase()
+        api = FakeDeckApi()
         repository = BoardRepositoryImpl(
-            deckApi = FakeDeckApi(),
+            deckApi = api,
             activityApi = StubActivityApi(),
             database = db,
             settings = MapSettings()
@@ -176,4 +179,35 @@ class BoardRepositoryImplTest {
         assertNotNull(db.store.stacks[-3], "el stack creado sin red todavía no ha llegado al servidor")
         assertNotNull(db.store.cards[-4])
     }
+
+    // ── Traspaso de propiedad ───────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `transferir la propiedad llama al endpoint con el uid pedido`() = runTest {
+        // Antes esto hacía un `updateBoard` con el título y el color que YA tenía, ignoraba el uid
+        // y devolvía `success`: la UI decía «hecho» y en el servidor no cambiaba nada.
+        val resultado = repository.transferBoardOwnership(cuenta, boardId = 7, newOwnerUid = "bea")
+
+        assertTrue(resultado.isSuccess)
+        assertEquals(7 to "bea", api.lastTransferOwner)
+    }
+
+    @Test
+    fun `si el servidor lo rechaza, el traspaso NO dice que ha ido bien`() = runTest {
+        // La pareja negativa: sin esto, «llama al endpoint» pasaría igual con el `Result.success`
+        // incondicional de antes. El 401 de verdad es «no eres el propietario».
+        api.transferOwnerError = IllegalStateException("Only the board owner can transfer ownership")
+
+        val resultado = repository.transferBoardOwnership(cuenta, boardId = 7, newOwnerUid = "bea")
+
+        assertTrue(resultado.isFailure)
+    }
+
+    private val cuenta = NextcloudAccount(
+        id = "test@https://cloud.test.com",
+        serverUrl = "https://cloud.test.com",
+        username = "testuser",
+        displayName = "Test User",
+        appPassword = "pw"
+    )
 }

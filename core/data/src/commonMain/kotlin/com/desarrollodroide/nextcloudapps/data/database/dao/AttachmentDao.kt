@@ -24,4 +24,8 @@ interface AttachmentDao {
 
     @Query("DELETE FROM attachments WHERE cardId = :cardId")
     suspend fun deleteAttachmentsForCard(cardId: Int)
+
+    /** Para sacar de la caché un adjunto que el servidor ya da por borrado (`deletedAt != 0`). */
+    @Query("DELETE FROM attachments WHERE id = :attachmentId")
+    suspend fun deleteAttachmentById(attachmentId: Int)
 }

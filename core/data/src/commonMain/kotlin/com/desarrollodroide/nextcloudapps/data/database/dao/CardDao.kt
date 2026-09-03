@@ -18,7 +18,19 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE stackId = :stackId ORDER BY `order` ASC")
     suspend fun getCardsByStackId(stackId: Int): List<CardEntity>
 
-    @Query("SELECT * FROM cards WHERE stackId = :stackId AND syncStatus != :excludeStatus ORDER BY `order` ASC")
+    /**
+     * Las tarjetas de un stack que se PINTAN en el tablero.
+     *
+     * Filtra también `deletedAt` porque el servidor no siempre lo hace: `findAllByStack` devolvía
+     * las tarjetas de la papelera y sólo se arregló en las ramas viejas de Deck (1.14.11 /
+     * 1.15.10, PR 8046/8047); 1.17/1.18 se salvan porque la vista de tablero usa otra consulta.
+     * Y aunque el servidor deje de mandarlas, las que ya se cachearon siguen en la base local: una
+     * actualización del servidor no borra filas de aquí.
+     */
+    @Query(
+        "SELECT * FROM cards WHERE stackId = :stackId AND syncStatus != :excludeStatus " +
+            "AND deletedAt = 0 ORDER BY `order` ASC"
+    )
     suspend fun getVisibleCardsByStackId(
         stackId: Int,
         excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
@@ -72,10 +84,13 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0")
     suspend fun getVisibleCards(): List<CardEntity>
 
-    @Query("SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != '' ORDER BY duedate ASC")
+    @Query(
+        "SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != '' " +
+            "AND deletedAt = 0 ORDER BY duedate ASC"
+    )
     fun observeCardsWithDueDate(): Flow<List<CardEntity>>
 
-    @Query("SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != ''")
+    @Query("SELECT * FROM cards WHERE duedate IS NOT NULL AND duedate != '' AND deletedAt = 0")
     suspend fun getCardsWithDueDate(): List<CardEntity>
 
     @Query("SELECT * FROM cards ORDER BY duedate ASC")

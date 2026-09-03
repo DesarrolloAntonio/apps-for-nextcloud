@@ -27,8 +27,15 @@ class AttachmentRepositoryImpl(
                 stackId = stackId,
                 cardId = cardId
             )
-            val domainAttachments = attachments.map { it.toDomain() }
-            
+            // El endpoint devuelve TAMBIÉN los adjuntos borrados, con `deletedAt` puesto, y nadie
+            // los filtraba: la tarjeta seguía enseñando el fichero con su tamaño y su botón de
+            // borrar, pero en el servidor ya no estaba —abrirlo daba un 404— (medido el
+            // 2026-09-03). Se nota sobre todo al volver a subir un fichero con el mismo nombre que
+            // uno ya borrado: Deck no lo repone, y la fila fantasma hacía creer que sí.
+            val domainAttachments = attachments
+                .map { it.toDomain() }
+                .filter { it.deletedAt == 0 }
+
             domainAttachments.forEach { attachment ->
                 try {
                     database.attachmentDao().insertAttachment(attachment.toEntity())
@@ -36,7 +43,17 @@ class AttachmentRepositoryImpl(
                     logger.w(e) { "Failed to save attachment ${attachment.id} to DB" }
                 }
             }
-            
+
+            // Y los que ya estuvieran guardados de antes hay que sacarlos de la caché, o el
+            // fantasma sobrevive al filtro.
+            attachments.filter { it.deletedAt != 0 }.forEach { borrado ->
+                try {
+                    database.attachmentDao().deleteAttachmentById(borrado.id)
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to purge deleted attachment ${borrado.id} from DB" }
+                }
+            }
+
             Result.success(domainAttachments)
         } catch (e: Exception) {
             logger.e(e) { "Failed to get attachments for card $cardId" }

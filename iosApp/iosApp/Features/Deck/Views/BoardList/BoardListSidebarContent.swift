@@ -244,9 +244,19 @@ struct BoardListSidebarContent: View {
     }
 
     private var emptyStateView: some View {
-        AppEmptyStateView.noBoards {
-            showCreateSheet = true
+        // Buscar algo que no está NO es «no tienes tableros»: enseñar «Create your first board» en
+        // una cuenta con 20 tableros es mentira. Aquí la barra de `.searchable` no desaparece —el
+        // sistema la mantiene—, así que basta con cambiar el texto.
+        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return AnyView(
+                AppEmptyStateView.noBoards {
+                    showCreateSheet = true
+                }
+            )
         }
+        return AnyView(
+            ContentUnavailableView.search(text: searchText)
+        )
     }
 
     // MARK: - Toolbar

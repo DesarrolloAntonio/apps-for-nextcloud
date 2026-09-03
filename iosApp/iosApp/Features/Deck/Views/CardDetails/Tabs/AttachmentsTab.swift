@@ -4,6 +4,11 @@ import ComposeApp
 struct AttachmentsTab: View {
     let attachments: [Attachment]
     let isLoading: Bool
+    /// Sin esto la pestaña es de **sólo lectura**, que es como estuvo hasta el 2026-09-03: se podía
+    /// subir un fichero y no había forma de quitarlo desde iOS. Android sí lo tenía.
+    var onDelete: ((Attachment) -> Void)?
+
+    @State private var borrando: Attachment?
 
     var body: some View {
         Group {
@@ -20,7 +25,10 @@ struct AttachmentsTab: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(attachments, id: \.id) { attachment in
-                            AttachmentRow(attachment: attachment)
+                            AttachmentRow(
+                                attachment: attachment,
+                                onDelete: onDelete.map { _ in { borrando = attachment } }
+                            )
                             Divider()
                         }
                     }
@@ -28,12 +36,32 @@ struct AttachmentsTab: View {
                 }
             }
         }
+        // Igual que en Android: el adjunto se va del servidor y no hay papelera de la que sacarlo,
+        // así que se pregunta antes.
+        .alert(
+            "Delete attachment?",
+            isPresented: Binding(
+                get: { borrando != nil },
+                set: { if !$0 { borrando = nil } }
+            ),
+            presenting: borrando
+        ) { attachment in
+            Button("Cancel", role: .cancel) { borrando = nil }
+            Button("Delete", role: .destructive) {
+                onDelete?(attachment)
+                borrando = nil
+            }
+        } message: { attachment in
+            let nombre = attachment.extendedData?.info?.basename ?? attachment.data
+            Text("\"\(nombre)\" will be removed from the card. This can't be undone.")
+        }
     }
 }
 
 struct AttachmentRow: View {
     @Environment(\.appAccent) private var accent
     let attachment: Attachment
+    var onDelete: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -57,6 +85,15 @@ struct AttachmentRow: View {
             }
 
             Spacer()
+
+            if let onDelete = onDelete {
+                Button(role: .destructive, action: onDelete) {
+                    Image(systemName: "trash")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete attachment")
+            }
         }
         .padding(.vertical, 4)
     }
