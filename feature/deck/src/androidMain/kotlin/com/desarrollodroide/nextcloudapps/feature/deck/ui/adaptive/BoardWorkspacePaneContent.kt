@@ -87,6 +87,10 @@ fun BoardWorkspacePaneContent(
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var renamingStack by remember { mutableStateOf<Stack?>(null) }
     var deletingStack by remember { mutableStateOf<Stack?>(null) }
+    // Borrar una tarjeta desde el tablero llamaba a `deleteCard` **a pelo**, sin preguntar —
+    // mientras la MISMA acción en «Upcoming cards» sí confirmaba (`UpcomingCardsPaneContent`).
+    // La lista y el tablero también preguntan. Aquí faltaba.
+    var deletingCard by remember { mutableStateOf<Card?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
     var showReorderStacksSheet by remember { mutableStateOf(false) }
 
@@ -127,7 +131,7 @@ fun BoardWorkspacePaneContent(
             }
 
             override fun onDeleteCard(card: Card) {
-                viewModel.deleteCard(card.id, card.stackId)
+                deletingCard = card
             }
         }
     }
@@ -541,6 +545,28 @@ fun BoardWorkspacePaneContent(
             onConfirm = {
                 viewModel.deleteStack(stack.id)
                 deletingStack = null
+            }
+        )
+    }
+
+    // Delete card confirmation dialog — mismo texto que en «Upcoming cards».
+    deletingCard?.let { card ->
+        AlertDialog(
+            onDismissRequest = { deletingCard = null },
+            title = { Text("Delete card") },
+            text = { Text("Delete \"${card.title}\"? This can't be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteCard(card.id, card.stackId)
+                        deletingCard = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingCard = null }) { Text("Cancel") }
             }
         )
     }

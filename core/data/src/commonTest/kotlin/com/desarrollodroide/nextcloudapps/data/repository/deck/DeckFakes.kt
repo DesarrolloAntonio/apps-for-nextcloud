@@ -304,7 +304,7 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
         store.cards.values.filter { it.stackId == stackId }
 
     override suspend fun getVisibleCardsByStackId(stackId: Int, excludeStatus: SyncStatus): List<CardEntity> =
-        store.cards.values.filter { it.stackId == stackId && it.syncStatus != excludeStatus }
+        store.cards.values.filter { it.stackId == stackId && it.syncStatus != excludeStatus && it.deletedAt == 0 }
 
     override fun observeCardsByBoardId(boardId: Int): Flow<List<CardEntity>> =
         store.observe { store.cards.values.filter { boardOf(it) == boardId } }
@@ -364,10 +364,10 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
     override suspend fun getVisibleCards(): List<CardEntity> = visible()
 
     override fun observeCardsWithDueDate(): Flow<List<CardEntity>> =
-        store.observe { store.cards.values.filter { it.duedate != null } }
+        store.observe { store.cards.values.filter { it.duedate != null && it.deletedAt == 0 } }
 
     override suspend fun getCardsWithDueDate(): List<CardEntity> =
-        store.cards.values.filter { it.duedate != null }
+        store.cards.values.filter { it.duedate != null && it.deletedAt == 0 }
 
     override fun observeAllCards(): Flow<List<CardEntity>> = store.observe { store.cards.values.toList() }
 
@@ -712,6 +712,11 @@ class FakeAttachmentDao(private val store: FakeDeckStore) : AttachmentDao {
         store.attachments.values.removeAll { it.cardId == cardId }
         store.touch()
     }
+
+    override suspend fun deleteAttachmentById(attachmentId: Int) {
+        store.attachments.remove(attachmentId)
+        store.touch()
+    }
 }
 
 // ── PendingCloneOpDao ───────────────────────────────────────────────────────────────────────────
@@ -898,6 +903,15 @@ class FakeDeckApi : DeckApi {
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+
+    /** Lo último que se pidió traspasar, para poder comprobar que llega el uid bueno. */
+    var lastTransferOwner: Pair<Int, String>? = null
+    var transferOwnerError: Throwable? = null
+
+    override suspend fun transferBoardOwner(boardId: Int, newOwner: String) {
+        lastTransferOwner = boardId to newOwner
+        transferOwnerError?.let { throw it }
+    }
 }
 
 // ── ActivityApi ─────────────────────────────────────────────────────────────────────────────────

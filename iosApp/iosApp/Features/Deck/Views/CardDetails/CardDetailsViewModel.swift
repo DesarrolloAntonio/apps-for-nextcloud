@@ -156,6 +156,30 @@ class CardDetailsViewModelWrapper: ObservableObject {
         }
     }
 
+    /// Borra un adjunto y refresca la lista.
+    ///
+    /// La pestaña era de **sólo lectura** en iOS: se podía subir un fichero y no quitarlo. Android
+    /// lo tenía desde el principio.
+    func deleteAttachment(_ attachment: Attachment) {
+        Task {
+            do {
+                try await koinHelper.deleteCardAttachment(
+                    cardId: card.id,
+                    stackId: card.stackId,
+                    attachmentId: attachment.id
+                )
+                // Fuera de la lista al momento; la recarga confirma contra el servidor.
+                self.attachments.removeAll { $0.id == attachment.id }
+                self.isLoadingAttachments = false
+                self.loadAttachments()
+            } catch {
+                if !NetworkErrorUtils.isNetworkError(error) {
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+    }
+
     func loadComments() {
         guard !isLoadingComments else { return }
         isLoadingComments = true

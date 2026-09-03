@@ -857,23 +857,23 @@ class BoardRepositoryImpl(
         boardId: Int,
         newOwnerUid: String
     ): Result<Unit> = withContext(Dispatchers.IO) {
+        // A1 (resuelto 2026-09-03): esto hacía un `updateBoard` con el título y el color que YA
+        // tenía, ignoraba `newOwnerUid` y devolvía `success` — la UI decía que había ido bien y no
+        // cambiaba nada. El endpoint de verdad es una ruta web, `PUT /boards/{id}/transferOwner`.
+        //
+        // Sólo lo acepta el propietario actual (401 para el resto), y el servidor **no comprueba
+        // que el destinatario exista**: por eso el uid tiene que salir siempre del ACL del tablero
+        // —que es lo que hace la UI— y nunca de texto escrito a mano.
         runCatching {
-            val currentBoard = deckApi.getBoard(boardId)
-            deckApi.updateBoard(
-                boardId = boardId,
-                title = currentBoard.title,
-                color = currentBoard.color,
-                archived = currentBoard.archived
-            )
-        }.onSuccess {
-            refreshBoard(account, boardId)
+            deckApi.transferBoardOwner(boardId, newOwnerUid)
         }.onFailure { error ->
-            // A2: propagate failure instead of silently reporting success.
-            // NOTE: this only stops swallowing network errors. The actual ownership
-            // transfer is still a no-op (A1, paused) — `newOwnerUid` is unused and the
-            // server endpoint is not wired yet.
             return@withContext Result.failure(error)
         }
+        // El traspaso YA está hecho en el servidor y no se puede deshacer. Si el refresco de después
+        // falla (un corte de red entre las dos llamadas) lo que hay es una caché vieja, no un
+        // traspaso fallido: decir «ha fallado» empujaría a reintentarlo y el reintento se llevaría
+        // un 401, porque el tablero ya no es tuyo.
+        runCatching { refreshBoard(account, boardId) }
         Result.success(Unit)
     }
 

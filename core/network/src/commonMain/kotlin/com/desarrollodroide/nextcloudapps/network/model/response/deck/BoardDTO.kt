@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.network.model.response.deck
 
 import com.desarrollodroide.nextcloudapps.network.serializer.BoardSettingsSerializer
 import com.desarrollodroide.nextcloudapps.network.serializer.AclRuleDTOSerializer
+import com.desarrollodroide.nextcloudapps.network.serializer.OwnerDTOSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -9,14 +10,23 @@ import kotlinx.serialization.Serializable
 data class BoardDTO(
     val id: Int,
     val title: String,
+    // El servidor manda `owner` como OBJETO… salvo cuando el uid no resuelve a un usuario de
+    // verdad (el propietario se dio de baja, o alguien traspasó el tablero a un uid que no existe
+    // —el endpoint de traspaso no lo comprueba—): entonces manda la **cadena** suelta.
+    //
+    // Sin este serializador, ese único tablero reventaba la deserialización de TODA la lista y la
+    // app se quedaba con la caché vieja para siempre, sin enterarse de ningún tablero nuevo
+    // (medido contra el NAS el 2026-09-03). `OwnerDTOSerializer` ya existía y ya se usaba en
+    // `CardDTO`; aquí faltaba.
+    @Serializable(with = OwnerDTOSerializer::class)
     val owner: OwnerDTO,
     val color: String,
     val archived: Boolean = false,
     val labels: List<LabelDTO> = emptyList(),
     @Serializable(with = AclRuleDTOSerializer::class)
     val acl: List<AclRuleDTO> = emptyList(),
-    val permissions: PermissionsDTO,
-    val users: List<OwnerDTO> = emptyList(),
+    val permissions: PermissionsDTO = PermissionsDTO(),
+    val users: List<@Serializable(with = OwnerDTOSerializer::class) OwnerDTO> = emptyList(),
     val shared: Int = 0,
     val stacks: List<StackDTO> = emptyList(),
     val activeSessions: List<SessionDTO> = emptyList(),
@@ -58,6 +68,7 @@ data class PermissionsDTO(
 @Serializable
 data class AclRuleDTO(
     val id: Int,
+    @Serializable(with = OwnerDTOSerializer::class)
     val participant: OwnerDTO,
     val type: Int, // 0: User, 1: Group, 7: Circle
     val boardId: Int,
@@ -88,6 +99,11 @@ data class CloneBoardRequestDTO(
     val withDueDate: Boolean = false,
     val moveCardsToLeftStack: Boolean = false,
     val restoreArchivedCards: Boolean = false
+)
+
+@Serializable
+data class TransferBoardOwnerRequestDTO(
+    val newOwner: String
 )
 
 @Serializable

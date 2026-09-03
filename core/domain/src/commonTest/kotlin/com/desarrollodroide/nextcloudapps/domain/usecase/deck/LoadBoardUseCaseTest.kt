@@ -70,17 +70,28 @@ class LoadBoardUseCaseTest {
     }
 
     @Test
-    fun `con un 304 de boards y cards en local no se piden los stacks`() = runTest {
-        // El ETag de `/boards?details=true` sí cubre lo de dentro del tablero: comprobado contra
-        // el NAS, asignando una etiqueta a una tarjeta el mismo `If-None-Match` pasó de 304 a 200.
-        // Así que un 304 es respuesta suficiente y no hay que volver a preguntar.
+    fun `un 304 de boards NO exime de pedir los stacks`() = runTest {
+        // Este test decía lo contrario y fijaba el fallo **QA-12**. La premisa era que «el ETag de
+        // `/boards?details=true` cubre lo de dentro del tablero». Medido contra el NAS el
+        // 2026-09-03, no lo cubre:
+        //
+        //   GET /boards?details=true  → los `stacks` vienen **sin la clave `cards`**.
+        //   GET /boards/{id}/stacks   → las cards vienen **con sus `labels`**.
+        //
+        // Por la respuesta que el atajo daba por suficiente no entra ni una tarjeta ni una
+        // etiqueta. El resultado eran 0 filas en `card_label_cross_ref` para siempre: en Android
+        // las etiquetas no se pintaban en las tarjetas del tablero y los filtros por etiqueta y por
+        // persona ni aparecían.
+        //
+        // No hace falta heurística: `getStacks` ya manda su propio `If-None-Match`, así que la
+        // petición condicional está donde tiene que estar.
         stackRepository.hasLocalCardsResult = true
         preferencesRepository._lastBoardsSyncNotModifiedValue = 1L
 
         val result = useCase(boardId = 1)
 
         assertTrue(result.isSuccess)
-        assertEquals(0, stackRepository.getStacksCalls.size)
+        assertEquals(1, stackRepository.getStacksCalls.size, "los stacks son la ÚNICA fuente de las etiquetas")
     }
 
     @Test

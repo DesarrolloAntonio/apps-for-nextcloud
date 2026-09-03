@@ -213,6 +213,22 @@ fun DeckAdaptiveScreen(
             AnimatedPane {
                 when (val content = navigator.currentDestination?.contentKey) {
                     is DetailPaneContent.Board -> {
+                        // El tablero seleccionado puede haber desaparecido: lo borró otro
+                        // dispositivo, o su dueño te sacó del compartido. El panel se quedaba con
+                        // el título del tablero muerto y un icono vacío debajo, sin decir nada
+                        // (visto en el emulador el 2026-09-03). Mejor el estado de «elige un
+                        // tablero», que además invita a hacer lo único que se puede hacer.
+                        //
+                        // `boards` vacío es «todavía cargando», no «ya no está»: sin esa guarda el
+                        // panel parpadearía al vacío en cada arranque.
+                        val sigueExistiendo = uiState.boards.isEmpty() ||
+                            uiState.boards.any { it.id == content.boardId }
+
+                        if (!sigueExistiendo) {
+                            EmptyDetailPane()
+                            return@AnimatedPane
+                        }
+
                         // Get or create the BoardContentViewModel for this board
                         val boardContentViewModel: BoardContentViewModel = koinInject()
 

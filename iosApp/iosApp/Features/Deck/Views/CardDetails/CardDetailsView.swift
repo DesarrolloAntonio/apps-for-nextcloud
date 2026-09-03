@@ -64,7 +64,8 @@ struct CardDetailsView: View {
                 case .attachments:
                     AttachmentsTab(
                         attachments: viewModel.attachments,
-                        isLoading: viewModel.isLoadingAttachments
+                        isLoading: viewModel.isLoadingAttachments,
+                        onDelete: { viewModel.deleteAttachment($0) }
                     )
                 case .comments:
                     CommentsTab(

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardCard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
+import androidx.compose.ui.text.style.TextAlign
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -145,6 +146,62 @@ fun BoardListContent(
                 CircularProgressIndicator(
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+        }
+
+        // Buscar algo que no está NO es «no tienes tableros».
+        //
+        // La barra de búsqueda vivía dentro del `LazyColumn` de la rama de abajo, así que en cuanto
+        // el filtro se quedaba a cero desaparecía **con la lista**: te quedabas con «No boards yet
+        // — Create your first board» en una cuenta con 20 tableros y **sin forma de borrar el
+        // término** (medido en el emulador el 2026-09-03). Aquí la barra se pinta aparte, para que
+        // siempre se pueda deshacer la búsqueda.
+        filteredBoards.isEmpty() && searchQuery.isNotBlank() -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Spacer(modifier = Modifier.height(topPadding + 16.dp))
+                if (onSearchQueryChange != null) {
+                    BoardListSearchBar(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = onSearchQueryChange,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SearchOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "No boards match \"$searchQuery\"",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Try a different search term.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    TextButton(onClick = { onSearchQueryChange?.invoke("") }) {
+                        Text("Clear search")
+                    }
+                }
             }
         }
 

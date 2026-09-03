@@ -550,6 +550,7 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
+    override suspend fun transferBoardOwner(boardId: Int, newOwner: String) = Unit
     override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO = CardDTO(
         id = cardId,
         title = "Cloned",

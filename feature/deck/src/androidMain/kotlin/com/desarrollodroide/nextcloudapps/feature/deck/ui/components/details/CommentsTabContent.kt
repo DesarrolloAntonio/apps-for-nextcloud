@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -408,18 +409,12 @@ private fun getAvatarColor(actorId: String): Color {
     return colors[index]
 }
 
-private fun formatRelativeTime(isoDateTime: String): String {
-    return try {
-        // Parse ISO date like "2024-12-19T10:30:00+00:00"
-        val parts = isoDateTime.split("T")
-        if (parts.size == 2) {
-            val datePart = parts[0]
-            val timePart = parts[1].substringBefore("+").substringBefore("Z").take(5)
-            "$datePart $timePart"
-        } else {
-            isoDateTime
-        }
-    } catch (_: Exception) {
-        isoDateTime
-    }
-}
+/**
+ * La hora del comentario, en la zona del dispositivo.
+ *
+ * Antes esto partía la cadena por la `T` y se quedaba con la hora tal cual, **tirando el desfase**:
+ * el servidor manda UTC, así que un comentario escrito a las 07:48 en Madrid salía como 05:48 —dos
+ * horas en el pasado, y justo debajo de un «Modified 07:47» que sí era local—.
+ */
+private fun formatRelativeTime(isoDateTime: String): String =
+    DateUtils.formatServerDateTime(isoDateTime)

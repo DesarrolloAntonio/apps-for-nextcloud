@@ -15,6 +15,10 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -190,6 +194,10 @@ private fun AttachmentItem(
 ) {
     val fileName = attachment.extendedData?.info?.basename ?: attachment.data
     val fileSize = attachment.extendedData?.filesize ?: 0L
+    // Era el único borrado de la app **sin confirmación**: un tap en una papelera roja pegada al
+    // nombre del fichero y el adjunto desaparecía del servidor. Tarjetas, tableros, listas,
+    // carpetas, marcadores, notas y feeds preguntan todos.
+    var confirmandoBorrado by remember { mutableStateOf(false) }
     val mimeType = attachment.extendedData?.mimetype ?: ""
     val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
 
@@ -270,7 +278,7 @@ private fun AttachmentItem(
             }
 
             // Delete button on the right
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = { confirmandoBorrado = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Delete",
@@ -278,6 +286,47 @@ private fun AttachmentItem(
                 )
             }
         }
+    }
+
+    if (confirmandoBorrado) {
+        AlertDialog(
+            onDismissRequest = { confirmandoBorrado = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete attachment?") },
+            text = {
+                Text(
+                    // Sin medias tintas: el adjunto se va del servidor y no está en ninguna
+                    // papelera de la que se pueda sacar.
+                    text = "\"$fileName\" will be removed from the card. This can't be undone.",
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmandoBorrado = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmandoBorrado = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

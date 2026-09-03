@@ -132,11 +132,30 @@ enum DateUtils {
     }
 
     /// Formats a date string (first 10 characters for YYYY-MM-DD)
+    ///
+    /// ⚠️ Corta la cadena **sin mirar el desfase**, así que en las horas de madrugada da el día
+    /// equivocado: el servidor manda UTC y un comentario de las 00:30 en Madrid llega como las
+    /// 22:30 del día anterior. Para cualquier cosa que se enseñe al usuario, [formatDateTime].
     static func formatShort(_ dateString: String) -> String {
         if dateString.count >= 10 {
             return String(dateString.prefix(10))
         }
         return dateString
+    }
+
+    /// Fecha y hora de una marca ISO-8601 del servidor, **en la zona del dispositivo**.
+    ///
+    /// Es lo que hay que usar para pintar comentarios y actividad: el servidor manda UTC y quedarse
+    /// con los 10 primeros caracteres pierde la hora y erra el día de madrugada (medido el
+    /// 2026-09-03). Si la cadena no se puede interpretar, se devuelve tal cual.
+    static func formatDateTime(_ dateString: String) -> String {
+        guard let date = parseISO8601(dateString) else { return dateString }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.locale = .current
+        formatter.timeZone = .current
+        return formatter.string(from: date)
     }
 
     /// Formatea una fecha de vencimiento como la pinta Android.

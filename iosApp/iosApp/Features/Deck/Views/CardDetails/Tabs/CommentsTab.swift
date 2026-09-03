@@ -76,10 +76,13 @@ struct CommentRow: View {
         .padding(.vertical, 4)
     }
 
+    /// La marca del comentario, en la zona del dispositivo.
+    ///
+    /// Antes se quedaba con los 10 primeros caracteres de la cadena, así que además de perder la
+    /// hora **erraba el día** en los comentarios de madrugada: el servidor manda UTC, y uno escrito
+    /// a las 00:30 en Madrid llega como las 22:30 del día anterior. Android tenía el mismo fallo con
+    /// la hora (2026-09-03).
     private func formatDate(_ dateString: String) -> String {
-        if dateString.count >= 10 {
-            return String(dateString.prefix(10))
-        }
-        return dateString
+        DateUtils.formatDateTime(dateString)
     }
 }

@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,6 +15,8 @@ fun AddStackDialog(
     var title by remember { mutableStateOf("") }
     
     AlertDialog(
+        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add List") },
         text = {

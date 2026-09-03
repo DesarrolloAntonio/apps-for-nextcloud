@@ -37,32 +37,35 @@ class LoadBoardUseCase(
         // propagarse o si hay datos locales con los que seguir funcionando.
         val hasLocalCards = stackRepository.hasLocalCards(boardId)
 
-        // El atajo: si el último `syncBoards` devolvió 304 y ya hay cards en Room, no hace falta
-        // pedir los stacks. **El ETag de `/boards?details=true` sí cubre lo que hay dentro del
-        // tablero** — comprobado contra el NAS: asignando una etiqueta a una tarjeta y mandando el
-        // mismo `If-None-Match` de antes, el servidor pasó de 304 a 200. Así que un 304 es
-        // respuesta suficiente y no hay nada que volver a preguntar.
+        // **QA-12 RESUELTO (2026-09-03).** Aquí había un atajo: si el último `syncBoards` había
+        // devuelto 304 y ya había cards en Room, se daba por bueno el contenido del tablero y **no
+        // se pedían los stacks**. El comentario que lo justificaba decía que «el ETag de
+        // `/boards?details=true` cubre lo que hay dentro del tablero».
         //
-        // QA 2026-08-12: aquí había una ventana de 5 minutos que **no expiraba nunca**, porque
-        // `ManageBoardUseCase` reescribe la marca del 304 a «ahora» en cada 304, y eso pasa en cada
-        // arranque. Con cards en Room, `getStacks` no volvía a ejecutarse jamás. Eso destapó otra
-        // cosa: había 125 cards en Room y 0 filas en `card_label_cross_ref`, o sea que **una
-        // escritura anterior se dejó las etiquetas**, y sin releer no había forma de arreglarlo.
+        // No lo cubre, y la medición de entonces se quedó a medias. Contra el NAS, hoy:
         //
-        // Llegué a poner un reloj que sí envejecía, para que se reparase solo cada 5 minutos. Se
-        // ha quitado: es un parche sobre un fallo que no está identificado, y encima lo **esconde**
-        // —se arregla solo antes de que a nadie le dé tiempo a verlo—. El ETag basta; lo que falta
-        // es encontrar por qué se perdieron las etiquetas al escribir. Ver QA-12 en
-        // `docs/TESTING_PENDING.md`.
-        if (!forceRefresh) {
-            val boardsUnchanged = preferencesRepository.getLastBoardsSyncNotModified() > 0
-            if (hasLocalCards && boardsUnchanged) {
-                logger.d { "⏭️ Skipping getStacks for board $boardId - boards devolvió 304" }
-                return Result.success(Unit)
-            }
-            logger.d { "🔄 Fetching stacks for board $boardId" }
-        } else {
+        //   GET /boards?details=true  → los `stacks` vienen **sin la clave `cards`**.
+        //   GET /boards/{id}/stacks   → las cards vienen **con sus `labels`**.
+        //
+        // Es decir: la respuesta que el atajo daba por suficiente **no contiene ni una tarjeta ni
+        // una etiqueta**. Da igual que su ETag cambie: por ahí no entra nada. La única llamada que
+        // trae las etiquetas es justo la que el atajo se saltaba.
+        //
+        // Eso explica el síntoma que QA-12 daba por «una escritura anterior se dejó las
+        // etiquetas»: 125 cards en Room y **0 filas** en `card_label_cross_ref`. La escritura
+        // estaba bien —forzando un «Refresh board» aparecen al instante—; lo que no ocurría nunca
+        // era la **lectura**. Con las etiquetas ausentes de Room, en Android no se pintaban en las
+        // tarjetas del tablero y las secciones «Tags» y «Assigned Users» del panel de filtros **no
+        // llegaban a existir** (se derivan de `card.labels`), mientras iOS sí las tenía.
+        //
+        // El atajo se quita entero. No hace falta ninguna heurística: `getStacks` **ya** manda su
+        // propio `If-None-Match` y devuelve `NotModifiedException` si el servidor contesta 304, así
+        // que la petición condicional ya existe y está a la granularidad correcta. Ahorrar ese 304
+        // costaba una funcionalidad completa.
+        if (forceRefresh) {
             logger.d { "🔄 Force-refreshing stacks for board $boardId" }
+        } else {
+            logger.d { "🔄 Fetching stacks for board $boardId (el ETag de stacks decide)" }
         }
 
         val fetch = stackRepository.getStacks(account, boardId)
