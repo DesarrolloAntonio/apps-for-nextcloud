@@ -477,7 +477,8 @@ class BookmarksViewModel(
                     // COMMON-27: si vino el elemento de más, hay más de los que caben.
                     val truncated = bookmarks.size > SERVER_FILTER_LIMIT
                     val shown = if (truncated) bookmarks.take(SERVER_FILTER_LIMIT) else bookmarks
-                    _uiState.update { it.copy(bookmarks = shown, isLoading = false) }
+                    marcadoresDeRed = shown
+                    _uiState.update { it.copy(bookmarks = buscarEn(shown), isLoading = false) }
                     if (truncated) {
                         showSnackbar("Showing the first $SERVER_FILTER_LIMIT — there are more")
                     }
@@ -1202,12 +1203,6 @@ class BookmarksViewModel(
         }
     }
 
-    fun createTag(tagName: String) {
-        // Tags are created by assigning them to bookmarks, not standalone
-        _uiState.update { it.copy(showCreateTagDialog = false) }
-        showSnackbar("Tags are created by assigning them to bookmarks")
-    }
-
     fun renameTag(oldTag: String, newTag: String) {
         val account = currentAccount ?: return
         viewModelScope.launch {
@@ -1259,14 +1254,6 @@ class BookmarksViewModel(
 
     fun dismissEditTag() {
         _uiState.update { it.copy(editingTag = null) }
-    }
-
-    fun showCreateTagDialog() {
-        _uiState.update { it.copy(showCreateTagDialog = true) }
-    }
-
-    fun dismissCreateTagDialog() {
-        _uiState.update { it.copy(showCreateTagDialog = false) }
     }
 
     // endregion
@@ -1678,9 +1665,33 @@ class BookmarksViewModel(
         _uiState.update { it.copy(searchQuery = query) }
         // Room-SOT: search is now a LOCAL filter over the cached set — instant, no network,
         // no debounce (the per-keystroke request storm this used to cause is gone).
-        // For direct-network filters applyBookmarksFilter self-guards (no-op); those filters
-        // don't expose a search box.
-        applyBookmarksFilter()
+        if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) {
+            applyBookmarksFilter()
+        } else {
+            // Los filtros que vienen de red (Trash, Duplicated, Broken links, Shared with you,
+            // Archived, Untagged) **sí** enseñan el buscador —comprobado en el teléfono el
+            // 2026-09-02, escribiendo dentro de *Trash*—, y hasta ahora escribir en él no hacía
+            // absolutamente nada: `applyBookmarksFilter` se auto-descarta para ellos. Un control a
+            // la vista que no responde es peor que no tenerlo. Se filtra sobre lo ya descargado.
+            _uiState.update { it.copy(bookmarks = buscarEn(marcadoresDeRed)) }
+        }
+    }
+
+    /**
+     * La lista que trajo el servidor para un filtro de red, sin el término de búsqueda aplicado.
+     *
+     * Hace falta guardarla aparte porque `uiState.bookmarks` ES la lista ya filtrada: sin el
+     * original, borrar una letra del buscador no podría devolver los que había quitado.
+     */
+    private var marcadoresDeRed: List<Bookmark> = emptyList()
+
+    /** El mismo criterio que la búsqueda local de [applyBookmarksFilter]: título o URL. */
+    private fun buscarEn(lista: List<Bookmark>): List<Bookmark> {
+        val query = _uiState.value.searchQuery
+        if (query.isBlank()) return lista
+        return lista.filter {
+            it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
+        }
     }
 
     fun toggleTag(tag: String) {

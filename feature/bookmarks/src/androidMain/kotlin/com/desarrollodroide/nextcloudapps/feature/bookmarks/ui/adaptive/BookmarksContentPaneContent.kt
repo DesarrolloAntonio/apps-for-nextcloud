@@ -478,7 +478,12 @@ fun BookmarksContentPaneContent(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = showFab && !isLoading && error == null && !isBulkMode,
+                    // Dentro de la PAPELERA no se crea nada: el marcador se crearía en la raíz
+                    // y desaparecería de la pantalla en el acto. Es además la regla que ya sigue el
+                    // estado vacío de las vistas calculadas (`EmptyBookmarksContent` no ofrece
+                    // añadir en Broken links / Shared / Duplicated).
+                    visible = showFab && !isLoading && error == null && !isBulkMode &&
+                        activeFilter != BookmarkFilter.TRASH,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
                 ) {
@@ -510,6 +515,13 @@ fun BookmarksContentPaneContent(
                 // error overlays need their own top-inset padding to stay visible
                 // instead of sitting hidden behind the TopAppBar + search bar.
                 val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
+                // Buscar tiene que estrechar TAMBIÉN las tarjetas de carpeta. En *Trash* y
+                // en *Shared with you* no se filtraban: escribías cualquier cosa en el buscador
+                // y seguían saliendo las ~40 carpetas borradas, tapando los marcadores que sí
+                // coincidían (medido el 2026-09-02). En el resto de vistas se escondían enteras
+                // al buscar; estrecharlas es mejor, y es lo que hace la web.
+                val carpetasVisibles = if (searchQuery.isBlank()) currentFolderChildren
+                    else currentFolderChildren.filter { it.title.contains(searchQuery, ignoreCase = true) }
                 when {
                     isLoading && bookmarks.isEmpty() -> {
                         Box(
@@ -541,7 +553,11 @@ fun BookmarksContentPaneContent(
                     // `Shared with you` intentionally leaves `bookmarks` empty and fills
                     // `currentFolderChildren` with the shared folders — in that case we want
                     // the folder cards to render, not the empty state.
-                    bookmarks.isEmpty() && currentFolderChildren.isEmpty() && !isLoading -> {
+                    //
+                    // Se mira `carpetasVisibles`, no la lista entera: buscando algo que no está,
+                    // las carpetas ya no cuentan y así sale el "no hay resultados" con el término,
+                    // en vez de una pantalla con 40 carpetas y ningún marcador.
+                    bookmarks.isEmpty() && carpetasVisibles.isEmpty() && !isLoading -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -584,7 +600,7 @@ fun BookmarksContentPaneContent(
                             //  - SHARED_WITH_YOU → folders other users shared with me
                             //  - TRASH → deleted folders awaiting restore/permanent delete
                             // On tablet the sidebar already shows folders, so the detail pane omits them.
-                            val showFolders = currentFolderChildren.isNotEmpty() && when (activeFilter) {
+                            val showFolders = carpetasVisibles.isNotEmpty() && when (activeFilter) {
                                 // Shared / Trash folders don't appear in the sidebar, so they must
                                 // render here on EVERY layout — including tablet/expanded, where the
                                 // detail pane otherwise omits folders. (This was the "Shared with you
@@ -615,7 +631,7 @@ fun BookmarksContentPaneContent(
                                 ) {
                                     if (showFolders) {
                                         items(
-                                            items = currentFolderChildren,
+                                            items = carpetasVisibles,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
@@ -690,7 +706,7 @@ fun BookmarksContentPaneContent(
                                 ) {
                                     if (showFolders) {
                                         items(
-                                            items = currentFolderChildren,
+                                            items = carpetasVisibles,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
@@ -716,7 +732,10 @@ fun BookmarksContentPaneContent(
                                             onClick = { onBookmarkClick(bookmark) },
                                             onLongClick = { onBookmarkLongClick(bookmark.id) },
                                             onActionClick = { onActionClick(it) },
-                                            inTrash = activeFilter == BookmarkFilter.TRASH
+                                            inTrash = activeFilter == BookmarkFilter.TRASH,
+                                            // Misma acción que los chips de arriba: la etiqueta
+                                            // entra y sale del filtro.
+                                            onTagClick = onTagToggled
                                         )
                                     }
                                 }

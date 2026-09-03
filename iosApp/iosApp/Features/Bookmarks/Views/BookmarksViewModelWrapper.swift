@@ -99,7 +99,12 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .archived: return .archived
         case .duplicated: return .duplicated
         case .brokenLinks: return .brokenLinks
+        case .untagged: return .untagged
         case .trash: return .trash
+        // ⚠️ Este `default` es obligatorio (el enum viene de Kotlin vía Obj-C) y es también una
+        // trampa: se traga los filtros que falten y los convierte en «All» **en silencio**. Así se
+        // quedó UNTAGGED — el filtro se seleccionaba pero el título decía «Bookmarks» y la fila no
+        // salía marcada (2026-09-02). Si añades un filtro al enum de Kotlin, añádelo AQUÍ también.
         default: return .all
         }
     }
@@ -129,6 +134,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .archived: return "Archived"
         case .duplicated: return "Duplicated"
         case .brokenLinks: return "Broken Links"
+        case .untagged: return "Untagged"
         case .trash: return "Trash"
         }
     }
@@ -167,7 +173,6 @@ class BookmarksViewModelWrapper: ObservableObject {
             folderCounts: [:],
             tagCounts: [:],
             editingTag: nil,
-            showCreateTagDialog: false,
             selectedBookmark: nil,
             selectedBookmarks: Set(),
             isBulkMode: false,
@@ -247,6 +252,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .archived: kotlinFilter = .archived
         case .duplicated: kotlinFilter = .duplicated
         case .brokenLinks: kotlinFilter = .brokenLinks
+        case .untagged: kotlinFilter = .untagged
         case .trash: kotlinFilter = .trash
         }
         viewModel.selectFilter(filter: kotlinFilter)

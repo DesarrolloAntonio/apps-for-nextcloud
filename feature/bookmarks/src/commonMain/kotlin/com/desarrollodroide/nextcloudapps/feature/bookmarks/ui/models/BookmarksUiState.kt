@@ -49,7 +49,6 @@ data class BookmarksUiState(
     // Tag management
     val tagCounts: Map<String, Int> = emptyMap(),
     val editingTag: String? = null,
-    val showCreateTagDialog: Boolean = false,
     // Bookmark detail
     val selectedBookmark: Bookmark? = null,
     // Bulk operations

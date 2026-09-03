@@ -23,7 +23,8 @@ fun RenameTagDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el
         // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
         // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        modifier = Modifier.exposeTestTags(),
+        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        modifier = Modifier.exposeTestTags().imePadding(),
         onDismissRequest = onDismiss,
         icon = {
             Icon(

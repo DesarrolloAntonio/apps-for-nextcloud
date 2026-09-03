@@ -339,6 +339,54 @@ class BookmarksViewModelTest {
         assertEquals(setOf("kotlin"), viewModel.uiState.value.selectedTags)
     }
 
+    @Test
+    fun `buscar tambien filtra en los filtros que vienen de red`() = runTest {
+        // El buscador SE VE en Trash / Duplicated / Broken links / Shared with you, pero escribir
+        // en él no hacía nada: `applyBookmarksFilter` se auto-descarta para esos filtros y nadie
+        // más tocaba la lista. Un control a la vista que no responde (medido en el teléfono el
+        // 2026-09-02, escribiendo dentro de *Trash* con ~40 elementos delante).
+        bookmarksRepo.deletedBookmarksResult = Result.success(
+            listOf(
+                testBookmark(id = 1, title = "TRASH_E2E_4359978"),
+                testBookmark(id = 2, title = "Otra cosa")
+            )
+        )
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.bookmarks.size)
+
+        viewModel.updateSearchQuery("E2E_43")
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("TRASH_E2E_4359978"),
+            viewModel.uiState.value.bookmarks.map { it.title }
+        )
+    }
+
+    @Test
+    fun `borrar el termino devuelve la lista entera del filtro de red`() = runTest {
+        // La pareja negativa: sin esto, «filtra» pasaría también con un código que se quedase con
+        // la lista recortada para siempre.
+        bookmarksRepo.deletedBookmarksResult = Result.success(
+            listOf(
+                testBookmark(id = 1, title = "TRASH_E2E_4359978"),
+                testBookmark(id = 2, title = "Otra cosa")
+            )
+        )
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        advanceUntilIdle()
+        viewModel.updateSearchQuery("E2E_43")
+        advanceUntilIdle()
+
+        viewModel.updateSearchQuery("")
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.bookmarks.size)
+    }
+
     // MARK: - navigateToFolder / navigateToRoot
     //
     // The old `selectFolder(folder)` / `selectFolder(null)` API was replaced
