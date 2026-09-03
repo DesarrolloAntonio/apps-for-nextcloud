@@ -403,7 +403,7 @@ private fun LogoSectionV2() {
         )
 
         Text(
-            text = "Deck · Bookmarks · Notes",
+            text = "Deck · Bookmarks · News · Notes",
             fontSize = 14.sp,
             color = Color.White.copy(alpha = 0.8f)
         )

@@ -117,7 +117,7 @@ struct LoginView: View {
                 .font(.system(size: 36, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
 
-            Text("Deck · Bookmarks · Notes")
+            Text("Deck · Bookmarks · News · Notes")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.8))
         }
