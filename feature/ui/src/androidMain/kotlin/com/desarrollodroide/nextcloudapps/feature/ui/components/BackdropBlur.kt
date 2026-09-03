@@ -52,9 +52,18 @@ class BackdropBlurState internal constructor(
 )
 
 @Composable
-fun rememberBackdropBlurState(): BackdropBlurState {
+fun rememberBackdropBlurState(
+    /**
+     * Apaga el desenfoque en esta pantalla aunque el usuario lo tenga activado.
+     *
+     * Lo usa la barra lateral de Notes en tablet: los dos paneles están pegados, cada uno desenfoca
+     * su propio contenido y las dos cabeceras salían de tonos distintos con un corte vertical recto
+     * a media pantalla.
+     */
+    enabled: Boolean = true
+): BackdropBlurState {
     val hazeState = remember { HazeState() }
-    val enabledByUser = LocalBackdropBlurEnabled.current
+    val enabledByUser = LocalBackdropBlurEnabled.current && enabled
     return remember(hazeState, enabledByUser) {
         // `isSupported` en false hace que todo degrade a barras opacas, así que apagar el
         // desenfoque no obliga a tocar ningún call site por el layout.
