@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
@@ -110,6 +111,27 @@ fun NoteGridCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun NoteGridCardPreview() {
+    MaterialTheme {
+        Box(modifier = Modifier.padding(16.dp).size(180.dp)) {
+            NoteGridCard(
+                note = Note(
+                    id = 1,
+                    title = "Cake Recipe",
+                    content = "Ingredients: Flour, eggs, sugar and chocolate.",
+                    category = "Recipes",
+                    favorite = true,
+                    modified = 1_756_000_000L
+                ),
+                onClick = {},
+                onFavoriteClick = {}
+            )
         }
     }
 }

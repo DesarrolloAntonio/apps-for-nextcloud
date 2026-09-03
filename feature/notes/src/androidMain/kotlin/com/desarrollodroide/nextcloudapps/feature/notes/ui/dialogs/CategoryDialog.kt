@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Label
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,6 +22,8 @@ fun CategoryDialog(
     var newCategory by remember { mutableStateOf(currentCategory) }
 
     AlertDialog(
+        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         icon = {
             Icon(
@@ -31,7 +35,9 @@ fun CategoryDialog(
             Text("Set category")
         },
         text = {
-            Column {
+            // Con el teclado abierto y varias categorías, el campo de abajo se salía del diálogo.
+            // El `LazyRow` de los chips es horizontal, así que no choca con este scroll vertical.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 // Existing categories as chips
                 if (existingCategories.isNotEmpty()) {
                     Text(

@@ -535,13 +535,16 @@ class NotesViewModel(
      * IOS-33: salir del editor **guardando**, no descartando.
      *
      * En el iPhone el editor es una pantalla apilada, y la forma natural de volver es el gesto de
-     * arrastrar desde el borde. Ese gesto llamaba a [cancelEditing], así que todo lo escrito se
+     * arrastrar desde el borde. Ese gesto descartaba el borrador, así que todo lo escrito se
      * tiraba a la basura sin preguntar y sin que nada avisara: el usuario volvía a la lista y su
      * nota estaba como antes. Nadie interpreta «volver atrás» como «descarta lo que he escrito» —
      * ni Apple Notes ni Nextcloud Notes lo hacen.
      *
-     * [cancelEditing] se queda para el botón «Cancel», que sí es una intención explícita de tirar
-     * el borrador.
+     * **Es la ÚNICA salida del editor** (2026-09-02). Había además un `cancelEditing()` que
+     * vaciaba el búfer sin guardar, colgado del botón «Cancel» de iOS y de la flecha de atrás de
+     * Android; se borró porque con el autoguardado de 2 s no cancelaba nada —lo escrito ya estaba
+     * en Room y en el servidor— y en cambio sí destruía una nota nueva escrita en menos de dos
+     * segundos. Ni Apple Notes ni la web de Nextcloud tienen «Cancelar»: tienen deshacer.
      */
     fun closeEditorSaving() {
         autosaveJob?.cancel()
@@ -558,21 +561,32 @@ class NotesViewModel(
                     )
                 }
             }
+            // Fuera del mutex a posta: es una llamada de red y no debe bloquear al editor.
+            empujarPendientes()
         }
     }
 
-    fun cancelEditing() {
-        autosaveJob?.cancel()
-        _uiState.update {
-            it.copy(
-                isEditing = false,
-                editingNoteId = null,
-                editTitle = "",
-                editContent = "",
-                editCategory = ""
-            )
+    /**
+     * Sube al servidor lo que haya en la cola, **sin recargar la lista**.
+     *
+     * El único `push` que había vivía dentro de `loadNotes`, así que todo lo escrito —crear, editar,
+     * borrar— se quedaba en Room hasta que algo volviera a cargar la lista. Medido el 2026-09-02:
+     * borrar una nota desde el editor la dejaba `PENDING_DELETE` indefinidamente estando **online**,
+     * y sólo se iba al hacer pull-to-refresh. No se perdía nada, pero si cierras la app después de
+     * escribir, tu nota no está en el servidor —ni en tus otros dispositivos— hasta la próxima vez
+     * que abras Notes.
+     *
+     * Se llama al **salir del editor** y al **borrar**, no en cada ciclo de autoguardado: subir cada
+     * 2 s mientras se escribe es justo lo que provoca los `423 Locked` del servidor (2026-08-21).
+     */
+    private fun empujarPendientes() {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            syncNotesUseCase.push(account)
+                .onFailure { logger.d(it) { "No se pudo empujar ahora; queda en la cola" } }
         }
     }
+
 
     /**
      * Escribe el buffer del editor en el repositorio. Es la ÚNICA ruta de escritura del editor: la
@@ -715,6 +729,9 @@ class NotesViewModel(
                         }
                     }
             }
+            // El borrado es optimista: la fila queda PENDING_DELETE y sin esto se quedaba así hasta
+            // el siguiente pull-to-refresh, con la nota todavía viva en el servidor.
+            empujarPendientes()
         }
     }
 

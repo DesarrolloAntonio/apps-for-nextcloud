@@ -32,7 +32,10 @@ struct NotesListPane: View {
                     noteToDelete = nil
                 }
             } message: { note in
-                Text("\"\(note.title)\" will be permanently deleted. This can't be undone.")
+                // No es "permanently": Nextcloud manda la nota a la papelera de Archivos y de
+                // ahí se recupera. Este diálogo se me escapó en la primera pasada del 2026-09-02
+                // —hay DOS en Notes-iOS, éste y el de `NoteEditorView`—.
+                Text("\"\(note.title)\" will be moved to the server's trash.")
             }
             // IOS-31: «Change category» desde la fila no abría nada.
             //

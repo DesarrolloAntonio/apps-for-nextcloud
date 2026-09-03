@@ -26,7 +26,9 @@ fun DeleteNoteDialog(
         },
         text = {
             Text(
-                text = "\"${noteTitle.ifBlank { "Untitled" }}\" will be permanently deleted.",
+                // No es "permanently": Nextcloud manda la nota a la papelera de Archivos y de ahí
+                // se puede recuperar. Decirlo mal asusta de más y encima es falso.
+                text = "\"${noteTitle.ifBlank { "Untitled" }}\" will be moved to the server's trash.",
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )

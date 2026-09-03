@@ -53,6 +53,10 @@ class NotesViewModelWrapper: ObservableObject {
     /// Total counts for sidebar badges.
     var allNotesCount: Int { allNotes.count }
     var favoritesCount: Int { allNotes.filter { $0.favorite }.count }
+    /// Notas sin categoría. Android tenía su fila «Uncategorized» desde siempre y iOS no, así que
+    /// en el iPhone-Sidebar y en el iPad no había forma de llegar a esas notas salvo por «All
+    /// notes» (paridad arreglada el 2026-09-02).
+    var uncategorizedCount: Int { allNotes.filter { $0.category.isEmpty }.count }
     func countForCategory(_ category: String) -> Int {
         allNotes.filter { $0.category == category }.count
     }
@@ -60,7 +64,8 @@ class NotesViewModelWrapper: ObservableObject {
     /// Offline-first (F2): queued pending sync changes + deferred-412 conflicts.
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     var conflictCount: Int { Int(uiState.conflictCount) }
-    var conflicts: [Note] { Array(uiState.conflicts) }
+    /// Con las dos versiones de cada nota: la bandeja las enseña para no elegir a ciegas.
+    var conflicts: [NoteConflict] { Array(uiState.conflicts) }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
     /// Se guarda aparte de `uiState` A PROPÓSITO: el cambio tiene que ser **síncrono** para poder
@@ -234,12 +239,9 @@ class NotesViewModelWrapper: ObservableObject {
         viewModel.saveNote()
     }
 
-    func cancelEditing() {
-        viewModel.cancelEditing()
-    }
-
-    /// IOS-33: salir del editor guardando. Es lo que hace el gesto de volver atrás; `cancelEditing`
-    /// se reserva para el botón «Cancel», que sí es tirar el borrador a propósito.
+    /// IOS-33: salir del editor guardando. Es lo que hace el gesto de volver atrás y, desde
+    /// 2026-09-02, la única salida: el botón «Cancel» y el `cancelEditing()` que lo respaldaba se
+    /// borraron porque con el autoguardado ya no cancelaban nada (el texto estaba en el servidor).
     func closeEditorSaving() {
         viewModel.closeEditorSaving()
     }

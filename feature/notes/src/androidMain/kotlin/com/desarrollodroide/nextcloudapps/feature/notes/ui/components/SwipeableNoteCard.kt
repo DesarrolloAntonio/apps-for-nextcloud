@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Star
@@ -19,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -157,5 +157,29 @@ private fun SwipeBackground(
                 scaleY = progress.coerceIn(0.5f, 1f)
             }
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SwipeableNoteCardPreview() {
+    MaterialTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            SwipeableNoteCard(
+                note = Note(
+                    id = 1,
+                    title = "Swipe Me",
+                    content = "Try the swipe gesture to the right or left.",
+                    category = "Tutorial",
+                    favorite = false,
+                    modified = 1_756_000_000L
+                ),
+                onClick = {},
+                onFavoriteClick = {},
+                onEditClick = {},
+                onDeleteClick = {},
+                onCategoryClick = {}
+            )
+        }
     }
 }

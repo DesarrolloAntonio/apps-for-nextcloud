@@ -448,10 +448,10 @@ class NotesRepositoryImplTest {
 // Fakes (same hand-rolled style as NewsRepositoryImplTest)
 // =============================================================================
 
-private data class GetNotesCall(val category: String?, val ifNoneMatch: String?)
-private data class UpdateNoteCall(val id: Int, val ifMatch: String?)
+internal data class GetNotesCall(val category: String?, val ifNoneMatch: String?)
+internal data class UpdateNoteCall(val id: Int, val ifMatch: String?)
 
-private class FakeNotesApi : NotesApi {
+internal class FakeNotesApi : NotesApi {
 
     override var lastNotesEtag: String? = null
 
@@ -533,7 +533,7 @@ private class FakeNotesApi : NotesApi {
 }
 
 
-private class FakeNoteDao : NoteDao {
+internal class FakeNoteDao : NoteDao {
 
     val stored = mutableListOf<NoteEntity>()
 

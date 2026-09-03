@@ -108,7 +108,10 @@ struct NotesSplitView: View {
                 .listRowSeparator(.hidden)
             }
 
-            if !viewModel.categories.isEmpty {
+            // El guard mira TAMBIÉN las notas sueltas: sin categorías pero con notas sin
+            // clasificar la sección desaparecía entera y esas notas sólo se alcanzaban por
+            // «All notes» (el mismo fallo que Android arregló en su día).
+            if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                 Section {
                     ForEach(viewModel.categories, id: \.self) { category in
                         NotesSidebarCategoryRow(
@@ -116,6 +119,16 @@ struct NotesSplitView: View {
                             isSelected: viewModel.selectedCategory == category,
                             count: viewModel.countForCategory(category),
                             onSelect: { viewModel.selectCategory(category) }
+                        )
+                    }
+                    if viewModel.uncategorizedCount > 0 {
+                        NotesSidebarCategoryRow(
+                            category: "Uncategorized",
+                            // "" es el centinela de «sin categoría»; nil sería «todas».
+                            isSelected: viewModel.selectedCategory == "",
+                            count: viewModel.uncategorizedCount,
+                            icon: "tag.slash.fill",
+                            onSelect: { viewModel.selectCategory("") }
                         )
                     }
                 } header: {

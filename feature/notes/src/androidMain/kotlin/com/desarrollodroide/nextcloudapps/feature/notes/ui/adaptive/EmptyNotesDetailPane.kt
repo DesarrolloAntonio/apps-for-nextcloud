@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /**
@@ -46,5 +47,13 @@ fun EmptyNotesDetailPane() {
                 modifier = Modifier.padding(horizontal = 32.dp)
             )
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun EmptyNotesDetailPanePreview() {
+    MaterialTheme {
+        EmptyNotesDetailPane()
     }
 }

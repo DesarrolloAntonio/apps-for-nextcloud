@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import kotlinx.coroutines.flow.Flow
@@ -149,7 +150,7 @@ class FakeNotesRepository : NotesRepository {
     override suspend fun getSettings(account: NextcloudAccount): Result<NotesSettings> =
         Result.success(NotesSettings())
 
-    override fun observeConflicts(account: NextcloudAccount): Flow<List<Note>> = flowOf(emptyList())
+    override fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> = flowOf(emptyList())
 
     override suspend fun resolveConflict(
         account: NextcloudAccount,

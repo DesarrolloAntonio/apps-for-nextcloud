@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
@@ -437,9 +438,16 @@ class NotesRepositoryImpl(
 
     // region Conflict resolution (F2)
 
-    override fun observeConflicts(account: NextcloudAccount): Flow<List<Note>> {
+    override fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> {
         return noteDao.observeConflicts(accountId(account)).map { entities ->
-            entities.map { it.toDomain() }
+            entities.map { entidad ->
+                // El cuerpo remoto se guardó al detectar el 412; la bandeja lo necesita para poder
+                // enseñar las dos versiones en vez de pedir que elijas a ciegas.
+                NoteConflict(
+                    note = entidad.toDomain(),
+                    remoteContent = entidad.conflictRemoteContent.orEmpty()
+                )
+            }
         }
     }
 

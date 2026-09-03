@@ -76,6 +76,8 @@ fun NotesContentPaneContent(
     // user never has to open a separate categories screen. Off by default so the tablet
     // 3-pane layout (which has a dedicated sidebar) is unaffected.
     showCategoryChips: Boolean = false,
+    /** Notas sin categoría, para el chip «Uncategorized» del estilo Compact. */
+    uncategorizedCount: Int = 0,
     onSelectCategory: (String?) -> Unit = {},
     onToggleFavorites: () -> Unit = {},
     // Offline-first indicators — shown in this top bar only in Compact style, where there
@@ -98,6 +100,11 @@ fun NotesContentPaneContent(
         showFavoritesOnly -> "Favorites"
         selectedCategory == "" -> "Uncategorized"
         selectedCategory != null -> selectedCategory
+        // En tablet los dos paneles se ven a la vez y la barra lateral ya se titula "Notes": poner
+        // "Notes" también aquí dejaba la misma palabra dos veces en la misma cabecera. Este panel
+        // es el CONTENIDO del filtro elegido, así que se llama como el filtro — igual que iOS, que
+        // pasa `rootTitle: "All notes"` a su panel derecho.
+        isExpanded -> "All notes"
         else -> "Notes"
     }
 
@@ -331,6 +338,7 @@ fun NotesContentPaneContent(
                     if (showCategoryChips) {
                         NoteCategoryChips(
                             categories = categories,
+                            uncategorizedCount = uncategorizedCount,
                             selectedCategory = selectedCategory,
                             showFavoritesOnly = showFavoritesOnly,
                             onAllClick = { onSelectCategory(null) },
@@ -543,6 +551,8 @@ fun NotesContentPaneContent(
 @Composable
 private fun NoteCategoryChips(
     categories: List<String>,
+    /** Cuántas notas no tienen categoría: con 0 el chip no se pinta. */
+    uncategorizedCount: Int,
     selectedCategory: String?,
     showFavoritesOnly: Boolean,
     onAllClick: () -> Unit,
@@ -589,6 +599,26 @@ private fun NoteCategoryChips(
                     )
                 }
             )
+        }
+        // Las notas sin categoría también necesitan su puerta. La barra lateral ya tenía su fila
+        // «Uncategorized»; en el estilo Compact —que es el que trae el teléfono por defecto— no
+        // había ninguna, así que sólo se llegaba a ellas por «All».
+        if (uncategorizedCount > 0) {
+            item(key = "chip_uncategorized") {
+                FilterChip(
+                    // "" es el centinela de «sin categoría»; null es «todas».
+                    selected = !showFavoritesOnly && selectedCategory == "",
+                    onClick = { onCategoryClick("") },
+                    label = { Text("Uncategorized") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.LabelOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+            }
         }
     }
 }

@@ -228,19 +228,36 @@ struct NoteGridCard: View {
 
 enum NoteContentUtils {
     /// Strips common markdown for a clean text preview.
+    ///
+    /// Gemelo de `stripMarkdown` en `NoteCard.kt` (androidMain). Si tocas una, toca la otra: hay
+    /// tests del lado Android en `StripMarkdownTest`.
     static func preview(of content: String) -> String {
         var s = content
-        // Strip headings, bold, italic, strikethrough, code, links, list bullets, blockquotes
         let patterns: [(String, String)] = [
+            // Vallas de bloque de código: fuera; el código se queda.
+            ("(?m)^```.*$", ""),
             ("(?m)^#{1,6}\\s+", ""),
-            ("\\*{1,3}([^*]+)\\*{1,3}", "$1"),
-            ("_{1,3}([^_]+)_{1,3}", "$1"),
-            ("~~([^~]+)~~", "$1"),
-            ("`{1,3}([^`]+)`{1,3}", "$1"),
-            ("\\[([^\\]]+)\\]\\([^)]+\\)", "$1"),
-            ("(?m)^[-*+]\\s+", ""),
-            ("(?m)^>\\s+", ""),
-            ("(?m)^\\d+\\.\\s+", "")
+            // Casillas de tarea ANTES que las viñetas, o queda un "[ ]" suelto.
+            ("(?m)^\\s*[-*+]\\s+\\[[ xX]\\]\\s*", ""),
+            ("(?m)^\\s*[-*+]\\s+", ""),
+            ("(?m)^\\s*\\d+\\.\\s+", ""),
+            ("(?m)^\\s*>\\s?", ""),
+            // Tablas: la fila separadora no dice nada; en las demás las tuberías pasan a espacios.
+            // Sin esto el resumen salía "… | a | b | |---|---| | 1 | 2 | …".
+            ("(?m)^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", ""),
+            ("(?m)^\\s*\\|(.*)\\|\\s*$", "$1"),
+            ("\\|", " "),
+            ("!?\\[([^\\]]*)\\]\\([^)]*\\)", "$1"),
+            ("\\*\\*(.+?)\\*\\*", "$1"),
+            ("\\*(.+?)\\*", "$1"),
+            ("~~(.+?)~~", "$1"),
+            ("`+([^`]*)`+", "$1"),
+            // El guion bajo sólo marca énfasis FUERA de una palabra. La regla vieja
+            // (`_{1,3}([^_]+)_{1,3}`) se comía los de dentro y `OFFLINE_EDIT_BACK` se pintaba
+            // `OFFLINEEDITBACK` (medido en device el 2026-09-02). CommonMark tampoco admite el
+            // énfasis intrapalabra con `_`.
+            ("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])", "$1"),
+            ("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])", "$1")
         ]
         for (pattern, replacement) in patterns {
             s = s.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
