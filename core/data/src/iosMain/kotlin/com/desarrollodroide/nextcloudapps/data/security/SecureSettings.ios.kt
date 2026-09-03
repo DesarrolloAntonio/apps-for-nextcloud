@@ -39,11 +39,16 @@ class IOSSecureSettings : SecureSettings {
      * la hay, esto es una actualización y sólo se pone la marca. Borrar la app se lleva las bases
      * y el `NSUserDefaults` a la vez, así que las dos señales sólo faltan juntas en una
      * instalación de cero.
+     *
+     * La decisión en sí vive en [LimpiezaDeLlavero], en `commonMain`, porque aquí —`iosMain`— no
+     * hay tests. Esto de abajo es sólo leer las dos señales y actuar.
      */
     private fun limpiaSiEsInstalacionNueva() {
         val defaults = NSUserDefaults.standardUserDefaults
-        if (defaults.boolForKey(CLAVE_YA_INSTALADA)) return
-        if (!quedanDatosDeUnaInstalacionAnterior()) {
+        val hayMarca = defaults.boolForKey(CLAVE_YA_INSTALADA)
+        // Sin `return` temprano a propósito: quien decide es `hayQueVaciar` y nadie más, para que lo
+        // que se prueba sea lo que corre. Leer el directorio una vez por arranque no se nota.
+        if (LimpiezaDeLlavero.hayQueVaciar(hayMarca, quedanDatosDeUnaInstalacionAnterior())) {
             try {
                 keychainSettings.clear()
                 logger.i { "Instalación nueva: llavero vaciado" }
