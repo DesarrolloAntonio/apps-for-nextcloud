@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.notes
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +54,7 @@ interface NotesRepository {
     // ── Offline-first conflict resolution (F2) ──
 
     /** Notes parked in CONFLICT (deferred 412), exposing the local content for a resolution tray. */
-    fun observeConflicts(account: NextcloudAccount): Flow<List<Note>>
+    fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>>
 
     /** Resolve a single conflicted note with the user's chosen [resolution]. Online operation. */
     suspend fun resolveConflict(

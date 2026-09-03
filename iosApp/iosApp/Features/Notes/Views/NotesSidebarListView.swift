@@ -83,7 +83,9 @@ struct NotesSidebarListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                if !viewModel.categories.isEmpty {
+                // Igual que en el iPad: el guard mira también las notas sin categoría, o esas
+                // notas se quedan sin puerta propia.
+                if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                     Section {
                         ForEach(viewModel.categories, id: \.self) { category in
                             NotesSidebarCategoryRow(
@@ -92,6 +94,19 @@ struct NotesSidebarListView: View {
                                 count: viewModel.countForCategory(category),
                                 onSelect: {
                                     viewModel.selectCategory(category)
+                                    pushList = true
+                                }
+                            )
+                        }
+                        if viewModel.uncategorizedCount > 0 {
+                            NotesSidebarCategoryRow(
+                                category: "Uncategorized",
+                                isSelected: false,
+                                count: viewModel.uncategorizedCount,
+                                icon: "tag.slash.fill",
+                                onSelect: {
+                                    // "" es el centinela de «sin categoría».
+                                    viewModel.selectCategory("")
                                     pushList = true
                                 }
                             )
@@ -120,6 +135,21 @@ struct NotesSidebarListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            // Crear una nota desde AQUÍ. Faltaba: en el estilo Sidebar esta es la pantalla de
+            // entrada del teléfono y no tenía ni «+» ni FAB, así que para crear una nota había que
+            // entrar antes en una categoría. Android sí lo tenía (`AppCreateFab` en
+            // `NotesSidebarPaneContent`). Visto en el simulador el 2026-09-02.
+            //
+            // Empuja la lista: `NotesListView` ya reacciona a `isEditing` abriendo el editor, así
+            // que al volver del editor te quedas en la lista, que es donde quieres estar.
+            Button {
+                viewModel.startNewNote()
+                pushList = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .accessibilityLabel("New note")
+
             // List-style toggle (Sidebar -> Compact).
             Button {
                 onToggleStyle()

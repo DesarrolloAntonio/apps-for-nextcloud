@@ -88,7 +88,9 @@ struct NotesListView: View {
 
     private var navigationTitle: String {
         if viewModel.showFavoritesOnly { return "Favorites" }
-        if let cat = viewModel.selectedCategory { return cat }
+        // "" es el centinela de «sin categoría»: sin este caso el título salía vacío al entrar
+        // desde la fila «Uncategorized» de la barra lateral. Android ya lo distinguía.
+        if let cat = viewModel.selectedCategory { return cat.isEmpty ? "Uncategorized" : cat }
         return rootTitle
     }
 
@@ -112,7 +114,7 @@ struct NotesListView: View {
                     viewModel.toggleFavoritesFilter()
                 }
 
-                if !viewModel.categories.isEmpty {
+                if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                     Divider()
                         .frame(height: 20)
                         .padding(.horizontal, 2)
@@ -122,6 +124,16 @@ struct NotesListView: View {
                 ForEach(viewModel.categories, id: \.self) { cat in
                     categoryChip(label: cat, isSelected: viewModel.selectedCategory == cat) {
                         viewModel.selectCategory(cat)
+                    }
+                }
+
+                // Las notas sin categoría necesitan su propio filtro también aquí: la barra
+                // lateral ya tenía su fila, pero el estilo Compact es el que trae el teléfono por
+                // defecto y sólo se llegaba a ellas por «All».
+                if viewModel.uncategorizedCount > 0 {
+                    // "" es el centinela de «sin categoría»; nil es «todas».
+                    categoryChip(label: "Uncategorized", isSelected: viewModel.selectedCategory == "") {
+                        viewModel.selectCategory("")
                     }
                 }
             }
@@ -263,28 +275,34 @@ struct NoteConflictSheetView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(viewModel.conflicts, id: \.id) { note in
-                    Section(note.title.isEmpty ? "Untitled note" : note.title) {
+                ForEach(viewModel.conflicts, id: \.id) { conflicto in
+                    Section(conflicto.title.isEmpty ? "Untitled note" : conflicto.title) {
+                        // Las DOS versiones. Antes sólo se veía el título, así que elegir cuál
+                        // conservar era elegir a ciegas en la única acción de la app que puede
+                        // destruir texto (2026-09-02).
+                        ConflictVersion(label: "Yours", body: conflicto.localContent)
+                        ConflictVersion(label: "Server", body: conflicto.remoteContent)
+
                         // Resolver un conflicto es una llamada de red y puede tardar. Sin señal
                         // alguna, el usuario pulsa «Keep mine» y no sabe si ha hecho algo: se
                         // queda mirando 20-30 s hasta que aparece un aviso (reportado 2026-08-21).
-                        if resolviendo == note.id {
+                        if resolviendo == conflicto.id {
                             HStack(spacing: 8) {
                                 ProgressView()
                                 Text("Resolving…").foregroundStyle(.secondary)
                             }
                         } else {
                             Button("Keep mine") {
-                                resolviendo = note.id
-                                viewModel.resolveConflict(noteId: note.id, resolution: .keepLocal)
+                                resolviendo = conflicto.id
+                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepLocal)
                             }
                             Button("Keep server") {
-                                resolviendo = note.id
-                                viewModel.resolveConflict(noteId: note.id, resolution: .keepRemote)
+                                resolviendo = conflicto.id
+                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepRemote)
                             }
                             Button("Keep both") {
-                                resolviendo = note.id
-                                viewModel.resolveConflict(noteId: note.id, resolution: .keepBoth)
+                                resolviendo = conflicto.id
+                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepBoth)
                             }
                         }
                     }
@@ -306,5 +324,29 @@ struct NoteConflictSheetView: View {
                 if mensaje != nil { resolviendo = nil }
             }
         }
+    }
+}
+
+/// Un vistazo a una de las dos versiones en conflicto. Recortado: aquí se decide, no se lee.
+private struct ConflictVersion: View {
+    let label: String
+    let body_: String
+
+    init(label: String, body: String) {
+        self.label = label
+        self.body_ = body
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Color.accentColor)
+            Text(body_.isEmpty ? "(empty)" : body_)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

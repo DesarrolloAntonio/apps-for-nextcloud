@@ -21,13 +21,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.mikepenz.markdown.m3.Markdown
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,14 +45,54 @@ fun NoteEditor(
     onContentChange: (String) -> Unit,
     onCategoryClick: () -> Unit,
     onSave: () -> Unit,
-    onCancel: () -> Unit,
+    /**
+     * Salir del editor. **Guarda**, no descarta.
+     *
+     * Antes esto se llamaba `onCancel` y la flecha de atrás llamaba a `cancelEditing()`. Con el
+     * autoguardado de 2 s eso no era "cancelar" sino un borrado parcial: lo tecleado en los últimos
+     * dos segundos se iba, y una nota NUEVA escrita en menos de dos segundos **desaparecía entera**,
+     * sin aviso (medido en tablet el 2026-09-02: la nota no existía ni en Room ni en el servidor).
+     * Encima era incoherente con el propio Android — el gesto de atrás del sistema lo captura el
+     * scaffold y NO pasaba por aquí, así que el gesto conservaba y la flecha borraba.
+     *
+     * iOS ya salía guardando desde IOS-33. Ahora las dos plataformas hacen lo mismo, que es además
+     * lo que hacen Apple Notes y la web de Nextcloud: no hay "cancelar", hay deshacer.
+     */
+    onClose: () -> Unit,
     onToggleFavorite: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     /** Hide the back arrow when the editor is a permanently-visible pane
      *  (tablet 3-pane), where there is nothing to navigate back from. */
     showBackButton: Boolean = true
 ) {
-    var isPreviewMode by remember { mutableStateOf(false) }
+    // Una nota EXISTENTE se abre para leerla, no para ver su código fuente: es lo que hacen iOS
+    // (`NoteEditorView.viewerContent`) y la web. Una nota nueva se abre en edición, obviamente.
+    //
+    // `remember { isNewNote }` congela el valor de la PRIMERA composición a propósito: `isNewNote`
+    // se vuelve false en cuanto el autoguardado crea la nota, y sin congelarlo el editor saltaría
+    // a modo lectura a mitad de escribir.
+    val startedAsNewNote = remember { isNewNote }
+    var isPreviewMode by remember { mutableStateOf(!startedAsNewNote) }
+
+    // El cuerpo se edita como `TextFieldValue` y no como `String` porque la barra de markdown
+    // necesita saber **dónde está el cursor**: antes hacía `onContentChange(content + markdown)`, o
+    // sea que editando a mitad de una nota y pulsando «negrita» los `**text**` se iban al final del
+    // documento. iOS ya lo hacía bien (por eso su `MarkdownTextView` es un `UITextView`).
+    var contentField by remember { mutableStateOf(TextFieldValue(content)) }
+    // Realineado cuando el texto cambia desde FUERA (cambiar de nota, restaurar tras matar el
+    // proceso, resolver un conflicto). Si el cambio viene de teclear, los dos ya coinciden y no
+    // se toca la selección.
+    LaunchedEffect(content) {
+        if (content != contentField.text) {
+            val caret = contentField.selection.start.coerceIn(0, content.length)
+            contentField = TextFieldValue(content, TextRange(caret))
+        }
+    }
+    fun setContent(nuevo: TextFieldValue) {
+        val cambioElTexto = nuevo.text != contentField.text
+        contentField = nuevo
+        if (cambioElTexto) onContentChange(nuevo.text)
+    }
 
     // El "+" que crea la nota está en OTRO panel. En la tablet el cambio ocurre lejos de donde has
     // pulsado, y "Edit Note" → "New Note" son dos textos casi idénticos: pasa desapercibido. Dos
@@ -59,9 +103,22 @@ fun NoteEditor(
     // necesita SUPERFICIE, y ahí son ~150 px de texto vistos de reojo. Sustituido por la entrada
     // animada de abajo — la visión periférica detecta movimiento, no matices de color.
     val enter = remember { Animatable(1f) }
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(isNewNote) {
         if (isNewNote) {
-            runCatching { titleFocusRequester.requestFocus() }
+            // Un solo `requestFocus()` NO basta en el teléfono: el panel del editor entra animado y
+            // en el primer fotograma el campo todavía no está adjunto, así que la petición lanza,
+            // el `runCatching` se la tragaba y te quedabas con una nota nueva sin cursor ni teclado
+            // (medido: `dumpsys input_method` → `mInputShown=false`). En la tablet colaba de milagro
+            // porque los dos paneles ya están compuestos. Se reintenta hasta que agarra.
+            var gotFocus = false
+            repeat(20) {
+                if (!gotFocus) {
+                    gotFocus = runCatching { titleFocusRequester.requestFocus() }.isSuccess
+                    if (!gotFocus) delay(25)
+                }
+            }
+            if (gotFocus) keyboard?.show()
             enter.snapTo(0f)
             enter.animateTo(1f, animationSpec = tween(durationMillis = 260))
         } else {
@@ -101,7 +158,7 @@ fun NoteEditor(
                     navigationIcon = {
                         if (showBackButton) {
                             FilledIconButton(
-                                onClick = onCancel,
+                                onClick = onClose,
                                 colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -109,7 +166,9 @@ fun NoteEditor(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Cancel"
+                                    // Era "Cancel", y encima mentía: con el autoguardado no
+                                    // cancelaba nada, sólo tiraba los últimos 2 s.
+                                    contentDescription = "Back"
                                 )
                             }
                         }
@@ -196,10 +255,26 @@ fun NoteEditor(
         ) {
             // AND-749 ("también se abre el teclado al entrar al detalle"): el campo Título es el
             // primer enfocable del pane, así que la captura automática lo elegía y abría el
-            // teclado sólo por abrir una nota. El sink se lo lleva. NO estorba a la nota nueva:
-            // ahí el foco se pide explícitamente con `titleFocusRequester`.
-            FocusSink()
-            // Title field (always editable)
+            // teclado sólo por abrir una nota. El sink se lo lleva.
+            //
+            // Pero SÓLO al abrir una nota existente. En una nota nueva el teclado es justo lo que
+            // se quiere, y el sink se comía el foco que pedía `titleFocusRequester`: en el teléfono
+            // creabas una nota y te quedabas sin cursor y sin teclado (`mInputShown=false`, medido
+            // el 2026-09-02). El comentario viejo decía que "no estorba a la nota nueva"; estorbaba.
+            if (!startedAsNewNote) FocusSink()
+            // En LECTURA el título se pinta como un título, no como un campo de formulario con
+            // su recuadro: ese recuadro era el resto de cuando el editor no tenía modo lectura.
+            if (isPreviewMode) {
+                Text(
+                    text = title.ifBlank { "Untitled" },
+                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            } else {
+            // Title field
             OutlinedTextField(
                 value = title,
                 onValueChange = onTitleChange,
@@ -226,6 +301,7 @@ fun NoteEditor(
                 ),
                 singleLine = true
             )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -280,9 +356,7 @@ fun NoteEditor(
             } else {
                 // Edit mode - Markdown toolbar + text editor
                 MarkdownToolbar(
-                    onInsertMarkdown = { markdown ->
-                        onContentChange(content + markdown)
-                    },
+                    onAction = { action -> setContent(applyMarkdown(contentField, action)) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
@@ -290,8 +364,8 @@ fun NoteEditor(
 
                 // Content editor
                 OutlinedTextField(
-                    value = content,
-                    onValueChange = onContentChange,
+                    value = contentField,
+                    onValueChange = { setContent(it) },
                     placeholder = {
                         Text("Write your note (supports Markdown)...")
                     },
@@ -313,9 +387,56 @@ fun NoteEditor(
     } // Surface
 }
 
+/**
+ * Lo que hace cada botón de la barra de markdown.
+ *
+ * Se modela como dato en vez de como un `String` a concatenar porque la inserción depende del
+ * cursor y de la selección: no es lo mismo envolver («negrita» sobre texto seleccionado) que
+ * marcar la línea entera («lista», «cita», «tarea»).
+ */
+internal sealed interface MarkdownAction {
+    /** Envuelve la selección, o inserta [placeholder] ya seleccionado si no hay nada elegido. */
+    data class Wrap(val prefix: String, val suffix: String, val placeholder: String) : MarkdownAction
+
+    /** Antepone [prefix] a la línea donde está el cursor (encabezado, lista, cita, tarea). */
+    data class LinePrefix(val prefix: String) : MarkdownAction
+}
+
+/**
+ * Aplica una acción de la barra **en el cursor**.
+ *
+ * Antes esto era `onContentChange(content + markdown)`: editando a mitad de una nota, pulsar
+ * «negrita» escribía `**text**` al FINAL del documento. Ahora envuelve lo seleccionado —y si no hay
+ * selección, deja el texto de relleno seleccionado para que lo sustituyas escribiendo, igual que
+ * hace el `MarkdownTextView` de iOS.
+ */
+internal fun applyMarkdown(valor: TextFieldValue, action: MarkdownAction): TextFieldValue {
+    val texto = valor.text
+    return when (action) {
+        is MarkdownAction.Wrap -> {
+            val ini = valor.selection.min
+            val fin = valor.selection.max
+            val seleccionado = texto.substring(ini, fin)
+            val cuerpo = seleccionado.ifEmpty { action.placeholder }
+            val nuevo = texto.substring(0, ini) + action.prefix + cuerpo + action.suffix +
+                texto.substring(fin)
+            val inicioCuerpo = ini + action.prefix.length
+            TextFieldValue(nuevo, TextRange(inicioCuerpo, inicioCuerpo + cuerpo.length))
+        }
+        is MarkdownAction.LinePrefix -> {
+            val cursor = valor.selection.min
+            // Principio de la línea del cursor. `lastIndexOf` mira hacia atrás desde `cursor - 1`
+            // para que estando ya al principio de una línea no salte a la anterior.
+            val inicioLinea = if (cursor == 0) 0 else texto.lastIndexOf('\n', cursor - 1) + 1
+            val nuevo = texto.substring(0, inicioLinea) + action.prefix + texto.substring(inicioLinea)
+            TextFieldValue(nuevo, TextRange(cursor + action.prefix.length))
+        }
+    }
+}
+
 @Composable
 private fun MarkdownToolbar(
-    onInsertMarkdown: (String) -> Unit,
+    onAction: (MarkdownAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -331,47 +452,47 @@ private fun MarkdownToolbar(
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatBold,
             contentDescription = "Bold",
-            onClick = { onInsertMarkdown("**text**") }
+            onClick = { onAction(MarkdownAction.Wrap("**", "**", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatItalic,
             contentDescription = "Italic",
-            onClick = { onInsertMarkdown("*text*") }
+            onClick = { onAction(MarkdownAction.Wrap("*", "*", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatStrikethrough,
             contentDescription = "Strikethrough",
-            onClick = { onInsertMarkdown("~~text~~") }
+            onClick = { onAction(MarkdownAction.Wrap("~~", "~~", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Title,
             contentDescription = "Heading",
-            onClick = { onInsertMarkdown("\n# Heading\n") }
+            onClick = { onAction(MarkdownAction.LinePrefix("# ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatListBulleted,
             contentDescription = "Bullet list",
-            onClick = { onInsertMarkdown("\n- Item\n") }
+            onClick = { onAction(MarkdownAction.LinePrefix("- ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatListNumbered,
             contentDescription = "Numbered list",
-            onClick = { onInsertMarkdown("\n1. Item\n") }
+            onClick = { onAction(MarkdownAction.LinePrefix("1. ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Code,
             contentDescription = "Code",
-            onClick = { onInsertMarkdown("`code`") }
+            onClick = { onAction(MarkdownAction.Wrap("`", "`", "code")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Link,
             contentDescription = "Link",
-            onClick = { onInsertMarkdown("[text](url)") }
+            onClick = { onAction(MarkdownAction.Wrap("[", "](url)", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.CheckBox,
             contentDescription = "Checkbox",
-            onClick = { onInsertMarkdown("\n- [ ] Task\n") }
+            onClick = { onAction(MarkdownAction.LinePrefix("- [ ] ")) }
         )
     }
 }
@@ -410,7 +531,7 @@ fun NoteEditorNewEmptyPreview() {
             onContentChange = {},
             onCategoryClick = {},
             onSave = {},
-            onCancel = {}
+            onClose = {}
         )
     }
 }
@@ -429,7 +550,7 @@ fun NoteEditorExistingPreview() {
             onContentChange = {},
             onCategoryClick = {},
             onSave = {},
-            onCancel = {},
+            onClose = {},
             onToggleFavorite = {},
             onDelete = {}
         )

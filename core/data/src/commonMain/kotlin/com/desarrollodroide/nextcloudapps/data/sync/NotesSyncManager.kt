@@ -132,6 +132,29 @@ class NotesSyncManager(
                         logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
                         noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
                     }
+                } else if (e.statusCode == 404) {
+                    // La nota ya no está en el servidor —alguien la borró desde otro sitio— pero
+                    // aquí hay texto del usuario **sin subir**. Antes esto dejaba la fila en
+                    // `PENDING_UPDATE` para siempre: un pendiente zombi que nunca drenaba, que
+                    // inflaba el badge y del que nadie avisaba (medido el 2026-09-02).
+                    //
+                    // Se vuelve a crear y se adopta el id nuevo, igual que en la rama CREATE.
+                    // Descartarlo sería perder trabajo en silencio, que es justo lo que este
+                    // módulo lleva tiempo evitando; y es además lo que hace la web de Nextcloud,
+                    // donde editar una nota borrada vuelve a escribir el fichero.
+                    try {
+                        val recreada = notesApi.createNote(
+                            title = note.title,
+                            content = note.content,
+                            category = note.category,
+                            favorite = note.favorite
+                        ).toDomain()
+                        noteDao.replacePendingNote(note.id, id, recreada.toEntity(id))
+                        logger.w { "La nota ${note.id} ya no existía en el servidor; recreada como ${recreada.id}" }
+                        synced++
+                    } catch (reintento: Exception) {
+                        logger.e(reintento) { "No se pudo recrear la nota ${note.id} tras un 404" }
+                    }
                 } else {
                     logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
                 }

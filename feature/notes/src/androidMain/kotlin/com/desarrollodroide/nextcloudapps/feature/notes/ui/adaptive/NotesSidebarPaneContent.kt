@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -59,7 +60,12 @@ fun NotesSidebarPaneContent(
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
 
-    val backdropBlur = rememberBackdropBlurState()
+    // En tablet los dos paneles están pegados y cada uno desenfoca SU propio contenido: la barra
+    // de la izquierda salía de un tono distinto que la de la derecha y el corte entre las dos era
+    // una línea vertical recta a media cabecera. Aquí el desenfoque además no aporta —la barra
+    // lateral apenas tiene contenido que pasar por debajo—, así que en expanded se apaga y las dos
+    // cabeceras quedan del mismo color.
+    val backdropBlur = rememberBackdropBlurState(enabled = !isExpanded)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -312,6 +318,54 @@ fun NotesSidebarPaneContent(
         }
     }
 }
+
+// region Previews
+private val previewNotes = listOf(
+    Note(1, "Reunión del lunes", "Repasar el backlog", "Trabajo", true, 1_756_000_000L),
+    Note(2, "Lista de la compra", "Pan, café, y fruta", "", false, 1_755_900_000L),
+    Note(3, "Idea de app", "Una app para gestionar notas", "Personal", false, 1_755_800_000L),
+    Note(4, "Vacaciones", "Reservar hotel", "Personal", true, 1_755_700_000L)
+)
+
+@Preview(name = "Sidebar - Teléfono", device = "spec:width=411dp,height=891dp,dpi=420")
+@Composable
+fun NotesSidebarPanePhonePreview() {
+    MaterialTheme {
+        NotesSidebarPaneContent(
+            categories = listOf("Trabajo", "Personal", "Recetas"),
+            selectedCategory = null,
+            showFavoritesOnly = false,
+            notes = previewNotes,
+            isExpanded = false,
+            onAllNotesClick = {},
+            onFavoritesClick = {},
+            onCategoryClick = {},
+            onNewNote = {},
+            onToggleListStyle = {}
+        )
+    }
+}
+
+@Preview(name = "Sidebar - Tablet", device = "spec:width=1280dp,height=800dp,dpi=240")
+@Composable
+fun NotesSidebarPaneTabletPreview() {
+    MaterialTheme {
+        NotesSidebarPaneContent(
+            categories = listOf("Trabajo", "Personal", "Recetas"),
+            selectedCategory = "Trabajo",
+            showFavoritesOnly = false,
+            notes = previewNotes,
+            isExpanded = true,
+            onAllNotesClick = {},
+            onFavoritesClick = {},
+            onCategoryClick = {},
+            onNewNote = {},
+            pendingSyncCount = 2,
+            conflictCount = 1
+        )
+    }
+}
+// endregion
 
 /**
  * Filter item following the same pattern as BookmarksSidebarPaneContent.

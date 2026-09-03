@@ -20,6 +20,10 @@ struct NoteEditorView: View {
     /// Drives the markdown toolbar's insert-at-caret behavior over the UITextView body.
     @StateObject private var mdController = MarkdownEditorController()
 
+    /// El cursor arranca en el Título cuando la nota es nueva. Android hacía lo mismo y aquí no:
+    /// creabas una nota y te quedabas sin cursor y sin teclado, con «Title» de marca de agua.
+    @FocusState private var tituloEnfocado: Bool
+
     /// Whether this is a brand new note (vs editing an existing one).
     private var isNew: Bool {
         viewModel.selectedNote == nil
@@ -58,7 +62,9 @@ struct NoteEditorView: View {
                 viewModel.deleteSelectedNote()
             }
         } message: {
-            Text("This will permanently delete this note. This action cannot be undone.")
+            // No es "permanente": Nextcloud manda la nota a la papelera de Archivos, y de ahí
+            // se puede recuperar. Decir lo contrario asusta de más y encima es falso.
+            Text("This note will be moved to the server's trash.")
         }
     }
 
@@ -75,6 +81,12 @@ struct NoteEditorView: View {
             .fontWeight(.semibold)
             .padding(.horizontal, 16)
             .padding(.top, 12)
+            .focused($tituloEnfocado)
+            .onAppear {
+                // Sólo en la nota nueva: al abrir una existente el teclado no debe saltar solo
+                // (es el mismo criterio que AND-749 en Android).
+                if isNew { tituloEnfocado = true }
+            }
 
             // Category chip — tap to change
             HStack {
@@ -185,11 +197,15 @@ struct NoteEditorView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if viewModel.isEditing {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") {
-                    viewModel.cancelEditing()
-                }
-            }
+            // Aquí había un botón «Cancel», y era mentira: el editor autoguarda con 2 s de rebote,
+            // así que cuando llegas a pulsarlo lo escrito YA está en Room y **ya se ha subido al
+            // servidor**. Medido el 2026-09-02: escribir ` CANCELADO`, pulsar Cancel, y el
+            // `GET /notes/{id}` del NAS devolvía ese texto. `cancelEditing()` sólo vaciaba el búfer
+            // de pantalla, que es lo peor de los dos mundos — parece que descarta y no descarta.
+            //
+            // Con autoguardado no hay "cancelar", hay deshacer: es lo que hacen Apple Notes y la
+            // web de Nextcloud, ninguna de las dos tiene ese botón. Salir con `<` guarda (IOS-33) y
+            // Android hace ya lo mismo desde 2026-09-02.
             ToolbarItem(placement: .confirmationAction) {
                 // Guardar puede tardar: el servidor bloquea el fichero de la nota y se han medido
                 // esperas de 20-30 s. Sin señal, pulsas «Save» y no sabes si ha pasado algo — que
@@ -257,14 +273,23 @@ struct NoteEditorView: View {
 
 private extension String {
     /// Minimal markdown → HTML conversion good enough for inline preview.
-    /// For richer rendering, the project's `MarkdownText` could be used directly.
+    ///
+    /// Cubre lo mismo que el renderizador de Android (`com.mikepenz.markdown`) para que **la misma
+    /// nota no se vea rota en una plataforma y bien en la otra**: hasta el 2026-09-02 aquí faltaban
+    /// las **tablas** y las **citas**, que salían en crudo (`| a | b |`, `> cita`) mientras Android
+    /// las pintaba.
     func markdownToHTML() -> String {
+        // Escape HTML primero: a partir de aquí el `>` de las citas viaja como `&gt;`.
         var html = self
-        // Escape HTML
-        html = html
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
+
+        // Tablas. Se hacen en una pasada por líneas (una tabla es un BLOQUE, no una línea suelta)
+        // y el resultado se aparca tras un testigo: si no, el `\n → <br/>` del final metería saltos
+        // dentro del `<table>` y lo rompería.
+        var tablas: [String] = []
+        html = html.extractingTables(into: &tablas)
 
         // Headings
         html = html.replacingOccurrences(of: "(?m)^###### (.+)$", with: "<h6>$1</h6>", options: .regularExpression)
@@ -273,6 +298,12 @@ private extension String {
         html = html.replacingOccurrences(of: "(?m)^### (.+)$",    with: "<h3>$1</h3>", options: .regularExpression)
         html = html.replacingOccurrences(of: "(?m)^## (.+)$",     with: "<h2>$1</h2>", options: .regularExpression)
         html = html.replacingOccurrences(of: "(?m)^# (.+)$",      with: "<h1>$1</h1>", options: .regularExpression)
+        // Citas. El `>` ya está escapado, así que se busca `&gt;`.
+        html = html.replacingOccurrences(
+            of: "(?m)^&gt;\\s?(.*)$",
+            with: "<blockquote>$1</blockquote>",
+            options: .regularExpression
+        )
         // Bold + italic
         html = html.replacingOccurrences(of: "\\*\\*([^*]+)\\*\\*", with: "<strong>$1</strong>", options: .regularExpression)
         html = html.replacingOccurrences(of: "\\*([^*]+)\\*",       with: "<em>$1</em>",         options: .regularExpression)
@@ -287,6 +318,68 @@ private extension String {
         html = html.replacingOccurrences(of: "\\[([^\\]]+)\\]\\(([^)]+)\\)", with: "<a href=\"$2\">$1</a>", options: .regularExpression)
         // Newlines → <br>
         html = html.replacingOccurrences(of: "\n", with: "<br/>")
+
+        // Y ahora sí, las tablas de vuelta en su sitio.
+        for (indice, tabla) in tablas.enumerated() {
+            html = html.replacingOccurrences(of: "\u{0}TABLA\(indice)\u{0}", with: tabla)
+        }
         return html
+    }
+
+    /// Sustituye cada bloque de tabla markdown por un testigo y guarda su HTML en [tablas].
+    ///
+    /// Una tabla es una fila `| … |`, una fila separadora `|---|---|` y las filas de datos. La
+    /// separadora sólo dice cómo se alinea: no se pinta.
+    func extractingTables(into tablas: inout [String]) -> String {
+        let lineas = self.components(separatedBy: "\n")
+        var salida: [String] = []
+        var i = 0
+
+        func esFila(_ l: String) -> Bool {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            return t.hasPrefix("|") && t.count > 1
+        }
+        func esSeparadora(_ l: String) -> Bool {
+            let t = l.trimmingCharacters(in: .whitespaces)
+            return esFila(t) && t.range(of: "^\\|[\\s:|-]*-[\\s:|-]*\\|?$", options: .regularExpression) != nil
+        }
+        func celdas(_ l: String) -> [String] {
+            var t = l.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("|") { t.removeFirst() }
+            if t.hasSuffix("|") { t.removeLast() }
+            return t.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        }
+
+        while i < lineas.count {
+            // Hace falta cabecera + separadora para que sea una tabla y no un texto con tuberías.
+            if i + 1 < lineas.count, esFila(lineas[i]), esSeparadora(lineas[i + 1]) {
+                let cabecera = celdas(lineas[i])
+                var filas: [[String]] = []
+                var j = i + 2
+                while j < lineas.count, esFila(lineas[j]) {
+                    filas.append(celdas(lineas[j]))
+                    j += 1
+                }
+                // NO se emite un `<table>`: `NativeHTMLText` va por `NSAttributedString`, cuyo
+                // importador de HTML no maqueta tablas — probado en el simulador el 2026-09-02, y
+                // lo que salía era **una celda por línea** (a / b / 1 / 2), que pierde las filas y
+                // encima parece una lista. Se emite cada fila en UNA línea, con la cabecera en
+                // negrita: no es la tabla que pinta Android, pero conserva lo que importa —qué va
+                // con qué— y no enseña `| a | b |` en crudo, que es de donde veníamos.
+                let separador = " &nbsp;·&nbsp; "
+                var tabla = "<p>" + cabecera.map { "<strong>\($0)</strong>" }
+                    .joined(separator: separador) + "</p>"
+                for fila in filas {
+                    tabla += "<p>" + fila.joined(separator: separador) + "</p>"
+                }
+                salida.append("\u{0}TABLA\(tablas.count)\u{0}")
+                tablas.append(tabla)
+                i = j
+            } else {
+                salida.append(lineas[i])
+                i += 1
+            }
+        }
+        return salida.joined(separator: "\n")
     }
 }

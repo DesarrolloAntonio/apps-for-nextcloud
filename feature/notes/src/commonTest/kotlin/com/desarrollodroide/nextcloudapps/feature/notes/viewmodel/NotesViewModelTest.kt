@@ -468,18 +468,44 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun `cancelEditing resets edit fields`() = runTest {
+    fun `closeEditorSaving cierra el editor y limpia el buffer`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         viewModel.startEditing(testNote(id = 5, title = "T"))
 
-        viewModel.cancelEditing()
+        viewModel.closeEditorSaving()
+        runCurrent()
 
         val state = viewModel.uiState.value
         assertFalse(state.isEditing)
+        assertNull(state.editingNoteId)
         assertEquals("", state.editTitle)
         assertEquals("", state.editContent)
         assertEquals("", state.editCategory)
+    }
+
+    @Test
+    fun `salir del editor GUARDA lo escrito, no lo descarta`() = runTest {
+        // La pareja negativa del test de arriba, y el que de verdad importa: sin esto, «el editor
+        // se cierra» pasaría igual con la vieja implementación que tiraba el borrador.
+        //
+        // Regresión de 2026-09-02: la flecha de atrás de Android llamaba a `cancelEditing()`. Con
+        // el autoguardado de 2 s eso borraba lo último escrito, y una nota NUEVA tecleada en menos
+        // de dos segundos desaparecía entera —ni en Room ni en el servidor—, sin ningún aviso.
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startNewNote()
+        viewModel.updateEditTitle("Escrita deprisa")
+
+        viewModel.closeEditorSaving()
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.isEditing)
+        assertEquals(
+            listOf("Escrita deprisa"),
+            notesRepo.createNoteCalls,
+            "salir del editor tiene que haber CREADO la nota nueva, no tirarla"
+        )
     }
 
     // MARK: - COMMON-6: la edición no se convierte en una nota nueva

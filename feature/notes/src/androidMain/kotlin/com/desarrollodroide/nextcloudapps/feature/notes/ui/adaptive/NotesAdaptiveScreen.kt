@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
 import android.os.Parcel
+import androidx.activity.compose.BackHandler
 import android.os.Parcelable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -271,9 +272,21 @@ fun NotesAdaptiveScreen(
         }
     }
 
+    // Salir del editor guardando. Lo comparten la flecha de la barra y el atrás del sistema, que
+    // antes hacían cosas distintas: la flecha llamaba a `cancelEditing()` (tiraba el borrador) y el
+    // gesto lo capturaba el scaffold sin avisar al ViewModel (lo conservaba). Una sola ruta.
+    val closeEditor: () -> Unit = {
+        awaitingSaveResult = false
+        viewModel.closeEditorSaving()
+        scope.launch { navigator.navigateBack() }
+    }
+
     // The editor content. Siempre en el panel de detalle (AND-755).
     val editorPane: @Composable () -> Unit = {
         if (uiState.isEditing) {
+            // El atrás del sistema tiene que guardar igual que la flecha; si no, el mismo gesto
+            // hace una cosa u otra según dónde lo hagas.
+            BackHandler { closeEditor() }
             // COMMON-6, la otra mitad: quién se está editando lo dice `editingNoteId`, no
             // `selectedNote`. `selectedNote` es además "qué fila va resaltada en la lista", y
             // selectCategory/toggleFavoritesFilter lo ponen a null — clics normales en la tablet,
@@ -302,15 +315,9 @@ fun NotesAdaptiveScreen(
                     awaitingSaveResult = true
                     viewModel.saveNote()
                 },
-                onCancel = {
-                    // Un guardado FALLIDO deja `awaitingSaveResult` a true (el editor sigue abierto
-                    // a posta, AND-3). Si luego se cancela, el LaunchedEffect vería la transición a
-                    // isEditing=false y volvería atrás OTRA vez encima de este navigateBack: dos
-                    // pantallas de un tirón, saltándose la lista.
-                    awaitingSaveResult = false
-                    viewModel.cancelEditing()
-                    scope.launch { navigator.navigateBack() }
-                },
+                // La flecha de atrás GUARDA (`closeEditorSaving`), no descarta. Ver el KDoc de
+                // `NoteEditor.onClose`.
+                onClose = closeEditor,
                 onToggleFavorite = editedNote?.let { note ->
                     { viewModel.toggleFavorite(note) }
                 },
@@ -372,6 +379,7 @@ fun NotesAdaptiveScreen(
                 onRefresh = { viewModel.refresh() },
                 onBackClick = backHandler,
                 showCategoryChips = showChips,
+                uncategorizedCount = uiState.allNotes.count { it.category.isBlank() },
                 onSelectCategory = { viewModel.selectCategory(it) },
                 onToggleFavorites = { viewModel.toggleFavoritesFilter() },
                 pendingSyncCount = uiState.pendingSyncCount,
@@ -401,7 +409,13 @@ fun NotesAdaptiveScreen(
                         showFavoritesOnly = uiState.showFavoritesOnly,
                         notes = uiState.allNotes,
                         isExpanded = isExpanded,
+                        // Tocar un filtro con el editor abierto SUSTITUYE el panel de detalle por
+                        // la lista (con AND-755 son dos paneles, no tres: el editor no se queda
+                        // al lado). Si no se cierra el editor, el ViewModel se queda con
+                        // `isEditing = true` y un borrador colgando de una pantalla que ya no está.
+                        // Se cierra GUARDANDO, igual que el atrás.
                         onAllNotesClick = {
+                            if (uiState.isEditing) viewModel.closeEditorSaving()
                             viewModel.selectCategory(null)
                             scope.launch {
                                 navigator.navigateTo(
@@ -411,6 +425,7 @@ fun NotesAdaptiveScreen(
                             }
                         },
                         onFavoritesClick = {
+                            if (uiState.isEditing) viewModel.closeEditorSaving()
                             viewModel.toggleFavoritesFilter()
                             scope.launch {
                                 navigator.navigateTo(
@@ -420,6 +435,7 @@ fun NotesAdaptiveScreen(
                             }
                         },
                         onCategoryClick = { category ->
+                            if (uiState.isEditing) viewModel.closeEditorSaving()
                             viewModel.selectCategory(category)
                             scope.launch {
                                 navigator.navigateTo(

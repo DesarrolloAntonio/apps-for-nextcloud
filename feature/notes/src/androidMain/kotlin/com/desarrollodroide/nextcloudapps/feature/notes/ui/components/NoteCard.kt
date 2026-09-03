@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
@@ -205,6 +206,54 @@ fun NoteCard(
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+fun NoteCardPreview() {
+    MaterialTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            NoteCard(
+                note = Note(
+                    id = 1,
+                    title = "Monday Meeting",
+                    content = "Review the backlog and close QA-20.",
+                    category = "Work",
+                    favorite = true,
+                    modified = 1_756_000_000L
+                ),
+                onClick = {},
+                onFavoriteClick = {},
+                onEditClick = {},
+                onDeleteClick = {},
+                onCategoryClick = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun NoteCardLongPreview() {
+    MaterialTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            NoteCard(
+                note = Note(
+                    id = 2,
+                    title = "A note with an absurdly long title that should overflow and show ellipses",
+                    content = "### Markdown Header\n\nThis is content with *emphasis*, **bold** and a [url](https://nextcloud.com). It should look clean in the preview.\n\nSecond line that should also appear if the preview holds up to 2 lines.",
+                    category = "Personal / Projects / Android",
+                    favorite = false,
+                    modified = 1_755_900_000L
+                ),
+                onClick = {},
+                onFavoriteClick = {},
+                onEditClick = {},
+                onDeleteClick = {},
+                onCategoryClick = {}
+            )
+        }
+    }
+}
+
 /**
  * Strips common markdown characters for a plain-text preview.
  *
@@ -216,15 +265,31 @@ fun NoteCard(
  */
 internal fun stripMarkdown(content: String): String {
     return content
+        // Bloques de código: fuera las vallas, se queda el código.
+        .replace(Regex("^```.*$", RegexOption.MULTILINE), "")
         .replace(Regex("^#{1,6}\\s+", RegexOption.MULTILINE), "")
-        .replace(Regex("\\*{1,3}(.*?)\\*{1,3}"), "$1")
-        .replace(Regex("_{1,3}(.*?)_{1,3}"), "$1")
-        .replace(Regex("~~(.*?)~~"), "$1")
-        .replace(Regex("`{1,3}(.*?)`{1,3}"), "$1")
-        .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
-        .replace(Regex("^[-*+]\\s+", RegexOption.MULTILINE), "")
-        .replace(Regex("^>\\s+", RegexOption.MULTILINE), "")
-        .replace(Regex("^\\d+\\.\\s+", RegexOption.MULTILINE), "")
+        // Casillas de tarea ANTES que las viñetas, o queda un "[ ]" suelto en el resumen.
+        .replace(Regex("^\\s*[-*+]\\s+\\[[ xX]]\\s*", RegexOption.MULTILINE), "")
+        .replace(Regex("^\\s*[-*+]\\s+", RegexOption.MULTILINE), "")
+        .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
+        .replace(Regex("^\\s*>\\s?", RegexOption.MULTILINE), "")
+        // Tablas: la fila separadora (|---|---|) no dice nada, fuera entera; en las demás las
+        // tuberías se vuelven espacios. Sin esto el resumen salía como
+        // "… | a | b | |---|---| | 1 | 2 | …", que es ruido puro.
+        .replace(Regex("^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", RegexOption.MULTILINE), "")
+        .replace(Regex("^\\s*\\|(.*)\\|\\s*$", RegexOption.MULTILINE), "$1")
+        .replace('|', ' ')
+        .replace(Regex("!?\\[([^]]*)]\\([^)]*\\)"), "$1")
+        .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+        .replace(Regex("\\*(.+?)\\*"), "$1")
+        .replace(Regex("~~(.+?)~~"), "$1")
+        .replace(Regex("`+([^`]*)`+"), "$1")
+        // El guion bajo SÓLO marca énfasis fuera de una palabra. La regla vieja era
+        // `_{1,3}(.*?)_{1,3}` y se comía los de dentro: `OFFLINE_EDIT_BACK` se pintaba
+        // `OFFLINEEDITBACK` (visto en device el 2026-09-02). CommonMark tampoco admite
+        // el énfasis intrapalabra con `_`, así que esto además es lo correcto.
+        .replace(Regex("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])"), "$1")
+        .replace(Regex("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])"), "$1")
         .replace(Regex("\\s+"), " ")
         .trim()
 }

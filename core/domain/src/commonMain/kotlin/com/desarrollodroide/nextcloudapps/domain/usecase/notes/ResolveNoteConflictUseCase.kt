@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.notes
 
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.flow.Flow
 
@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.Flow
 class ResolveNoteConflictUseCase(
     private val notesRepository: NotesRepository
 ) {
-    /** The notes currently in conflict (local content), for a resolution tray. */
-    fun observeConflicts(account: NextcloudAccount): Flow<List<Note>> =
+    /** Las notas en conflicto, **con las dos versiones**, para la bandeja de resolución. */
+    fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> =
         notesRepository.observeConflicts(account)
 
     suspend operator fun invoke(

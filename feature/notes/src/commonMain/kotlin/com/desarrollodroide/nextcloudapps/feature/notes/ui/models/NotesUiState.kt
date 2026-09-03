@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.models
 
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 
 data class NotesUiState(
     val notes: List<Note> = emptyList(),
@@ -51,7 +52,8 @@ data class NotesUiState(
     // Offline-first (F2): notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,
     val conflictCount: Int = 0,
-    val conflicts: List<Note> = emptyList(),
+    /** Con las dos versiones de cada nota: sin ellas la bandeja se elige a ciegas. */
+    val conflicts: List<NoteConflict> = emptyList(),
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.
     val listStyle: NotesListStyle = NotesListStyle.COMPACT
 )
