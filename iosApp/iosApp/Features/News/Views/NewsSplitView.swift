@@ -21,6 +21,11 @@ struct NewsSplitView: View {
     @State private var selectedFolder: NewsFolder?
     /// Feed ID to scroll to in sidebar — only set by arrow navigation
     @State private var scrollToFeedId: Int64?
+    @State private var feedToRename: NewsFeed?
+    @State private var feedToMove: NewsFeed?
+    /// Darse de baja de un feed no se puede deshacer. En el iPad se hacía **sin preguntar**,
+    /// mientras el iPhone y Android sí confirmaban.
+    @State private var feedToUnsubscribe: NewsFeed?
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
         viewModel.updateSearchQuery(localSearchText)
@@ -55,6 +60,46 @@ struct NewsSplitView: View {
                 showAllArticles = true
                 viewModel.updateFilter(.unread)
             }
+        }
+        .sheet(item: $feedToRename) { feed in
+            FeedRenameSheet(
+                feed: feed,
+                onCancel: { feedToRename = nil },
+                onConfirm: { nuevo in
+                    viewModel.renameFeed(feedId: feed.id, newTitle: nuevo)
+                    feedToRename = nil
+                }
+            )
+        }
+        .sheet(item: $feedToMove) { feed in
+            FeedMoveSheet(
+                feed: feed,
+                folders: viewModel.folders,
+                onCancel: { feedToMove = nil },
+                onConfirm: { folderId in
+                    viewModel.moveFeed(feedId: feed.id, folderId: folderId)
+                    feedToMove = nil
+                }
+            )
+        }
+        .alert(
+            "Unsubscribe?",
+            isPresented: Binding(
+                get: { feedToUnsubscribe != nil },
+                set: { if !$0 { feedToUnsubscribe = nil } }
+            ),
+            presenting: feedToUnsubscribe
+        ) { feed in
+            Button("Cancel", role: .cancel) { feedToUnsubscribe = nil }
+            Button("Unsubscribe", role: .destructive) {
+                viewModel.deleteFeed(feedId: feed.id)
+                feedToUnsubscribe = nil
+            }
+        } message: { feed in
+            Text(
+                "\"\(feed.title)\" and its articles will be removed from the server. " +
+                "You can subscribe again with the same URL."
+            )
         }
         .sheet(isPresented: $showAddFeedSheet) {
             AddFeedSheet(folders: viewModel.folders) { url, folderId in
@@ -205,8 +250,10 @@ struct NewsSplitView: View {
                         viewModel.deleteFolder(folderId: folder.id)
                     },
                     onDeleteFeed: { feed in
-                        viewModel.deleteFeed(feedId: feed.id)
-                    }
+                        feedToUnsubscribe = feed
+                    },
+                    onRenameFeed: { feed in feedToRename = feed },
+                    onMoveFeed: { feed in feedToMove = feed }
                 )
             }
 
@@ -224,9 +271,9 @@ struct NewsSplitView: View {
                         displayCount: viewModel.displayCount(for: feed),
                         isSearching: viewModel.isSearching,
                         isSelected: selectedFeed?.id == feed.id && !showAllArticles,
-                        onDelete: {
-                            viewModel.deleteFeed(feedId: feed.id)
-                        }
+                        onDelete: { feedToUnsubscribe = feed },
+                        onRename: { feedToRename = feed },
+                        onMove: { feedToMove = feed }
                     )
                 }
                 .buttonStyle(.plain)

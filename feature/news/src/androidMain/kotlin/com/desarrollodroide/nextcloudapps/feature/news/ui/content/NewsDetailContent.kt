@@ -8,7 +8,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +45,47 @@ fun NewsDetailContent(
     ) {
         // Top spacer to push content below a transparent top bar (when applicable).
         Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
+
+        // Imagen de cabecera.
+        //
+        // Se calculaba desde siempre — pero SÓLO para pasársela a [HtmlText], que borra del cuerpo
+        // la primera imagen si coincide «porque ya la enseña la cabecera». En Android no había
+        // cabecera (iOS sí, `NewsArticleDetailView.swift:62`), así que el artículo se quedaba sin su
+        // imagen principal: ni arriba, ni en el cuerpo, ni como adjunto —el bloque de «Attachment»
+        // de abajo también se salta las imágenes «porque ya se ven como cabecera»—. Con el scraping
+        // de texto completo del servidor 28.7.0 el cuerpo SIEMPRE empieza por esa imagen, así que
+        // pasaba en todos los artículos.
+        val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
+            ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
+        featuredImageUrl?.let { url ->
+            SubcomposeAsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 250.dp)
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+                loading = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                },
+                // Si la imagen no carga no se deja un hueco gris: el cuerpo ya viene sin ella y un
+                // rectángulo vacío arriba del todo es peor que nada.
+                error = {},
+                success = { SubcomposeAsyncImageContent() }
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+
         // Article header
         Column(
             modifier = Modifier
@@ -85,10 +133,6 @@ fun NewsDetailContent(
             }
         }
 
-        // Article body with HTML rendering (filter duplicate featured image)
-        val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
-            ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
-
         SelectionContainer {
             HtmlText(
                 html = item.body ?: "<p>No content</p>",
@@ -96,11 +140,14 @@ fun NewsDetailContent(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 onLinkClick = { url -> onOpenInBrowser(url) },
-                featuredImageUrl = featuredImageUrl
+                // Las dos candidatas, no sólo la que acabó de cabecera: el cuerpo puede traer la
+                // otra.
+                featuredImageUrls = listOfNotNull(item.mediaThumbnail, item.enclosureLink)
+                    .filter { it.isNotBlank() }
             )
         }
 
-        // Enclosure (podcast/video) - only show if not an image (already shown as header)
+        // Enclosure (podcast/video) — las imágenes no, que ya salen de cabecera.
         item.enclosureLink?.let { enclosureUrl ->
             if (item.enclosureMime?.startsWith("image") != true) {
                 Spacer(modifier = Modifier.height(24.dp))

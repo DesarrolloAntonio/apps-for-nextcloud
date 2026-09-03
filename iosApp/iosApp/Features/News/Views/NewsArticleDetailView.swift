@@ -123,7 +123,11 @@ struct NewsArticleDetailView: View {
                 if let body = article.body {
                     HTMLContentView(
                         html: body,
-                        featuredImageURL: featuredImageURL?.absoluteString
+                        // Las dos candidatas, no sólo la que acabó de cabecera: el cuerpo puede
+                        // traer la otra.
+                        featuredImageURLs: [article.mediaThumbnail, article.enclosureLink]
+                            .compactMap { $0 }
+                            .filter { !$0.isEmpty }
                     )
                     .padding(.horizontal)
                 }

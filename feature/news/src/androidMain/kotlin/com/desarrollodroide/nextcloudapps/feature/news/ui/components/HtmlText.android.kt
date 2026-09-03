@@ -42,7 +42,7 @@ fun HtmlText(
     html: String,
     modifier: Modifier,
     onLinkClick: ((String) -> Unit)?,
-    featuredImageUrl: String? = null
+    featuredImageUrls: List<String> = emptyList()
 ) {
     val textColor = MaterialTheme.colorScheme.onSurface
     val linkColor = MaterialTheme.colorScheme.primary
@@ -52,8 +52,8 @@ fun HtmlText(
     )
 
     // Parse HTML into segments (text and images), removing duplicate featured image
-    val segments = remember(html, featuredImageUrl) {
-        parseHtmlSegments(html).filterDuplicateFeaturedImage(featuredImageUrl)
+    val segments = remember(html, featuredImageUrls) {
+        parseHtmlSegments(html).filterDuplicateFeaturedImage(featuredImageUrls)
     }
 
     Column(modifier = modifier) {
@@ -167,18 +167,21 @@ private fun parseHtmlSegments(html: String): List<HtmlSegment> {
 }
 
 /**
- * Removes the first image from segments if it matches the featured image URL,
- * avoiding duplicate display when the header already shows it.
+ * Quita del cuerpo la primera imagen si es una de las que ya pinta la cabecera.
+ *
+ * Recibe una **lista** y no una URL: el servidor inyecta preferentemente la `enclosure` y sólo cae a
+ * `media:thumbnail`, mientras que el cliente prefiere el `thumbnail` para la cabecera. Si el
+ * artículo trae las dos y no coinciden, comparar contra una sola no casaba y salían apiladas.
  */
 private fun List<HtmlSegment>.filterDuplicateFeaturedImage(
-    featuredImageUrl: String?
+    featuredImageUrls: List<String>
 ): List<HtmlSegment> {
-    if (featuredImageUrl.isNullOrBlank()) return this
-    val featuredPath = extractImagePath(featuredImageUrl)
+    val featuredPaths = featuredImageUrls.filter { it.isNotBlank() }.map { extractImagePath(it) }
+    if (featuredPaths.isEmpty()) return this
     val firstImageIndex = indexOfFirst { it is HtmlSegment.ImageSegment }
     if (firstImageIndex == -1) return this
     val firstImage = this[firstImageIndex] as HtmlSegment.ImageSegment
-    return if (extractImagePath(firstImage.url) == featuredPath) {
+    return if (extractImagePath(firstImage.url) in featuredPaths) {
         toMutableList().apply { removeAt(firstImageIndex) }
     } else {
         this

@@ -441,6 +441,42 @@ class NewsViewModelTest {
         assertEquals("Failed to rename feed: Rename failed", viewModel.uiState.value.error)
     }
 
+    // MARK: - MoveFeed
+
+    @Test
+    fun `moveFeed manda el feed a la carpeta pedida`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MoveFeed(feedId = 7, folderId = 3))
+
+        assertEquals(7L to 3L, newsRepo.lastMoveFeed)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `moveFeed con folderId null lo saca a la raiz`() = runTest {
+        // La pareja del anterior: sin esto, «se mueve» pasaría igual con un código que ignorase el
+        // null y dejase el feed donde estaba.
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MoveFeed(feedId = 7, folderId = null))
+
+        assertEquals(7L to null, newsRepo.lastMoveFeed)
+    }
+
+    @Test
+    fun `moveFeed failure sets error`() = runTest {
+        setupSession()
+        newsRepo.moveFeedResult = Result.failure(Exception("Move failed"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MoveFeed(feedId = 1, folderId = 2))
+
+        assertEquals("Failed to move feed: Move failed", viewModel.uiState.value.error)
+    }
+
     // MARK: - CreateFolder
 
     @Test

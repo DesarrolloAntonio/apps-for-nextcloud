@@ -212,6 +212,11 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsRenameFeed(feedId: feedId, newTitle: newTitle)
     }
 
+    /// `folderId == nil` saca el feed a la raíz.
+    func moveFeed(feedId: Int64, folderId: Int64?) {
+        helper.newsMoveFeed(feedId: feedId, folderId: folderId.map { KotlinLong(value: $0) })
+    }
+
     // MARK: - Folder Actions
 
     func createFolder(name: String) {

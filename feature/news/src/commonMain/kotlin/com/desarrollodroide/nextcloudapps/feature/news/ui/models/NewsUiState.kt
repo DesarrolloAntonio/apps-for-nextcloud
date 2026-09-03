@@ -102,6 +102,8 @@ sealed class NewsUiAction {
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()
     data class DeleteFeed(val feedId: Long) : NewsUiAction()
     data class RenameFeed(val feedId: Long, val newTitle: String) : NewsUiAction()
+    /** Mover un feed a una carpeta; `folderId = null` lo saca a la raíz. */
+    data class MoveFeed(val feedId: Long, val folderId: Long?) : NewsUiAction()
     data class CreateFolder(val name: String) : NewsUiAction()
     data class DeleteFolder(val folderId: Long) : NewsUiAction()
     data class RenameFolder(val folderId: Long, val newName: String) : NewsUiAction()

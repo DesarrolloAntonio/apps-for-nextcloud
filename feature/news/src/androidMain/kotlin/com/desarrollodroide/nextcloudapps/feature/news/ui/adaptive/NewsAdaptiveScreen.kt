@@ -345,6 +345,15 @@ fun NewsAdaptiveScreen(
                     onDeleteFolder = { folderId ->
                         viewModel.onAction(NewsUiAction.DeleteFolder(folderId))
                     },
+                    onRenameFeed = { feedId, newTitle ->
+                        viewModel.onAction(NewsUiAction.RenameFeed(feedId, newTitle))
+                    },
+                    onMoveFeed = { feedId, folderId ->
+                        viewModel.onAction(NewsUiAction.MoveFeed(feedId, folderId))
+                    },
+                    onDeleteFeed = { feedId ->
+                        viewModel.onAction(NewsUiAction.DeleteFeed(feedId))
+                    },
                     initialSyncProgress = uiState.initialSyncProgress,
                     showRefreshIndicator = !isExpanded,
                     feedsListState = feedsListState

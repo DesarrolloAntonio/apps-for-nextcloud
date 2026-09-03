@@ -205,6 +205,9 @@ class FakeNewsRepository : NewsRepository {
     var createFeedResult: Result<NewsFeed> = Result.success(testNewsFeed())
     var deleteFeedResult: Result<Unit> = Result.success(Unit)
     var renameFeedResult: Result<Unit> = Result.success(Unit)
+    var moveFeedResult: Result<Unit> = Result.success(Unit)
+    /** Lo último que se pidió mover, para comprobar que llega el `folderId` bueno. */
+    var lastMoveFeed: Pair<Long, Long?>? = null
     var markFeedReadResult: Result<Unit> = Result.success(Unit)
     var markItemReadResult: Result<Unit> = Result.success(Unit)
     var markItemUnreadResult: Result<Unit> = Result.success(Unit)
@@ -265,7 +268,10 @@ class FakeNewsRepository : NewsRepository {
         deleteFeedCalls.add(feedId)
         return deleteFeedResult
     }
-    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?) = Result.success(Unit)
+    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?): Result<Unit> {
+        lastMoveFeed = feedId to folderId
+        return moveFeedResult
+    }
     override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String): Result<Unit> {
         renameFeedCalls.add(feedId to feedTitle)
         return renameFeedResult

@@ -21,6 +21,8 @@ struct FolderRowView: View {
     var onFeedSelect: (NewsFeed) -> Void
     var onDeleteFolder: (() -> Void)?
     var onDeleteFeed: ((NewsFeed) -> Void)?
+    var onRenameFeed: ((NewsFeed) -> Void)?
+    var onMoveFeed: ((NewsFeed) -> Void)?
 
     /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
     /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
@@ -171,13 +173,29 @@ struct FolderRowView: View {
                     .clipShape(Capsule())
             }
 
-            // Delete button for feed
-            if let onDeleteFeed = onDeleteFeed {
+            // Menú del feed (renombrar / mover / darse de baja)
+            if onDeleteFeed != nil || onRenameFeed != nil || onMoveFeed != nil {
                 Menu {
-                    Button(role: .destructive) {
-                        onDeleteFeed(feed)
-                    } label: {
-                        SwiftUI.Label("Delete feed", systemImage: "trash")
+                    if let onRenameFeed = onRenameFeed {
+                        Button {
+                            onRenameFeed(feed)
+                        } label: {
+                            SwiftUI.Label("Rename", systemImage: "pencil")
+                        }
+                    }
+                    if let onMoveFeed = onMoveFeed {
+                        Button {
+                            onMoveFeed(feed)
+                        } label: {
+                            SwiftUI.Label("Move to folder", systemImage: "folder")
+                        }
+                    }
+                    if let onDeleteFeed = onDeleteFeed {
+                        Button(role: .destructive) {
+                            onDeleteFeed(feed)
+                        } label: {
+                            SwiftUI.Label("Unsubscribe", systemImage: "trash")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis")
