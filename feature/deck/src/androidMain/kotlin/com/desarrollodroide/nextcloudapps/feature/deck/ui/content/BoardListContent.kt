@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
-import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.listGroupPosition
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -28,6 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -110,6 +118,11 @@ fun BoardListContent(
 
     val activeBoards = filteredBoards.filter { !it.archived }
     val archivedBoards = filteredBoards.filter { it.archived }
+    val archChevron by animateFloatAsState(
+        targetValue = if (showArchived) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "archChevron"
+    )
 
     // Show error as snackbar if we have boards
     LaunchedEffect(error, filteredBoards) {
@@ -255,55 +268,56 @@ fun BoardListContent(
                         }
                     }
 
-                    // Upcoming cards card
+                    // Banner de Upcoming: la entrada más destacada de la pantalla, en `primary`.
                     item {
-                        Card(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 12.dp)
+                                .padding(bottom = 14.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .then(
+                                    if (isUpcomingSelected) {
+                                        Modifier.border(
+                                            width = 3.dp,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            shape = RoundedCornerShape(28.dp)
+                                        )
+                                    } else Modifier
+                                )
                                 .testTag("deck_upcoming_entry")
-                                .clickable { onUpcomingCardsClick() },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ),
-                            elevation = CardDefaults.cardElevation(
-                                defaultElevation = 2.dp
-                            ),
-                            border = if (isUpcomingSelected) {
-                                androidx.compose.foundation.BorderStroke(
-                                    width = 3.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            } else null
+                                .clickable { onUpcomingCardsClick() }
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Schedule,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(24.dp)
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Upcoming cards",
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.2).sp
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Upcoming cards",
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = "View all upcoming cards",
-                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                                        fontSize = 13.sp
-                                    )
-                                }
+                                Text(
+                                    text = "View all upcoming cards",
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
                     }
 
@@ -315,12 +329,11 @@ fun BoardListContent(
                         items = activeBoards,
                         key = { _, b -> b.id }
                     ) { index, board ->
-                        val position = listGroupPosition(
-                            index = index,
-                            lastIndex = activeBoards.lastIndex
-                        )
+                        // El lienzo separa las filas en vez de encadenarlas: cada tablero es su
+                        // propia pastilla, porque ahora cada una lleva SU color y encadenarlas
+                        // hacía una tira de colores sin junta.
                         Column(
-                            modifier = Modifier.padding(bottom = 2.dp)
+                            modifier = Modifier.padding(bottom = 6.dp)
                         ) {
                             BoardCard(
                                 board = board,
@@ -329,67 +342,52 @@ fun BoardListContent(
                                     onBoardMenuAction(board, action)
                                 },
                                 hasPendingSync = boardsWithPendingSync.contains(board.id),
-                                isSelected = selectedBoardId == board.id,
-                                shape = connectedListItemShape(position)
+                                isSelected = selectedBoardId == board.id
                             )
                         }
                     }
 
-                    // Archived boards section
+                    // Sección de archivados: sólo existe si hay alguno, y va plegada.
                     if (archivedBoards.isNotEmpty()) {
                         item {
-                            Card(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
-                                    .clickable { onToggleShowArchived() },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary
-                                ),
-                                elevation = CardDefaults.cardElevation(
-                                    defaultElevation = 2.dp
-                                )
+                                    .padding(top = 16.dp, bottom = 4.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (showArchived) {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        } else {
+                                            Color.Transparent
+                                        }
+                                    )
+                                    .clickable { onToggleShowArchived() }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
+                                Icon(
+                                    imageVector = Icons.Outlined.Inventory2,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = "Archived (${archivedBoards.size})",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.ExpandMore,
+                                    contentDescription = if (showArchived) "Collapse" else "Expand",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = if (showArchived)
-                                            Icons.Outlined.ExpandLess
-                                        else
-                                            Icons.Outlined.ExpandMore,
-                                        contentDescription = if (showArchived) "Collapse" else "Expand",
-                                        tint = MaterialTheme.colorScheme.onSecondary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Icon(
-                                        imageVector = Icons.Outlined.Archive,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = "Archived boards",
-                                            color = MaterialTheme.colorScheme.onSecondary,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        Text(
-                                            text = "${archivedBoards.size} ${if (archivedBoards.size == 1) "board" else "boards"}",
-                                            color = MaterialTheme.colorScheme.onSecondary.copy(alpha = 0.8f),
-                                            fontSize = 13.sp
-                                        )
-                                    }
-                                }
+                                        .size(22.dp)
+                                        .rotate(archChevron)
+                                )
                             }
                         }
 
@@ -406,7 +404,7 @@ fun BoardListContent(
                                 exit = fadeOut() + slideOutVertically(
                                     targetOffsetY = { -it / 4 }
                                 ),
-                                modifier = Modifier.padding(bottom = 12.dp)
+                                modifier = Modifier.padding(bottom = 6.dp)
                             ) {
                                 BoardCard(
                                     board = board,
