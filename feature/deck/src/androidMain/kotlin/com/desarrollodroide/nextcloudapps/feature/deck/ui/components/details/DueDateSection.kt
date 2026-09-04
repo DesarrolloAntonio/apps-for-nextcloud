@@ -31,7 +31,8 @@ fun DueDateSection(
     dueDate: String?,
     onDueDateChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
-    isReadOnly: Boolean = false
+    isReadOnly: Boolean = false,
+    inContainer: Boolean = true
 ) {
     CardDateSection(
         label = "Due date",
@@ -42,6 +43,7 @@ fun DueDateSection(
         onValueChange = onDueDateChange,
         chipColors = { DateColors.getDateColors(it) },
         modifier = modifier,
+        inContainer = inContainer,
         isReadOnly = isReadOnly
     )
 }
@@ -57,7 +59,8 @@ fun StartDateSection(
     startDate: String?,
     onStartDateChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
-    isReadOnly: Boolean = false
+    isReadOnly: Boolean = false,
+    inContainer: Boolean = true
 ) {
     CardDateSection(
         label = "Start date",
@@ -93,7 +96,13 @@ private fun CardDateSection(
     onValueChange: (String?) -> Unit,
     chipColors: @Composable (String) -> Pair<Color, Color>,
     modifier: Modifier = Modifier,
-    isReadOnly: Boolean = false
+    isReadOnly: Boolean = false,
+    /**
+     * `false` = sin `Card` propia: la sección va agrupada con otras dentro de un panel común,
+     * como en el lienzo, donde DUE y ASSIGNED TO comparten panel separados por una línea. Cada
+     * una con su tarjeta daba una tira de cajitas.
+     */
+    inContainer: Boolean = true
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -118,15 +127,9 @@ private fun CardDateSection(
         }
     }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
+    // Con `inContainer` la sección pone su propia tarjeta; sin él, sólo su contenido, y la
+    // tarjeta la pone quien la agrupa.
+    val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
@@ -213,6 +216,20 @@ private fun CardDateSection(
                 }
             }
         }
+    }
+
+    if (inContainer) {
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) { body() }
+    } else {
+        Box(modifier = modifier.fillMaxWidth()) { body() }
     }
 
     // Date Picker Dialog
