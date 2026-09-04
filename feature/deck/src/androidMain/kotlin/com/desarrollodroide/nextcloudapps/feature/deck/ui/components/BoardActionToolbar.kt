@@ -118,7 +118,13 @@ fun BoardActionToolbar(
                 // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
                 // Crear lista pide permiso `manage`, así que sin él no hay FAB.
                 if (onAddClick != null) {
-                    FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onAddClick) {
+                    // El FAB del componente no deja tocar su elevación —solo su forma—, así que
+                    // la sombra suave se le pone por fuera, con la misma forma que le pasamos.
+                    FloatingToolbarDefaults.StandardFloatingActionButton(
+                        onClick = onAddClick,
+                        modifier = Modifier.softShadow(FAB_SHAPE, elevation = 14.dp),
+                        shape = FAB_SHAPE,
+                    ) {
                         Icon(Icons.Outlined.Add, contentDescription = "Add list")
                     }
                 }
@@ -160,6 +166,9 @@ fun BoardActionToolbar(
     }
 }
 
+
+/** La forma del FAB de la barra: se fija para poder darle la sombra con esa misma silueta. */
+private val FAB_SHAPE = RoundedCornerShape(20.dp)
 
 /**
  * Sombra suave y ancha, en vez de la corta y gris que da la elevación de Material.
