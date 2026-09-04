@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardDetailHero
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -132,41 +133,17 @@ fun CardDetailsPaneContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        // Editable title (read-only if archived)
-                        BasicTextField(
-                            value = title,
-                            onValueChange = {
-                                if (!isArchived) {
-                                    title = it
-                                    viewModel.updateCardTitle(card, it)
-                                }
-                            },
-                            textStyle = TextStyle(
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            ),
-                            singleLine = true,
-                            readOnly = isArchived,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                // La cabecera del lienzo sustituye al `TopAppBar`: el título ya no se corta a
+                // media palabra en una línea, y las etiquetas se ven sin entrar en la pestaña.
+                CardDetailHero(
+                    card = card,
+                    title = title,
+                    onTitleChange = {
+                        title = it
+                        viewModel.updateCardTitle(card, it)
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    },
-                    actions = {},
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    )
+                    onBack = onBackClick,
+                    readOnly = isArchived
                 )
             }
         ) { paddingValues ->
