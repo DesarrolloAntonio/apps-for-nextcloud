@@ -44,6 +44,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -108,11 +111,9 @@ fun BoardActionToolbar(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
+        SoftShadow(shape = FloatingToolbarDefaults.ContainerShape) {
         HorizontalFloatingToolbar(
             expanded = true,
-            // El componente no expone la sombra, pero sí su forma, así que se le pone por fuera
-            // con la MISMA forma — si no, la sombra dibujaría un contorno distinto al suyo.
-            modifier = Modifier.softShadow(FloatingToolbarDefaults.ContainerShape),
             floatingActionButton = {
                 // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
                 // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
@@ -155,6 +156,7 @@ fun BoardActionToolbar(
             }
             overflow?.invoke()
         }
+        }
     }
 }
 
@@ -175,11 +177,11 @@ private val FAB_SHAPE = RoundedCornerShape(20.dp)
  */
 @Composable
 private fun AddListFab(onClick: () -> Unit) {
+    SoftShadow(shape = FAB_SHAPE) {
     Surface(
         onClick = onClick,
         modifier = Modifier
             .size(56.dp)
-            .softShadow(FAB_SHAPE, elevation = 14.dp)
             .testTag("board_action_add_stack"),
         shape = FAB_SHAPE,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -189,26 +191,43 @@ private fun AddListFab(onClick: () -> Unit) {
             Icon(Icons.Outlined.Add, contentDescription = "Add list")
         }
     }
+    }
 }
 
 /**
- * Sombra suave y ancha, en vez de la corta y gris que da la elevación de Material.
+ * Sombra suave: una copia de la silueta, negra y translúcida, desplazada y **desenfocada**.
  *
- * A radios grandes esa sombra se lee como un borde sucio. El lienzo pide
- * `0 4px 16px rgba(0,0,0,.16)`: mucho más difusa y mucho menos opaca. Se consigue **subiendo**
- * la elevación —que es lo que ensancha el desenfoque— y bajándole el alfa a los colores de
- * sombra, que `Modifier.shadow` sí deja tocar (`ambientColor`/`spotColor`, API 28+, y minSdk
- * es 31). `shadowElevation` de `Surface` no los expone, y por eso no vale.
+ * No usa `Modifier.shadow` a propósito. La sombra de elevación de Android la calcula el sistema
+ * a partir de una luz virtual, así que depende del **tamaño** del elemento y de **dónde esté**
+ * en la pantalla: la barra (unos 460×64dp) y el FAB (56×56dp) nunca proyectan la misma con la
+ * misma elevación. Se vio ampliando el emulador — la del FAB salía más corta y más dura por
+ * mucho que se igualasen los parámetros.
  *
- * `clip = false` no es opcional: recortando, la sombra se corta a sí misma.
+ * Dibujándola nosotros, los dos elementos reciben exactamente el mismo desplazamiento, el mismo
+ * radio de desenfoque y el mismo alfa, y entonces sí coinciden. `BlurredEdgeTreatment.Unbounded`
+ * deja que el desenfoque se salga de los límites, que es lo que hace que se vea como una sombra
+ * y no como un rectángulo con los bordes lavados. `Modifier.blur` pide API 31 y minSdk es 31.
  */
-private fun Modifier.softShadow(shape: Shape, elevation: Dp = 18.dp): Modifier = this.shadow(
-    elevation = elevation,
-    shape = shape,
-    clip = false,
-    ambientColor = Color.Black.copy(alpha = 0.10f),
-    spotColor = Color.Black.copy(alpha = 0.20f),
-)
+@Composable
+private fun SoftShadow(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    offsetY: Dp = 5.dp,
+    blurRadius: Dp = 14.dp,
+    alpha: Float = 0.16f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .offset(y = offsetY)
+                .blur(blurRadius, BlurredEdgeTreatment.Unbounded)
+                .background(Color.Black.copy(alpha = alpha), shape)
+        )
+        content()
+    }
+}
 
 @Composable
 private fun ToolbarAction(
