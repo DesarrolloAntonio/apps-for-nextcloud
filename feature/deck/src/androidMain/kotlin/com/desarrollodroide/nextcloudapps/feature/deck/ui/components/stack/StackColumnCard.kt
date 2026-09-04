@@ -22,6 +22,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuHeader
@@ -102,19 +110,26 @@ fun StackColumnCard(
             .padding(vertical = 8.dp)
     }
 
+    // La columna ya no es una caja: en el lienzo son la cabecera en pastilla, las tarjetas y el
+    // «Add card» sueltos sobre el fondo. Metidas en un `Surface`, cada tarjeta quedaba dentro de
+    // una caja dentro de otra caja, y con el color de tarjeta encima eran tres capas.
+    //
+    // La excepción es el fantasma que se arrastra (`isOverlay`): ahí SÍ hace falta cuerpo, o al
+    // levantar una columna se despega un montón de piezas flotando sin nada que las agrupe.
     Surface(
         modifier = columnModifier,
-        shape = RoundedCornerShape(16.dp),
-        // surfaceContainer instead of `surface @ 0.9f` so the stack column
-        // is clearly distinct from the canvas without depending on tonal
-        // elevation (which can render as nearly identical in M3 Expressive).
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(28.dp),
+        color = if (isOverlay) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            Color.Transparent
+        },
         tonalElevation = if (isOverlay) 4.dp else 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         ) {
             // Stack header — long press here drags the whole column
             StackHeader(
@@ -193,19 +208,19 @@ private fun StackHeader(
     val headerModifier = if (kanbanState != null && isDragDropEnabled) {
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
             .kanbanColumnHeader(
                 state = kanbanState,
                 columnKey = stack.id
             )
     } else {
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+        Modifier.fillMaxWidth()
     }
 
     Row(
-        modifier = headerModifier,
+        modifier = headerModifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -225,13 +240,13 @@ private fun StackHeader(
             if (cardCount > 0) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = cardCount.toString(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -462,23 +477,45 @@ private fun StaticCardsList(
     }
 }
 
+/**
+ * «Add card» en trazo discontinuo, del lienzo: es un hueco por rellenar, no una acción
+ * principal. En `primaryContainer` competía en peso con las propias tarjetas —y ahora que la
+ * tarjeta puede llevar su color, competía además en color.
+ */
 @Composable
 private fun AddCardButton(onAddCard: () -> Unit) {
-    Button(
-        onClick = onAddCard,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
+    val outline = MaterialTheme.colorScheme.outline
+    val dashes = remember(outline) {
+        Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f))
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .drawBehind {
+                drawRoundRect(
+                    color = outline,
+                    style = dashes,
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                )
+            }
+            .clickable(onClick = onAddCard),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text("Add Card")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.Add,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Add card",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

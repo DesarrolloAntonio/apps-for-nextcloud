@@ -22,6 +22,21 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -66,6 +81,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BoardActionToolbar(
+    /** `true` = la barra está morfeada en buscador. */
+    searching: Boolean,
+    searchState: TextFieldState,
+    onCloseSearch: () -> Unit,
     onSearchClick: () -> Unit,
     onFilterClick: () -> Unit,
     activeFiltersCount: Int,
@@ -81,6 +100,25 @@ fun BoardActionToolbar(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // El buscador no aparece ENCIMA de la barra: la barra **se estira** hasta convertirse en
+        // él. El `SizeTransform` con muelle es lo que hace el morfeo — el contenedor crece del
+        // ancho de los iconos al ancho completo y va recortando, así que se lee como una sola
+        // pieza que cambia de forma y no como dos barras apiladas.
+        AnimatedContent(
+            targetState = searching,
+            transitionSpec = {
+                (fadeIn(tween(200, delayMillis = 90)) togetherWith fadeOut(tween(90)))
+                    .using(
+                        SizeTransform(clip = true) { _, _ ->
+                            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+                        }
+                    )
+            },
+            label = "toolbarSearchMorph",
+        ) { isSearching ->
+            if (isSearching) {
+                SearchPill(state = searchState, onClose = onCloseSearch)
+            } else {
         HorizontalFloatingToolbar(
             expanded = true,
             floatingActionButton = {
@@ -130,6 +168,82 @@ fun BoardActionToolbar(
                 )
             }
             overflow?.invoke()
+        }
+            }
+        }
+    }
+}
+
+/**
+ * La barra ya morfeada: lupa, campo y una X que la devuelve a su sitio.
+ *
+ * La X borra el texto **y** cierra: dejarla solo vaciando obligaba a un segundo toque en otro
+ * sitio para recuperar las acciones, y no había ninguno evidente.
+ */
+@Composable
+private fun SearchPill(
+    state: TextFieldState,
+    onClose: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 4.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (state.text.isEmpty()) {
+                    Text(
+                        text = "Search cards and lists",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                BasicTextField(
+                    state = state,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .testTag("board_search_field"),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                )
+            }
+            IconButton(
+                onClick = {
+                    state.clearText()
+                    onClose()
+                },
+                modifier = Modifier.testTag("board_search_close"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Close search",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
