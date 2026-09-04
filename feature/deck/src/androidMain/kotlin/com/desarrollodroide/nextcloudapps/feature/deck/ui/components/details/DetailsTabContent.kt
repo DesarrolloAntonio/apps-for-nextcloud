@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -68,13 +69,117 @@ fun DetailsTabContent(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        // «Mark as done» arriba del todo: es LA acción de la tarjeta, y estaba enterrada al
+        // final, después de las etiquetas, los asignados, las dos fechas y el selector de
+        // color — había que bajar media pantalla para marcar algo como hecho.
+        // Mark as done / Completed section (only show if not archived)
+        if (!isArchived) {
+            if (isDone) {
+                // Show completed date and unmark button
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = Color(0xFF4CAF50)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Completed",
+                                    color = Color(0xFF4CAF50),
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp
+                                )
+                                card.done?.let { doneDate ->
+                                    Text(
+                                        text = DateUtils.formatDateTime(doneDate),
+                                        color = Color(0xFF4CAF50).copy(alpha = 0.7f),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                        // Unmark button (X)
+                        IconButton(
+                            onClick = onMarkAsDone,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Unmark as done",
+                                modifier = Modifier.size(20.dp),
+                                tint = Color(0xFF4CAF50)
+                            )
+                        }
+                    }
+                }
+
+                // Archive card button (only shown when completed)
+                OutlinedButton(
+                    onClick = onArchiveCard,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Archive,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Archive card")
+                }
+            } else {
+                // Mark as done button
+                OutlinedButton(
+                    onClick = onMarkAsDone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Mark as done")
+                }
+            }
+        }
+
         // Labels section
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             val unselectedLabels = availableLabels.filter { available ->
@@ -209,8 +314,9 @@ fun DetailsTabContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             // Users not yet assigned to the card
@@ -405,7 +511,7 @@ fun DetailsTabContent(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Icon(
@@ -415,106 +521,6 @@ fun DetailsTabContent(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Unarchive card")
-            }
-        }
-
-        // Mark as done / Completed section (only show if not archived)
-        if (!isArchived) {
-            if (isDone) {
-                // Show completed date and unmark button
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF4CAF50).copy(alpha = 0.1f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = Color(0xFF4CAF50)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = "Completed",
-                                    color = Color(0xFF4CAF50),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp
-                                )
-                                card.done?.let { doneDate ->
-                                    Text(
-                                        text = DateUtils.formatDateTime(doneDate),
-                                        color = Color(0xFF4CAF50).copy(alpha = 0.7f),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                        // Unmark button (X)
-                        IconButton(
-                            onClick = onMarkAsDone,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Unmark as done",
-                                modifier = Modifier.size(20.dp),
-                                tint = Color(0xFF4CAF50)
-                            )
-                        }
-                    }
-                }
-
-                // Archive card button (only shown when completed)
-                OutlinedButton(
-                    onClick = onArchiveCard,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Archive,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Archive card")
-                }
-            } else {
-                // Mark as done button
-                OutlinedButton(
-                    onClick = onMarkAsDone,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Mark as done")
-                }
             }
         }
 
@@ -645,8 +651,9 @@ private fun DescriptionSection(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
             Column(
