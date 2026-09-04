@@ -346,19 +346,35 @@ fun DetailsTabContent(
             }
         }
 
-        // Due date section
-        DueDateSection(
-            dueDate = card.duedate,
-            onDueDateChange = onDueDateChange,
-            isReadOnly = isArchived
-        )
-
-        // Start date section (Deck 1.18.0+)
-        StartDateSection(
-            startDate = card.startdate,
-            onStartDateChange = onStartDateChange,
-            isReadOnly = isArchived
-        )
+        // Las dos fechas comparten panel, separadas por una línea — como el lienzo agrupa DUE y
+        // ASSIGNED TO. Cada una con su propia tarjeta daba una tira de cajitas para lo que es un
+        // solo bloque de atributos.
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            DueDateSection(
+                dueDate = card.duedate,
+                onDueDateChange = onDueDateChange,
+                isReadOnly = isArchived,
+                inContainer = false
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            StartDateSection(
+                startDate = card.startdate,
+                onStartDateChange = onStartDateChange,
+                isReadOnly = isArchived,
+                inContainer = false
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
