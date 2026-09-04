@@ -117,8 +117,11 @@ fun BoardCard(
     val rowBackground by animateColorAsState(
         targetValue = when {
             isSelected -> MaterialTheme.colorScheme.primaryContainer
-            pressed -> MaterialTheme.colorScheme.surfaceContainerHigh
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
+            pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
+            // `surfaceContainerLow` es lo que pide el lienzo, pero en la paleta terracota clara
+            // eso es #FFF1ED sobre un fondo #FFF8F6: medido en el emulador, las filas
+            // desaparecían. Un escalón más arriba las separa sin oscurecer el modo oscuro.
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         label = "boardRowBackground",
     )
