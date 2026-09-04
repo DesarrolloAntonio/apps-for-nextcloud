@@ -118,15 +118,7 @@ fun BoardActionToolbar(
                 // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
                 // Crear lista pide permiso `manage`, así que sin él no hay FAB.
                 if (onAddClick != null) {
-                    // El FAB del componente no deja tocar su elevación —solo su forma—, así que
-                    // la sombra suave se le pone por fuera, con la misma forma que le pasamos.
-                    FloatingToolbarDefaults.StandardFloatingActionButton(
-                        onClick = onAddClick,
-                        modifier = Modifier.softShadow(FAB_SHAPE, elevation = 14.dp),
-                        shape = FAB_SHAPE,
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add list")
-                    }
+                    AddListFab(onClick = onAddClick)
                 }
             },
         ) {
@@ -169,6 +161,35 @@ fun BoardActionToolbar(
 
 /** La forma del FAB de la barra: se fija para poder darle la sombra con esa misma silueta. */
 private val FAB_SHAPE = RoundedCornerShape(20.dp)
+
+/**
+ * El FAB de la barra, a mano en vez de `FloatingToolbarDefaults.StandardFloatingActionButton`.
+ *
+ * No es capricho: ese componente no deja tocar su elevación (sólo su forma), así que su sombra
+ * corta seguía dibujándose **debajo** de la suave que le poníamos por fuera. Quedaban dos
+ * sombras superpuestas —un reborde oscuro pegado a la silueta y un halo ancho alrededor— y al
+ * lado de la barra, que sí tiene una sola, se notaba. Ampliado en el emulador se ve claramente.
+ *
+ * Va en la ranura `floatingActionButton` de la barra, que es una ranura: acepta cualquier
+ * composable. Se conservan el tamaño, la forma y los colores del original.
+ */
+@Composable
+private fun AddListFab(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .size(56.dp)
+            .softShadow(FAB_SHAPE, elevation = 14.dp)
+            .testTag("board_action_add_stack"),
+        shape = FAB_SHAPE,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Add, contentDescription = "Add list")
+        }
+    }
+}
 
 /**
  * Sombra suave y ancha, en vez de la corta y gris que da la elevación de Material.
