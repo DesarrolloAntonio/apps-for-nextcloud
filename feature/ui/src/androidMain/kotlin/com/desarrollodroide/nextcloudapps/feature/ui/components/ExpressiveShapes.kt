@@ -18,12 +18,20 @@ import kotlin.math.sin
 /**
  * Formas de Material 3 Expressive, generadas punto a punto.
  *
- * No usamos `MaterialShapes` porque el material3 de JetBrains (`org.jetbrains.compose.
- * material3:material3`) todavía no lo trae — comprobado desempaquetando el AAR. Y tampoco
- * hace falta: el truco de M3 para que dos formas se puedan interpolar es emitir **el mismo
- * número de vértices** en todas, y entonces morfear es un `lerp` entre dos listas de puntos.
- * Eso es exactamente lo que hace el lienzo de Claude Design (`m3.jsx`), así que aquí van
- * sus mismas fórmulas y sus mismos parámetros: la app y el diseño dibujan la misma curva.
+ * **`MaterialShapes` SÍ existe** en el material3 que usamos (`MaterialShapes.Clover4Leaf`,
+ * `Cookie9Sided`, `Sunny`, `Burst`, `Pentagon`, `Flower`, `Square`…, con `@OptIn`
+ * `ExperimentalMaterial3ExpressiveApi`). Una versión anterior de este comentario decía lo
+ * contrario «comprobado desempaquetando el AAR»: el AAR de `material3-android` es un stub de
+ * 273 bytes —las clases reales viven en los artefactos KMP— así que aquella comprobación no
+ * probaba nada. Se verificó de verdad compilando.
+ *
+ * Aun así se generan aquí, y el motivo es la fidelidad: el lienzo define cada forma con unos
+ * parámetros concretos (galleta de 9 lóbulos a 0.07 de amplitud, sol de 12 a 0.055…) que las
+ * de la librería no reproducen. Emitiendo el mismo número de vértices en todas, morfear es un
+ * `lerp` entre dos listas de puntos — que es el mismo truco que usa M3.
+ *
+ * Si algún día pesa más estar en la API oficial que clavar el diseño, el cambio es
+ * `MaterialShapes` + `Morph` de `androidx.graphics.shapes`.
  *
  * Las [STEPS] aristas rectas se notarían en una forma a pantalla completa; a los 80dp de
  * las baldosas de Home no se distinguen de una curva.
