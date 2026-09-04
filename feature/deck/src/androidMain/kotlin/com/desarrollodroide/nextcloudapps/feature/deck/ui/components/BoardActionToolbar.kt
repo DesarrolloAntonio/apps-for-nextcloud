@@ -24,6 +24,9 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,17 +47,23 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 /**
  * Barra de acciones flotante del tablero, del lienzo de Claude Design (*03 — Board*).
  *
- * Es la **única** superficie de acciones del tablero en móvil: sustituye a las acciones de la
- * barra superior, que se queda con volver, el título y los avatares. Antes había acciones en tres
- * sitios —barra superior, ⋮ de opciones de vista y el buscador fijo de abajo— y nada decía cuál
- * iba dónde.
+ * Usa el componente de verdad: [HorizontalFloatingToolbar] de Material 3 Expressive, con su
+ * ranura para el FAB. La primera versión se escribió a mano (un `Surface` con una fila de
+ * iconos y un `Box` de FAB al lado) por no haber mirado si existía — existe, y así se heredan
+ * el colapso al hacer scroll, los colores y el encaje del FAB en vez de reinventarlos.
  *
- * Va en el `bottomBar` del `Scaffold` a propósito, y no flotando en un `Box`: así el propio
- * Scaffold reserva su altura y **cada columna** —que es su propia lista con scroll— recibe el
- * hueco por abajo. Puesta a flotar, la última tarjeta de cada columna se quedaría debajo.
+ * Es la **única** superficie de acciones del tablero en móvil: sustituye a las acciones de la
+ * barra superior, que se queda con volver, el título y los avatares. Antes había acciones en
+ * tres sitios —barra superior, ⋮ de opciones de vista y el buscador fijo de abajo— y nada
+ * decía cuál iba dónde.
+ *
+ * Va dentro del `bottomBar` del `Scaffold` y no flotando en un `Box`: así el propio Scaffold
+ * reserva su altura y **cada columna** —que es su propia lista con scroll— recibe el hueco por
+ * abajo. Puesta a flotar, la última tarjeta de cada columna se quedaría debajo.
  *
  * En panel ancho no se usa: ahí las acciones vuelven arriba, donde hay sitio de sobra.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BoardActionToolbar(
     onSearchClick: () -> Unit,
@@ -66,68 +75,61 @@ fun BoardActionToolbar(
     /** El ⋮ de opciones de vista, que trae su propio menú desplegable. */
     overflow: @Composable (() -> Unit)? = null,
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .height(64.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 4.dp,
+        HorizontalFloatingToolbar(
+            expanded = true,
+            floatingActionButton = {
+                // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
+                // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
+                // Crear lista pide permiso `manage`, así que sin él no hay FAB en vez de un
+                // botón que va a fallar.
+                if (onAddClick != null) {
+                    FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onAddClick) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add list")
+                    }
+                }
+            },
+            // Sin `fillMaxWidth`: con FAB, el componente mide la barra restándole el ancho del
+            // FAB, y forzándola al ancho completo esa resta se va en negativo y revienta con
+            // «maxWidth must be >= than minWidth» (visto en el emulador).
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround,
+            ToolbarAction(
+                icon = Icons.Outlined.Search,
+                label = "Search cards and lists",
+                onClick = onSearchClick,
+                modifier = Modifier.testTag("board_action_search"),
+            )
+            BadgedBox(
+                badge = {
+                    if (activeFiltersCount > 0) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) { Text(activeFiltersCount.toString()) }
+                    }
+                }
             ) {
                 ToolbarAction(
-                    icon = Icons.Outlined.Search,
-                    label = "Search cards and lists",
-                    onClick = onSearchClick,
-                    modifier = Modifier.testTag("board_action_search"),
+                    icon = Icons.Outlined.FilterList,
+                    label = "Filters",
+                    onClick = onFilterClick,
+                    modifier = Modifier.testTag("board_action_filter"),
                 )
-                BadgedBox(
-                    badge = {
-                        if (activeFiltersCount > 0) {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ) { Text(activeFiltersCount.toString()) }
-                        }
-                    }
-                ) {
-                    ToolbarAction(
-                        icon = Icons.Outlined.FilterList,
-                        label = "Filters",
-                        onClick = onFilterClick,
-                        modifier = Modifier.testTag("board_action_filter"),
-                    )
-                }
-                if (onDetailsClick != null) {
-                    ToolbarAction(
-                        icon = Icons.Outlined.Info,
-                        label = "Board details",
-                        onClick = onDetailsClick,
-                        modifier = Modifier.testTag("board_action_details"),
-                    )
-                }
-                overflow?.invoke()
             }
-        }
-
-        // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
-        // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla. Crear
-        // lista pide permiso `manage`, así que sin él no hay FAB en vez de un botón que falla.
-        if (onAddClick != null) {
-            AddStackFab(onClick = onAddClick)
+            if (onDetailsClick != null) {
+                ToolbarAction(
+                    icon = Icons.Outlined.Info,
+                    label = "Board details",
+                    onClick = onDetailsClick,
+                    modifier = Modifier.testTag("board_action_details"),
+                )
+            }
+            overflow?.invoke()
         }
     }
 }
@@ -144,38 +146,6 @@ private fun ToolbarAction(
             imageVector = icon,
             contentDescription = label,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun AddStackFab(onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val morph by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
-        label = "fabMorph",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(64.dp)
-            .clip(MorphingShape(ExpressiveShape.Squircle, ExpressiveShape.Clover, morph))
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .testTag("board_action_add_stack"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = "Add list",
-            modifier = Modifier.size(30.dp),
-            tint = MaterialTheme.colorScheme.onPrimary,
         )
     }
 }
