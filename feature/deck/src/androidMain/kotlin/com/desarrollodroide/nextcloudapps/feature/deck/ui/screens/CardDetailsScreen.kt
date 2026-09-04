@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardDetailHero
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -247,41 +248,19 @@ internal fun CardDetailsScreenContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        // Editable title (read-only if archived)
-                        BasicTextField(
-                            value = localTitle,
-                            onValueChange = {
-                                if (!isArchived && it.length <= 255) {
-                                    localTitle = it
-                                    onTitleChange(it)
-                                }
-                            },
-                            textStyle = TextStyle(
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            ),
-                            singleLine = true,
-                            readOnly = isArchived,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
+                // La misma cabecera que en el panel adaptativo: una sola pieza para los dos
+                // sitios, que antes eran dos `TopAppBar` calcados.
+                CardDetailHero(
+                    card = card,
+                    title = localTitle,
+                    onTitleChange = {
+                        if (it.length <= 255) {
+                            localTitle = it
+                            onTitleChange(it)
                         }
                     },
-                    actions = {},
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    )
+                    onBack = onBackClick,
+                    readOnly = isArchived
                 )
             }
         ) { paddingValues ->
