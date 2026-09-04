@@ -16,6 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMemberAvatars
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardActionToolbar
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.FilterPanel
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardDisplayOptionsMenu
@@ -54,7 +58,9 @@ fun BoardWorkspacePaneContent(
     boardId: Int,
     viewModel: BoardContentViewModel,
     onCardClick: (Int) -> Unit,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    /** Detalles del tablero (pestañas de etiquetas y compartir). `null` = no se ofrece. */
+    onBoardDetailsClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
@@ -92,6 +98,9 @@ fun BoardWorkspacePaneContent(
     // La lista y el tablero también preguntan. Aquí faltaba.
     var deletingCard by remember { mutableStateOf<Card?>(null) }
     var showPendingSyncSheet by remember { mutableStateOf(false) }
+    // El buscador ya no vive fijo abajo: lo abre la lupa de la barra de acciones. Si hay algo
+    // escrito se queda a la vista pase lo que pase, o no habría forma de deshacer el filtro.
+    var showSearchField by remember { mutableStateOf(false) }
     var showReorderStacksSheet by remember { mutableStateOf(false) }
 
     // Card menu actions implementation
@@ -168,6 +177,12 @@ fun BoardWorkspacePaneContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
+    // El tablero es el panel de DETALLE de un list-detail scaffold, así que lo que manda es el
+    // ancho del panel y no el de la ventana: en una tablet con la lista al lado, el panel puede
+    // ser estrecho aunque la pantalla sea enorme. Por encima de 840dp caben las acciones arriba
+    // y la barra flotante sobra.
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val widePane = maxWidth >= 840.dp
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -221,6 +236,11 @@ fun BoardWorkspacePaneContent(
                         }
                     },
                     actions = {
+                        // Del lienzo: quién está en el tablero, sin tener que abrir los detalles.
+                        BoardMemberAvatars(
+                            names = board?.users.orEmpty().map { it.displayname?.takeIf(String::isNotBlank) ?: it.uid },
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
 
                         // Pending sync button (conditional)
                         if (pendingSyncCount > 0) {
@@ -253,7 +273,7 @@ fun BoardWorkspacePaneContent(
                         // Crear una columna pide `manage`, no basta con `edit`: en un tablero
                         // compartido sin ese permiso el servidor devuelve 403, así que el botón
                         // no se enseña en vez de ofrecer algo que va a fallar.
-                        if (board?.permissions?.manage == true) {
+                        if (widePane && board?.permissions?.manage == true) {
                             FilledIconButton(
                                 onClick = { showAddStackDialog = true },
                                 colors = IconButtonDefaults.filledIconButtonColors(
@@ -270,6 +290,21 @@ fun BoardWorkspacePaneContent(
 
                         // Filter icon with badge (reactive via uiState — M11)
                         val activeFiltersCount = uiState.activeFiltersCount
+                        if (widePane) {
+                        if (onBoardDetailsClick != null) {
+                            FilledIconButton(
+                                onClick = onBoardDetailsClick,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = "Board details"
+                                )
+                            }
+                        }
                         BadgedBox(
                             badge = {
                                 if (activeFiltersCount > 0) {
@@ -307,6 +342,7 @@ fun BoardWorkspacePaneContent(
                             onReorderStacks = { showReorderStacksSheet = true },
                             onRefresh = { viewModel.refresh() } // AND-754
                         )
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -326,15 +362,43 @@ fun BoardWorkspacePaneContent(
                 }
             },
             bottomBar = {
-                BoardSearchInputBar(
-                    state = searchFieldState,
-                    // `safeDrawing` de abajo cubre de una vez la barra de gestos y el
-                    // teclado; poner `navigationBarsPadding()` + `imePadding()` los suma
-                    // y con el teclado abierto la barra queda flotando.
+                // `safeDrawing` de abajo cubre de una vez la barra de gestos y el teclado;
+                // poner `navigationBarsPadding()` + `imePadding()` los suma y con el teclado
+                // abierto la barra queda flotando.
+                Column(
                     modifier = Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     )
-                )
+                ) {
+                    val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
+                    if (widePane || searchOpen) {
+                        BoardSearchInputBar(state = searchFieldState)
+                    }
+                    if (!widePane) {
+                        BoardActionToolbar(
+                            onSearchClick = { showSearchField = !showSearchField },
+                            onFilterClick = { showFilterPanel = true },
+                            activeFiltersCount = uiState.activeFiltersCount,
+                            onAddClick = if (board?.permissions?.manage == true) {
+                                { showAddStackDialog = true }
+                            } else null,
+                            onDetailsClick = onBoardDetailsClick,
+                            overflow = {
+                                BoardDisplayOptionsMenu(
+                                    showArchivedCards = uiState.showArchivedCards,
+                                    isCompactMode = uiState.isCompactMode,
+                                    showCardCoverImages = uiState.showCardCoverImages,
+                                    onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
+                                    onToggleCompactMode = { viewModel.toggleCompactMode() },
+                                    onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
+                                    onReorderStacks = { showReorderStacksSheet = true },
+                                    onRefresh = { viewModel.refresh() },
+                                    plain = true
+                                )
+                            }
+                        )
+                    }
+                }
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
@@ -570,6 +634,7 @@ fun BoardWorkspacePaneContent(
             }
         )
     }
+}
 }
 
 /**

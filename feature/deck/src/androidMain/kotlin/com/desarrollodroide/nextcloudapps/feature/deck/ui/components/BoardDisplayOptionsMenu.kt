@@ -29,22 +29,37 @@ fun BoardDisplayOptionsMenu(
     onReorderStacks: () -> Unit = {},
     /** AND-754: recargar el tablero contra el servidor. Null = sin acción de refresco. */
     onRefresh: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * Sin el círculo relleno de fondo. Dentro de la barra de acciones del tablero los otros tres
+     * iconos van planos, y el ⋮ con su `FilledIconButton` cantaba como si fuese otra cosa.
+     */
+    plain: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        FilledIconButton(
-            onClick = { expanded = true },
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = "View options"
-            )
+        if (plain) {
+            IconButton(onClick = { expanded = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "View options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            FilledIconButton(
+                onClick = { expanded = true },
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "View options"
+                )
+            }
         }
 
         AppDropdownMenu(
