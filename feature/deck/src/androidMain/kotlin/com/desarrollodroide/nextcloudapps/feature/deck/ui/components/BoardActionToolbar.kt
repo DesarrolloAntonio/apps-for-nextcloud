@@ -114,7 +114,7 @@ fun BoardActionToolbar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
         val fullWidth = maxWidth
         val width by animateDpAsState(
@@ -126,6 +126,10 @@ fun BoardActionToolbar(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            // El conjunto barra + FAB va centrado: en reposo no ocupa el ancho completo, y con
+            // el `Start` por defecto se quedaba pegado a la izquierda con un hueco a la derecha.
+            // Al buscar da igual, porque entonces la barra sí llena el ancho.
+            horizontalArrangement = Arrangement.Center,
         ) {
             Surface(
                 modifier = Modifier
