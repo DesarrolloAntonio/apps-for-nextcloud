@@ -238,7 +238,8 @@ fun DeckAdaptiveScreen(
                             onBackToList = {
                                 scope.launch { navigator.navigateBack() }
                             },
-                            isExpanded = isExpanded
+                            isExpanded = isExpanded,
+                            onBoardDetailsClick = onBoardDetailsClick
                         )
                     }
                     is DetailPaneContent.UpcomingCards -> {

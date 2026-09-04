@@ -26,7 +26,8 @@ fun BoardDetailPaneContent(
     boardId: Int,
     boardContentViewModel: BoardContentViewModel,
     onBackToList: () -> Unit,
-    isExpanded: Boolean = false
+    isExpanded: Boolean = false,
+    onBoardDetailsClick: ((Int) -> Unit)? = null
 ) {
     val detailNavController = rememberNavController()
 
@@ -56,7 +57,8 @@ fun BoardDetailPaneContent(
                         detailNavController.navigate("card/$cardId")
                     },
                     // Only show back button in compact mode (phones), not in expanded mode (tablets)
-                    onBackClick = if (isExpanded) null else onBackToList
+                    onBackClick = if (isExpanded) null else onBackToList,
+                    onBoardDetailsClick = onBoardDetailsClick?.let { open -> { open(boardId) } }
                 )
             }
 
