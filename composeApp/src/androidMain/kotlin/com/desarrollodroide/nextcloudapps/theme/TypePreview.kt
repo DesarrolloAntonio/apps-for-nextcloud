@@ -60,7 +60,7 @@ fun TypeScaleItem(
             
             // Normal text sample
             Text(
-                text = "Quicksand Normal",
+                text = "Roboto Normal",
                 style = style,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -70,7 +70,7 @@ fun TypeScaleItem(
             if (style.fontWeight != FontWeight.Bold) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Quicksand Bold",
+                    text = "Roboto Bold",
                     style = style.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -80,7 +80,7 @@ fun TypeScaleItem(
             // Italic text sample
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Quicksand Italic (simulated)",
+                text = "Roboto Italic (simulated)",
                 style = style.copy(fontStyle = FontStyle.Italic),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
