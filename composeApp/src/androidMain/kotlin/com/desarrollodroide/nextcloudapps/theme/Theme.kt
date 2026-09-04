@@ -261,15 +261,18 @@ val unspecified_scheme = ColorFamily(
 // borró: ahora son funciones normales en Theme.android.kt.
 
 /**
- * Nextcloud's official brand blue. Used as the default seed when the user
- * hasn't set a custom one and dynamic colour isn't active — guarantees that
- * the M3 colour roles (primary, primaryContainer, etc.) resolve to a stable,
- * saturated palette across sessions, instead of inheriting the dark, low-
- * saturation teal of the static `lightScheme`/`darkScheme`. Chosen because
- * it matches iOS's `nextcloudBlue` and produces visible `primaryContainer`
- * tints that brand washes can sit on top of.
+ * El esquema por defecto ya NO se genera de una semilla: son `lightScheme`/`darkScheme`
+ * tal cual, que ahora llevan la paleta terracota del diseño (ver Color.kt).
+ *
+ * Antes se sembraba con el azul de Nextcloud (`0xFF0082C9`) precisamente porque el
+ * esquema estático era un teal apagado que no valía como marca. Al traer la paleta del
+ * lienzo de Claude Design ese motivo desaparece, y usarla directa es lo único que da
+ * los hex exactos del diseño — un `getColorSchemeFromSeed` los recalcularía por HCT y
+ * quedarían cerca, pero no iguales.
+ *
+ * La semilla sigue viva para lo que sí es del usuario: color dinámico (prioridad 1) y
+ * semilla propia elegida en Ajustes (prioridad 2).
  */
-private const val DEFAULT_SEED_COLOR: Int = 0xFF0082C9.toInt()
 
 @Composable
 fun AppTheme(
@@ -291,9 +294,7 @@ fun AppTheme(
 
     // Determine the color scheme to use
     val currentSeedColor = seedColor
-    val fallbackScheme: ColorScheme =
-        getColorSchemeFromSeed(DEFAULT_SEED_COLOR, isDarkTheme)
-            ?: if (isDarkTheme) darkScheme else lightScheme
+    val fallbackScheme: ColorScheme = if (isDarkTheme) darkScheme else lightScheme
     val colorScheme: ColorScheme = when {
         // Priority 1: Dynamic colors from wallpaper (Android 12+ only)
         useDynamicColors && isDynamicColorSupported ->
@@ -301,8 +302,7 @@ fun AppTheme(
         // Priority 2: Custom seed color
         currentSeedColor != null ->
             getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: fallbackScheme
-        // Priority 3: Default — Nextcloud Blue seed instead of the static
-        // teal scheme, so the brand colour is reproducible across sessions.
+        // Priority 3: Default — la paleta terracota del diseño, sin pasar por HCT.
         else -> fallbackScheme
     }
 
