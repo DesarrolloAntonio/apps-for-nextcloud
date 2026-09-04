@@ -83,7 +83,6 @@ import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.Setting
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.brandTopWash
 
 @Composable
 fun SettingsScreen(

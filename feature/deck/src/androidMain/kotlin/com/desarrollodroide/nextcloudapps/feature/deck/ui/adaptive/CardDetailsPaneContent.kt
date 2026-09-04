@@ -127,7 +127,10 @@ fun CardDetailsPaneContent(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Background gradient
-        GradientBackground()
+        // Sin `GradientBackground()`: el degradado pintaba la página de rosa pálido arriba a
+        // melocotón abajo, y con la paleta terracota eso se sumaba al tinte de las superficies —
+        // dos tintes encima del otro. El lienzo pinta `surface` plano. (En News ya se había
+        // quitado por lo mismo: «to avoid double-tinting».)
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
