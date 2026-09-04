@@ -153,6 +153,7 @@ fun StackColumnCard(
                 )
             } else if (isDragDropEnabled && kanbanState != null && !isOverlay) {
                 DraggableCardsList(
+                    onAddCard = onAddCard,
                     cards = cards,
                     stack = stack,
                     kanbanState = kanbanState,
@@ -169,6 +170,7 @@ fun StackColumnCard(
                 )
             } else {
                 StaticCardsList(
+                    onAddCard = onAddCard,
                     cards = cards,
                     boardId = boardId,
                     authHeader = authHeader,
@@ -182,11 +184,10 @@ fun StackColumnCard(
                 )
             }
 
-            // Add card button (only when not showing empty state, which has its own button)
-            if (!showEmptyState) {
-                Spacer(modifier = Modifier.height(8.dp))
-                AddCardButton(onAddCard = onAddCard)
-            }
+            // El «Add card» ya NO va aquí: iba detrás de una lista con `weight(1f)`, así que
+            // en una columna de alto completo se quedaba clavado abajo, a media pantalla de la
+            // última tarjeta. Ahora es el último ítem de la propia lista, justo detrás de ella
+            // y desplazándose con ella. En el estado vacío no se pone: ése trae el suyo.
         }
     }
 }
@@ -367,6 +368,7 @@ private fun EmptyStackContent(
  */
 @Composable
 private fun DraggableCardsList(
+    onAddCard: () -> Unit,
     cards: List<Card>,
     stack: Stack,
     kanbanState: KanbanReorderState<Card>,
@@ -432,11 +434,16 @@ private fun DraggableCardsList(
                 )
             }
         }
+
+        item(key = "add_card") {
+            AddCardButton(onAddCard = onAddCard)
+        }
     }
 }
 
 @Composable
 private fun StaticCardsList(
+    onAddCard: () -> Unit,
     cards: List<Card>,
     boardId: Int,
     authHeader: String,
@@ -473,6 +480,10 @@ private fun StaticCardsList(
                     onClick = { onCardClick(card) }
                 )
             }
+        }
+
+        item(key = "add_card") {
+            AddCardButton(onAddCard = onAddCard)
         }
     }
 }
