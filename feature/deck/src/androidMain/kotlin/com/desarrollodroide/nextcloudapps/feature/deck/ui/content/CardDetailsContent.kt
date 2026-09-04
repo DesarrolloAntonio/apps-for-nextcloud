@@ -9,6 +9,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ActivityTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardLinkPreview
@@ -114,66 +133,22 @@ fun CardDetailsContent(
         // las pestañas, que es donde la pone la web.
         CardLinkPreview(card = card, authHeader = authHeader)
 
-        // Tab Row with icons only
-        TabRow(
-            selectedTabIndex = selectedTabIndex,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) {
-            Tab(
-                selected = selectedTabIndex == 0,
-                onClick = { selectedTabIndex = 0 },
-                icon = {
-                    Icon(
-                        Icons.Outlined.Home,
-                        contentDescription = "Details",
-                        modifier = Modifier.size(22.dp)
-                    )
+        // Pestañas del lienzo: pastilla en el icono, etiqueta debajo y un contador en las que
+        // lo tienen. Antes era un `TabRow` de iconos sueltos, sin texto: cuatro símbolos y a
+        // adivinar cuál era cuál — y sin decir cuántos adjuntos o comentarios hay sin entrar.
+        CardDetailTabs(
+            selected = selectedTabIndex,
+            attachmentCount = card.attachmentCount ?: attachments.size,
+            commentCount = if (comments.isNotEmpty()) comments.size else card.commentsCount,
+            onSelect = { index ->
+                selectedTabIndex = index
+                when (index) {
+                    1 -> onLoadAttachments()
+                    2 -> onLoadComments()
+                    3 -> onLoadActivity()
                 }
-            )
-            Tab(
-                selected = selectedTabIndex == 1,
-                onClick = {
-                    selectedTabIndex = 1
-                    onLoadAttachments()
-                },
-                icon = {
-                    Icon(
-                        Icons.Outlined.AttachFile,
-                        contentDescription = "Attachments",
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            )
-            Tab(
-                selected = selectedTabIndex == 2,
-                onClick = {
-                    selectedTabIndex = 2
-                    onLoadComments()
-                },
-                icon = {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.Comment,
-                        contentDescription = "Comments",
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            )
-            Tab(
-                selected = selectedTabIndex == 3,
-                onClick = {
-                    selectedTabIndex = 3
-                    onLoadActivity()
-                },
-                icon = {
-                    Icon(
-                        Icons.Outlined.Bolt,
-                        contentDescription = "Activity",
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            )
-        }
+            }
+        )
 
         // Tab Content
         when (selectedTabIndex) {
@@ -220,6 +195,107 @@ fun CardDetailsContent(
                 activities = activities,
                 isLoading = isLoadingActivity
             )
+        }
+    }
+}
+
+/** Una pestaña del detalle de la card: icono, etiqueta y, si procede, cuántos hay. */
+private data class CardTab(
+    val icon: ImageVector,
+    val label: String,
+    val count: Int? = null,
+)
+
+@Composable
+private fun CardDetailTabs(
+    selected: Int,
+    attachmentCount: Int,
+    commentCount: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val tabs = listOf(
+        CardTab(Icons.Outlined.Article, "Details"),
+        CardTab(Icons.Outlined.AttachFile, "Files", attachmentCount.takeIf { it > 0 }),
+        CardTab(Icons.AutoMirrored.Outlined.Comment, "Comments", commentCount.takeIf { it > 0 }),
+        CardTab(Icons.Outlined.Bolt, "Activity"),
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val on = index == selected
+            // La pastilla se ensancha al seleccionarse, que es el indicador: no hay subrayado.
+            val pillWidth by animateDpAsState(
+                targetValue = if (on) 62.dp else 48.dp,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                label = "tabPill",
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .width(pillWidth)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (on) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    Color.Transparent
+                                }
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(21.dp),
+                            tint = if (on) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    if (tab.count != null) {
+                        Text(
+                            text = if (tab.count > 99) "99+" else tab.count.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-2).dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.error)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = tab.label,
+                    modifier = Modifier.padding(top = 5.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
