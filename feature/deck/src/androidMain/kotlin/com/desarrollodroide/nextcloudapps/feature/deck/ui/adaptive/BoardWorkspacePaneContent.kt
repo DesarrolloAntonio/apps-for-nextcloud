@@ -16,6 +16,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedVisibility
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMemberAvatars
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardActionToolbar
 import androidx.compose.material.icons.outlined.Info
@@ -370,15 +379,34 @@ fun BoardWorkspacePaneContent(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     )
                 ) {
-                    // En ancho el buscador vive suelto, como siempre: allí no hay barra flotante
-                    // en la que morfear.
-                    if (widePane) {
-                        BoardSearchInputBar(state = searchFieldState)
-                    } else {
+                    // Con texto escrito el buscador se queda a la vista pase lo que pase: si no,
+                    // no habría forma de deshacer el filtro.
+                    val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
+                    // En ancho vive suelto y siempre puesto, como antes: allí sobra sitio.
+                    AnimatedVisibility(
+                        visible = widePane || searchOpen,
+                        // Entra creciendo desde abajo y se va por donde vino, así que se lee como
+                        // que sale de la propia barra de acciones y no como una barra que
+                        // aparece de la nada encima.
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            expandFrom = Alignment.Bottom
+                        ) + fadeIn(),
+                        exit = shrinkVertically(
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            shrinkTowards = Alignment.Bottom
+                        ) + fadeOut(),
+                    ) {
+                        BoardSearchInputBar(
+                            state = searchFieldState,
+                            onClose = if (widePane) null else { { showSearchField = false } }
+                        )
+                    }
+                    if (!widePane) {
                         BoardActionToolbar(
-                            searching = showSearchField || searchFieldState.text.isNotEmpty(),
-                            searchState = searchFieldState,
-                            onCloseSearch = { showSearchField = false },
                             onSearchClick = { showSearchField = true },
                             onFilterClick = { showFilterPanel = true },
                             activeFiltersCount = uiState.activeFiltersCount,
@@ -657,7 +685,12 @@ fun BoardWorkspacePaneContent(
 @Composable
 private fun BoardSearchInputBar(
     state: TextFieldState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * Qué hacer con la X además de vaciar el campo. En móvil cierra el buscador; en panel ancho
+     * es `null`, porque allí el buscador está siempre puesto y no hay nada que cerrar.
+     */
+    onClose: (() -> Unit)? = null
 ) {
     Box(
         modifier = modifier
@@ -689,11 +722,17 @@ private fun BoardSearchInputBar(
                 )
             },
             trailingIcon = {
-                if (state.text.isNotEmpty()) {
-                    IconButton(onClick = { state.clearText() }) {
+                if (state.text.isNotEmpty() || onClose != null) {
+                    IconButton(
+                        onClick = {
+                            state.clearText()
+                            onClose?.invoke()
+                        },
+                        modifier = Modifier.testTag("board_search_close")
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear search"
+                            contentDescription = if (onClose != null) "Close search" else "Clear search"
                         )
                     }
                 }
