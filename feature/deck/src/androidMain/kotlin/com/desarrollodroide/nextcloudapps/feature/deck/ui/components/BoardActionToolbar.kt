@@ -110,6 +110,9 @@ fun BoardActionToolbar(
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
+            // El componente no expone la sombra, pero sí su forma, así que se le pone por fuera
+            // con la MISMA forma — si no, la sombra dibujaría un contorno distinto al suyo.
+            modifier = Modifier.softShadow(FloatingToolbarDefaults.ContainerShape),
             floatingActionButton = {
                 // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
                 // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
@@ -157,6 +160,25 @@ fun BoardActionToolbar(
     }
 }
 
+
+/**
+ * Sombra suave y ancha, en vez de la corta y gris que da la elevación de Material.
+ *
+ * A radios grandes esa sombra se lee como un borde sucio. El lienzo pide
+ * `0 4px 16px rgba(0,0,0,.16)`: mucho más difusa y mucho menos opaca. Se consigue **subiendo**
+ * la elevación —que es lo que ensancha el desenfoque— y bajándole el alfa a los colores de
+ * sombra, que `Modifier.shadow` sí deja tocar (`ambientColor`/`spotColor`, API 28+, y minSdk
+ * es 31). `shadowElevation` de `Surface` no los expone, y por eso no vale.
+ *
+ * `clip = false` no es opcional: recortando, la sombra se corta a sí misma.
+ */
+private fun Modifier.softShadow(shape: Shape, elevation: Dp = 18.dp): Modifier = this.shadow(
+    elevation = elevation,
+    shape = shape,
+    clip = false,
+    ambientColor = Color.Black.copy(alpha = 0.10f),
+    spotColor = Color.Black.copy(alpha = 0.20f),
+)
 
 @Composable
 private fun ToolbarAction(
