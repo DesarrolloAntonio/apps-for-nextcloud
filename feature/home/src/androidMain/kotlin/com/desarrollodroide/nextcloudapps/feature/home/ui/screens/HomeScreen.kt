@@ -248,7 +248,9 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
         )
         Text(
             text = "Choose an app to get started",
-            modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
+            // Sin `bottom`: la rejilla ya separa 32dp entre filas y la cabecera es una de ellas,
+            // así que ponerlo aquí sumaba y dejaba 64dp de hueco muerto bajo el saludo.
+            modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
