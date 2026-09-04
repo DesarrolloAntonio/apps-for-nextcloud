@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
@@ -104,6 +108,34 @@ fun UpcomingCardsContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Resumen, del lienzo: cuántas hay y cuántas van tarde. Es lo primero que se
+                // pregunta uno al abrir la pantalla, y antes había que contar las secciones.
+                item {
+                    Row(
+                        modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = countOf(totalCards, "card"),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (uiState.overdueCards.isNotEmpty()) {
+                            Text(
+                                text = " · ",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${uiState.overdueCards.size} overdue",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+
                 // Overdue section — uses `error` token so the colour follows
                 // the theme (light/dark/dynamic) instead of being hardcoded.
                 if (uiState.overdueCards.isNotEmpty()) {
@@ -242,64 +274,59 @@ private fun CollapsibleSection(
         label = "rotation"
     )
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column {
-            // Header
-            Surface(
+    // Sin `Card` envolviendo la sección: el lienzo usa una cabecera ligera con una regla que
+    // llega hasta el borde, y así las tarjetas de dentro no quedan metidas en una caja dentro
+    // de otra caja. El plegado se queda — es funcionalidad, y además el estado se recuerda.
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .clickable { onToggle() }
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.4.sp,
+                color = iconTint
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggle() },
-                color = Color.Transparent
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = iconTint.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = count.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = iconTint,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        modifier = Modifier
-                            .size(24.dp)
-                            .rotate(rotationAngle),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 9.dp, vertical = 2.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(rotationAngle),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
             // Content
             AnimatedVisibility(
@@ -308,11 +335,7 @@ private fun CollapsibleSection(
                 exit = shrinkVertically()
             ) {
                 Column(
-                    modifier = Modifier.padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = 16.dp
-                    ),
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     cards.forEach { card ->
@@ -329,7 +352,6 @@ private fun CollapsibleSection(
                     }
                 }
             }
-        }
     }
 }
 
