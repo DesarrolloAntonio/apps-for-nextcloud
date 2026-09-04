@@ -116,12 +116,16 @@ class SettingsViewModel(
         }
     }
 
-    fun setSeedColor(color: Int) {
+    /**
+     * [color] a `null` significa "la paleta propia de la app" (el esquema estático del diseño),
+     * no "sin elegir": es lo que guarda el preset Terracotta del selector.
+     */
+    fun setSeedColor(color: Int?) {
         viewModelScope.launch {
             // When selecting a custom color, disable dynamic colors so the seed color takes effect
             settingsRepository.setUseDynamicColors(false)
             settingsRepository.setSeedColor(color)
-            logger.d { "Seed color changed to: $color, dynamic colors disabled" }
+            logger.d { "Seed color changed to: ${color ?: "app default"}, dynamic colors disabled" }
         }
     }
 

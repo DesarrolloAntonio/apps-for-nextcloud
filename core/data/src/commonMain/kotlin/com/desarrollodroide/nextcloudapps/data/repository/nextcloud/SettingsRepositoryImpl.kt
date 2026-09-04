@@ -59,8 +59,16 @@ class SettingsRepositoryImpl(
         _useDynamicColors.value = useDynamicColors
     }
     
+    /**
+     * Por defecto **apagado**: con minSdk 31 el color dinámico está soportado siempre, así que
+     * venir activado hacía que el fondo de pantalla ganara a la paleta de la app en todas las
+     * instalaciones y la marca no se viera nunca. Quien lo quiera lo enciende en Ajustes.
+     *
+     * Ojo: esto solo afecta a instalaciones nuevas. A quien ya tenga la clave guardada —incluido
+     * quien la activó sin querer— le sigue mandando lo que tenga puesto.
+     */
     private fun getUseDynamicColorsFromSettings(): Boolean {
-        return settings.getBoolean(KEY_USE_DYNAMIC_COLORS, true)
+        return settings.getBoolean(KEY_USE_DYNAMIC_COLORS, false)
     }
     
     override fun getUseBlurEffects(): StateFlow<Boolean> = _useBlurEffects

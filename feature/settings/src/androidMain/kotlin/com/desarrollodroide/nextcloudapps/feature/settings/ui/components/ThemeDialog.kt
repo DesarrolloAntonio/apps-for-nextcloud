@@ -41,7 +41,7 @@ fun ThemeDialog(
     useDynamicColors: Boolean,
     showDynamicColorsOption: Boolean,
     onThemeModeChanged: (ThemeMode) -> Unit,
-    onColorSelected: (Int) -> Unit,
+    onColorSelected: (Int?) -> Unit,
     onDynamicColorsChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
