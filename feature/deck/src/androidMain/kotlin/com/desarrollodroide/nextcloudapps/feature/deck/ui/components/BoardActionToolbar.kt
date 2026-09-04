@@ -73,29 +73,26 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 /**
  * Barra de acciones flotante del tablero, del lienzo de Claude Design (*03 — Board*).
  *
+ * Usa el componente nativo [HorizontalFloatingToolbar] con su ranura de FAB, no una cáscara
+ * propia: así vienen de la librería los colores, el encaje del FAB y su comportamiento, en vez
+ * de reinventarlos.
+ *
  * Es la **única** superficie de acciones del tablero en móvil: sustituye a las acciones de la
- * barra superior, que se queda con volver, el título y los avatares.
- *
- * **Por qué el contenedor es nuestro y no [HorizontalFloatingToolbar].** El componente de
- * Material vale para la barra quieta, pero no sabe estirarse: al buscar hay que animar el ANCHO
- * del propio contenedor, y con `AnimatedContent` + `SizeTransform(clip = true)` lo que se anima
- * es un recorte —la pastilla se dibuja ya a ancho completo y el recorte la va destapando—, así
- * que durante todo el morfeo su esquina redonda de la derecha queda fuera y se ve un **corte
- * recto**. Se vio bajando las animaciones a 10× en el emulador.
- *
- * Animando el ancho, la esquina viaja con él y no hay corte. El precio es reimplementar la
- * cáscara (superficie, forma, sombra) y el hueco del FAB, que son cuatro líneas.
+ * barra superior, que se queda con volver, el título y los avatares. El buscador NO se hace
+ * aquí: aparece encima, animado (ver `BoardSearchInputBar`). Se intentó morfear la propia barra
+ * en buscador, pero eso obliga a animar su ancho y este componente no sabe.
  *
  * Va dentro del `bottomBar` del `Scaffold` y no flotando en un `Box`: así el propio Scaffold
  * reserva su altura y **cada columna** —que es su propia lista con scroll— recibe el hueco por
  * abajo. Puesta a flotar, la última tarjeta de cada columna se quedaría debajo.
+ *
+ * ⚠️ Nada de `fillMaxWidth` aquí: con FAB, el componente mide la barra restándole el ancho del
+ * FAB, y forzada al ancho completo esa resta sale negativa y revienta con «maxWidth must be >=
+ * than minWidth».
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BoardActionToolbar(
-    /** `true` = la barra está morfeada en buscador. */
-    searching: Boolean,
-    searchState: TextFieldState,
-    onCloseSearch: () -> Unit,
     onSearchClick: () -> Unit,
     onFilterClick: () -> Unit,
     activeFiltersCount: Int,
@@ -105,226 +102,61 @@ fun BoardActionToolbar(
     /** El ⋮ de opciones de vista, que trae su propio menú desplegable. */
     overflow: @Composable (() -> Unit)? = null,
 ) {
-    val actionCount = 2 + (if (onDetailsClick != null) 1 else 0) + (if (overflow != null) 1 else 0)
-    // Ancho en reposo calculado, no medido: los iconos son de tamaño fijo, así que sale exacto
-    // y evita el fotograma de salto que da medir en la primera composición.
-    val restingWidth = (ACTION_SIZE * actionCount) + TOOLBAR_PADDING * 2
-
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val fullWidth = maxWidth
-        val width by animateDpAsState(
-            targetValue = if (searching) fullWidth else restingWidth,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-            label = "toolbarWidth",
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            // El conjunto barra + FAB va centrado: en reposo no ocupa el ancho completo, y con
-            // el `Start` por defecto se quedaba pegado a la izquierda con un hueco a la derecha.
-            // Al buscar da igual, porque entonces la barra sí llena el ancho.
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Surface(
-                modifier = Modifier
-                    .width(width)
-                    .height(64.dp)
-                    .softShadow(RoundedCornerShape(28.dp)),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                // Sólo el CONTENIDO se cruza; la cáscara es la misma y su ancho es lo que anima.
-                Crossfade(targetState = searching, label = "toolbarContent") { isSearching ->
-                    if (isSearching) {
-                        SearchPillContent(state = searchState, onClose = onCloseSearch)
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            ToolbarAction(
-                                icon = Icons.Outlined.Search,
-                                label = "Search cards and lists",
-                                onClick = onSearchClick,
-                                modifier = Modifier.testTag("board_action_search"),
-                            )
-                            BadgedBox(
-                                badge = {
-                                    if (activeFiltersCount > 0) {
-                                        Badge(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ) { Text(activeFiltersCount.toString()) }
-                                    }
-                                }
-                            ) {
-                                ToolbarAction(
-                                    icon = Icons.Outlined.FilterList,
-                                    label = "Filters",
-                                    onClick = onFilterClick,
-                                    modifier = Modifier.testTag("board_action_filter"),
-                                )
-                            }
-                            if (onDetailsClick != null) {
-                                ToolbarAction(
-                                    icon = Icons.Outlined.Info,
-                                    label = "Board details",
-                                    onClick = onDetailsClick,
-                                    modifier = Modifier.testTag("board_action_details"),
-                                )
-                            }
-                            overflow?.invoke()
-                        }
-                    }
-                }
-            }
-
-            // El FAB se va mientras la barra se estira: es su hueco el que se ocupa.
-            AnimatedVisibility(
-                visible = !searching,
-                enter = fadeIn() + scaleIn(initialScale = 0.6f),
-                exit = fadeOut() + scaleOut(targetScale = 0.6f),
-            ) {
+        HorizontalFloatingToolbar(
+            expanded = true,
+            floatingActionButton = {
                 // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
                 // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
                 // Crear lista pide permiso `manage`, así que sin él no hay FAB.
                 if (onAddClick != null) {
-                    AddStackFab(onClick = onAddClick, modifier = Modifier.padding(start = 10.dp))
+                    FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onAddClick) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add list")
+                    }
                 }
-            }
-        }
-    }
-}
-
-/**
- * Sombra suave y ancha, en vez de la que sale de `shadowElevation`.
- *
- * La elevación de Material da una sombra corta y gris que a estos radios se ve como un borde
- * sucio. El lienzo usa `0 4px 16px rgba(0,0,0,.16)`: mucho más difusa y mucho menos opaca. Aquí
- * se consigue subiendo la elevación —que es lo que ensancha el desenfoque— y bajándole el alfa a
- * los colores de sombra, que `Modifier.shadow` sí deja tocar (`ambientColor`/`spotColor`, API
- * 28+, y minSdk es 31).
- *
- * `clip = false` no es opcional: recortando, la sombra se corta a sí misma.
- */
-private fun Modifier.softShadow(shape: Shape, elevation: Dp = 18.dp): Modifier = this.shadow(
-    elevation = elevation,
-    shape = shape,
-    clip = false,
-    ambientColor = Color.Black.copy(alpha = 0.10f),
-    spotColor = Color.Black.copy(alpha = 0.20f),
-)
-
-private val ACTION_SIZE = 52.dp
-private val TOOLBAR_PADDING = 8.dp
-
-@Composable
-private fun AddStackFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val morph by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
-        label = "fabMorph",
-    )
-    val fabShape = MorphingShape(ExpressiveShape.Squircle, ExpressiveShape.Clover, morph)
-    Box(
-        modifier = modifier
-            .size(64.dp)
-            .softShadow(fabShape, elevation = 14.dp)
-            .clip(fabShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .testTag("board_action_add_stack"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Add,
-            contentDescription = "Add list",
-            modifier = Modifier.size(30.dp),
-            tint = MaterialTheme.colorScheme.onPrimary,
-        )
-    }
-}
-
-/**
- * El contenido de la barra ya morfeada: lupa, campo y una X que la devuelve a su sitio.
- *
- * Sin cáscara propia — la superficie, la forma y la sombra son las del contenedor de fuera, que
- * es lo único que anima. La X borra el texto **y** cierra: dejándola solo vaciando, no quedaba
- * ninguna forma evidente de recuperar las acciones.
- */
-@Composable
-private fun SearchPillContent(
-    state: TextFieldState,
-    onClose: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp),
-            contentAlignment = Alignment.CenterStart,
+            },
         ) {
-            if (state.text.isEmpty()) {
-                Text(
-                    text = "Search cards and lists",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ToolbarAction(
+                icon = Icons.Outlined.Search,
+                label = "Search cards and lists",
+                onClick = onSearchClick,
+                modifier = Modifier.testTag("board_action_search"),
+            )
+            BadgedBox(
+                badge = {
+                    if (activeFiltersCount > 0) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) { Text(activeFiltersCount.toString()) }
+                    }
+                }
+            ) {
+                ToolbarAction(
+                    icon = Icons.Outlined.FilterList,
+                    label = "Filters",
+                    onClick = onFilterClick,
+                    modifier = Modifier.testTag("board_action_filter"),
                 )
             }
-            BasicTextField(
-                state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .testTag("board_search_field"),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            )
-        }
-        IconButton(
-            onClick = {
-                state.clearText()
-                onClose()
-            },
-            modifier = Modifier.testTag("board_search_close"),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "Close search",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (onDetailsClick != null) {
+                ToolbarAction(
+                    icon = Icons.Outlined.Info,
+                    label = "Board details",
+                    onClick = onDetailsClick,
+                    modifier = Modifier.testTag("board_action_details"),
+                )
+            }
+            overflow?.invoke()
         }
     }
 }
+
 
 @Composable
 private fun ToolbarAction(
