@@ -367,6 +367,22 @@ fun BoardWorkspacePaneContent(
                 }
                 }
 
+                // Material define la search bar como «un campo persistente y prominente ARRIBA»,
+                // y para pantallas grandes manda `DockedSearchBar` en vez de `SearchBar`: la
+                // expansión a pantalla completa no tiene sentido en un panel ancho. Además así
+                // el panel del tablero se lee igual que el de la lista, que ya tenía su buscador
+                // arriba — antes había dos buscadores en la misma pantalla, uno arriba a la
+                // izquierda y otro abajo a la derecha.
+                //
+                // En móvil se queda abajo a propósito: allí manda el alcance del pulgar, y es lo
+                // mismo que hace iOS con `.searchable` en el iPhone.
+                if (widePane) {
+                    BoardDockedSearch(
+                        state = searchFieldState,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    )
+                }
+
                 }
                 }
             },
@@ -382,9 +398,10 @@ fun BoardWorkspacePaneContent(
                     // Con texto escrito el buscador se queda a la vista pase lo que pase: si no,
                     // no habría forma de deshacer el filtro.
                     val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
-                    // En ancho vive suelto y siempre puesto, como antes: allí sobra sitio.
+                    // En panel ancho el buscador NO va aquí abajo: sube al top bar como
+                    // `DockedSearchBar` (ver más arriba). Abajo se queda sólo en móvil.
                     AnimatedVisibility(
-                        visible = widePane || searchOpen,
+                        visible = !widePane && searchOpen,
                         // Entra creciendo desde abajo y se va por donde vino, así que se lee como
                         // que sale de la propia barra de acciones y no como una barra que
                         // aparece de la nada encima.
@@ -402,7 +419,7 @@ fun BoardWorkspacePaneContent(
                     ) {
                         BoardSearchInputBar(
                             state = searchFieldState,
-                            onClose = if (widePane) null else { { showSearchField = false } }
+                            onClose = { showSearchField = false }
                         )
                     }
                     if (!widePane) {
@@ -681,6 +698,48 @@ fun BoardWorkspacePaneContent(
  * Abajo y no arriba porque es donde llega el pulgar, y porque el tablero se desplaza
  * en horizontal: una barra atada al scroll vertical aquí no serviría de nada.
  */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BoardDockedSearch(
+    state: TextFieldState,
+    modifier: Modifier = Modifier
+) {
+    // `expanded` fijo a false y contenido vacío: el buscador filtra el tablero EN VIVO, no
+    // despliega una lista de sugerencias. Lo que se quiere del componente es su forma acoplada
+    // y su ancho contenido, no el panel de resultados.
+    DockedSearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                state = state,
+                onSearch = {},
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text("Search cards and lists") },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    if (state.text.isNotEmpty()) {
+                        IconButton(
+                            onClick = { state.clearText() },
+                            modifier = Modifier.testTag("board_search_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear search"
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
+        modifier = modifier,
+        content = {}
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BoardSearchInputBar(
