@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.DarkMode
@@ -73,10 +74,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsGroup
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsRow
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeDialog
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.brandTopWash
 
 @Composable
@@ -128,7 +134,10 @@ fun SettingsScreen(
         onLogoutClick = { showLogoutDialog = true },
         onBackPress = onBackClick,
         showBlurOption = isBlurSupported,
-        onBlurEffectsChanged = viewModel::setUseBlurEffects
+        onBlurEffectsChanged = viewModel::setUseBlurEffects,
+        onDarkThemeChanged = { dark ->
+            viewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+        }
     )
 
     if (showThemeDialog) {
@@ -172,7 +181,16 @@ fun SettingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Ajustes, rediseñado con el lienzo de Claude Design («Nextcloud apps Android», *05 — Settings*).
+ *
+ * Cambia de tarjetas sueltas a **grupos**: una sola superficie redondeada por sección con las
+ * filas dentro separadas por una línea sangrada. Con seis ajustes contados, seis tarjetas con
+ * sombra eran seis cajas compitiendo; agrupadas se leen como tres bloques.
+ *
+ * La barra superior deja de ser un `TopAppBar` y pasa a ser una fila más del contenido que
+ * scrollea, igual que en Home.
+ */
 @Composable
 fun SettingsContent(
     state: SettingsState,
@@ -180,481 +198,200 @@ fun SettingsContent(
     onThemeClick: () -> Unit,
     showBlurOption: Boolean = false,
     onBlurEffectsChanged: (Boolean) -> Unit = {},
+    onDarkThemeChanged: (Boolean) -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
-    val isLightTheme = !state.isDarkMode
-
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            // Same brand wash as the launcher Home so Settings reads as a
-            // continuation of the same surface, not a separate page.
-            .brandTopWash(),
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Settings",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                },
-                navigationIcon = {
-                    FilledIconButton(
-                        onClick = onBackPress,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent
-                )
-            )
-        }
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
     ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBackPress, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "Settings",
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 24.dp)
             ) {
-                // Header content
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 16.dp, bottom = 32.dp)
-                ) {
-                    Text(
-                        text = "Customize your experience",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Manage your preferences and account",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // Appearance Section
-                SettingsSection(
-                    title = "Appearance",
-                    icon = Icons.Default.Palette,
-                    isLightTheme = isLightTheme
-                ) {
-                    AppThemeCard(onClick = onThemeClick)
-                    if (showBlurOption) {
-                        BlurEffectsCard(
-                            checked = state.useBlurEffects,
-                            onCheckedChange = onBlurEffectsChanged
-                        )
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Account Section
-                SettingsSection(
-                    title = "Account",
-                    icon = Icons.Default.Person,
-                    isLightTheme = isLightTheme
-                ) {
-                    // ABS-01: antes esta sección era SÓLO el botón de cerrar sesión.
-                    if (state.username.isNotBlank()) {
-                        // La URL del servidor y el usuario son justo lo que apetece copiar cuando
-                        // algo falla; sin SelectionContainer no se pueden ni seleccionar.
-                        SelectionContainer {
-                            AccountCard(
-                                displayName = state.displayName.ifBlank { state.username },
-                                username = state.username,
-                                serverUrl = state.serverUrl
-                            )
-                        }
-                    }
-                    LogoutCard(onClick = onLogoutClick)
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // About Section
-                SettingsSection(
-                    title = "About",
-                    icon = Icons.Default.Info,
-                    isLightTheme = isLightTheme
-                ) {
-                    AboutCard(appVersion = appVersion)
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
-            }
-        }
-    }
-
-@Composable
-fun SettingsSection(
-    title: String,
-    icon: ImageVector,
-    isLightTheme: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = if (isLightTheme) 
-                MaterialTheme.colorScheme.surface 
-            else 
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            tonalElevation = if (isLightTheme) 4.dp else 2.dp
-        ) {
-            // Column y no el `content()` a pelo: dentro de un `Surface` dos tarjetas se
-            // dibujaban UNA ENCIMA DE OTRA (visto al añadir el interruptor de AND-761).
-            Column { content() }
-        }
-    }
-}
-
-/**
- * AND-761: interruptor para apagar el desenfoque de fondo de las barras.
- *
- * Se ofrece porque el efecto es caro —cada barra recaptura lo que hay debajo cada frame— y
- * en un móvil modesto se nota. Apagado, las barras se pintan opacas y todo lo demás sigue
- * igual. Sólo se enseña donde el efecto existe (Android 12+).
- */
-@Composable
-fun BlurEffectsCard(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onCheckedChange(!checked) },
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.BlurOn,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.size(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Blurred bars",
+                    text = "Customize your experience",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.8).sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Manage your preferences and account",
+                    modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = if (checked) {
-                        "Top and bottom bars blur the content behind them"
-                    } else {
-                        "Bars are solid — lighter on the battery"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = SwitchDefaults.colors()
-            )
-        }
-    }
-}
-
-@Composable
-fun AppThemeCard(
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 40.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = "App Theme",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+                SettingsSectionHeader(icon = Icons.Default.Palette, label = "Appearance")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Default.Palette,
+                        title = "App Theme",
+                        subtitle = "Customize colors and appearance",
+                        restShape = ExpressiveShape.Clover,
+                        pressShape = ExpressiveShape.Squircle,
+                        onClick = onThemeClick,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    )
+                    // El lienzo dibuja un interruptor de dos estados, pero el ajuste real tiene
+                    // tres (AUTO/LIGHT/DARK). El interruptor refleja si AHORA se ve oscuro y al
+                    // tocarlo fija LIGHT o DARK explícitamente; AUTO se sigue eligiendo desde el
+                    // diálogo de App Theme, y el subtítulo lo dice para que el interruptor no
+                    // aparente ser toda la verdad.
+                    SettingsRow(
+                        icon = Icons.Default.DarkMode,
+                        title = "Dark theme",
+                        subtitle = when (state.themeMode) {
+                            ThemeMode.AUTO -> "Follows the system"
+                            ThemeMode.DARK -> "On"
+                            ThemeMode.LIGHT -> "Off"
+                        },
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        onClick = { onDarkThemeChanged(!state.isDarkMode) },
+                        showDivider = showBlurOption,
+                        trailing = {
+                            Switch(
+                                checked = state.isDarkMode,
+                                onCheckedChange = onDarkThemeChanged
+                            )
+                        }
+                    )
+                    if (showBlurOption) {
+                        SettingsRow(
+                            icon = Icons.Default.BlurOn,
+                            title = "Blurred bars",
+                            subtitle = if (state.useBlurEffects) {
+                                "Top and bottom bars blur the content behind them"
+                            } else {
+                                "Bars are solid — lighter on the battery"
+                            },
+                            restShape = ExpressiveShape.Sunny,
+                            pressShape = ExpressiveShape.Burst,
+                            onClick = { onBlurEffectsChanged(!state.useBlurEffects) },
+                            showDivider = false,
+                            trailing = {
+                                Switch(
+                                    checked = state.useBlurEffects,
+                                    onCheckedChange = onBlurEffectsChanged
+                                )
+                            }
+                        )
+                    }
+                }
 
-            Spacer(modifier = Modifier.size(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "App Theme",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = "Customize colors and appearance",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun LogoutCard(
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                    contentDescription = "Logout",
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            
-            Spacer(modifier = Modifier.size(16.dp))
-            
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Logout",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.error
-                )
-                Text(
-                    text = "Sign out from your Nextcloud account",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            }
-        }
-    }
-}
-
-/**
- * `ABS-01` — con qué cuenta y contra qué servidor está trabajando la app.
- *
- * No es pulsable a propósito: es información, no un ajuste. El servidor se enseña **sin el
- * esquema** (`https://`) porque lo que el usuario reconoce es el host, y con la URL entera se
- * corta en pantallas estrechas justo por la parte que importa.
- */
-@Composable
-fun AccountCard(
-    displayName: String,
-    username: String,
-    serverUrl: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .testTag("set_account"),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.size(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("set_account_user")
-                )
-                // Si el nombre visible ES el usuario, repetirlo debajo no aporta nada.
-                if (!displayName.equals(username, ignoreCase = true)) {
-                    Text(
-                        text = username,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                SettingsSectionHeader(icon = Icons.Default.Person, label = "Account")
+                SettingsGroup {
+                    // ABS-01: antes esta sección era SÓLO el botón de cerrar sesión.
+                    if (state.username.isNotBlank()) {
+                        // La URL del servidor y el usuario son justo lo que apetece copiar cuando
+                        // algo falla; sin SelectionContainer no se pueden ni seleccionar.
+                        //
+                        // El lienzo le pone un chevron, pero no hay pantalla de detalle de cuenta
+                        // a la que llevar: sin destino, el chevron sólo promete algo que no pasa.
+                        SelectionContainer {
+                            SettingsRow(
+                                modifier = Modifier.testTag("set_account"),
+                                icon = Icons.Default.Person,
+                                title = state.displayName.ifBlank { state.username },
+                                titleTestTag = "set_account_user",
+                                subtitle = state.serverUrl
+                                    .removePrefix("https://")
+                                    .removePrefix("http://"),
+                                subtitleTestTag = "set_account_server",
+                                restShape = ExpressiveShape.Cookie,
+                                pressShape = ExpressiveShape.Clover
+                            )
+                        }
+                    }
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        title = "Logout",
+                        subtitle = "Sign out from your Nextcloud account",
+                        restShape = ExpressiveShape.Burst,
+                        pressShape = ExpressiveShape.Clover,
+                        onClick = onLogoutClick,
+                        danger = true,
+                        showDivider = false
                     )
                 }
-                Text(
-                    text = serverUrl.removePrefix("https://").removePrefix("http://"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("set_account_server")
-                )
-            }
-        }
-    }
-}
 
-@Composable
-fun AboutCard(
-    appVersion: String
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp)),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = "App Version",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
+                SettingsSectionHeader(icon = Icons.Default.Info, label = "About")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Default.Info,
+                        title = "Version",
+                        subtitle = appVersion,
+                        restShape = ExpressiveShape.Flower,
+                        pressShape = ExpressiveShape.Squircle,
+                        showDivider = false,
+                        trailing = if (appVersion.contains("DEBUG", ignoreCase = true)) {
+                            {
+                                Text(
+                                    text = "DEBUG",
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.size(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Version",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = appVersion,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-            }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
