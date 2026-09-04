@@ -370,13 +370,16 @@ fun BoardWorkspacePaneContent(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     )
                 ) {
-                    val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
-                    if (widePane || searchOpen) {
+                    // En ancho el buscador vive suelto, como siempre: allí no hay barra flotante
+                    // en la que morfear.
+                    if (widePane) {
                         BoardSearchInputBar(state = searchFieldState)
-                    }
-                    if (!widePane) {
+                    } else {
                         BoardActionToolbar(
-                            onSearchClick = { showSearchField = !showSearchField },
+                            searching = showSearchField || searchFieldState.text.isNotEmpty(),
+                            searchState = searchFieldState,
+                            onCloseSearch = { showSearchField = false },
+                            onSearchClick = { showSearchField = true },
                             onFilterClick = { showFilterPanel = true },
                             activeFiltersCount = uiState.activeFiltersCount,
                             onAddClick = if (board?.permissions?.manage == true) {
