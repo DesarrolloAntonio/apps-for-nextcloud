@@ -27,13 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 
 /**
@@ -66,16 +67,18 @@ fun CardDetailHero(
     readOnly: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val surface = MaterialTheme.colorScheme.surfaceContainer
-    val tint = card.color
+    // La cabecera va NEUTRA. El color de la tarjeta se enseña como acento —una forma pequeña
+    // junto al título—, no tiñendo la superficie entera.
+    //
+    // El lienzo la lavaba con `Card.color` al 22%. Sobre un área tan grande ese color, que el
+    // usuario eligió para una tarjeta pequeña, queda embarrado: no se lee como el color de la
+    // tarjeta ni como una superficie del tema, y encima cambia el contraste del texto según qué
+    // hex tocase. Es además lo que ya decidimos para el tablero: el color LLENA una forma, no
+    // tiñe un fondo.
+    val background = MaterialTheme.colorScheme.surfaceContainer
+    val accent = card.color
         ?.takeIf { it.isNotBlank() }
         ?.let { ColorUtils.parseColorString(it) }
-    val background = if (tint != null) {
-        // Poco: sobre este fondo va texto `onSurface`, y pasado de mezcla deja de leerse.
-        lerp(surface, tint, 0.22f)
-    } else {
-        surface
-    }
 
     Column(
         modifier = modifier
@@ -141,6 +144,17 @@ fun CardDetailHero(
                 }
             }
 
+            Row(verticalAlignment = Alignment.Top) {
+                if (accent != null) {
+                    // El acento, con la misma forma de trébol que lleva la tarjeta en el tablero.
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 6.dp, end = 14.dp)
+                            .size(22.dp)
+                            .clip(ExpressiveShape.Clover.asShape())
+                            .background(accent)
+                    )
+                }
             // Editable en el sitio, como en la barra que sustituye. A este tamaño el título
             // cabe entero: era lo que se perdía al meterlo en una sola línea del `TopAppBar`.
             BasicTextField(
@@ -155,6 +169,7 @@ fun CardDetailHero(
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth(),
             )
+            }
 
             val labels = card.labels.orEmpty()
             if (labels.isNotEmpty()) {

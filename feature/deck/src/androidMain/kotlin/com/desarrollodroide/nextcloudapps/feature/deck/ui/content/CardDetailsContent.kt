@@ -9,6 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
@@ -132,6 +141,17 @@ fun CardDetailsContent(
         // Vista previa del enlace, si la tarjeta salió de uno. Va aquí, entre la línea de fechas y
         // las pestañas, que es donde la pone la web.
         CardLinkPreview(card = card, authHeader = authHeader)
+
+        // La acción principal va ENCIMA de las pestañas, no dentro de una de ellas: marcar una
+        // tarjeta como hecha no es un detalle más de la pestaña Details, es lo que se viene a
+        // hacer. Estaba enterrada al final de esa pestaña.
+        if (!card.archived) {
+            MarkAsDoneButton(
+                isDone = !card.done.isNullOrEmpty(),
+                onMarkAsDone = onMarkAsDone,
+                onArchive = onArchiveCard,
+            )
+        }
 
         // Pestañas del lienzo: pastilla en el icono, etiqueta debajo y un contador en las que
         // lo tienen. Antes era un `TabRow` de iconos sueltos, sin texto: cuatro símbolos y a
@@ -294,6 +314,89 @@ private fun CardDetailTabs(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Botón partido de la acción principal, del lienzo: la acción a la izquierda y su menú a la
+ * derecha. El menú lleva «Archive card», que es lo que se suele hacer justo después de darla por
+ * hecha y que si no habría que ir a buscar al ⋮.
+ */
+@Composable
+private fun MarkAsDoneButton(
+    isDone: Boolean,
+    onMarkAsDone: () -> Unit,
+    onArchive: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val container = if (isDone) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val content = if (isDone) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(56.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 8.dp, bottomEnd = 8.dp))
+                .background(container)
+                .clickable(onClick = onMarkAsDone),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (isDone) Icons.Outlined.TaskAlt else Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = content,
+            )
+            Text(
+                text = if (isDone) "Completed" else "Mark as done",
+                modifier = Modifier.padding(start = 10.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 16.sp,
+                color = content,
+            )
+        }
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(width = 56.dp, height = 56.dp)
+                    .clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 20.dp, bottomEnd = 20.dp))
+                    .background(container)
+                    .clickable { menuOpen = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = "More actions",
+                    tint = content,
+                )
+            }
+            AppDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                AppDropdownMenuItem(
+                    text = "Archive card",
+                    icon = Icons.Outlined.Archive,
+                    onClick = {
+                        menuOpen = false
+                        onArchive()
+                    }
                 )
             }
         }
