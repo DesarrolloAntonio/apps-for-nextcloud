@@ -122,8 +122,9 @@ private fun CardDateSection(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(
