@@ -39,7 +39,7 @@ fun MapsScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        GradientBackground()
+        // Sin degradado de fondo, como el resto de la app.
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
