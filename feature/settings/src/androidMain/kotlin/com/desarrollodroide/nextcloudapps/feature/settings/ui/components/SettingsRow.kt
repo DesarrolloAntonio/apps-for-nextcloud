@@ -95,7 +95,9 @@ fun SettingsGroup(
             .fillMaxWidth()
             .padding(bottom = 32.dp)
             .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            // Un escalón por encima del `surfaceContainerLow` del lienzo: en la paleta terracota
+            // clara ese tono se confunde con el fondo y el grupo dejaba de leerse como grupo.
+            .background(MaterialTheme.colorScheme.surfaceContainer),
         content = content,
     )
 }
@@ -141,7 +143,7 @@ fun SettingsRow(
     )
     val rowBackground by animateColorAsState(
         targetValue = if (pressed) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surfaceContainerHighest
         } else {
             Color.Transparent
         },
