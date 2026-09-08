@@ -28,15 +28,77 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.mikepenz.markdown.m3.Markdown
 import kotlin.math.abs
+
+/** Qué atributo tiene el editor abierto; `null`, ninguno. */
+private enum class CardAttribute { Labels, Assignees, DueDate, StartDate, Color }
+
+/** El nombre del color de la paleta de Deck, para no enseñar un hex al usuario. */
+private fun cardColorName(hex: String): String = when (hex.uppercase()) {
+    "31CC7C" -> "Green"
+    "317CCC" -> "Blue"
+    "FF7A66" -> "Coral"
+    "F1DB50" -> "Yellow"
+    "7C31CC" -> "Purple"
+    "CC317C" -> "Pink"
+    "31CCC7" -> "Cyan"
+    "CC7C31" -> "Orange"
+    "808080" -> "Gray"
+    "000000" -> "Black"
+    else -> "Custom"
+}
+
+/**
+ * Los asignados como valor de una fila: los avatares solapados y los nombres detrás, como el
+ * lienzo. Quitar a alguien se hace en el diálogo, así que aquí las fichas no llevan la X.
+ */
+@Composable
+private fun AssigneesValue(assignedUsers: List<AssignedUser>) {
+    val names = assignedUsers.map { it.participant.displayname ?: it.participant.uid }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        assignedUsers.take(3).forEachIndexed { index, assigned ->
+            val name = names[index]
+            Box(
+                modifier = Modifier
+                    .offset(x = (-8 * index).dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(generateUserColor(assigned.participant.uid)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = name.take(1).uppercase(),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text(
+            text = names.joinToString(", "),
+            modifier = Modifier.padding(start = (10 - 8 * (assignedUsers.size.coerceAtMost(3) - 1)).dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,11 +128,9 @@ fun DetailsTabContent(
     onStartDateChange: (String?) -> Unit,
     onColorChange: (String?) -> Unit
 ) {
-    var isLabelSelectorExpanded by remember { mutableStateOf(false) }
-    var isUserSelectorExpanded by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<CardAttribute?>(null) }
     val selectedLabels = card.labels ?: emptyList()
     val assignedUsers = card.assignedUsers ?: emptyList()
-    val isDone = !card.done.isNullOrEmpty()
     val isArchived = card.archived
 
     Column(
@@ -83,321 +143,148 @@ fun DetailsTabContent(
         // El contenido de la pestaña sí va con margen; la cabecera NO, que va a sangre
         // —el color de la cabecera llega a los bordes de la pantalla, como en el lienzo—.
         Column(modifier = Modifier.padding(16.dp)) {
-            // Labels section
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                val unselectedLabels = availableLabels.filter { available ->
-                    selectedLabels.none { it.id == available.id }
-                }
-
-                Column(
-                    modifier = Modifier.padding(16.dp)
+            // TODOS los atributos en UN panel de filas, como el lienzo. Eran cuatro tarjetas
+            // —etiquetas, asignados, fechas, color—, cada una con su cabecera en negrita, sus
+            // 16dp de relleno y otros 16 de separación con la siguiente: media pantalla para
+            // decir que la tarjeta no tiene ni fecha ni color. Y el color enseñaba SIEMPRE sus
+            // once círculos. Ahora cada atributo es una fila y se edita en un diálogo.
+            CardAttributesPanel {
+                CardAttributeRow(
+                    accent = ExpressiveAccent.Rose,
+                    icon = Icons.AutoMirrored.Outlined.Label,
+                    label = "Labels",
+                    onEdit = if (!isArchived) ({ editing = CardAttribute.Labels }) else null,
                 ) {
-                    // Header row with title and expand/collapse icon
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (!isArchived) Modifier.clickable { isLabelSelectorExpanded = !isLabelSelectorExpanded }
-                                else Modifier
-                            )
-                            .padding(bottom = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
+                    if (selectedLabels.isEmpty()) {
+                        CardAttributeEmptyValue("None")
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Label,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Labels",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
-
-                        // Add label icon (only show if not archived)
-                        if (unselectedLabels.isNotEmpty() && !isArchived) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isLabelSelectorExpanded)
-                                        Icons.Outlined.Close
-                                    else
-                                        Icons.Outlined.Add,
-                                    contentDescription = if (isLabelSelectorExpanded) "Close" else "Add label",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    // Active labels
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                )
-                            )
-                    ) {
-                        selectedLabels.forEach { label ->
-                            key(label.id) {
-                                SelectableLabelChip(
-                                    label = label,
-                                    showRemoveIcon = !isArchived,
-                                    onClick = if (!isArchived) {{ onToggleLabel(label) }} else {{}}
-                                )
-                            }
-                        }
-                    }
-
-                    // Available labels (expandable)
-                    AnimatedVisibility(
-                        visible = isLabelSelectorExpanded && unselectedLabels.isNotEmpty(),
-                        enter = expandVertically(tween(200)) + fadeIn(tween(150)),
-                        exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                    ) {
-                        Column {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Tap to add:",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        )
+                            selectedLabels.forEach { label ->
+                                key(label.id) {
+                                    SelectableLabelChip(
+                                        label = label,
+                                        showRemoveIcon = false,
+                                        onClick = null,
                                     )
-                            ) {
-                                unselectedLabels.forEach { label ->
-                                    key(label.id) {
-                                        SelectableLabelChip(
-                                            label = label,
-                                            showRemoveIcon = false,
-                                            onClick = { onToggleLabel(label) }
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // Assigned to section
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                // Users not yet assigned to the card
-                val unassignedUsers = availableUsers.filter { user ->
-                    assignedUsers.none { it.participant.uid == user.uid }
+                CardAttributeDivider()
+
+                CardAttributeRow(
+                    accent = ExpressiveAccent.Sky,
+                    icon = Icons.Outlined.Person,
+                    label = "Assigned to",
+                    onEdit = if (!isArchived) ({ editing = CardAttribute.Assignees }) else null,
+                ) {
+                    if (assignedUsers.isEmpty()) {
+                        CardAttributeEmptyValue("Nobody")
+                    } else {
+                        AssigneesValue(assignedUsers)
+                    }
                 }
 
-                Column(
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    // Header row with title and expand/collapse icon
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (!isArchived) Modifier.clickable { isUserSelectorExpanded = !isUserSelectorExpanded }
-                                else Modifier
-                            )
-                            .padding(bottom = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Assigned to",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
+                CardAttributeDivider()
 
-                        // Add user icon (only show if not archived)
-                        if (unassignedUsers.isNotEmpty() && !isArchived) {
+                CardAttributeRow(
+                    accent = ExpressiveAccent.Coral,
+                    icon = Icons.Outlined.Schedule,
+                    label = "Due",
+                    onEdit = if (!isArchived) ({ editing = CardAttribute.DueDate }) else null,
+                ) {
+                    val due = card.duedate
+                    if (due.isNullOrBlank()) {
+                        CardAttributeEmptyValue("No due date")
+                    } else {
+                        CardDateValue(due)
+                    }
+                }
+
+                CardAttributeDivider()
+
+                CardAttributeRow(
+                    accent = ExpressiveAccent.Sage,
+                    icon = Icons.Outlined.Event,
+                    label = "Start",
+                    onEdit = if (!isArchived) ({ editing = CardAttribute.StartDate }) else null,
+                ) {
+                    val start = card.startdate
+                    if (start.isNullOrBlank()) {
+                        CardAttributeEmptyValue("No start date")
+                    } else {
+                        CardDateValue(start)
+                    }
+                }
+
+                CardAttributeDivider()
+
+                CardAttributeRow(
+                    accent = ExpressiveAccent.Lilac,
+                    icon = Icons.Outlined.Palette,
+                    label = "Color",
+                    onEdit = if (!isArchived) ({ editing = CardAttribute.Color }) else null,
+                ) {
+                    val hex = card.color
+                    if (hex.isNullOrBlank()) {
+                        CardAttributeEmptyValue("None")
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(18.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isUserSelectorExpanded)
-                                        Icons.Outlined.Close
-                                    else
-                                        Icons.Outlined.Add,
-                                    contentDescription = if (isUserSelectorExpanded) "Close" else "Add user",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    // Assigned users
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium
-                                )
+                                    .background(ColorUtils.parseColorString(hex))
                             )
-                    ) {
-                        assignedUsers.forEach { assignedUser ->
-                            key(assignedUser.participant.uid) {
-                                SelectableUserChip(
-                                    userId = assignedUser.participant.uid,
-                                    displayName = assignedUser.participant.displayname ?: assignedUser.participant.uid,
-                                    showRemoveIcon = !isArchived,
-                                    onClick = if (!isArchived) {{ onUnassignUser(assignedUser.participant.uid) }} else {{}}
-                                )
-                            }
-                        }
-                    }
-
-                    // Available users (expandable)
-                    AnimatedVisibility(
-                        visible = isUserSelectorExpanded && unassignedUsers.isNotEmpty(),
-                        enter = expandVertically(tween(200)) + fadeIn(tween(150)),
-                        exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                    ) {
-                        Column {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Tap to assign:",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                                text = cardColorName(hex),
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        )
-                                    )
-                            ) {
-                                unassignedUsers.forEach { user ->
-                                    key(user.uid) {
-                                        SelectableUserChip(
-                                            userId = user.uid,
-                                            displayName = user.displayname ?: user.uid,
-                                            showRemoveIcon = false,
-                                            onClick = { onAssignUser(user) }
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
             }
 
-            // Las dos fechas comparten panel, separadas por una línea — como el lienzo agrupa DUE y
-            // ASSIGNED TO. Cada una con su propia tarjeta daba una tira de cajitas para lo que es un
-            // solo bloque de atributos.
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            when (editing) {
+                CardAttribute.Labels -> CardLabelsDialog(
+                    availableLabels = availableLabels,
+                    selectedLabels = selectedLabels,
+                    onToggleLabel = onToggleLabel,
+                    onDismiss = { editing = null },
                 )
-            ) {
-                DueDateSection(
-                    dueDate = card.duedate,
-                    onDueDateChange = onDueDateChange,
-                    isReadOnly = isArchived,
-                    inContainer = false
+                CardAttribute.Assignees -> CardAssigneesDialog(
+                    availableUsers = availableUsers,
+                    assignedUsers = assignedUsers,
+                    onAssignUser = onAssignUser,
+                    onUnassignUser = onUnassignUser,
+                    onDismiss = { editing = null },
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
+                CardAttribute.DueDate -> CardDateTimePickerDialog(
+                    value = card.duedate,
+                    onValueChange = onDueDateChange,
+                    onDismiss = { editing = null },
                 )
-                StartDateSection(
-                    startDate = card.startdate,
-                    onStartDateChange = onStartDateChange,
-                    isReadOnly = isArchived,
-                    inContainer = false
+                CardAttribute.StartDate -> CardDateTimePickerDialog(
+                    value = card.startdate,
+                    onValueChange = onStartDateChange,
+                    onDismiss = { editing = null },
                 )
+                CardAttribute.Color -> CardColorDialog(
+                    currentColor = card.color,
+                    onColorSelected = onColorChange,
+                    onDismiss = { editing = null },
+                )
+                null -> Unit
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-
-            // Card color section
-            CardColorSection(
-                currentColor = card.color,
-                onColorSelected = onColorChange,
-                isReadOnly = isArchived
-            )
 
             // Archived card notice
             if (isArchived) {
@@ -451,8 +338,6 @@ fun DetailsTabContent(
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
             // Description section
             DescriptionSection(
                 description = description,
@@ -505,145 +390,142 @@ private fun DescriptionSection(
         )
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Header with title and edit button - OUTSIDE the card
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.Description,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Description",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-            }
+    // La cabecera va DENTRO del panel, como en el lienzo. Fuera obligaba a separar el título
+    // del bloque que titula, y sumaba otro hueco a una página que ya iba sobrada de ellos.
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Description",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                }
 
-            if (!isArchived) {
-                Row {
-                    if (isEditing) {
-                        // Cancel button
+                if (!isArchived) {
+                    Row {
+                        if (isEditing) {
+                            // Cancel button
+                            IconButton(
+                                onClick = {
+                                    if (hasUnsavedDescription) {
+                                        showDiscardDialog = true
+                                    } else {
+                                        editingDescription = description
+                                        isEditing = false
+                                    }
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Cancel",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
-                                if (hasUnsavedDescription) {
-                                    showDiscardDialog = true
-                                } else {
-                                    editingDescription = description
+                                if (isEditing) {
+                                    // Save the description
+                                    if (editingDescription != description) {
+                                        onDescriptionChange(editingDescription)
+                                    }
                                     isEditing = false
+                                } else {
+                                    isEditing = true
                                 }
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Cancel",
+                                imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
+                                contentDescription = if (isEditing) "Save" else "Edit",
                                 modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                    }
-                    IconButton(
-                        onClick = {
-                            if (isEditing) {
-                                // Save the description
-                                if (editingDescription != description) {
-                                    onDescriptionChange(editingDescription)
-                                }
-                                isEditing = false
-                            } else {
-                                isEditing = true
-                            }
-                        },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                            contentDescription = if (isEditing) "Save" else "Edit",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }
-        }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                if (isEditing && !isArchived) {
-                    // Markdown toolbar
-                    MarkdownToolbar(
-                        onInsertMarkdown = { markdown ->
-                            editingDescription = editingDescription + markdown
-                        }
-                    )
+            if (isEditing && !isArchived) {
+                // Markdown toolbar
+                MarkdownToolbar(
+                    onInsertMarkdown = { markdown ->
+                        editingDescription = editingDescription + markdown
+                    }
+                )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    // Edit mode - simple TextField without border
-                    BasicTextField(
-                        value = editingDescription,
-                        onValueChange = { editingDescription = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 150.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-                            )
-                            .padding(12.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 14.sp
-                        ),
-                        decorationBox = { innerTextField ->
-                            Box {
-                                if (editingDescription.isEmpty()) {
-                                    Text(
-                                        text = "Add a description (supports Markdown)...",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                innerTextField()
+                // Edit mode - simple TextField without border
+                BasicTextField(
+                    value = editingDescription,
+                    onValueChange = { editingDescription = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 150.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                        )
+                        .padding(12.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp
+                    ),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (editingDescription.isEmpty()) {
+                                Text(
+                                    text = "Add a description (supports Markdown)...",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    fontSize = 14.sp
+                                )
                             }
+                            innerTextField()
                         }
+                    }
+                )
+            } else {
+                // View mode - rendered Markdown, con las casillas de tarea clicables.
+                if (description.isNotEmpty()) {
+                    TaskListMarkdown(
+                        content = description,
+                        modifier = Modifier.fillMaxWidth(),
+                        // Marcar una casilla guarda al momento: es un gesto de un toque, no una
+                        // edición de texto, así que pedir "guardar" después sería absurdo.
+                        // En archivada se pasa null y quedan como estaban: sólo lectura.
+                        onToggleTask = if (isArchived) null else onDescriptionChange
                     )
                 } else {
-                    // View mode - rendered Markdown, con las casillas de tarea clicables.
-                    if (description.isNotEmpty()) {
-                        TaskListMarkdown(
-                            content = description,
-                            modifier = Modifier.fillMaxWidth(),
-                            // Marcar una casilla guarda al momento: es un gesto de un toque, no una
-                            // edición de texto, así que pedir "guardar" después sería absurdo.
-                            // En archivada se pasa null y quedan como estaban: sólo lectura.
-                            onToggleTask = if (isArchived) null else onDescriptionChange
-                        )
-                    } else {
-                        Text(
-                            text = if (isArchived) "No description" else "Tap edit to add a description...",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            fontSize = 14.sp
-                        )
-                    }
+                    Text(
+                        text = if (isArchived) "No description" else "Tap edit to add a description...",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        fontSize = 14.sp
+                    )
                 }
             }
         }
@@ -741,59 +623,7 @@ private fun MarkdownToolbarButton(
     }
 }
 
-@Composable
-private fun SelectableUserChip(
-    userId: String,
-    displayName: String,
-    showRemoveIcon: Boolean,
-    onClick: () -> Unit
-) {
-    val userColor = generateUserColor(userId)
-
-    AssistChip(
-        onClick = onClick,
-        label = {
-            Text(
-                text = displayName,
-                fontSize = 13.sp
-            )
-        },
-        leadingIcon = {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(userColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = displayName.first().uppercase(),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        trailingIcon = if (showRemoveIcon) {
-            {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = "Remove",
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        } else null,
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = userColor.copy(alpha = 0.12f)
-        ),
-        border = AssistChipDefaults.assistChipBorder(
-            enabled = true,
-            borderColor = userColor.copy(alpha = 0.3f)
-        )
-    )
-}
-
-private fun generateUserColor(username: String): Color {
+internal fun generateUserColor(username: String): Color {
     val colors = listOf(
         Color(0xFFE91E63), // Pink
         Color(0xFF9C27B0), // Purple

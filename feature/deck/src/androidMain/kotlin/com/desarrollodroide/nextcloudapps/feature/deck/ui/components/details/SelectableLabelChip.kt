@@ -20,18 +20,15 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 fun SelectableLabelChip(
     label: Label,
     showRemoveIcon: Boolean,
-    onClick: () -> Unit,
+    /** `null` = la ficha es sólo el valor que se enseña, no un control: ni pulsa ni roba el toque. */
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val labelColor = ColorUtils.parseColorString(label.color)
     val textColor = ColorUtils.getContrastColor(labelColor)
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = labelColor,
-        modifier = modifier.height(32.dp)
-    ) {
+    val surfaceModifier = modifier.height(32.dp)
+    val content: @Composable () -> Unit = {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 10.dp)
@@ -52,5 +49,22 @@ fun SelectableLabelChip(
                 )
             }
         }
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(16.dp),
+            color = labelColor,
+            modifier = surfaceModifier,
+            content = content,
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = labelColor,
+            modifier = surfaceModifier,
+            content = content,
+        )
     }
 }
