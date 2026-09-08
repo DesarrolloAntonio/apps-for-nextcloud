@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
@@ -64,7 +65,9 @@ fun BoardTabsContent(
     cardMenuActions: CardMenuActions? = null,
     onLoadStackImages: ((stackId: Int) -> Unit)? = null,
     /** Lo que hay escrito en el buscador del tablero, para no confundir «sin resultados» con «sin columnas». */
-    searchQuery: String = ""
+    searchQuery: String = "",
+    /** Hueco al final de cada columna, para que la barra flotante no tape la última tarjeta. */
+    bottomPadding: Dp = 0.dp
 ) {
     // Crear/renombrar/borrar columnas es estructura del tablero: pide `manage`, no basta `edit`.
     // En un tablero compartido donde sólo tienes `edit` el servidor las rechaza con 403, así que
@@ -216,6 +219,7 @@ fun BoardTabsContent(
             val stackCards = cardsByStack[columnStackId] ?: emptyList()
             if (stack != null) {
                 StackColumnCard(
+                    bottomPadding = bottomPadding,
                     stack = stack,
                     cards = stackCards,
                     kanbanState = null,
@@ -269,6 +273,7 @@ fun BoardTabsContent(
                 )
 
                 StackColumnCard(
+                    bottomPadding = bottomPadding,
                     stack = stack,
                     cards = cardsByStack[stack.id] ?: emptyList(),
                     kanbanState = if (isDragDropEnabled) kanbanState else null,

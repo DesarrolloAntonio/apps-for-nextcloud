@@ -64,6 +64,15 @@ fun BoardWorkspaceContent(
     cardMenuActions: CardMenuActions,
     onLoadStackImages: (Int) -> Unit,
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * Hueco al final de las columnas para la barra flotante de abajo.
+     *
+     * Va como `contentPadding` de la lista y NO como margen del contenedor: la barra flota, así
+     * que las tarjetas tienen que **pasar por debajo** de ella. Con margen se quedaba un rectángulo
+     * muerto del color del fondo entre la última tarjeta y la barra, y la barra dejaba de leerse
+     * como flotante para parecer una barra de sistema acoplada abajo.
+     */
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     searchQuery: String = ""
 ) {
     androidx.compose.foundation.layout.Box(
@@ -128,6 +137,7 @@ fun BoardWorkspaceContent(
 
         else -> {
             BoardTabsContent(
+                bottomPadding = bottomPadding,
                 board = board,
                 stacks = stacks,
                 authHeader = authHeader,
