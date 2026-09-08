@@ -39,6 +39,11 @@ fun NoteEditor(
     title: String,
     content: String,
     category: String,
+    /**
+     * Cuándo se tocó por última vez, en segundos Unix. `0` en una nota nueva, que aún no se ha
+     * modificado nunca — entonces no se pinta nada.
+     */
+    modified: Long = 0,
     isFavorite: Boolean = false,
     isNewNote: Boolean = false,
     onTitleChange: (String) -> Unit,
@@ -271,8 +276,20 @@ fun NoteEditor(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
                 )
+                // La fecha estaba en la lista y se perdía justo al abrir la nota, que es cuando
+                // uno se pregunta si lo que lee es de esta semana o de hace un año. Va aquí, como
+                // en el lienzo (*11 — Note*).
+                val cuando = formatRelativeTime(modified)
+                if (cuando.isNotBlank()) {
+                    Text(
+                        text = "Modified $cuando",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    )
+                }
             } else {
             // Title field
             OutlinedTextField(

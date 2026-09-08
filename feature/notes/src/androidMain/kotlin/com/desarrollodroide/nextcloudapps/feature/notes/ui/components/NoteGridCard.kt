@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -27,7 +28,9 @@ fun NoteGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
+        // 28dp como la tarjeta de la lista: eran 12 y cambiar de rejilla a lista cambiaba la
+        // forma de la misma nota.
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),

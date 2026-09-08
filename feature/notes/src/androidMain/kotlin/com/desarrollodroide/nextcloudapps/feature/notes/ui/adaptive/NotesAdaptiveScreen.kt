@@ -301,6 +301,7 @@ fun NotesAdaptiveScreen(
                 title = uiState.editTitle,
                 content = uiState.editContent,
                 category = uiState.editCategory,
+                modified = editedNote?.modified ?: 0L,
                 isFavorite = editedNote?.favorite ?: false,
                 isNewNote = uiState.editingNoteId == null,
                 onTitleChange = viewModel::updateEditTitle,
@@ -343,6 +344,9 @@ fun NotesAdaptiveScreen(
         { showChips, backHandler ->
             NotesContentPaneContent(
                 notes = uiState.notes,
+                conflictNoteIds = remember(uiState.conflicts) {
+                    uiState.conflicts.map { it.id }.toSet()
+                },
                 selectedNote = uiState.selectedNote,
                 searchQuery = uiState.searchQuery,
                 selectedCategory = uiState.selectedCategory,
