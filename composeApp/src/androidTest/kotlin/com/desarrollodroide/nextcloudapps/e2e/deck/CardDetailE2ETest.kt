@@ -162,9 +162,9 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         assertNotNull("Details tab should exist", detailsTab)
         // «Active Simple» no tiene nada, así que sus atributos son chips, no filas: el de
         // etiquetas es el que abre su diálogo.
-        assertNotNull(
+        assertTrue(
             "Labels chip should be visible",
-            device.findObject(By.res("card_attr_add_labels"))
+            findResScrollingUp("card_attr_add_labels")
         )
 
         // Files tab — verify empty state
@@ -187,9 +187,9 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Back to Details
         selectTab("Details")
         waitFor(500)
-        assertNotNull(
+        assertTrue(
             "Labels chip should still be visible in Details tab",
-            device.findObject(By.res("card_attr_add_labels"))
+            findResScrollingUp("card_attr_add_labels")
         )
 
         closeCardDetail()

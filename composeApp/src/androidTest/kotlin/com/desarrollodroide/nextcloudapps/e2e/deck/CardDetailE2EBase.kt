@@ -199,6 +199,22 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         return false
     }
 
+    /**
+     * ¿Se ve este `testTag`, subiendo primero por si la pestaña se quedó desplazada?
+     *
+     * Cada pestaña guarda su propio scroll, así que al volver a *Details* desde otra la página
+     * puede seguir donde se la dejó y el panel de atributos quedarse arriba, fuera de pantalla.
+     * Buscar sin moverse daba un rojo que decía «no está» cuando lo que pasaba es que no se veía.
+     */
+    protected fun findResScrollingUp(tag: String, maxScrolls: Int = 3): Boolean {
+        if (device.findObject(By.res(tag)) != null) return true
+        repeat(maxScrolls) {
+            scrollUpInDetail()
+            if (device.findObject(By.res(tag)) != null) return true
+        }
+        return false
+    }
+
     /** ¿Se ve este texto exacto, bajando si hace falta? */
     protected fun findTextWithScroll(text: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.text(text)) != null) return true
