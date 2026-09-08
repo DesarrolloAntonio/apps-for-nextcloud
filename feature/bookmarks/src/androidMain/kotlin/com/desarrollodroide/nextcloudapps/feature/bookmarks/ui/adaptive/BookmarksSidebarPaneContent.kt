@@ -40,6 +40,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPositio
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 
 /**
@@ -222,12 +223,7 @@ fun BookmarksSidebarPaneContent(
                 ) {
                     // Quick Access section
                     item {
-                        Text(
-                            text = "Quick Access",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
-                        )
+                        SectionLabel("Quick Access")
                     }
 
                     item {
@@ -378,12 +374,7 @@ fun BookmarksSidebarPaneContent(
                                 }
                             }
                         } else {
-                            Text(
-                                text = "Folders",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
+                            SectionLabel("Folders")
                         }
                     }
 
@@ -452,12 +443,7 @@ fun BookmarksSidebarPaneContent(
                     if (tags.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Tags",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
+                            SectionLabel("Tags")
                         }
 
                         item {

@@ -63,7 +63,9 @@ fun BookmarkCard(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        shape = MaterialTheme.shapes.medium,
+        // 28dp (SH.xl del lienzo), como la nota y la tarjeta de Deck. `shapes.medium` son 12 y
+        // dejaban al marcador con una esquina de otra época que el resto de la app.
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             // surfaceContainer (one tint step above surface) so the card reads
             // as a distinct block against the gradient background. Was surface,
@@ -85,7 +87,7 @@ fun BookmarkCard(
                 // End padding is smaller than start so the trailing ⋯ menu button (which
                 // carries its own ~12dp touch-target padding) sits closer to the card
                 // edge instead of looking adrift. Other text/content keep the 16dp inset.
-                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -102,23 +104,25 @@ fun BookmarkCard(
                             .testTag("bm_row_checkbox_${bookmark.id}")
                     )
                 } else {
+                    // Una superficie del tema y no el primario al 10%: sobre `surfaceContainer`
+                    // ese lavado de primario apenas se distinguía del propio fondo de la tarjeta.
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = getDomainFirstLetter(bookmark.url),
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 17.sp
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
                 // Title, URL and info
                 Column(
@@ -126,8 +130,8 @@ fun BookmarkCard(
                 ) {
                     Text(
                         text = bookmark.title.ifEmpty { bookmark.url },
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
@@ -142,8 +146,8 @@ fun BookmarkCard(
                     ) {
                         Text(
                             text = getDomainFromUrl(bookmark.url),
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -197,10 +201,10 @@ fun BookmarkCard(
                     }
 
                     if (bookmark.description.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = bookmark.description,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -252,8 +256,8 @@ fun BookmarkCard(
                     bookmark.tags.take(3).forEach { tag ->
                         TagChip(
                             text = tag,
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                            labelColor = MaterialTheme.colorScheme.primary,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             onClick = onTagClickEfectivo?.let { { it(tag) } }
                         )
                     }
@@ -261,7 +265,7 @@ fun BookmarkCard(
                         // El «+N» no filtra por nada en concreto: es una cuenta, no un control.
                         TagChip(
                             text = "+${bookmark.tags.size - 3}",
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             onClick = null
                         )

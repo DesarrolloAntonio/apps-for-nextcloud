@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
@@ -326,13 +327,7 @@ private fun NewsFeedsInnerContent(
 
             // Quick filters
             item {
-                Text(
-                    text = "Quick Access",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 12.dp)
-                )
+                SectionLabel("Quick Access")
             }
 
             item {
@@ -422,12 +417,7 @@ private fun NewsFeedsInnerContent(
             if (feedsWithoutFolder.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Feeds",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    SectionLabel("Feeds")
                 }
 
                 items(feedsWithoutFolder, key = { "feed_${it.id}" }) { feed ->

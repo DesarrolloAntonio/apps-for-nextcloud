@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,7 +42,9 @@ fun NoteCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        // 28dp, como el resto de tarjetas del rediseño (SH.xl del lienzo). Con 16 la nota
+        // parecía de otra app que la tarjeta de Deck o la del marcador.
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             // surfaceContainer (one tint step above surface) so the card reads
             // as a distinct block against the gradient background. Was surface,
@@ -57,26 +61,33 @@ fun NoteCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                // Arriba, no centrado: con un título de dos líneas la estrella se iba al medio
+                // del bloque de texto en vez de quedarse a la altura de la primera línea.
+                verticalAlignment = Alignment.Top
             ) {
+                // Dos líneas, y no una: en una nota el título ES el contenido —«Camiones con
+                // poco espacio» se quedaba en «Camiones con poco…»— y cortarlo a media palabra
+                // obliga a abrirla para saber cuál es.
                 Text(
                     text = note.title.ifBlank { "Untitled" },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 4.dp)
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onFavoriteClick,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
                             imageVector = if (note.favorite) {
@@ -94,19 +105,19 @@ fun NoteCard(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(38.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "More options",
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
@@ -161,19 +172,19 @@ fun NoteCard(
             }
 
             // Content preview
-            val preview = stripMarkdown(note.content).take(100)
+            val preview = stripMarkdown(note.content).take(160)
             if (preview.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = preview,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Bottom row: category + date
             Row(
@@ -181,16 +192,26 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Contorno y esquina pequeña, como la categoría del lienzo: un `SuggestionChip`
+                // relleno competía con el propio texto de la nota, y a 24dp de alto no llegaba
+                // al objetivo mínimo de toque.
                 if (note.category.isNotBlank()) {
-                    SuggestionChip(
-                        onClick = onCategoryClick,
-                        label = {
-                            Text(
-                                text = note.category,
-                                style = MaterialTheme.typography.labelSmall
+                    Text(
+                        text = note.category,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(8.dp)
                             )
-                        },
-                        modifier = Modifier.height(24.dp)
+                            .clickable(onClick = onCategoryClick)
+                            .padding(horizontal = 13.dp, vertical = 5.dp)
                     )
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
@@ -198,8 +219,9 @@ fun NoteCard(
 
                 Text(
                     text = formatRelativeTime(note.modified),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp)
                 )
             }
         }
