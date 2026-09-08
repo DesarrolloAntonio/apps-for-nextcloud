@@ -118,23 +118,35 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     }
 
     private fun clickAddInDialog() {
-        val addButton = device.findObject(By.text("Add"))
-        if (addButton != null) {
-            addButton.click()
-        } else {
-            device.pressBack()
-            waitFor(500)
-            device.wait(Until.findObject(By.text("Add")), TIMEOUT)?.click()
-        }
+        // Con espera. Buscaba «Add» sin esperar y, si no estaba, **pulsaba atrás**: sobre un
+        // diálogo abierto eso lo cierra, y a partir de ahí el test seguía tecleando en un campo
+        // que ya no era el suyo.
+        val addButton = device.wait(Until.findObject(By.text("Add")), TIMEOUT)
+            ?: throw AssertionError("El diálogo de «Add card» no ofrece el botón «Add»")
+        addButton.click()
         waitFor(3000)
     }
 
+    /**
+     * Crea una tarjeta y **falla si no aparece**.
+     *
+     * Antes sólo sacaba una captura y seguía. Eso es lo que llenó `card_tests` de basura: si el
+     * diálogo se quedaba abierto, los pasos siguientes escribían en el campo de título que aún
+     * tenía el foco y acababa habiendo tarjetas llamadas «DETAIL_67664E2Edesc6766509» o
+     * «E2E test comment 1788891487277» —el título, la descripción y hasta un comentario, todo
+     * concatenado en el nombre—. Fallar aquí señala el paso que se rompió y no deja restos.
+     */
     private fun createCard(cardName: String) {
         clickAddCardButton()
         enterCardTitle(cardName)
         clickAddInDialog()
-        val cardAppeared = device.wait(Until.hasObject(By.text(cardName)), LONG_TIMEOUT)
-        if (!cardAppeared) takeScreenshot("create_card_failed_$cardName")
+        if (!device.wait(Until.hasObject(By.text(cardName)), LONG_TIMEOUT)) {
+            takeScreenshot("create_card_failed_$cardName")
+            throw AssertionError(
+                "La tarjeta «$cardName» no aparece en la columna tras darle a «Add». Mirar si el " +
+                    "diálogo se quedó abierto: lo que venga después escribiría en su campo de título."
+            )
+        }
     }
 
     private fun deleteCard(cardName: String) {
