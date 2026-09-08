@@ -5,6 +5,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.HomeScreen
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.AppThemeRoute
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsScreen
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
@@ -16,6 +17,7 @@ interface HomeNavigator {
     fun goToNews()
     fun goToNotes()
     fun goToSettings()
+    fun goToAppTheme()
     fun goToLogin()
     fun goBack()
 }
@@ -51,7 +53,15 @@ fun NavGraphBuilder.homeNavGraph(
             SettingsScreen(
                 viewModel = viewModel,
                 onBackClick = navigator::goBack,
-                onNavigateToLogin = navigator::goToLogin
+                onNavigateToLogin = navigator::goToLogin,
+                onNavigateToAppTheme = navigator::goToAppTheme
+            )
+        }
+
+        composable(route = NavigationRoutes.Settings.appTheme) {
+            AppThemeRoute(
+                viewModel = koinViewModel<SettingsViewModel>(),
+                onBackClick = navigator::goBack
             )
         }
     }
