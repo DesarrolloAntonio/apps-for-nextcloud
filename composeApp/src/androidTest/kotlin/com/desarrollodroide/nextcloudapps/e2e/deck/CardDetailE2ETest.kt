@@ -615,9 +615,18 @@ class CardDetailE2ETest : CardDetailE2EBase() {
                 noCommentsAfter == null
             )
 
-            // Delete the comment
-            val deleteButton = device.wait(Until.findObject(By.desc("Delete")), TIMEOUT)
-                ?: throw AssertionError("Could not find Delete button on comment")
+            // Delete the comment. Con plazo largo: la fila del comentario acaba de llegar del
+            // servidor y sus acciones tardan un poco más en estar en el árbol que su texto.
+            val limite = System.currentTimeMillis() + 20_000
+            var deleteButton = device.findObject(By.desc("Delete"))
+            while (deleteButton == null && System.currentTimeMillis() < limite) {
+                device.waitForIdle(500)
+                deleteButton = device.findObject(By.desc("Delete"))
+            }
+            if (deleteButton == null) {
+                takeScreenshot("comment_delete_not_found")
+                throw AssertionError("Could not find Delete button on comment")
+            }
             deleteButton.click()
             waitFor(1000)
 

@@ -117,8 +117,8 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
             try {
                 // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta
                 // por debajo del borde no existe en el árbol. Ver README §1.4.
-                var cardTitle = findScrolling(By.text(cardName))
-                    ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
+                var cardTitle = findInColumn(By.text(cardName))
+                    ?: throw AssertionError("Could not find card: $cardName ni bajando la columna")
 
                 // Si la tarjeta cae en la franja de abajo, **subirla antes de tocar**.
                 //
@@ -133,7 +133,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
                         10
                     )
                     waitFor(800)
-                    cardTitle = findScrolling(By.text(cardName))
+                    cardTitle = findInColumn(By.text(cardName))
                         ?: throw AssertionError("Could not find card: $cardName tras subirla")
                 }
 
@@ -149,6 +149,31 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
                 device.waitForIdle(1_000)
             }
         }
+    }
+
+    /**
+     * Busca dentro de una **columna** del tablero, bajando a mano.
+     *
+     * No usa `findScrolling`: ése va con `By.scrollable(true)`, que devuelve el PRIMER contenedor
+     * desplazable, y en el tablero ése es el **carrusel horizontal** de columnas. Pedirle
+     * `Direction.DOWN` no mueve nada, así que una tarjeta recién creada —que nace al final de la
+     * columna— no aparecía nunca por mucho que se insistiera.
+     */
+    protected fun findInColumn(
+        selector: androidx.test.uiautomator.BySelector,
+        maxScrolls: Int = 8,
+    ): androidx.test.uiautomator.UiObject2? {
+        device.findObject(selector)?.let { return it }
+        repeat(maxScrolls) {
+            device.swipe(
+                device.displayWidth / 3, device.displayHeight * 75 / 100,
+                device.displayWidth / 3, device.displayHeight * 40 / 100,
+                10
+            )
+            device.waitForIdle(800)
+            device.findObject(selector)?.let { return it }
+        }
+        return null
     }
 
     protected fun clickMenuItem(menuText: String) {
