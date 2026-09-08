@@ -57,8 +57,8 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     private fun generateCardName(): String = "DETAIL_${System.currentTimeMillis().toString().takeLast(6)}"
 
     private fun clickAddCardButton() {
-        val addButton = device.wait(Until.findObject(By.text("Add Card")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add Card' button")
+        val addButton = device.wait(Until.findObject(By.text("Add card")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'Add card' button")
         addButton.click()
         waitFor(1000)
     }
