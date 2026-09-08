@@ -30,141 +30,11 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
-class CardDetailE2ETest : BaseE2ETest() {
+class CardDetailE2ETest : CardDetailE2EBase() {
 
     companion object {
-        private const val TIMEOUT = 5_000L
-        private const val LONG_TIMEOUT = 10_000L
         private const val FILTER_BOARD = "filter_tests"
         private const val CARD_BOARD = "card_tests"
-    }
-
-    // ==================== NAVIGATION HELPERS ====================
-
-    private fun navigateToDeck() {
-        val deckButton = device.wait(Until.findObject(By.textContains("Deck")), TIMEOUT)
-        deckButton?.click()
-        waitFor(3000)
-    }
-
-    private fun openBoard(boardName: String) {
-        val board = findBoardScrolling(boardName)
-            ?: throw AssertionError("Could not find board: $boardName")
-        board.click()
-        waitFor(3000)
-    }
-
-    private fun navigateToBoard(boardName: String) {
-        navigateToDeck()
-        openBoard(boardName)
-    }
-
-    // ==================== CARD DETAIL HELPERS ====================
-
-    /**
-     * Opens a card detail via the card options menu → "Card details".
-     * Direct tap on the card doesn't work with UIAutomator because compose-reorderable's
-     * dragAfterLongPress gesture handler intercepts the pointer events.
-     */
-    private fun openCardDetail(cardName: String) {
-        openCardMenu(cardName)
-        clickMenuItem("Card details")
-        waitFor(2000)
-    }
-
-    /**
-     * Opens a card detail, scrolling down the card list if needed.
-     * Use this for cards that may be below the viewport (e.g. "Done Simple" at position 9).
-     */
-    private fun openCardDetailWithScroll(cardName: String, maxScrolls: Int = 5) {
-        if (device.findObject(By.text(cardName)) != null) {
-            openCardDetail(cardName)
-            return
-        }
-        for (i in 0 until maxScrolls) {
-            scrollDownInDetail()
-            if (device.findObject(By.text(cardName)) != null) {
-                openCardDetail(cardName)
-                return
-            }
-        }
-        throw AssertionError("Could not find card: $cardName after scrolling")
-    }
-
-    /**
-     * Closes the card detail by tapping the back button.
-     */
-    private fun closeCardDetail() {
-        val backButton = device.wait(Until.findObject(By.desc("Back")), TIMEOUT)
-            ?: throw AssertionError("Could not find Back button")
-        backButton.click()
-        waitFor(1500)
-    }
-
-    /**
-     * Selects a tab in the card detail screen by contentDescription.
-     */
-    private fun selectTab(tabName: String) {
-        val tab = device.wait(Until.findObject(By.desc(tabName)), TIMEOUT)
-            ?: throw AssertionError("Could not find tab: $tabName")
-        tab.click()
-        waitFor(1500)
-    }
-
-    /**
-     * Scrolls down in the card detail screen.
-     */
-    private fun scrollDownInDetail() {
-        val displayHeight = device.displayHeight
-        val displayWidth = device.displayWidth
-        device.swipe(
-            displayWidth / 2,
-            displayHeight * 3 / 4,
-            displayWidth / 2,
-            displayHeight / 4,
-            10
-        )
-        waitFor(500)
-    }
-
-    /**
-     * Swipes left to navigate to the next stack.
-     */
-    private fun swipeToNextStack() {
-        val displayWidth = device.displayWidth
-        val displayHeight = device.displayHeight
-        device.swipe(
-            displayWidth * 3 / 4,
-            displayHeight / 2,
-            displayWidth / 4,
-            displayHeight / 2,
-            10
-        )
-        waitFor(1500)
-    }
-
-    /**
-     * Checks if text is visible on screen, scrolling down if needed.
-     */
-    private fun findTextWithScroll(text: String, maxScrolls: Int = 3): Boolean {
-        if (device.findObject(By.text(text)) != null) return true
-        for (i in 0 until maxScrolls) {
-            scrollDownInDetail()
-            if (device.findObject(By.text(text)) != null) return true
-        }
-        return false
-    }
-
-    /**
-     * Checks if text containing a substring is visible, scrolling if needed.
-     */
-    private fun findTextContainsWithScroll(text: String, maxScrolls: Int = 3): Boolean {
-        if (device.findObject(By.textContains(text)) != null) return true
-        for (i in 0 until maxScrolls) {
-            scrollDownInDetail()
-            if (device.findObject(By.textContains(text)) != null) return true
-        }
-        return false
     }
 
     // ==================== TEXT INPUT HELPERS ====================
@@ -226,27 +96,6 @@ class CardDetailE2ETest : BaseE2ETest() {
         if (!cardAppeared) takeScreenshot("create_card_failed_$cardName")
     }
 
-    private fun openCardMenu(cardName: String) {
-        waitFor(500)
-        // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta por
-        // debajo del borde no existe en el árbol. Ver README §1.4.
-        val cardTitle = findScrolling(By.text(cardName))
-            ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
-        val cardBounds = cardTitle.visibleBounds
-        val allMenuButtons = device.findObjects(By.desc("Card options"))
-        val menuButton = allMenuButtons.firstOrNull { menuBtn ->
-            val menuBounds = menuBtn.visibleBounds
-            Math.abs(menuBounds.centerY() - cardBounds.centerY()) < 80
-        } ?: throw AssertionError("Could not find 'Card options' button for card: $cardName")
-        menuButton.click()
-        waitFor(1000)
-    }
-
-    private fun clickMenuItem(menuText: String) {
-        device.wait(Until.findObject(By.textContains(menuText)), TIMEOUT)?.click()
-        waitFor(1000)
-    }
-
     private fun deleteCard(cardName: String) {
         try {
             // If we're still inside card detail, go back to board view
@@ -287,11 +136,11 @@ class CardDetailE2ETest : BaseE2ETest() {
         assertNotNull("Back button should be visible", backButton)
 
         // Verify tabs exist
-        val detailsTab = device.findObject(By.desc("Details"))
+        val detailsTab = device.findObject(By.res("card_tab_details"))
         assertNotNull("Details tab should be visible", detailsTab)
 
-        val attachmentsTab = device.findObject(By.desc("Attachments"))
-        assertNotNull("Attachments tab should be visible", attachmentsTab)
+        val filesTab = device.findObject(By.res("card_tab_files"))
+        assertNotNull("Files tab should be visible", filesTab)
 
         closeCardDetail()
     }
@@ -309,12 +158,13 @@ class CardDetailE2ETest : BaseE2ETest() {
         openCardDetail("Active Simple")
 
         // Details tab (default) — verify key sections
-        val detailsTab = device.findObject(By.desc("Details"))
+        val detailsTab = device.findObject(By.res("card_tab_details"))
         assertNotNull("Details tab should exist", detailsTab)
-        assertTrue("Labels section should be visible", findTextWithScroll("Labels"))
+        // Versalitas: en el panel de atributos la etiqueta de la fila se pinta en mayúsculas.
+        assertTrue("Labels row should be visible", findTextWithScroll("LABELS"))
 
-        // Attachments tab — verify empty state
-        selectTab("Attachments")
+        // Files tab — verify empty state
+        selectTab("Files")
         val noAttachments = device.wait(Until.findObject(By.text("No attachments yet")), TIMEOUT)
         assertNotNull("'No attachments yet' should be visible", noAttachments)
 
@@ -333,7 +183,7 @@ class CardDetailE2ETest : BaseE2ETest() {
         // Back to Details
         selectTab("Details")
         waitFor(500)
-        assertTrue("Labels should still be visible in Details tab", findTextWithScroll("Labels"))
+        assertTrue("Labels row should still be visible in Details tab", findTextWithScroll("LABELS"))
 
         closeCardDetail()
     }
@@ -465,9 +315,11 @@ class CardDetailE2ETest : BaseE2ETest() {
                 findTextWithScroll("Completed")
             )
 
-            // Unmark: click the X button (contentDescription "Unmark as done")
-            val unmarkButton = device.wait(Until.findObject(By.desc("Unmark as done")), TIMEOUT)
-                ?: throw AssertionError("Could not find 'Unmark as done' button")
+            // Desmarcar es volver a pulsar el MISMO botón, que ahora pone «Completed». Ya no hay
+            // una X aparte («Unmark as done»): la acción principal es un botón partido encima de
+            // las pestañas y alterna, en vez de vivir dentro de la pestaña Details.
+            val unmarkButton = device.wait(Until.findObject(By.text("Completed")), TIMEOUT)
+                ?: throw AssertionError("Could not find 'Completed' button to unmark")
             unmarkButton.click()
             waitFor(3000)
 
@@ -598,7 +450,7 @@ class CardDetailE2ETest : BaseE2ETest() {
         openCardDetail("Card With Image")
 
         // Go to Attachments tab
-        selectTab("Attachments")
+        selectTab("Files")
 
         // Should NOT show empty state — file should be listed
         val noAttachments = device.findObject(By.text("No attachments yet"))

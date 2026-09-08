@@ -82,6 +82,25 @@ abstract class BaseE2ETest {
 
         // Wait for the app to fully load
         Thread.sleep(2000)
+
+        dismissCompatDialog()
+    }
+
+    /**
+     * Quita el aviso del sistema **«Android App Compatibility»** («This app isn't 16 KB
+     * compatible…»), que en los emuladores de página de 16 KB —el `Resizable_Experimental`, que es
+     * el nuestro— sale ENCIMA de la app en el primer arranque después de instalarla.
+     *
+     * Sin esto, UiAutomator ve el diálogo y no la app: el `click` sobre «Deck» no llega a ninguna
+     * parte y **todos** los tests de la clase fallan con «no existe el tablero», que es idéntico a
+     * un fallo de verdad. Nos costó una pasada entera el 2026-09-08.
+     */
+    protected fun dismissCompatDialog() {
+        val boton = device.wait(Until.findObject(By.text("Don't Show Again")), 2_000)
+            ?: device.findObject(By.text("OK").hasAncestor(By.textContains("16 KB"), 5))
+            ?: return
+        boton.click()
+        device.waitForIdle(1_000)
     }
 
 

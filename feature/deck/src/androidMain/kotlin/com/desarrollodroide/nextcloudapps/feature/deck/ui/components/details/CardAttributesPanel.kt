@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,6 +74,8 @@ fun CardAttributeRow(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
+    /** Identificador para los E2E; sin él la fila sólo se puede buscar por su texto. */
+    testTag: String? = null,
     onEdit: (() -> Unit)? = null,
     value: @Composable () -> Unit,
 ) {
@@ -81,6 +84,7 @@ fun CardAttributeRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
