@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -273,6 +274,10 @@ private fun CardDetailTabs(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
+                    // Por nombre y no por índice: los E2E que las buscaban por
+                    // `contentDescription` se rompían en cuanto una pestaña cambiaba de etiqueta
+                    // («Attachments» pasó a «Files» al rediseñarlas).
+                    .testTag("card_tab_${tab.label.lowercase()}")
                     .clickable { onSelect(index) }
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

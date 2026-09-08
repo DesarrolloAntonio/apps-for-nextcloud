@@ -153,6 +153,7 @@ fun DetailsTabContent(
                     accent = ExpressiveAccent.Rose,
                     icon = Icons.AutoMirrored.Outlined.Label,
                     label = "Labels",
+                    testTag = "card_attr_labels",
                     onEdit = if (!isArchived) ({ editing = CardAttribute.Labels }) else null,
                 ) {
                     if (selectedLabels.isEmpty()) {
@@ -181,6 +182,7 @@ fun DetailsTabContent(
                     accent = ExpressiveAccent.Sky,
                     icon = Icons.Outlined.Person,
                     label = "Assigned to",
+                    testTag = "card_attr_assignees",
                     onEdit = if (!isArchived) ({ editing = CardAttribute.Assignees }) else null,
                 ) {
                     if (assignedUsers.isEmpty()) {
@@ -196,6 +198,7 @@ fun DetailsTabContent(
                     accent = ExpressiveAccent.Coral,
                     icon = Icons.Outlined.Schedule,
                     label = "Due",
+                    testTag = "card_attr_due",
                     onEdit = if (!isArchived) ({ editing = CardAttribute.DueDate }) else null,
                 ) {
                     val due = card.duedate
@@ -212,6 +215,7 @@ fun DetailsTabContent(
                     accent = ExpressiveAccent.Sage,
                     icon = Icons.Outlined.Event,
                     label = "Start",
+                    testTag = "card_attr_start",
                     onEdit = if (!isArchived) ({ editing = CardAttribute.StartDate }) else null,
                 ) {
                     val start = card.startdate
@@ -228,6 +232,7 @@ fun DetailsTabContent(
                     accent = ExpressiveAccent.Lilac,
                     icon = Icons.Outlined.Palette,
                     label = "Color",
+                    testTag = "card_attr_color",
                     onEdit = if (!isArchived) ({ editing = CardAttribute.Color }) else null,
                 ) {
                     val hex = card.color

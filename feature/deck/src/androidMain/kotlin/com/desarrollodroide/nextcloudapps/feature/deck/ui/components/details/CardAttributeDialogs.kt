@@ -33,10 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
@@ -79,11 +81,13 @@ fun CardLabelsDialog(
         title = "Labels",
         emptyText = "This board has no labels yet.",
         isEmpty = availableLabels.isEmpty(),
+        testTag = "card_labels_dialog",
         onDismiss = onDismiss,
     ) {
         availableLabels.forEach { label ->
             val labelColor = ColorUtils.parseColorString(label.color)
             PickerRow(
+                testTag = "card_picker_label_${label.id}",
                 selected = selectedLabels.any { it.id == label.id },
                 onClick = { onToggleLabel(label) },
             ) {
@@ -112,12 +116,14 @@ fun CardAssigneesDialog(
         title = "Assigned to",
         emptyText = "Nobody else has access to this board.",
         isEmpty = availableUsers.isEmpty(),
+        testTag = "card_assignees_dialog",
         onDismiss = onDismiss,
     ) {
         availableUsers.forEach { user ->
             val name = user.displayname ?: user.uid
             val isAssigned = assignedUsers.any { it.participant.uid == user.uid }
             PickerRow(
+                testTag = "card_picker_user_${user.uid}",
                 selected = isAssigned,
                 onClick = { if (isAssigned) onUnassignUser(user.uid) else onAssignUser(user) },
             ) {
@@ -160,9 +166,13 @@ fun CardColorDialog(
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .exposeTestTags()
+                    .testTag("card_color_dialog")
+                    .fillMaxWidth(),
             ) {
                 ColorSwatch(
+                    testTag = "card_color_swatch_none",
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     isSelected = currentColor.isNullOrBlank(),
                     onClick = {
@@ -179,6 +189,7 @@ fun CardColorDialog(
                 }
                 cardColorPalette.forEach { hex ->
                     ColorSwatch(
+                        testTag = "card_color_swatch_$hex",
                         color = ColorUtils.parseColorString(hex),
                         isSelected = currentColor?.equals(hex, ignoreCase = true) == true,
                         onClick = {
@@ -201,6 +212,7 @@ private fun AttributePickerDialog(
     title: String,
     emptyText: String,
     isEmpty: Boolean,
+    testTag: String,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -217,6 +229,11 @@ private fun AttributePickerDialog(
             } else {
                 Column(
                     modifier = Modifier
+                        // Un diálogo abre su PROPIA raíz de composición: el `testTagsAsResourceId`
+                        // de `MainActivity` no llega aquí y sin esto UiAutomator no ve NINGÚN id
+                        // de dentro. Ver `pattern-testtags-no-bajan-a-popups`.
+                        .exposeTestTags()
+                        .testTag(testTag)
                         .heightIn(max = 380.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
@@ -233,12 +250,14 @@ private fun AttributePickerDialog(
 /** Una opción del selector: el contenido a la izquierda y la marca de elegido a la derecha. */
 @Composable
 private fun PickerRow(
+    testTag: String,
     selected: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
+            .testTag(testTag)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
@@ -266,6 +285,7 @@ private fun PickerRow(
 
 @Composable
 private fun ColorSwatch(
+    testTag: String,
     color: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -273,6 +293,7 @@ private fun ColorSwatch(
 ) {
     Box(
         modifier = Modifier
+            .testTag(testTag)
             .size(44.dp)
             .clip(CircleShape)
             .background(color)
