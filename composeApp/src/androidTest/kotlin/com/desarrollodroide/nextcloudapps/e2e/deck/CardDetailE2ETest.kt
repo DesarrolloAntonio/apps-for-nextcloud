@@ -66,26 +66,41 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Se baja a mano y NO con `findScrolling`: en el tablero hay DOS contenedores
         // desplazables —el carrusel horizontal de columnas y la columna en sí—, y
         // `By.scrollable(true)` devuelve el primero, que es el horizontal. Pedirle `Direction.DOWN`
-        // no mueve nada, así que se daban las seis vueltas sin que la pantalla cambiara.
-        // Y no basta con verlo: hay que verlo **por encima de la barra flotante**. Desde que la
-        // barra flota, la lista pasa por debajo, así que el botón puede estar en el árbol con sus
-        // límites correctos y aun así el toque se lo lleva la barra.
-        repeat(8) {
+        // no mueve nada, así que se daban las vueltas sin que la pantalla cambiara.
+        //
+        // Y el acierto se comprueba por el DIÁLOGO, no por la posición del botón. Desde que la
+        // barra de acciones flota, la lista pasa por debajo: el botón puede estar en el árbol con
+        // sus límites correctos y aun así el toque se lo lleva la barra. Medir «¿está lo bastante
+        // arriba?» con un porcentaje no vale —el hueco que deja la columna es justo el alto de la
+        // barra, así que al final del scroll el botón se queda pegado a ella—. Tocar y mirar si
+        // salió el diálogo sí vale, y se arregla solo subiendo un poco y repitiendo.
+        repeat(6) {
             val boton = device.findObject(By.text("Add card"))
-            if (boton != null && boton.visibleBounds.centerY() < device.displayHeight * 0.78) {
-                boton.click()
-                waitFor(1000)
+            if (boton == null) {
+                device.swipe(
+                    device.displayWidth / 3, device.displayHeight * 75 / 100,
+                    device.displayWidth / 3, device.displayHeight * 40 / 100,
+                    10
+                )
+                device.waitForIdle(800)
+                return@repeat
+            }
+            boton.click()
+            if (device.wait(Until.hasObject(By.textContains("Add Card to")), 3_000)) {
+                waitFor(500)
                 return
             }
+            // El toque cayó en la barra: subir la columna un poco y volver a intentarlo.
             device.swipe(
-                device.displayWidth / 3, device.displayHeight * 75 / 100,
-                device.displayWidth / 3, device.displayHeight * 40 / 100,
+                device.displayWidth / 3, device.displayHeight * 70 / 100,
+                device.displayWidth / 3, device.displayHeight * 55 / 100,
                 10
             )
             device.waitForIdle(800)
         }
         throw AssertionError(
-            "Could not find 'Add card' button despejado de la barra flotante"
+            "No se pudo abrir el diálogo de «Add card»: o no se encuentra el botón en la columna, " +
+                "o el toque lo intercepta la barra flotante."
         )
     }
 
