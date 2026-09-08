@@ -56,9 +56,15 @@ class CardDetailE2ETest : CardDetailE2EBase() {
 
     private fun generateCardName(): String = "DETAIL_${System.currentTimeMillis().toString().takeLast(6)}"
 
+    /**
+     * «Add card» es el ÚLTIMO ítem de la columna, así que en cuanto la columna crece deja de estar
+     * en pantalla —y en una `LazyColumn` lo que no está en pantalla no está en el árbol—. Hay que
+     * bajar a buscarlo: si no, el rojo dice «no existe el botón» cuando lo que pasa es que la
+     * columna tiene más tarjetas que antes. Pasó al acumularse las `DETAIL_*` de pasadas fallidas.
+     */
     private fun clickAddCardButton() {
-        val addButton = device.wait(Until.findObject(By.text("Add card")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add card' button")
+        val addButton = findScrolling(By.text("Add card"), maxScrolls = 6)
+            ?: throw AssertionError("Could not find 'Add card' button ni bajando la columna")
         addButton.click()
         waitFor(1000)
     }
