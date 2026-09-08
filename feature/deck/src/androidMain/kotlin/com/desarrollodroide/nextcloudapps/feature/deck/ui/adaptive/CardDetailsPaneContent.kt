@@ -135,6 +135,11 @@ fun CardDetailsPaneContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            // Sólo el hueco de ABAJO. Arriba lo gestiona la propia cabecera, que se mete debajo
+            // de la barra de estado a propósito para que su color llegue al borde de la pantalla;
+            // dejando que el Scaffold lo reservara también, salían dos huecos y la cabecera
+            // quedaba flotando con una franja de fondo encima.
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
         ) { paddingValues ->
             Box(
                 modifier = Modifier

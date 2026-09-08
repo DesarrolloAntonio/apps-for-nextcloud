@@ -60,23 +60,32 @@ fun AttachmentsTabContent(
     canPasteImage: Boolean = false,
     isUploading: Boolean = false
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+    // Una sola lista: la cabecera es el primer elemento y los estados —cargando, vacío— van
+    // DENTRO de ella. Antes la cabecera sólo se pintaba en la rama con adjuntos, así que abrir
+    // «Files» en una tarjeta sin ninguno dejaba la pantalla sin cabecera, sin pestañas y sin
+    // flecha de volver.
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item { header() }
+
         when {
-            isLoading -> {
+            isLoading -> item {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator()
                 }
             }
-            attachments.isEmpty() -> {
+            attachments.isEmpty() -> item {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
@@ -111,30 +120,27 @@ fun AttachmentsTabContent(
                 }
             }
             else -> {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item { header() }
-                    items(attachments) { attachment ->
-                        AttachmentItem(
-                            attachment = attachment,
-                            serverUrl = serverUrl,
-                            authHeader = authHeader,
-                            boardId = boardId,
-                            cardId = cardId,
-                            stackId = stackId,
-                            onDelete = { onDeleteAttachment(attachment.id) }
-                        )
-                    }
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        AttachmentActions(
-                            onAddAttachment = onAddAttachment,
-                            onPasteImage = onPasteImage,
-                            canPasteImage = canPasteImage,
-                            isUploading = isUploading
-                        )
-                    }
+                items(attachments) { attachment ->
+                    AttachmentItem(
+                        attachment = attachment,
+                        serverUrl = serverUrl,
+                        authHeader = authHeader,
+                        boardId = boardId,
+                        cardId = cardId,
+                        stackId = stackId,
+                        onDelete = { onDeleteAttachment(attachment.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AttachmentActions(
+                        onAddAttachment = onAddAttachment,
+                        onPasteImage = onPasteImage,
+                        canPasteImage = canPasteImage,
+                        isUploading = isUploading
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
@@ -201,7 +207,8 @@ private fun AttachmentItem(
     boardId: Int,
     cardId: Int,
     stackId: Int,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val fileName = attachment.extendedData?.info?.basename ?: attachment.data
     val fileSize = attachment.extendedData?.filesize ?: 0L
@@ -213,6 +220,7 @@ private fun AttachmentItem(
     val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
 
     Card(
+        modifier = modifier,
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
