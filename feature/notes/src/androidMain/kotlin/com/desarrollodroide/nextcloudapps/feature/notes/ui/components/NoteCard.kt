@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,14 @@ import kotlin.time.ExperimentalTime
 fun NoteCard(
     note: Note,
     isSelected: Boolean = false,
+    /**
+     * La nota tiene un 412 sin resolver.
+     *
+     * Se avisaba SÓLO con la insignia de la barra superior —«hay 2 conflictos»—, así que la nota
+     * atascada se veía igual que las sanas y había que abrir la bandeja para saber cuál era. En la
+     * lista es donde se busca. Del lienzo (*10 — Notes*).
+     */
+    hasConflict: Boolean = false,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -195,6 +204,30 @@ fun NoteCard(
                 // Contorno y esquina pequeña, como la categoría del lienzo: un `SuggestionChip`
                 // relleno competía con el propio texto de la nota, y a 24dp de alto no llegaba
                 // al objetivo mínimo de toque.
+                if (hasConflict) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SyncProblem,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Text(
+                            text = "Conflict",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(start = 5.dp),
+                        )
+                    }
+                }
+
                 if (note.category.isNotBlank()) {
                     Text(
                         text = note.category,

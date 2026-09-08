@@ -68,6 +68,8 @@ fun NotesContentPaneContent(
     onFavoriteClick: (Note) -> Unit,
     onDeleteClick: (Note) -> Unit,
     onCategoryClick: (Note) -> Unit,
+    /** Ids de las notas con un conflicto 412 sin resolver, para marcarlas en la lista. */
+    conflictNoteIds: Set<Int> = emptySet(),
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
     onBackClick: (() -> Unit)? = null,
@@ -524,6 +526,7 @@ fun NotesContentPaneContent(
                                     ) { note ->
                                         SwipeableNoteCard(
                                             note = note,
+                                            hasConflict = note.id in conflictNoteIds,
                                             onClick = { onNoteClick(note) },
                                             onFavoriteClick = { onFavoriteClick(note) },
                                             onEditClick = { onNoteClick(note) },
