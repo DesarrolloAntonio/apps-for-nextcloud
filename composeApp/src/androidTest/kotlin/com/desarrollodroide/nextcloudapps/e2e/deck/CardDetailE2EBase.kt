@@ -233,6 +233,16 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         return false
     }
 
+    /** Como [waitForText] pero por subcadena: espera en el sitio, sin desplazarse. */
+    protected fun waitForTextContains(text: String, timeoutMs: Long = 20_000): Boolean {
+        val limite = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < limite) {
+            if (device.findObject(By.textContains(text)) != null) return true
+            device.waitForIdle(500)
+        }
+        return false
+    }
+
     /** ¿Se ve este texto exacto, bajando si hace falta? */
     protected fun findTextWithScroll(text: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.text(text)) != null) return true
