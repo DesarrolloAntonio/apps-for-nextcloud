@@ -52,49 +52,50 @@ fun ActivityTabContent(
     activities: List<Activity>,
     isLoading: Boolean
 ) {
-    if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-
-    if (activities.isEmpty()) {
-        EmptyActivityState()
-        return
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-    ) {
+    // Una sola lista con la cabecera de primero. Los estados —cargando, sin actividad— van
+    // dentro y no en un `return` temprano: saliendo antes, la pantalla se quedaba sin cabecera,
+    // sin pestañas y sin flecha de volver.
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
         item { header() }
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Recent activity",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
 
-        items(
-            items = activities,
-            key = { it.activityId }
-        ) { activity ->
-            ActivityItem(
-                activity = activity,
-                modifier = Modifier.animateItem()
-            )
-        }
+        when {
+            isLoading -> item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+            activities.isEmpty() -> item { EmptyActivityState() }
+            else -> {
+                item {
+                    Text(
+                        text = "Recent activity",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
+                    )
+                }
 
-        item {
-            Spacer(modifier = Modifier.height(24.dp))
+                items(
+                    items = activities,
+                    key = { it.activityId }
+                ) { activity ->
+                    ActivityItem(
+                        activity = activity,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .animateItem()
+                    )
+                }
+
+                item {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
         }
     }
 }
@@ -103,7 +104,7 @@ fun ActivityTabContent(
 private fun EmptyActivityState() {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
