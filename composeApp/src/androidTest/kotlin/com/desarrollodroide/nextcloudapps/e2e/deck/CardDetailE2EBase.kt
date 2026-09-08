@@ -117,8 +117,26 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
             try {
                 // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta
                 // por debajo del borde no existe en el árbol. Ver README §1.4.
-                val cardTitle = findScrolling(By.text(cardName))
+                var cardTitle = findScrolling(By.text(cardName))
                     ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
+
+                // Si la tarjeta cae en la franja de abajo, **subirla antes de tocar**.
+                //
+                // Desde que la barra de acciones flota, la lista pasa POR DEBAJO de ella: una
+                // tarjeta ahí sigue existiendo en el árbol y sus límites son correctos, pero el
+                // toque se lo lleva la barra, que está encima. Pasó con «Active With Due» en el
+                // Pixel: el ⋮ estaba en y=2213 y el toque abrió el diálogo «Add List» del FAB.
+                if (cardTitle.visibleBounds.centerY() > device.displayHeight * 0.78) {
+                    device.swipe(
+                        device.displayWidth / 3, device.displayHeight * 70 / 100,
+                        device.displayWidth / 3, device.displayHeight * 45 / 100,
+                        10
+                    )
+                    waitFor(800)
+                    cardTitle = findScrolling(By.text(cardName))
+                        ?: throw AssertionError("Could not find card: $cardName tras subirla")
+                }
+
                 val cardBounds = cardTitle.visibleBounds
                 val menuButton = device.findObjects(By.desc("Card options")).firstOrNull { menuBtn ->
                     Math.abs(menuBtn.visibleBounds.centerY() - cardBounds.centerY()) < 80
