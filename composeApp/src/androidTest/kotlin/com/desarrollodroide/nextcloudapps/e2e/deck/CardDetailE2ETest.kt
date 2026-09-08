@@ -160,8 +160,12 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Details tab (default) — verify key sections
         val detailsTab = device.findObject(By.res("card_tab_details"))
         assertNotNull("Details tab should exist", detailsTab)
-        // Versalitas: en el panel de atributos la etiqueta de la fila se pinta en mayúsculas.
-        assertTrue("Labels row should be visible", findTextWithScroll("LABELS"))
+        // «Active Simple» no tiene nada, así que sus atributos son chips, no filas: el de
+        // etiquetas es el que abre su diálogo.
+        assertNotNull(
+            "Labels chip should be visible",
+            device.findObject(By.res("card_attr_add_labels"))
+        )
 
         // Files tab — verify empty state
         selectTab("Files")
@@ -183,7 +187,10 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Back to Details
         selectTab("Details")
         waitFor(500)
-        assertTrue("Labels row should still be visible in Details tab", findTextWithScroll("LABELS"))
+        assertNotNull(
+            "Labels chip should still be visible in Details tab",
+            device.findObject(By.res("card_attr_add_labels"))
+        )
 
         closeCardDetail()
     }
