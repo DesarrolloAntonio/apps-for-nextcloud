@@ -363,7 +363,7 @@ private fun EmptyStackContent(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Card")
+                Text("Add card")
             }
         }
     }

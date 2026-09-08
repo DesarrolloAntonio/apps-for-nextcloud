@@ -62,12 +62,12 @@ class CardE2ETest : BaseE2ETest() {
     private fun generateCardName(): String = "CARD_${System.currentTimeMillis().toString().takeLast(6)}"
 
     /**
-     * Clicks the "Add Card" button in the current stack.
+     * Clicks the "Add card" button in the current stack.
      * Works for both the empty state button and the button below cards.
      */
     private fun clickAddCardButton() {
-        val addButton = device.wait(Until.findObject(By.text("Add Card")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add Card' button")
+        val addButton = device.wait(Until.findObject(By.text("Add card")), TIMEOUT)
+            ?: throw AssertionError("Could not find 'Add card' button")
         addButton.click()
         waitFor(1000)
     }
