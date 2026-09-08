@@ -74,6 +74,10 @@ fun NextcloudNavHost(
             navController.navigate(NavigationRoutes.Settings.screen)
         }
 
+        override fun goToAppTheme() {
+            navController.navigate(NavigationRoutes.Settings.appTheme)
+        }
+
         override fun goToLogin() {
             navController.navigate(NavigationRoutes.Login.graph) {
                 popUpTo(0) { inclusive = true }

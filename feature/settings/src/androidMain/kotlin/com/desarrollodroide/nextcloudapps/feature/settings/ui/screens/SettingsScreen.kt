@@ -81,18 +81,18 @@ import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActi
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsGroup
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsSectionHeader
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBackClick: () -> Unit,
-    onNavigateToLogin: () -> Unit
+    onNavigateToLogin: () -> Unit,
+    /** *Appearance › Theme* ya no abre un diálogo: lleva a la pantalla `AppThemeScreen`. */
+    onNavigateToAppTheme: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showThemeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldNavigateToLogin) {
         if (state.shouldNavigateToLogin) {
@@ -110,14 +110,6 @@ fun SettingsScreen(
         }
     }
 
-    val isDynamicColorSupported = remember {
-        try {
-            platformActions.isDynamicColorSupported()
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     val isBlurSupported = remember {
         try {
             platformActions.isBlurSupported()
@@ -129,7 +121,7 @@ fun SettingsScreen(
     SettingsContent(
         state = state,
         appVersion = appVersion,
-        onThemeClick = { showThemeDialog = true },
+        onThemeClick = onNavigateToAppTheme,
         onLogoutClick = { showLogoutDialog = true },
         onBackPress = onBackClick,
         showBlurOption = isBlurSupported,
@@ -138,19 +130,6 @@ fun SettingsScreen(
             viewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
     )
-
-    if (showThemeDialog) {
-        ThemeDialog(
-            currentThemeMode = state.themeMode,
-            currentSeedColor = state.seedColor,
-            useDynamicColors = state.useDynamicColors,
-            showDynamicColorsOption = isDynamicColorSupported,
-            onThemeModeChanged = viewModel::setThemeMode,
-            onColorSelected = viewModel::setSeedColor,
-            onDynamicColorsChanged = viewModel::setUseDynamicColors,
-            onDismiss = { showThemeDialog = false }
-        )
-    }
 
     if (showLogoutDialog) {
         LogoutConfirmationDialog(
