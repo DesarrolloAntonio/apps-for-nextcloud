@@ -27,6 +27,16 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 
 @Composable
 fun CommentsTabContent(
+    /**
+     * Lo que va ENCIMA del contenido de la pestaña —cabecera, acción principal y las propias
+     * pestañas— pintado DENTRO del scroll de ésta.
+     *
+     * No es un capricho de estructura: si la cabecera vive fuera, se queda clavada y sólo se
+     * desplaza el trozo de abajo, que en un móvil es una ventanita. Metiéndola aquí, la página
+     * se desplaza entera y la cabecera se va hacia arriba, como en el lienzo. Cada pestaña tiene
+     * su propio scroll, así que cada una tiene que pintarla.
+     */
+    header: @Composable () -> Unit = {},
     comments: List<Comment>,
     isLoading: Boolean,
     onAddComment: (String, Int?) -> Unit,
@@ -240,6 +250,7 @@ fun CommentsTabContent(
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    item { header() }
                     items(comments) { comment ->
                         CommentItem(
                             comment = comment,

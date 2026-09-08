@@ -122,16 +122,25 @@ fun CardDetailsContent(
     /** AND-744: pegar imagen del portapapeles. Null en las plataformas que no lo traen. */
     onPasteImage: (() -> Unit)? = null,
     canPasteImage: Boolean = false,
-    isUploadingAttachment: Boolean = false
+    isUploadingAttachment: Boolean = false,
+    /**
+     * La cabecera de la tarjeta. Entra como ranura y NO se pinta aquí arriba a pelo: se le pasa a
+     * la pestaña activa para que la dibuje dentro de SU scroll. Puesta fuera se quedaba fija y
+     * sólo se desplazaba el contenido de la pestaña — en un móvil, una ventanita al final.
+     */
+    hero: @Composable () -> Unit = {}
 ) {
     var selectedTabIndex by remember { mutableStateOf(initialTabIndex) }
     var localDescription by remember(description) { mutableStateOf(description) }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // Modified and Created info
-        Text(
+    // Todo lo que va por encima del contenido de la pestaña. Se lo lleva la pestaña dentro de su
+    // scroll, así que la página se desplaza entera y la cabecera se va hacia arriba.
+    val header: @Composable () -> Unit = {
+        Column {
+            hero()
+
+            // Modified and Created info
+            Text(
             text = "Modified ${DateUtils.formatTimestamp(card.lastModified)} · Created ${DateUtils.formatTimestamp(card.createdAt)}",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -170,9 +179,12 @@ fun CardDetailsContent(
             }
         )
 
-        // Tab Content
-        when (selectedTabIndex) {
+        }
+    }
+
+    when (selectedTabIndex) {
             0 -> DetailsTabContent(
+                header = header,
                 card = card,
                 availableLabels = availableLabels,
                 availableUsers = availableUsers,
@@ -192,6 +204,7 @@ fun CardDetailsContent(
                 onColorChange = onColorChange
             )
             1 -> AttachmentsTabContent(
+                header = header,
                 attachments = attachments,
                 isLoading = isLoadingAttachments,
                 serverUrl = serverUrl,
@@ -206,17 +219,18 @@ fun CardDetailsContent(
                 isUploading = isUploadingAttachment
             )
             2 -> CommentsTabContent(
+                header = header,
                 comments = comments,
                 isLoading = isLoadingComments,
                 onAddComment = onAddComment,
                 onDeleteComment = onDeleteComment
             )
             3 -> ActivityTabContent(
+                header = header,
                 activities = activities,
                 isLoading = isLoadingActivity
             )
         }
-    }
 }
 
 /** Una pestaña del detalle de la card: icono, etiqueta y, si procede, cuántos hay. */

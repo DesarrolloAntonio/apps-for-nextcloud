@@ -250,22 +250,6 @@ internal fun CardDetailsScreenContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            topBar = {
-                // La misma cabecera que en el panel adaptativo: una sola pieza para los dos
-                // sitios, que antes eran dos `TopAppBar` calcados.
-                CardDetailHero(
-                    card = card,
-                    title = localTitle,
-                    onTitleChange = {
-                        if (it.length <= 255) {
-                            localTitle = it
-                            onTitleChange(it)
-                        }
-                    },
-                    onBack = onBackClick,
-                    readOnly = isArchived
-                )
-            }
         ) { paddingValues ->
             Box(
                 modifier = Modifier
@@ -303,7 +287,21 @@ SelectionContainer {
                         onDeleteComment = onDeleteComment,
                         onLoadActivity = onLoadActivity,
                         onLoadComments = onLoadComments,
-                        onLoadAttachments = onLoadAttachments
+                        onLoadAttachments = onLoadAttachments,
+                        hero = {
+                            CardDetailHero(
+                                card = card,
+                                title = localTitle,
+                                onTitleChange = {
+                                    if (it.length <= 255) {
+                                        localTitle = it
+                                        onTitleChange(it)
+                                    }
+                                },
+                                onBack = onBackClick,
+                                readOnly = isArchived
+                            )
+                        }
                     )
                 }
             }

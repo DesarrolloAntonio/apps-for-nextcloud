@@ -135,20 +135,6 @@ fun CardDetailsPaneContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            topBar = {
-                // La cabecera del lienzo sustituye al `TopAppBar`: el título ya no se corta a
-                // media palabra en una línea, y las etiquetas se ven sin entrar en la pestaña.
-                CardDetailHero(
-                    card = card,
-                    title = title,
-                    onTitleChange = {
-                        title = it
-                        viewModel.updateCardTitle(card, it)
-                    },
-                    onBack = onBackClick,
-                    readOnly = isArchived
-                )
-            }
         ) { paddingValues ->
             Box(
                 modifier = Modifier
@@ -212,6 +198,18 @@ SelectionContainer {
                         onPasteImage = { uploadAttachment(readClipboardImage(context)) },
                         canPasteImage = clipboardHasImage,
                         isUploadingAttachment = isUploadingAttachment,
+                        hero = {
+                            CardDetailHero(
+                                card = card,
+                                title = title,
+                                onTitleChange = {
+                                    title = it
+                                    viewModel.updateCardTitle(card, it)
+                                },
+                                onBack = onBackClick,
+                                readOnly = isArchived
+                            )
+                        },
                         onDeleteAttachment = { attachmentId ->
                             // El tipo va en la RUTA en la API v1.1, así que hay que pasarlo.
                             val attachmentType = attachments.find { it.id == attachmentId }?.type
