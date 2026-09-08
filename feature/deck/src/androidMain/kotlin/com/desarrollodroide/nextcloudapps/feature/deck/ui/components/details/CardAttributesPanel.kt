@@ -1,12 +1,14 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,20 +28,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 
 /**
  * El panel de atributos de la tarjeta, del lienzo de Claude Design (*04 — Card*): **un solo**
- * contenedor con una fila por atributo, separadas por una línea.
+ * contenedor con una fila por atributo.
  *
  * Antes cada atributo traía su propia `Card` con cabecera de icono + título en negrita, cuerpo y
  * 16dp de separación con la siguiente: cuatro cajas —etiquetas, asignados, fechas, color— para lo
  * que es un bloque de propiedades. Una fecha sin poner costaba ~110dp de pantalla para decir
  * «+ Add due date», y el color se llevaba una rejilla de once círculos siempre desplegada. En
  * filas, cada atributo ocupa una línea y se edita en un diálogo.
+ *
+ * Y lo que **no tiene valor no ocupa una fila**: se va al montón de chips del final
+ * ([CardAttributeChip]). Una fila entera —icono de 44dp, título en versalitas y «No start date»
+ * en gris— para decir que algo está vacío gasta lo mismo que para decir algo.
  */
 @Composable
 fun CardAttributesPanel(
@@ -58,19 +61,23 @@ fun CardAttributesPanel(
 }
 
 /**
- * Una fila del panel: el icono de color, el nombre del atributo en versalitas, su valor debajo y
- * el lápiz a la derecha.
+ * Una fila del panel: el icono, el nombre del atributo en versalitas, su valor debajo y el lápiz
+ * a la derecha.
  *
  * El lápiz es sólo la señal de que se puede tocar: **la fila entera** es el objetivo. Con un
  * `IconButton` el área de toque eran 40dp al borde de la pantalla; así son los 300 y pico de la
  * fila, y de paso no hay que separar el texto del botón.
+ *
+ * Todos los iconos van del **mismo tono** (`secondaryContainer`). Cada atributo tuvo el suyo
+ * —rosa, cielo, coral, salvia, lila—, y con cuatro o cinco filas seguidas el panel parecía un
+ * muestrario: el color prometía un significado que no tenía. Quien identifica el atributo es el
+ * icono; el color se reserva para lo que sí lo usa —las etiquetas, el color de la tarjeta—.
  *
  * [onEdit] a `null` deja la fila como información pura, sin lápiz ni pulsación — que es lo que
  * queda en una tarjeta archivada.
  */
 @Composable
 fun CardAttributeRow(
-    accent: ExpressiveAccent,
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
@@ -79,8 +86,6 @@ fun CardAttributeRow(
     onEdit: (() -> Unit)? = null,
     value: @Composable () -> Unit,
 ) {
-    val accentColors = accent.colors()
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -91,16 +96,16 @@ fun CardAttributeRow(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(44.dp)
                 .clip(ExpressiveShape.Squircle.asShape())
-                .background(accentColors.container),
+                .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(21.dp),
-                tint = accentColors.onContainer,
+                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
 
@@ -116,7 +121,7 @@ fun CardAttributeRow(
                 letterSpacing = 0.8.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Box(modifier = Modifier.padding(top = 3.dp)) { value() }
+            Box(modifier = Modifier.padding(top = 4.dp)) { value() }
         }
 
         if (onEdit != null) {
@@ -132,24 +137,42 @@ fun CardAttributeRow(
     }
 }
 
-/** El valor de una fila cuando está vacía: «None», «No due date»… */
-@Composable
-fun CardAttributeEmptyValue(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-    )
-}
-
 /**
- * La línea entre dos filas, sangrada hasta donde empieza el texto (14 + 40 + 14) para que separe
- * los valores sin cortar la columna de iconos.
+ * Un atributo **sin valor**: un chip de contorno con su icono y su nombre, para ponérselo.
+ *
+ * Es la mitad de alto que una fila y va en línea con los demás vacíos, así que una tarjeta recién
+ * creada —sin fecha, sin inicio, sin color— cuesta una línea de chips en vez de tres filas
+ * diciendo «No due date», «No start date», «None».
  */
 @Composable
-fun CardAttributeDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 68.dp, end = 14.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
+fun CardAttributeChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .height(36.dp)
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(start = 11.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = label,
+            modifier = Modifier.padding(start = 7.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

@@ -27,13 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -143,115 +143,115 @@ fun DetailsTabContent(
         // El contenido de la pestaña sí va con margen; la cabecera NO, que va a sangre
         // —el color de la cabecera llega a los bordes de la pantalla, como en el lienzo—.
         Column(modifier = Modifier.padding(16.dp)) {
-            // TODOS los atributos en UN panel de filas, como el lienzo. Eran cuatro tarjetas
-            // —etiquetas, asignados, fechas, color—, cada una con su cabecera en negrita, sus
-            // 16dp de relleno y otros 16 de separación con la siguiente: media pantalla para
-            // decir que la tarjeta no tiene ni fecha ni color. Y el color enseñaba SIEMPRE sus
-            // once círculos. Ahora cada atributo es una fila y se edita en un diálogo.
-            CardAttributesPanel {
-                CardAttributeRow(
-                    accent = ExpressiveAccent.Rose,
-                    icon = Icons.AutoMirrored.Outlined.Label,
-                    label = "Labels",
-                    testTag = "card_attr_labels",
-                    onEdit = if (!isArchived) ({ editing = CardAttribute.Labels }) else null,
-                ) {
-                    if (selectedLabels.isEmpty()) {
-                        CardAttributeEmptyValue("None")
-                    } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+            // TODOS los atributos en UN panel, como el lienzo. Eran cuatro tarjetas —etiquetas,
+            // asignados, fechas, color—, cada una con su cabecera en negrita, sus 16dp de relleno
+            // y otros 16 de separación con la siguiente: media pantalla para decir que la tarjeta
+            // no tiene ni fecha ni color. Y el color enseñaba SIEMPRE sus once círculos.
+            //
+            // Además, **lo que está vacío no ocupa una fila**: baja al montón de chips del final.
+            // Una tarjeta recién creada tenía cuatro filas seguidas diciendo «Nobody», «No due
+            // date», «No start date» y «None» —cuatro iconos, cuatro títulos y ni un dato—; ahora
+            // es una línea de chips con los que ponérselos.
+            val due = card.duedate?.takeIf { it.isNotBlank() }
+            val start = card.startdate?.takeIf { it.isNotBlank() }
+            val colorHex = card.color?.takeIf { it.isNotBlank() }
+            val editable = !isArchived
+
+            // Las etiquetas se ven en la cabecera, así que aquí NO llevan fila: sólo el chip que
+            // abre su diálogo. Repetirlas en el panel era enseñar dos veces lo mismo.
+            val chips = buildList<Triple<String, ImageVector, CardAttribute>> {
+                if (editable) add(Triple("Labels", Icons.AutoMirrored.Outlined.Label, CardAttribute.Labels))
+                if (editable && assignedUsers.isEmpty()) {
+                    add(Triple("Assign", Icons.Outlined.Group, CardAttribute.Assignees))
+                }
+                if (editable && due == null) add(Triple("Due date", Icons.Outlined.Event, CardAttribute.DueDate))
+                if (editable && start == null) {
+                    add(Triple("Start date", Icons.Outlined.Schedule, CardAttribute.StartDate))
+                }
+                if (editable && colorHex == null) {
+                    add(Triple("Color", Icons.Outlined.Palette, CardAttribute.Color))
+                }
+            }
+            val hasRows = assignedUsers.isNotEmpty() || due != null || start != null || colorHex != null
+
+            if (hasRows || chips.isNotEmpty()) {
+                CardAttributesPanel {
+                    if (assignedUsers.isNotEmpty()) {
+                        CardAttributeRow(
+                            icon = Icons.Outlined.Group,
+                            label = "Assigned to",
+                            testTag = "card_attr_assignees",
+                            onEdit = if (editable) ({ editing = CardAttribute.Assignees }) else null,
                         ) {
-                            selectedLabels.forEach { label ->
-                                key(label.id) {
-                                    SelectableLabelChip(
-                                        label = label,
-                                        showRemoveIcon = false,
-                                        onClick = null,
-                                    )
-                                }
+                            AssigneesValue(assignedUsers)
+                        }
+                    }
+
+                    if (due != null) {
+                        CardAttributeRow(
+                            icon = Icons.Outlined.Event,
+                            label = "Due",
+                            testTag = "card_attr_due",
+                            onEdit = if (editable) ({ editing = CardAttribute.DueDate }) else null,
+                        ) {
+                            CardDateValue(due)
+                        }
+                    }
+
+                    if (start != null) {
+                        CardAttributeRow(
+                            icon = Icons.Outlined.Schedule,
+                            label = "Start",
+                            testTag = "card_attr_start",
+                            onEdit = if (editable) ({ editing = CardAttribute.StartDate }) else null,
+                        ) {
+                            CardDateValue(start)
+                        }
+                    }
+
+                    if (colorHex != null) {
+                        CardAttributeRow(
+                            icon = Icons.Outlined.Palette,
+                            label = "Color",
+                            testTag = "card_attr_color",
+                            onEdit = if (editable) ({ editing = CardAttribute.Color }) else null,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(ColorUtils.parseColorString(colorHex))
+                                )
+                                Text(
+                                    text = cardColorName(colorHex),
+                                    modifier = Modifier.padding(start = 8.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                         }
                     }
-                }
 
-                CardAttributeDivider()
-
-                CardAttributeRow(
-                    accent = ExpressiveAccent.Sky,
-                    icon = Icons.Outlined.Person,
-                    label = "Assigned to",
-                    testTag = "card_attr_assignees",
-                    onEdit = if (!isArchived) ({ editing = CardAttribute.Assignees }) else null,
-                ) {
-                    if (assignedUsers.isEmpty()) {
-                        CardAttributeEmptyValue("Nobody")
-                    } else {
-                        AssigneesValue(assignedUsers)
-                    }
-                }
-
-                CardAttributeDivider()
-
-                CardAttributeRow(
-                    accent = ExpressiveAccent.Coral,
-                    icon = Icons.Outlined.Schedule,
-                    label = "Due",
-                    testTag = "card_attr_due",
-                    onEdit = if (!isArchived) ({ editing = CardAttribute.DueDate }) else null,
-                ) {
-                    val due = card.duedate
-                    if (due.isNullOrBlank()) {
-                        CardAttributeEmptyValue("No due date")
-                    } else {
-                        CardDateValue(due)
-                    }
-                }
-
-                CardAttributeDivider()
-
-                CardAttributeRow(
-                    accent = ExpressiveAccent.Sage,
-                    icon = Icons.Outlined.Event,
-                    label = "Start",
-                    testTag = "card_attr_start",
-                    onEdit = if (!isArchived) ({ editing = CardAttribute.StartDate }) else null,
-                ) {
-                    val start = card.startdate
-                    if (start.isNullOrBlank()) {
-                        CardAttributeEmptyValue("No start date")
-                    } else {
-                        CardDateValue(start)
-                    }
-                }
-
-                CardAttributeDivider()
-
-                CardAttributeRow(
-                    accent = ExpressiveAccent.Lilac,
-                    icon = Icons.Outlined.Palette,
-                    label = "Color",
-                    testTag = "card_attr_color",
-                    onEdit = if (!isArchived) ({ editing = CardAttribute.Color }) else null,
-                ) {
-                    val hex = card.color
-                    if (hex.isNullOrBlank()) {
-                        CardAttributeEmptyValue("None")
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(ColorUtils.parseColorString(hex))
-                            )
-                            Text(
-                                text = cardColorName(hex),
-                                modifier = Modifier.padding(start = 8.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                    if (chips.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = if (hasRows) 4.dp else 14.dp,
+                                bottom = 14.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            chips.forEach { (label, icon, attribute) ->
+                                CardAttributeChip(
+                                    icon = icon,
+                                    label = label,
+                                    testTag = "card_attr_add_${attribute.name.lowercase()}",
+                                    onClick = { editing = attribute },
+                                )
+                            }
                         }
                     }
                 }
