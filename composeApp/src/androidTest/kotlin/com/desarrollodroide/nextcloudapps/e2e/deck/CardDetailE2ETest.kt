@@ -576,9 +576,13 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             selectTab("Comments")
             waitFor(1000)
 
-            // Verify empty state
-            val noComments = device.wait(Until.findObject(By.text("No comments yet")), TIMEOUT)
-            assertNotNull("'No comments yet' should be visible initially", noComments)
+            // El estado vacío no sale hasta que la pestaña termina de pedir los comentarios al
+            // servidor, y eso son los mismos ~8 s que el resto de round-trips. Con los 5 s de
+            // `TIMEOUT` se comprobaba mientras aún cargaba.
+            assertTrue(
+                "'No comments yet' should be visible initially",
+                waitForText("No comments yet", timeoutMs = 20_000)
+            )
 
             // Find comment input and type text
             val commentField = device.wait(
