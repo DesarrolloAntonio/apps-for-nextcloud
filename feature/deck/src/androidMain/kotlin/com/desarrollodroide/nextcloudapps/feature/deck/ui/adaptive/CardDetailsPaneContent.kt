@@ -212,6 +212,12 @@ SelectionContainer {
                                     viewModel.updateCardTitle(card, it)
                                 },
                                 onBack = onBackClick,
+                                // La miga «tablero › lista». En la tablet los dos paneles se ven
+                                // a la vez y el tablero está ahí al lado, pero la lista NO: la
+                                // tarjeta no dice de qué pila viene si no se pinta aquí.
+                                boardTitle = uiState.board?.title,
+                                stackTitle = uiState.stacks
+                                    .firstOrNull { it.id == card.stackId }?.title,
                                 readOnly = isArchived
                             )
                         },
