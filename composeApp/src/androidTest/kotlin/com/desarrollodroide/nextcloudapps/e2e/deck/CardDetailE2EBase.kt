@@ -55,10 +55,27 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
      * Tocar la tarjeta directamente NO vale desde UiAutomator: el gesto
      * `dragAfterLongPress` de compose-reorderable se come los eventos de puntero.
      */
-    protected fun openCardDetail(cardName: String) {
-        openCardMenu(cardName)
-        clickMenuItem("Card details")
-        waitFor(2000)
+    protected fun openCardDetail(cardName: String, intentos: Int = 2) {
+        repeat(intentos) { intento ->
+            openCardMenu(cardName)
+            clickMenuItem("Card details")
+            // Comprobar que el detalle SE ABRIÓ, y no seguir como si nada.
+            //
+            // `clickMenuItem` toca con `?.click()`: si el menú no llegó a salir, no pasa nada y el
+            // test sigue **en el tablero**. Ahí las comprobaciones fallan por lo que no es —
+            // `cardDetail_showsDueDate` buscaba «2026» y en la fila del tablero la fecha se pinta
+            // «11/02», sin año, así que el rojo decía «no se ve la fecha de vencimiento» cuando lo
+            // que había pasado es que la tarjeta ni se abrió—. Medido el 2026-09-08.
+            if (device.wait(Until.hasObject(By.res("card_tab_details")), TIMEOUT)) {
+                waitFor(1000)
+                return
+            }
+            if (intento < intentos - 1) device.waitForIdle(1_000)
+        }
+        throw AssertionError(
+            "El detalle de «$cardName» no llegó a abrirse: tras «Card details» no aparece la " +
+                "pestaña Details. Suele ser el menú ⋮, que se cierra si la columna se recompone."
+        )
     }
 
     /** Como [openCardDetail], pero bajando la columna si la tarjeta está por debajo del borde. */
