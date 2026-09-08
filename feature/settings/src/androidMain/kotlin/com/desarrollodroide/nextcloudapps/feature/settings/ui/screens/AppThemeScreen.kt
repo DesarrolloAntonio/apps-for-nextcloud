@@ -559,9 +559,14 @@ private fun PaletteSwatch(
     Column(
         modifier = Modifier
             .testTag("theme_seed_${themeColor.name.lowercase()}")
+            // Apagadas pero NO desactivadas. El lienzo las deshabilita mientras el color del
+            // fondo de pantalla está encendido, y así la regla de AND-730 —«elegir una paleta ES
+            // la intención de usarla, así que apaga el color dinámico»— no se podía disparar
+            // nunca: el usuario veía nueve paletas muertas y ninguna pista de cómo revivirlas.
+            // Atenuadas dicen «ahora mismo no mandan estas»; el toque las devuelve al mando.
             .alpha(if (dimmed) 0.38f else 1f)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = !dimmed, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
