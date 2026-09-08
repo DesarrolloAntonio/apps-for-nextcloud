@@ -28,9 +28,9 @@ fun FolderCard(
             .fillMaxWidth()
             .testTag("bm_folder_card_${folder.id}")
             .clickable { onClick() },
-        // Match BookmarkCard (shapes.medium + solid surface color) so folder and bookmark
-        // cards look identical regardless of the gradient background behind them.
-        shape = MaterialTheme.shapes.medium,
+        // Match BookmarkCard (28dp + solid surface color) so folder and bookmark cards look
+        // identical regardless of what is behind them.
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),

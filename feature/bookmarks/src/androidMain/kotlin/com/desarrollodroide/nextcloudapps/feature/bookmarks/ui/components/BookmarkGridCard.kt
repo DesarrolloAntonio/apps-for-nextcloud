@@ -50,7 +50,9 @@ fun BookmarkGridCard(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        shape = MaterialTheme.shapes.medium,
+        // 28dp como la tarjeta de la lista: cambiar de rejilla a lista no puede cambiar la
+        // forma del mismo marcador.
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected)
                 MaterialTheme.colorScheme.primaryContainer
