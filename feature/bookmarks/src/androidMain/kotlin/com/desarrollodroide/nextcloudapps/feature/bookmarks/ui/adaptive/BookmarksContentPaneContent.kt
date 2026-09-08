@@ -460,14 +460,25 @@ fun BookmarksContentPaneContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(displayTags) { tag ->
+                                    val on = selectedTags.contains(tag)
+                                    // Colores por defecto (`secondaryContainer`) y la marca de
+                                    // verificación, como los chips de categoría de Notes. Estaban
+                                    // pintados con `primary`/`onPrimary`: una etiqueta elegida
+                                    // pesaba en la pantalla más que el propio marcador, y era el
+                                    // único chip de la app que lo hacía.
                                     FilterChip(
-                                        selected = selectedTags.contains(tag),
+                                        selected = on,
                                         onClick = { onTagToggled(tag) },
                                         label = { Text(tag) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                        )
+                                        leadingIcon = if (on) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else null
                                     )
                                 }
                             }

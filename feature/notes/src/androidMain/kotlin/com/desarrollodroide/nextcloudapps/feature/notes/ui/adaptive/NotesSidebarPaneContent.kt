@@ -29,6 +29,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPositio
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 
 /**
@@ -214,12 +215,7 @@ fun NotesSidebarPaneContent(
                 ) {
                     // Quick Access section
                     item {
-                        Text(
-                            text = "Quick Access",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
-                        )
+                        SectionLabel("Quick Access")
                     }
 
                     // All Notes
@@ -264,12 +260,7 @@ fun NotesSidebarPaneContent(
                     if (categories.isNotEmpty() || showUncategorized) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Categories",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
-                            )
+                            SectionLabel("Categories")
                         }
 
                         val rowCount = categories.size + if (showUncategorized) 1 else 0
