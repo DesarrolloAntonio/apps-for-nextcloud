@@ -458,14 +458,16 @@ fun BoardWorkspacePaneContent(
                     // param) so the Haze source still extends behind the
                     // top bar to give it real content to blur.
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    // La barra de búsqueda de abajo es opaca: sin esto las últimas
-                    // tarjetas de una columna larga quedan escondidas detrás.
-                    .padding(bottom = paddingValues.calculateBottomPadding())
+                    // Sin margen abajo A PROPÓSITO: la barra de acciones FLOTA y las tarjetas
+                    // tienen que pasar por debajo. El hueco para que la última tarjeta pueda
+                    // subir por encima de ella va como `contentPadding` de cada columna
+                    // (`bottomPadding`), no como margen del contenedor.
                     .backdropBlurSource(backdropBlur)
             ) {
                 BoardWorkspaceContent(
                     board = board,
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
+                    bottomPadding = paddingValues.calculateBottomPadding(),
                     stacks = uiState.stacks,
                     authHeader = networkSession.getAuthHeader(),
                     serverUrl = sessionInfo.baseUrl,

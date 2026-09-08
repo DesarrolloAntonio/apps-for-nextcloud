@@ -83,6 +83,12 @@ fun StackColumnCard(
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit,
     cardMenuActions: CardMenuActions? = null,
+    /**
+     * Hueco al final de la columna para que la última tarjeta pueda subir por encima de la barra
+     * flotante. La barra **no** empuja la lista: la lista pasa por debajo, que es lo que hace que
+     * flote. Sin este hueco, la última tarjeta se quedaría siempre tapada.
+     */
+    bottomPadding: Dp = 0.dp,
     isOverlay: Boolean = false
 ) {
     val showEmptyState = cards.isEmpty() && stacksReady
@@ -166,6 +172,7 @@ fun StackColumnCard(
                     showCardCoverImages = showCardCoverImages,
                     onCardClick = onCardClick,
                     cardMenuActions = cardMenuActions,
+                    bottomPadding = bottomPadding,
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -180,6 +187,7 @@ fun StackColumnCard(
                     showCardCoverImages = showCardCoverImages,
                     onCardClick = onCardClick,
                     cardMenuActions = cardMenuActions,
+                    bottomPadding = bottomPadding,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -381,6 +389,7 @@ private fun DraggableCardsList(
     showCardCoverImages: Boolean,
     onCardClick: (Card) -> Unit,
     cardMenuActions: CardMenuActions?,
+    bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -391,7 +400,7 @@ private fun DraggableCardsList(
                 state = kanbanState,
                 columnKey = stack.id
             ),
-        contentPadding = PaddingValues(vertical = 4.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         itemsIndexed(
@@ -453,11 +462,12 @@ private fun StaticCardsList(
     showCardCoverImages: Boolean,
     onCardClick: (Card) -> Unit,
     cardMenuActions: CardMenuActions?,
+    bottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(vertical = 4.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(
