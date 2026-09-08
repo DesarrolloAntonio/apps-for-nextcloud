@@ -367,12 +367,14 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             val markDoneButton = device.findObject(By.text("Mark as done"))
                 ?: throw AssertionError("Could not find 'Mark as done' button")
             markDoneButton.click()
-            waitFor(3000)
 
-            // Verify "Completed" text appears
+            // Con plazo y SIN desplazarse. Marcar hecha es un round-trip contra el servidor: a
+            // mano tarda unos ocho segundos, y los 3 000 fijos de antes se quedaban cortos. Y
+            // `findTextWithScroll` encima bajaba la página, dejando el botón fuera de pantalla
+            // justo cuando iba a cambiar de rótulo.
             assertTrue(
                 "'Completed' should be visible after marking done",
-                findTextWithScroll("Completed")
+                waitForText("Completed", timeoutMs = 20_000)
             )
 
             // Desmarcar es volver a pulsar el MISMO botón, que ahora pone «Completed». Ya no hay
@@ -381,12 +383,10 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             val unmarkButton = device.wait(Until.findObject(By.text("Completed")), TIMEOUT)
                 ?: throw AssertionError("Could not find 'Completed' button to unmark")
             unmarkButton.click()
-            waitFor(3000)
 
-            // Verify "Mark as done" button is back (card is no longer done)
             assertTrue(
                 "'Mark as done' should be visible after unmarking",
-                findTextWithScroll("Mark as done")
+                waitForText("Mark as done", timeoutMs = 20_000)
             )
 
             closeCardDetail()
@@ -594,12 +594,14 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             val sendButton = device.wait(Until.findObject(By.desc("Send")), TIMEOUT)
                 ?: throw AssertionError("Could not find Send button")
             sendButton.click()
-            waitFor(3000)
 
-            // Verify comment appears in the list
+            // Con plazo y SIN desplazarse: publicar el comentario va al servidor y tarda unos seis
+            // segundos. `findTextContainsWithScroll` además bajaba la página hasta tres veces, y
+            // con eso el icono de borrar del comentario se quedaba fuera de pantalla — de ahí el
+            // «Could not find Delete button on comment», que no tenía nada que ver con borrar.
             assertTrue(
                 "Comment text should be visible after sending",
-                findTextContainsWithScroll(commentText)
+                waitForTextContains(commentText)
             )
 
             // Verify "No comments yet" is gone
