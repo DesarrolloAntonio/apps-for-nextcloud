@@ -164,6 +164,18 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         maxScrolls: Int = 8,
     ): androidx.test.uiautomator.UiObject2? {
         device.findObject(selector)?.let { return it }
+        // Primero SUBIR del todo y luego barrer hacia abajo. Bajando sin más sólo se encuentra lo
+        // que está por debajo: si la columna venía desplazada de un test anterior, una tarjeta de
+        // arriba —«Active Assigned»— no aparecía nunca.
+        repeat(maxScrolls) {
+            device.swipe(
+                device.displayWidth / 3, device.displayHeight * 40 / 100,
+                device.displayWidth / 3, device.displayHeight * 75 / 100,
+                10
+            )
+            device.waitForIdle(400)
+        }
+        device.findObject(selector)?.let { return it }
         repeat(maxScrolls) {
             device.swipe(
                 device.displayWidth / 3, device.displayHeight * 75 / 100,
