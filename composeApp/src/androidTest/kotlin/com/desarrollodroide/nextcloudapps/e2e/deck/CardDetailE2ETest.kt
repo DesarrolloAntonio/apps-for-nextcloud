@@ -67,25 +67,26 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // desplazables —el carrusel horizontal de columnas y la columna en sí—, y
         // `By.scrollable(true)` devuelve el primero, que es el horizontal. Pedirle `Direction.DOWN`
         // no mueve nada, así que se daban las seis vueltas sin que la pantalla cambiara.
-        repeat(6) {
-            device.findObject(By.text("Add card"))?.let {
-                it.click()
+        // Y no basta con verlo: hay que verlo **por encima de la barra flotante**. Desde que la
+        // barra flota, la lista pasa por debajo, así que el botón puede estar en el árbol con sus
+        // límites correctos y aun así el toque se lo lleva la barra.
+        repeat(8) {
+            val boton = device.findObject(By.text("Add card"))
+            if (boton != null && boton.visibleBounds.centerY() < device.displayHeight * 0.78) {
+                boton.click()
                 waitFor(1000)
                 return
             }
             device.swipe(
                 device.displayWidth / 3, device.displayHeight * 75 / 100,
-                device.displayWidth / 3, device.displayHeight * 35 / 100,
+                device.displayWidth / 3, device.displayHeight * 40 / 100,
                 10
             )
             device.waitForIdle(800)
         }
-        device.findObject(By.text("Add card"))?.let {
-            it.click()
-            waitFor(1000)
-            return
-        }
-        throw AssertionError("Could not find 'Add card' button ni bajando la columna")
+        throw AssertionError(
+            "Could not find 'Add card' button despejado de la barra flotante"
+        )
     }
 
     private fun enterCardTitle(title: String) {
