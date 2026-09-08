@@ -72,10 +72,17 @@ fun CardDetailsScreen(
     var title by remember(card.title) { mutableStateOf(card.title) }
     val isArchived = card.archived
 
+    // La miga «tablero › lista». El detalle vive dentro del tablero, así que los dos títulos
+    // están a mano en el mismo `uiState`; la cabecera los aceptaba desde el principio y nadie se
+    // los pasaba.
+    val stackTitle = uiState.stacks.firstOrNull { it.id == card.stackId }?.title
+
     CardDetailsScreenContent(
         card = card,
         title = title,
         isArchived = isArchived,
+        boardTitle = uiState.board?.title,
+        stackTitle = stackTitle,
         availableLabels = availableLabels,
         availableUsers = availableUsers,
         activities = activities,
@@ -213,6 +220,9 @@ internal fun CardDetailsScreenContent(
     serverUrl: String,
     authHeader: String,
     boardId: Int,
+    /** «Tablero › Lista» de la cabecera. Nulos, la miga no se pinta. */
+    boardTitle: String? = null,
+    stackTitle: String? = null,
     description: String,
     onBackClick: () -> Unit,
     onTitleChange: (String) -> Unit,
@@ -304,6 +314,8 @@ SelectionContainer {
                                     }
                                 },
                                 onBack = onBackClick,
+                                boardTitle = boardTitle,
+                                stackTitle = stackTitle,
                                 readOnly = isArchived
                             )
                         }
