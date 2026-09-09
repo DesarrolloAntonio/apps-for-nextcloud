@@ -6,6 +6,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.AlignHorizontalRight
+import androidx.compose.material.icons.outlined.Drafts
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.PhotoSizeSelectLarge
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RssFeed
+import androidx.compose.material.icons.outlined.SwipeLeft
+import androidx.compose.material.icons.outlined.SwipeRight
+import androidx.compose.material.icons.outlined.SwipeVertical
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -15,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +42,10 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 
@@ -97,166 +118,246 @@ fun NewsSettingsPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
                     .verticalScroll(scrollState)
+                    // El mismo margen lateral que los Ajustes de la app: sin él los grupos se
+                    // pegaban a los bordes y dejaban de leerse como bloques.
+                    .padding(horizontal = 16.dp)
             ) {
                 if (backdropBlur.isSupported) {
                     Spacer(modifier = Modifier.height(topInset))
                 }
-                // Display Section
-                SettingsSection(
-                    title = "Display",
-                    icon = Icons.Outlined.Visibility
-                ) {
-                    SwitchSettingItem(
+                // Las mismas piezas que los Ajustes de la app: `SettingsSectionHeader`,
+                // `SettingsGroup` y `SettingsRow`, que viven en `feature/ui`. Esta pantalla las
+                // tenía copiadas —seis composables privados: sección, interruptor, orden, gesto,
+                // info y enlace— y por eso hacía el mismo trabajo con otra cara: sin iconos, sin
+                // líneas separadoras y con el doble de aire. Copiar un componente es garantizar
+                // que las dos copias se separen.
+                SettingsSectionHeader(icon = Icons.Outlined.Visibility, label = "Display")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Outlined.Image,
                         title = "Show thumbnails",
                         subtitle = "Display article images in the list",
-                        checked = settings.showThumbnails,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(showThumbnails = it))
-                        }
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        onClick = { onSettingsChange(settings.copy(showThumbnails = !settings.showThumbnails)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.showThumbnails,
+                                onCheckedChange = { onSettingsChange(settings.copy(showThumbnails = it)) },
+                            )
+                        },
                     )
 
                     if (settings.showThumbnails) {
-                        ImagePositionSettingItem(
-                            currentPosition = settings.imagePosition,
-                            onPositionSelected = { position ->
-                                onSettingsChange(settings.copy(imagePosition = position))
-                            }
+                        NewsChoiceRow(
+                            icon = Icons.Outlined.AlignHorizontalRight,
+                            title = "Image position",
+                            restShape = ExpressiveShape.Clover,
+                            pressShape = ExpressiveShape.Squircle,
+                            options = ImagePosition.entries,
+                            selected = settings.imagePosition,
+                            label = { it.displayName },
+                            onSelect = { onSettingsChange(settings.copy(imagePosition = it)) },
                         )
-
-                        ImageSizeSettingItem(
-                            currentSize = settings.imageSize,
-                            onSizeSelected = { size ->
-                                onSettingsChange(settings.copy(imageSize = size))
-                            }
+                        NewsChoiceRow(
+                            icon = Icons.Outlined.PhotoSizeSelectLarge,
+                            title = "Image size",
+                            restShape = ExpressiveShape.Sunny,
+                            pressShape = ExpressiveShape.Burst,
+                            options = ImageSize.entries,
+                            selected = settings.imageSize,
+                            label = { it.displayName },
+                            onSelect = { onSettingsChange(settings.copy(imageSize = it)) },
                         )
                     }
 
-                    SwitchSettingItem(
+                    SettingsRow(
+                        icon = Icons.Outlined.Opacity,
                         title = "Dim read articles",
                         subtitle = "Reduce opacity of read articles",
-                        checked = settings.dimReadArticles,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(dimReadArticles = it))
-                        }
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        onClick = { onSettingsChange(settings.copy(dimReadArticles = !settings.dimReadArticles)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.dimReadArticles,
+                                onCheckedChange = { onSettingsChange(settings.copy(dimReadArticles = it)) },
+                            )
+                        },
                     )
 
-                    SwitchSettingItem(
+                    SettingsRow(
+                        icon = Icons.Outlined.FolderOff,
                         title = "Hide empty folders",
                         subtitle = "Don't show folders without feeds",
-                        checked = settings.hideEmptyFolders,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(hideEmptyFolders = it))
-                        }
+                        restShape = ExpressiveShape.Flower,
+                        pressShape = ExpressiveShape.Clover,
+                        showDivider = false,
+                        onClick = { onSettingsChange(settings.copy(hideEmptyFolders = !settings.hideEmptyFolders)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.hideEmptyFolders,
+                                onCheckedChange = { onSettingsChange(settings.copy(hideEmptyFolders = it)) },
+                            )
+                        },
                     )
                 }
 
-                // Navigation Section
-                SettingsSection(
-                    title = "Navigation",
-                    icon = Icons.Outlined.TouchApp
-                ) {
-                    FolderTapBehaviorSettingItem(
-                        currentBehavior = settings.folderTapBehavior,
-                        onBehaviorSelected = { behavior ->
-                            onSettingsChange(settings.copy(folderTapBehavior = behavior))
-                        }
+                SettingsSectionHeader(icon = Icons.Outlined.TouchApp, label = "Navigation")
+                SettingsGroup {
+                    // La explicación va como SUBTÍTULO de la fila, no como un párrafo suelto
+                    // debajo del grupo: colgando ahí no se sabía a qué ajuste se refería.
+                    NewsChoiceRow(
+                        icon = Icons.Outlined.UnfoldMore,
+                        title = "Expand folder by tapping",
+                        subtitle = "Tap anywhere on the folder row to expand it. Long press to " +
+                            "view all its articles.",
+                        subtitleMaxLines = 3,
+                        restShape = ExpressiveShape.Clover,
+                        pressShape = ExpressiveShape.Squircle,
+                        showDivider = false,
+                        options = FolderTapBehavior.entries,
+                        selected = settings.folderTapBehavior,
+                        label = { it.displayName },
+                        onSelect = { onSettingsChange(settings.copy(folderTapBehavior = it)) },
                     )
                 }
 
-                // Reading Section
-                SettingsSection(
-                    title = "Reading",
-                    icon = Icons.Outlined.MenuBook
-                ) {
-                    SwitchSettingItem(
+                SettingsSectionHeader(icon = Icons.Outlined.MenuBook, label = "Reading")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Outlined.Drafts,
                         title = "Mark as read when opened",
                         subtitle = "Automatically mark articles as read",
-                        checked = settings.markReadOnOpen,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(markReadOnOpen = it))
-                        }
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        onClick = { onSettingsChange(settings.copy(markReadOnOpen = !settings.markReadOnOpen)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.markReadOnOpen,
+                                onCheckedChange = { onSettingsChange(settings.copy(markReadOnOpen = it)) },
+                            )
+                        },
                     )
-
-                    SwitchSettingItem(
+                    SettingsRow(
+                        icon = Icons.Outlined.SwipeVertical,
                         title = "Mark as read on scroll",
                         subtitle = "Mark articles as read when scrolling past them",
-                        checked = settings.markReadOnScroll,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(markReadOnScroll = it))
-                        }
+                        restShape = ExpressiveShape.Clover,
+                        pressShape = ExpressiveShape.Squircle,
+                        onClick = { onSettingsChange(settings.copy(markReadOnScroll = !settings.markReadOnScroll)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.markReadOnScroll,
+                                onCheckedChange = { onSettingsChange(settings.copy(markReadOnScroll = it)) },
+                            )
+                        },
                     )
-
-                    SwitchSettingItem(
+                    SettingsRow(
+                        icon = Icons.Outlined.OpenInBrowser,
                         title = "Open links in browser",
-                        subtitle = if (settings.openInExternalBrowser) "Links open in external browser" else "Links open in in-app browser",
-                        checked = settings.openInExternalBrowser,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(openInExternalBrowser = it))
-                        }
+                        subtitle = if (settings.openInExternalBrowser) {
+                            "Links open in external browser"
+                        } else {
+                            "Links open in in-app browser"
+                        },
+                        restShape = ExpressiveShape.Sunny,
+                        pressShape = ExpressiveShape.Burst,
+                        showDivider = false,
+                        onClick = { onSettingsChange(settings.copy(openInExternalBrowser = !settings.openInExternalBrowser)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.openInExternalBrowser,
+                                onCheckedChange = { onSettingsChange(settings.copy(openInExternalBrowser = it)) },
+                            )
+                        },
                     )
                 }
 
-                // Sync Section
-                SettingsSection(
-                    title = "Sync",
-                    icon = Icons.Outlined.Sync
-                ) {
-                    SwitchSettingItem(
+                SettingsSectionHeader(icon = Icons.Outlined.Sync, label = "Sync")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Outlined.Refresh,
                         title = "Refresh on app open",
                         subtitle = "Sync articles when opening the app",
-                        checked = settings.refreshOnOpen,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(refreshOnOpen = it))
-                        }
+                        restShape = ExpressiveShape.Flower,
+                        pressShape = ExpressiveShape.Clover,
+                        showDivider = false,
+                        onClick = { onSettingsChange(settings.copy(refreshOnOpen = !settings.refreshOnOpen)) },
+                        trailing = {
+                            Switch(
+                                checked = settings.refreshOnOpen,
+                                onCheckedChange = { onSettingsChange(settings.copy(refreshOnOpen = it)) },
+                            )
+                        },
                     )
                 }
 
-                // Articles Section
-                SettingsSection(
-                    title = "Articles",
-                    icon = Icons.Outlined.Article
-                ) {
-                    SortOrderSettingItem(
-                        newestFirst = settings.sortNewestFirst,
-                        onSortOrderChange = {
-                            onSettingsChange(settings.copy(sortNewestFirst = it))
-                        }
+                SettingsSectionHeader(icon = Icons.Outlined.Article, label = "Articles")
+                SettingsGroup {
+                    NewsChoiceRow(
+                        icon = Icons.AutoMirrored.Outlined.Sort,
+                        title = "Sort order",
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        options = listOf(true, false),
+                        selected = settings.sortNewestFirst,
+                        label = { if (it) "Newest first" else "Oldest first" },
+                        onSelect = { onSettingsChange(settings.copy(sortNewestFirst = it)) },
                     )
-
-                    SwipeActionSettingItem(
+                    NewsChoiceRow(
+                        icon = Icons.Outlined.SwipeLeft,
                         title = "Swipe left action",
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        currentAction = settings.swipeLeftAction,
-                        onActionSelected = {
-                            onSettingsChange(settings.copy(swipeLeftAction = it))
-                        }
+                        restShape = ExpressiveShape.Clover,
+                        pressShape = ExpressiveShape.Squircle,
+                        options = NewsSwipeAction.entries,
+                        selected = settings.swipeLeftAction,
+                        label = { it.displayName },
+                        onSelect = { onSettingsChange(settings.copy(swipeLeftAction = it)) },
                     )
-
-                    SwipeActionSettingItem(
+                    NewsChoiceRow(
+                        icon = Icons.Outlined.SwipeRight,
                         title = "Swipe right action",
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
-                        currentAction = settings.swipeRightAction,
-                        onActionSelected = {
-                            onSettingsChange(settings.copy(swipeRightAction = it))
-                        }
+                        restShape = ExpressiveShape.Sunny,
+                        pressShape = ExpressiveShape.Burst,
+                        showDivider = false,
+                        options = NewsSwipeAction.entries,
+                        selected = settings.swipeRightAction,
+                        label = { it.displayName },
+                        onSelect = { onSettingsChange(settings.copy(swipeRightAction = it)) },
                     )
                 }
 
-                // About Section
-                SettingsSection(
-                    title = "About",
-                    icon = Icons.Outlined.Info
-                ) {
-                    InfoSettingItem(
+                SettingsSectionHeader(icon = Icons.Outlined.Info, label = "About")
+                SettingsGroup {
+                    SettingsRow(
+                        icon = Icons.Outlined.Tag,
                         title = "Version",
-                        value = "1.0.0"
+                        restShape = ExpressiveShape.Cookie,
+                        pressShape = ExpressiveShape.Clover,
+                        trailing = {
+                            Text(
+                                text = "1.0.0",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
                     )
-
-                    LinkSettingItem(
+                    SettingsRow(
+                        icon = Icons.Outlined.RssFeed,
                         title = "Nextcloud News",
-                        onClick = {
-                            uriHandler.openUri("https://apps.nextcloud.com/apps/news")
-                        }
+                        subtitle = "apps.nextcloud.com/apps/news",
+                        restShape = ExpressiveShape.Sunny,
+                        pressShape = ExpressiveShape.Burst,
+                        showDivider = false,
+                        onClick = { uriHandler.openUri("https://apps.nextcloud.com/apps/news") },
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
                     )
                 }
 
@@ -270,457 +371,71 @@ fun NewsSettingsPaneContent(
     }
 }
 
-@Composable
-private fun SettingsSection(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
-        // Header — outside the card so the title acts as a label for the
-        // group below (same pattern as iOS Settings / M3 list groups).
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, top = 24.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        // Group container — wraps every item of the section into a single
-        // rounded card so the section reads as one block. Items inside
-        // share padding, no manual dividers needed.
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 4.dp)
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwitchSettingItem(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
-    }
-}
-
+/**
+ * Una fila de ajuste con varias opciones: la píldora de la derecha las cicla en un menú.
+ *
+ * Existe para no repetir seis veces el mismo `ExposedDropdownMenuBox` —posición de imagen, tamaño,
+ * orden, los dos gestos y el despliegue de carpetas eran seis composables privados idénticos salvo
+ * por el tipo—.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SortOrderSettingItem(
-    newestFirst: Boolean,
-    onSortOrderChange: (Boolean) -> Unit
+private fun <T> NewsChoiceRow(
+    icon: ImageVector,
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    subtitle: String? = null,
+    subtitleMaxLines: Int = 2,
+    restShape: ExpressiveShape = ExpressiveShape.Cookie,
+    pressShape: ExpressiveShape = ExpressiveShape.Clover,
+    showDivider: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Sort order",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
-        ) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
-            ) {
-                Text(if (newestFirst) "Newest first" else "Oldest first")
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
-            }
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Newest first") },
-                    onClick = {
-                        onSortOrderChange(true)
-                        expanded = false
-                    },
-                    trailingIcon = if (newestFirst) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null
-                )
-                DropdownMenuItem(
-                    text = { Text("Oldest first") },
-                    onClick = {
-                        onSortOrderChange(false)
-                        expanded = false
-                    },
-                    trailingIcon = if (!newestFirst) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeActionSettingItem(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    currentAction: NewsSwipeAction,
-    onActionSelected: (NewsSwipeAction) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
-        ) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
-            ) {
-                Text(currentAction.displayName)
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
-            }
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                NewsSwipeAction.entries.forEach { action ->
-                    DropdownMenuItem(
-                        text = { Text(action.displayName) },
-                        onClick = {
-                            onActionSelected(action)
-                            expanded = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = when (action) {
-                                    NewsSwipeAction.MARK_READ -> Icons.Outlined.MarkEmailRead
-                                    NewsSwipeAction.STAR -> Icons.Outlined.Star
-                                    NewsSwipeAction.SHARE -> Icons.Outlined.Share
-                                    NewsSwipeAction.NONE -> Icons.Outlined.RemoveCircleOutline
-                                },
-                                contentDescription = null
-                            )
-                        },
-                        trailingIcon = if (action == currentAction) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoSettingItem(
-    title: String,
-    value: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun LinkSettingItem(
-    title: String,
-    onClick: () -> Unit
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.Outlined.OpenInNew,
-                contentDescription = "Open link",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ImagePositionSettingItem(
-    currentPosition: ImagePosition,
-    onPositionSelected: (ImagePosition) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Image position",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it }
-        ) {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
-            ) {
-                Text(currentPosition.displayName)
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
-            }
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                ImagePosition.entries.forEach { position ->
-                    DropdownMenuItem(
-                        text = { Text(position.displayName) },
-                        onClick = {
-                            onPositionSelected(position)
-                            expanded = false
-                        },
-                        trailingIcon = if (position == currentPosition) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ImageSizeSettingItem(
-    currentSize: ImageSize,
-    onSizeSelected: (ImageSize) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Sin subtítulo, como la fila de «Image position» de arriba. El `description` de `ImageSize`
-        // es un sinónimo corto («Compact» → «Small»), pensado para el desplegable —donde se lee
-        // «Compact (Small)» y ayuda—, no para colgarlo debajo del título: ahí quedaba una fila que
-        // se contradecía a sí misma, con «Compact» en el botón y «Small» justo al lado.
-        Text(
-            text = "Image size",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
-
-        Box {
-            OutlinedButton(
-                onClick = { expanded = true }
-            ) {
-                Text(currentSize.displayName)
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
-            }
-
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                ImageSize.entries.forEach { size ->
-                    DropdownMenuItem(
-                        text = { Text("${size.displayName} (${size.description})") },
-                        onClick = {
-                            onSizeSelected(size)
-                            expanded = false
-                        },
-                        trailingIcon = if (size == currentSize) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FolderTapBehaviorSettingItem(
-    currentBehavior: FolderTapBehavior,
-    onBehaviorSelected: (FolderTapBehavior) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Expand folder by tapping",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f)
-            )
-
+    SettingsRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        subtitleMaxLines = subtitleMaxLines,
+        restShape = restShape,
+        pressShape = pressShape,
+        showDivider = showDivider,
+        trailing = {
             ExposedDropdownMenuBox(
                 expanded = expanded,
-                onExpandedChange = { expanded = it }
+                onExpandedChange = { expanded = it },
             ) {
                 OutlinedButton(
                     onClick = { expanded = true },
-                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    contentPadding = PaddingValues(start = 20.dp, end = 12.dp),
                 ) {
-                    Text(currentBehavior.displayName)
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null
-                    )
+                    Text(text = label(selected), style = MaterialTheme.typography.labelLarge)
+                    Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
                 }
-
                 ExposedDropdownMenu(
                     expanded = expanded,
-                    onDismissRequest = { expanded = false }
+                    onDismissRequest = { expanded = false },
                 ) {
-                    FolderTapBehavior.entries.forEach { behavior ->
+                    options.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(behavior.displayName) },
+                            text = { Text(label(option)) },
                             onClick = {
-                                onBehaviorSelected(behavior)
+                                onSelect(option)
                                 expanded = false
                             },
-                            trailingIcon = if (behavior == currentBehavior) {
+                            trailingIcon = if (option == selected) {
                                 { Icon(Icons.Default.Check, contentDescription = null) }
-                            } else null
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = currentBehavior.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+        },
+    )
 }

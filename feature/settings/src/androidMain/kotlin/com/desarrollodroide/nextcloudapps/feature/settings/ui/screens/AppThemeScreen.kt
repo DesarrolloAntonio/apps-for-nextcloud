@@ -59,7 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsSectionHeader
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColor
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColors
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape

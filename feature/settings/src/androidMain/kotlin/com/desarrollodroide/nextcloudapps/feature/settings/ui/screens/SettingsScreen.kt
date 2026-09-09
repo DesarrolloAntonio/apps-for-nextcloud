@@ -78,9 +78,9 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsGroup
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsRow
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.SettingsSectionHeader
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 
 @Composable
