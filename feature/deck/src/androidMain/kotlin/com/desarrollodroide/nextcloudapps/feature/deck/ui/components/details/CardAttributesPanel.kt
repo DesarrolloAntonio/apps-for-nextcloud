@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -138,15 +139,34 @@ fun CardAttributeRow(
 }
 
 /**
- * Un atributo **sin valor**: un chip de contorno con su icono y su nombre, para ponérselo.
+ * El título del montón de acciones: «ADD TO CARD».
+ *
+ * Sin él los chips quedaban colgando debajo de las filas sin decir de qué van; con él se lee que
+ * ahí está lo que la tarjeta **todavía no tiene**.
+ */
+@Composable
+fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
+    Text(
+        text = "ADD TO CARD",
+        modifier = modifier,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * Un atributo **sin valor**: un botón de contorno con un **+** y lo que va a añadir.
  *
  * Es la mitad de alto que una fila y va en línea con los demás vacíos, así que una tarjeta recién
- * creada —sin fecha, sin inicio, sin color— cuesta una línea de chips en vez de tres filas
+ * creada —sin fecha, sin inicio, sin color— cuesta una línea de botones en vez de tres filas
  * diciendo «No due date», «No start date», «None».
+ *
+ * Llevaba el icono del propio atributo y el texto en gris, y así se leía como una etiqueta de algo
+ * que ya está puesto. Con el **+** delante, el texto en primario y el contorno fuerte se lee como
+ * lo que es: **una acción**. Es lo que pide el lienzo revisado (*04 — Card*).
  */
 @Composable
 fun CardAttributeChip(
-    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -155,24 +175,25 @@ fun CardAttributeChip(
     Row(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .height(36.dp)
+            .height(40.dp)
             .clip(RoundedCornerShape(50))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(start = 11.dp, end = 14.dp),
+            .padding(start = 16.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = icon,
+            imageVector = Icons.Outlined.Add,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = label,
-            modifier = Modifier.padding(start = 7.dp),
+            modifier = Modifier.padding(start = 8.dp),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

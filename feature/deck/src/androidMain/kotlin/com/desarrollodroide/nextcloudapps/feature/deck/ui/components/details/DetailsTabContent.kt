@@ -159,18 +159,12 @@ fun DetailsTabContent(
 
             // Las etiquetas se ven en la cabecera, así que aquí NO llevan fila: sólo el chip que
             // abre su diálogo. Repetirlas en el panel era enseñar dos veces lo mismo.
-            val chips = buildList<Triple<String, ImageVector, CardAttribute>> {
-                if (editable) add(Triple("Labels", Icons.AutoMirrored.Outlined.Label, CardAttribute.Labels))
-                if (editable && assignedUsers.isEmpty()) {
-                    add(Triple("Assign", Icons.Outlined.Group, CardAttribute.Assignees))
-                }
-                if (editable && due == null) add(Triple("Due date", Icons.Outlined.Event, CardAttribute.DueDate))
-                if (editable && start == null) {
-                    add(Triple("Start date", Icons.Outlined.Schedule, CardAttribute.StartDate))
-                }
-                if (editable && colorHex == null) {
-                    add(Triple("Color", Icons.Outlined.Palette, CardAttribute.Color))
-                }
+            val chips = buildList<Pair<String, CardAttribute>> {
+                if (editable) add("Add labels" to CardAttribute.Labels)
+                if (editable && assignedUsers.isEmpty()) add("Add assignee" to CardAttribute.Assignees)
+                if (editable && due == null) add("Add due date" to CardAttribute.DueDate)
+                if (editable && start == null) add("Add start date" to CardAttribute.StartDate)
+                if (editable && colorHex == null) add("Add color" to CardAttribute.Color)
             }
             val hasRows = assignedUsers.isNotEmpty() || due != null || start != null || colorHex != null
 
@@ -234,19 +228,27 @@ fun DetailsTabContent(
                     }
 
                     if (chips.isNotEmpty()) {
+                        // Con su título: los botones colgando debajo de las filas no decían de qué
+                        // iban. «ADD TO CARD» los presenta como lo que la tarjeta aún NO tiene.
+                        CardAttributeActionsLabel(
+                            modifier = Modifier.padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = if (hasRows) 6.dp else 14.dp,
+                            )
+                        )
                         FlowRow(
                             modifier = Modifier.padding(
                                 start = 14.dp,
                                 end = 14.dp,
-                                top = if (hasRows) 4.dp else 14.dp,
+                                top = 8.dp,
                                 bottom = 14.dp,
                             ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            chips.forEach { (label, icon, attribute) ->
+                            chips.forEach { (label, attribute) ->
                                 CardAttributeChip(
-                                    icon = icon,
                                     label = label,
                                     testTag = "card_attr_add_${attribute.name.lowercase()}",
                                     onClick = { editing = attribute },

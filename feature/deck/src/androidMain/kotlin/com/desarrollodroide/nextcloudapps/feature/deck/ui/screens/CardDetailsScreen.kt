@@ -92,6 +92,7 @@ fun CardDetailsScreen(
         isLoadingAttachments = isLoadingAttachments,
         serverUrl = serverUrl,
         authHeader = authHeader,
+        currentUserId = sessionInfo.username,
         boardId = boardId,
         description = description,
         onBackClick = onBackClick,
@@ -218,6 +219,8 @@ internal fun CardDetailsScreenContent(
     isLoadingAttachments: Boolean,
     serverUrl: String,
     authHeader: String,
+    /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
+    currentUserId: String? = null,
     boardId: Int,
     /** «Tablero › Lista» de la cabecera. Nulos, la miga no se pinta. */
     boardTitle: String? = null,
@@ -283,6 +286,7 @@ SelectionContainer {
                         isLoadingAttachments = isLoadingAttachments,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
+                        currentUserId = currentUserId,
                         boardId = boardId,
                         description = description,
                         onDescriptionChange = onDescriptionChange,
