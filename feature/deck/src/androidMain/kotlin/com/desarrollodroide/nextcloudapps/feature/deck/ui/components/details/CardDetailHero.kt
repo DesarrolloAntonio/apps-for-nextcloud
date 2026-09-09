@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +70,14 @@ fun CardDetailHero(
     boardTitle: String? = null,
     stackTitle: String? = null,
     readOnly: Boolean = false,
+    /**
+     * Hay una escritura en vuelo contra el servidor.
+     *
+     * Toda modificación —una etiqueta, una fecha, el color— va al servidor y tarda lo que tarde la
+     * red. Hasta ahora la pantalla no decía nada mientras tanto: tocabas y no pasaba nada visible
+     * durante segundos, que es indistinguible de que se haya colgado.
+     */
+    isSaving: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     // La cabecera va NEUTRA. El color de la tarjeta se enseña como acento —una forma pequeña
@@ -80,8 +93,9 @@ fun CardDetailHero(
         ?.takeIf { it.isNotBlank() }
         ?.let { ColorUtils.parseColorString(it) }
 
+    Box(modifier = modifier.fillMaxWidth()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
             .background(background)
@@ -203,6 +217,26 @@ fun CardDetailHero(
                     }
                 }
             }
+        }
+    }
+
+        // La barra va SUPERPUESTA al borde de abajo de la cabecera, no dentro del flujo: metida
+        // entre el título y las etiquetas empujaba todo hacia abajo al aparecer y lo devolvía al
+        // desaparecer, y un salto de layout cada vez que guardas es peor que no avisar.
+        AnimatedVisibility(
+            visible = isSaving,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50)),
+            )
         }
     }
 }

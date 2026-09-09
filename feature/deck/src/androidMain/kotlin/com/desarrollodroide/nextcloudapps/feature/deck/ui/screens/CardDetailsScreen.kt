@@ -32,6 +32,10 @@ fun CardDetailsScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isSavingCard by viewModel.isSavingCard.collectAsState()
+    // Los comentarios no pasan por el ViewModel, así que su «en vuelo» se cuenta aquí y se suma al
+    // de la tarjeta: para el usuario es la misma espera y merece el mismo aviso.
+    var commentWrites by remember { mutableStateOf(0) }
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()
@@ -93,6 +97,7 @@ fun CardDetailsScreen(
         serverUrl = serverUrl,
         authHeader = authHeader,
         currentUserId = sessionInfo.username,
+        isSaving = isSavingCard || commentWrites > 0,
         boardId = boardId,
         description = description,
         onBackClick = onBackClick,
@@ -149,18 +154,28 @@ fun CardDetailsScreen(
         },
         onAddComment = { message, parentId ->
             coroutineScope.launch {
-                viewModel.createComment(cardId, message, parentId)
-                    .onSuccess { newComment ->
-                        comments = listOf(newComment) + comments
-                    }
+                commentWrites++
+                try {
+                    viewModel.createComment(cardId, message, parentId)
+                        .onSuccess { newComment ->
+                            comments = listOf(newComment) + comments
+                        }
+                } finally {
+                    commentWrites--
+                }
             }
         },
         onDeleteComment = { commentId ->
             coroutineScope.launch {
-                viewModel.deleteComment(cardId, commentId)
-                    .onSuccess {
-                        comments = comments.filter { it.id != commentId }
-                    }
+                commentWrites++
+                try {
+                    viewModel.deleteComment(cardId, commentId)
+                        .onSuccess {
+                            comments = comments.filter { it.id != commentId }
+                        }
+                } finally {
+                    commentWrites--
+                }
             }
         },
         onLoadActivity = {
@@ -221,6 +236,8 @@ internal fun CardDetailsScreenContent(
     authHeader: String,
     /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
     currentUserId: String? = null,
+    /** Hay una escritura de la tarjeta en vuelo contra el servidor. */
+    isSaving: Boolean = false,
     boardId: Int,
     /** «Tablero › Lista» de la cabecera. Nulos, la miga no se pinta. */
     boardTitle: String? = null,
@@ -317,6 +334,7 @@ SelectionContainer {
                                     }
                                 },
                                 onBack = onBackClick,
+                                isSaving = isSaving,
                                 boardTitle = boardTitle,
                                 stackTitle = stackTitle,
                                 readOnly = isArchived
