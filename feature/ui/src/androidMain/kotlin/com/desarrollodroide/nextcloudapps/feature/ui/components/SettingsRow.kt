@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.settings.ui.components
+package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -34,8 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 
 /**
  * Cabecera de sección: un icono pequeño en forma de trébol y la etiqueta, ambos en `primary`.
@@ -126,6 +124,12 @@ fun SettingsRow(
      */
     titleTestTag: String? = null,
     subtitleTestTag: String? = null,
+    /**
+     * Cuántas líneas admite el subtítulo. Dos para lo normal; alguna explicación de verdad
+     * —cómo se despliega una carpeta, por ejemplo— necesita más, y recortarla a dos la deja a
+     * medias.
+     */
+    subtitleMaxLines: Int = 2,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
     onClick: (() -> Unit)? = null,
@@ -226,7 +230,7 @@ fun SettingsRow(
                             ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = subtitleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
