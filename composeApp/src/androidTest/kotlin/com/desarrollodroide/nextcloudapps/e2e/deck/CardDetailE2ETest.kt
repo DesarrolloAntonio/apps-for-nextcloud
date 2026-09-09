@@ -585,10 +585,14 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             )
 
             // Find comment input and type text
+            // Por tag, NO por «el primer EditText»: en el detalle hay DOS campos de texto —el
+            // título de la tarjeta, en la cabecera, es un `BasicTextField`—, y el primero es ése.
+            // Así es como el comentario acababa escrito en el título y quedaban tarjetas llamadas
+            // «E2E test comment 1788884070694» en `card_tests`.
             val commentField = device.wait(
-                Until.findObject(By.clazz("android.widget.EditText")),
+                Until.findObject(By.res("card_comment_input")),
                 TIMEOUT
-            ) ?: throw AssertionError("Could not find comment input field")
+            ) ?: throw AssertionError("Could not find comment input field (card_comment_input)")
             commentField.click()
             waitFor(300)
             commentField.text = commentText
