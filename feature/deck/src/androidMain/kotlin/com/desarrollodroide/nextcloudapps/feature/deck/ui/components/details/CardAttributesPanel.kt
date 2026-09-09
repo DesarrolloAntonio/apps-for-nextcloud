@@ -1,8 +1,14 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 
 /**
@@ -74,6 +83,12 @@ fun CardAttributesPanel(
  * muestrario: el color prometía un significado que no tenía. Quien identifica el atributo es el
  * icono; el color se reserva para lo que sí lo usa —las etiquetas, el color de la tarjeta—.
  *
+ * La **forma sí cambia** por atributo, como en el lienzo. No es la misma discusión que el color:
+ * el color significa algo en otra parte de esta pantalla —las etiquetas, el color de la tarjeta—,
+ * así que teñir el icono prometía un vínculo que no existía; la forma no codifica nada más aquí,
+ * y da una segunda pista para reconocer la fila de un vistazo. Y morfea al pulsar, como las filas
+ * de Ajustes y las tarjetas del tablero.
+ *
  * [onEdit] a `null` deja la fila como información pura, sin lápiz ni pulsación — que es lo que
  * queda en una tarjeta archivada.
  */
@@ -84,21 +99,41 @@ fun CardAttributeRow(
     modifier: Modifier = Modifier,
     /** Identificador para los E2E; sin él la fila sólo se puede buscar por su texto. */
     testTag: String? = null,
+    restShape: ExpressiveShape = ExpressiveShape.Cookie,
+    pressShape: ExpressiveShape = ExpressiveShape.Clover,
     onEdit: (() -> Unit)? = null,
     value: @Composable () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val morph by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
+        label = "attrMorph",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier)
+            .then(
+                if (onEdit != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = onEdit,
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(ExpressiveShape.Squircle.asShape())
+                .clip(MorphingShape(restShape, pressShape, morph))
                 .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
