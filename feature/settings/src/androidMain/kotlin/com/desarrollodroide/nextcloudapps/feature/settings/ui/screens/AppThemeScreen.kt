@@ -138,7 +138,7 @@ fun AppThemeScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Every surface, label and board colour comes from one source",
+                    text = "Every surface, label and board color comes from one source",
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -186,7 +186,7 @@ fun AppThemeScreen(
                     SettingsSectionHeader(icon = Icons.Outlined.Palette, label = "Palette")
                     if (useDynamicColors) {
                         Text(
-                            text = "Off while wallpaper colours are on",
+                            text = "Off while wallpaper colors are on",
                             modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,7 +219,7 @@ private fun themeCaption(mode: ThemeMode, seedColor: Int?, dynamic: Boolean): St
         ThemeMode.DARK -> "Dark"
     }
     val paletteText = when {
-        dynamic -> "Wallpaper colours"
+        dynamic -> "Wallpaper colors"
         else -> ThemeColors.firstOrNull { it.seed == seedColor }?.name ?: "Custom"
     }
     return "$modeText · $paletteText"
@@ -440,7 +440,7 @@ private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     }
 }
 
-/** «Wallpaper colours», con su interruptor. Encendido, se tiñe él mismo de lo que promete. */
+/** «Wallpaper colors», con su interruptor. Encendido, se tiñe él mismo de lo que promete. */
 @Composable
 private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val container by animateColorAsState(
@@ -493,7 +493,7 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
                 .padding(horizontal = 16.dp)
         ) {
             Text(
-                text = "Wallpaper colours",
+                text = "Wallpaper colors",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = content,

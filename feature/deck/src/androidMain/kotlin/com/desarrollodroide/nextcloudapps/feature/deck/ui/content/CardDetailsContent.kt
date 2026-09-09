@@ -100,6 +100,8 @@ fun CardDetailsContent(
     isLoadingAttachments: Boolean,
     serverUrl: String,
     authHeader: String,
+    /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
+    currentUserId: String? = null,
     boardId: Int,
     description: String,
     onDescriptionChange: (String) -> Unit,
@@ -223,6 +225,7 @@ fun CardDetailsContent(
                 header = header,
                 comments = comments,
                 isLoading = isLoadingComments,
+                currentUserId = currentUserId,
                 onAddComment = onAddComment,
                 onDeleteComment = onDeleteComment
             )

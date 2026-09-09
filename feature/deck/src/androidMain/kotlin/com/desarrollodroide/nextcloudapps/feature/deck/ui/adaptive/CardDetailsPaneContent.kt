@@ -158,6 +158,7 @@ SelectionContainer {
                         isLoadingAttachments = isLoadingAttachments,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
+                        currentUserId = sessionInfo.username,
                         boardId = boardId,
                         description = description,
                         onDescriptionChange = { newDescription ->

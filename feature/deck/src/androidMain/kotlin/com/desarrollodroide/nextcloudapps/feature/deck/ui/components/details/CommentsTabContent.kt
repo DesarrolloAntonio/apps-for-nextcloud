@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,10 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 
 @Composable
@@ -39,6 +44,8 @@ fun CommentsTabContent(
     header: @Composable () -> Unit = {},
     comments: List<Comment>,
     isLoading: Boolean,
+    /** Quién soy, para saber qué burbujas van a la derecha. Sin él, todas van a la izquierda. */
+    currentUserId: String? = null,
     onAddComment: (String, Int?) -> Unit,
     onDeleteComment: (Int) -> Unit
 ) {
@@ -79,34 +86,56 @@ fun CommentsTabContent(
     ) {
         item { header() }
 
-        item {
-            Column(modifier = Modifier.padding(16.dp)) {
-                // Comment input area (Nextcloud web style)
-                Row(
+        when {
+            isLoading -> item {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    verticalAlignment = Alignment.Top
+                        .padding(48.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Avatar placeholder for current user
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Y",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    CircularProgressIndicator()
+                }
+            }
+            comments.isEmpty() -> item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Comment,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "No comments yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                }
+            }
+            else -> items(comments) { comment ->
+                CommentItem(
+                    comment = comment,
+                    isMine = currentUserId != null && comment.actorId == currentUserId,
+                    onReply = { replyingTo = comment },
+                    onDelete = { commentToDelete = comment },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
 
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
+        // La caja de escribir va al FINAL, debajo de la conversación, como en el lienzo y como en
+        // cualquier chat: arriba separaba la cabecera de los comentarios y obligaba a leer al revés.
+        item {
+            // Sin el avatar del propio usuario: en un compositor de una línea ocupaba sitio para
+            // recordarte quién eres, que es lo único que ya sabes.
+            Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         // Reply indicator
                         replyingTo?.let { reply ->
                             Surface(
@@ -159,107 +188,77 @@ fun CommentsTabContent(
                             }
                         }
 
-                        // Input field
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = RoundedCornerShape(8.dp)
+                        // La caja, como la píldora del lienzo: 56dp de alto, esquina completa y
+                        // el botón de enviar RELLENO al final. Era un `OutlinedTextField` metido
+                        // en un `Surface` de esquina 8 con el avatar al lado — tres cajas para un
+                        // campo de una línea, y el enviar como un icono suelto que no parecía un
+                        // botón.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = commentText,
-                                    onValueChange = { commentText = it },
-                                    modifier = Modifier.weight(1f),
-                                    placeholder = {
-                                        Text(
-                                            if (replyingTo != null) "Write a reply..." else "Write a comment...",
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = Color.Transparent,
-                                        unfocusedContainerColor = Color.Transparent,
-                                        focusedBorderColor = Color.Transparent,
-                                        unfocusedBorderColor = Color.Transparent
-                                    ),
-                                    textStyle = MaterialTheme.typography.bodyMedium,
-                                    singleLine = false,
-                                    maxLines = 4
-                                )
-
-                                IconButton(
-                                    onClick = {
-                                        if (commentText.isNotBlank()) {
-                                            onAddComment(commentText, replyingTo?.id)
-                                            commentText = ""
-                                            replyingTo = null
-                                        }
-                                    },
-                                    enabled = commentText.isNotBlank()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Send,
-                                        contentDescription = "Send",
-                                        tint = if (commentText.isNotBlank())
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (commentText.isEmpty()) {
+                                    Text(
+                                        text = if (replyingTo != null) {
+                                            "Write a reply..."
+                                        } else {
+                                            "Write a comment..."
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                BasicTextField(
+                                    value = commentText,
+                                    onValueChange = { commentText = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    maxLines = 4
+                                )
+                            }
+
+                            val puedeEnviar = commentText.isNotBlank()
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 8.dp)
+                                    .size(44.dp)
+                                    .clip(ExpressiveShape.Squircle.asShape())
+                                    .background(
+                                        if (puedeEnviar) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        }
+                                    )
+                                    .clickable(enabled = puedeEnviar) {
+                                        onAddComment(commentText, replyingTo?.id)
+                                        commentText = ""
+                                        replyingTo = null
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Send,
+                                    contentDescription = "Send",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (puedeEnviar) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    }
+                                )
                             }
                         }
                     }
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(bottom = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-            }
-        }
-
-        when {
-            isLoading -> item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(48.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-            comments.isEmpty() -> item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.Comment,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "No comments yet",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                }
-            }
-            else -> items(comments) { comment ->
-                CommentItem(
-                    comment = comment,
-                    onReply = { replyingTo = comment },
-                    onDelete = { commentToDelete = comment },
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
             }
         }
 
@@ -267,135 +266,151 @@ fun CommentsTabContent(
     }
 }
 
+/**
+ * Un comentario, como **burbuja de conversación** (*04 — Card* del lienzo).
+ *
+ * Era una fila plana: avatar, nombre, hora y el texto debajo, todas iguales y todas a la
+ * izquierda. En una tarjeta compartida eso es una lista de actas, no una conversación — no se ve
+ * de un vistazo quién dijo qué ni cuál es tuyo. Los míos van a la derecha y en
+ * `primaryContainer`; los demás a la izquierda. La esquina que apunta al avatar se queda pequeña,
+ * que es lo que hace que la burbuja «salga» de quien habla.
+ */
 @Composable
 private fun CommentItem(
     comment: Comment,
+    isMine: Boolean,
     onReply: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val esquina = 28.dp
+    val pico = 8.dp
+    val forma = if (isMine) {
+        RoundedCornerShape(esquina, pico, esquina, esquina)
+    } else {
+        RoundedCornerShape(pico, esquina, esquina, esquina)
+    }
+    val fondo = if (isMine) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val contenido = if (isMine) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Start
+            .padding(vertical = 6.dp),
+        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
     ) {
-        // Avatar with initials
-        val initials = getInitials(comment.actorDisplayName)
-        val avatarColor = getAvatarColor(comment.actorId)
+        if (!isMine) CommentAvatar(comment)
 
-        Box(
+        Column(
             modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(avatarColor),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 12.dp)
+                .weight(1f, fill = false)
+                .clip(forma)
+                .background(fondo)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = initials,
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            // Header: name and time
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = comment.actorDisplayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = contenido,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = formatRelativeTime(comment.creationDateTime),
+                    modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = contenido.copy(alpha = 0.65f),
                 )
                 Spacer(modifier = Modifier.weight(1f))
-
-                // Action buttons (always visible on mobile for touch)
-                Row {
-                    IconButton(
-                        onClick = onReply,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Reply,
-                            contentDescription = "Reply",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Delete,
-                            contentDescription = "Delete",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                IconButton(onClick = onReply, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Reply,
+                        contentDescription = "Reply",
+                        modifier = Modifier.size(17.dp),
+                        tint = contenido.copy(alpha = 0.7f),
+                    )
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Delete",
+                        modifier = Modifier.size(17.dp),
+                        tint = contenido.copy(alpha = 0.7f),
+                    )
                 }
             }
 
-            // Reply indicator (if replying to another comment)
             comment.replyTo?.let { parentComment ->
-                Surface(
-                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(6.dp)
+                Row(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(contenido.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(20.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                                    RoundedCornerShape(1.dp)
-                                )
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .height(22.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(contenido.copy(alpha = 0.5f))
+                    )
+                    Column(modifier = Modifier.padding(start = 8.dp)) {
+                        Text(
+                            text = parentComment.actorDisplayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = contenido.copy(alpha = 0.8f),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = parentComment.actorDisplayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = parentComment.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = parentComment.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = contenido.copy(alpha = 0.7f),
+                        )
                     }
                 }
             }
 
-            // Comment message
             Text(
                 text = comment.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 3.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = contenido,
             )
         }
+
+        if (isMine) CommentAvatar(comment)
+    }
+}
+
+/** La inicial de quien habla, en la forma de galleta del lienzo. */
+@Composable
+private fun CommentAvatar(comment: Comment) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(ExpressiveShape.Cookie.asShape())
+            .background(getAvatarColor(comment.actorId)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = getInitials(comment.actorDisplayName),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
