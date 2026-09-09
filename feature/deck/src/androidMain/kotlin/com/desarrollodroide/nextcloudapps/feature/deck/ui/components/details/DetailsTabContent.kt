@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -175,6 +176,8 @@ fun DetailsTabContent(
                             icon = Icons.Outlined.Group,
                             label = "Assigned to",
                             testTag = "card_attr_assignees",
+                            restShape = ExpressiveShape.Cookie,
+                            pressShape = ExpressiveShape.Clover,
                             onEdit = if (editable) ({ editing = CardAttribute.Assignees }) else null,
                         ) {
                             AssigneesValue(assignedUsers)
@@ -186,6 +189,8 @@ fun DetailsTabContent(
                             icon = Icons.Outlined.Event,
                             label = "Due",
                             testTag = "card_attr_due",
+                            restShape = ExpressiveShape.Clover,
+                            pressShape = ExpressiveShape.Squircle,
                             onEdit = if (editable) ({ editing = CardAttribute.DueDate }) else null,
                         ) {
                             CardDateValue(due)
@@ -197,6 +202,8 @@ fun DetailsTabContent(
                             icon = Icons.Outlined.Schedule,
                             label = "Start",
                             testTag = "card_attr_start",
+                            restShape = ExpressiveShape.Sunny,
+                            pressShape = ExpressiveShape.Cookie,
                             onEdit = if (editable) ({ editing = CardAttribute.StartDate }) else null,
                         ) {
                             CardDateValue(start)
@@ -208,6 +215,8 @@ fun DetailsTabContent(
                             icon = Icons.Outlined.Palette,
                             label = "Color",
                             testTag = "card_attr_color",
+                            restShape = ExpressiveShape.Burst,
+                            pressShape = ExpressiveShape.Clover,
                             onEdit = if (editable) ({ editing = CardAttribute.Color }) else null,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
