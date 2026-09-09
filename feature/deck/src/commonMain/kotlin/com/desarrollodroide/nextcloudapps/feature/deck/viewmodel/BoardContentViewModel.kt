@@ -78,6 +78,34 @@ class BoardContentViewModel(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
+    /**
+     * Cuántas escrituras de tarjeta hay en vuelo. Es un CONTADOR y no un booleano porque se pueden
+     * solapar —marcar hecha y cambiar el color casi a la vez— y con un booleano la primera en
+     * terminar apagaría el indicador con la otra todavía en camino.
+     */
+    private val _cardWritesInFlight = MutableStateFlow(0)
+
+    /**
+     * ¿Se está guardando algo de la tarjeta ahora mismo?
+     *
+     * Toda escritura va contra el servidor y tarda lo que tarde la red; hasta hoy la pantalla no
+     * decía nada mientras tanto, así que poner una etiqueta o una fecha parecía que se había
+     * quedado colgado. Reportado por el usuario el 2026-09-09.
+     */
+    val isSavingCard: StateFlow<Boolean> = _cardWritesInFlight
+        .map { it > 0 }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Lanza una escritura de tarjeta contando que está en vuelo. */
+    private fun launchCardWrite(block: suspend () -> Unit): Job = viewModelScope.launch {
+        _cardWritesInFlight.update { it + 1 }
+        try {
+            block()
+        } finally {
+            _cardWritesInFlight.update { it - 1 }
+        }
+    }
+
     private val loadingStacks = mutableSetOf<String>()
     private var currentLoadingBoardId: Int? = null
     private var autoLoadImagesJob: Job? = null
@@ -803,7 +831,7 @@ class BoardContentViewModel(
         // order, persisting a stale title. Debounce so only the final value
         // (after a typing pause) is saved.
         titleSaveJob?.cancel()
-        titleSaveJob = viewModelScope.launch {
+        titleSaveJob = launchCardWrite {
             delay(400)
             try {
                 val account = sessionUseCase.getCurrentSession()
@@ -833,7 +861,7 @@ class BoardContentViewModel(
     /** [colorHex] is a hex without '#', or null to remove the card's colour. */
     fun setCardColor(card: Card, colorHex: String?) {
         val boardId = _boardId.value ?: return
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -862,7 +890,7 @@ class BoardContentViewModel(
     fun toggleCardDone(cardId: Int, stackId: Int, currentlyDone: Boolean) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -897,7 +925,7 @@ class BoardContentViewModel(
     fun archiveCard(cardId: Int, stackId: Int) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -931,7 +959,7 @@ class BoardContentViewModel(
     fun unarchiveCard(cardId: Int, stackId: Int) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1019,7 +1047,7 @@ class BoardContentViewModel(
     fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1046,7 +1074,7 @@ class BoardContentViewModel(
     fun unassignUserFromCard(cardId: Int, stackId: Int, userId: String) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1390,7 +1418,7 @@ class BoardContentViewModel(
     fun updateCardDueDate(cardId: Int, stackId: Int, dueDate: String?) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1427,7 +1455,7 @@ class BoardContentViewModel(
     fun updateCardStartDate(cardId: Int, stackId: Int, startDate: String?) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1456,7 +1484,7 @@ class BoardContentViewModel(
     fun updateCardDescription(cardId: Int, stackId: Int, newDescription: String) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
+        launchCardWrite {
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
@@ -1492,8 +1520,8 @@ class BoardContentViewModel(
     fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession() ?: return@launch
+        launchCardWrite {
+            val account = sessionUseCase.getCurrentSession() ?: return@launchCardWrite
             manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to assign label" }
@@ -1505,8 +1533,8 @@ class BoardContentViewModel(
     fun removeLabelFromCard(stackId: Int, cardId: Int, labelId: Int) {
         val boardId = _boardId.value ?: return
 
-        viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession() ?: return@launch
+        launchCardWrite {
+            val account = sessionUseCase.getCurrentSession() ?: return@launchCardWrite
             manageCardsUseCase.removeLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to remove label" }

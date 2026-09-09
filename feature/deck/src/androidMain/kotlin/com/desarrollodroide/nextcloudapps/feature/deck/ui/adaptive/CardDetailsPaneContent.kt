@@ -45,6 +45,9 @@ fun CardDetailsPaneContent(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    // Si hay una escritura en vuelo, la cabecera lo enseña: tocar una etiqueta y no ver nada
+    // durante segundos es indistinguible de que la app se haya colgado.
+    val isSavingCard by viewModel.isSavingCard.collectAsState()
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()
@@ -74,6 +77,9 @@ fun CardDetailsPaneContent(
     val context = LocalContext.current
     val clipboardHasImage = rememberClipboardHasImage()
     var isUploadingAttachment by remember { mutableStateOf(false) }
+    // Los comentarios no pasan por el ViewModel, así que su «en vuelo» se cuenta aquí y se suma al
+    // de la tarjeta: para el usuario es la misma espera y merece el mismo aviso.
+    var commentWrites by remember { mutableStateOf(0) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
 
     if (card == null) {
@@ -212,6 +218,8 @@ SelectionContainer {
                                     viewModel.updateCardTitle(card, it)
                                 },
                                 onBack = onBackClick,
+                                isSaving = isSavingCard || commentWrites > 0 ||
+                                    isUploadingAttachment,
                                 // La miga «tablero › lista». En la tablet los dos paneles se ven
                                 // a la vez y el tablero está ahí al lado, pero la lista NO: la
                                 // tarjeta no dice de qué pila viene si no se pinta aquí.
@@ -234,18 +242,28 @@ SelectionContainer {
                         },
                         onAddComment = { message, parentId ->
                             coroutineScope.launch {
-                                viewModel.createComment(cardId, message, parentId)
-                                    .onSuccess { newComment ->
-                                        comments = listOf(newComment) + comments
-                                    }
+                                commentWrites++
+                                try {
+                                    viewModel.createComment(cardId, message, parentId)
+                                        .onSuccess { newComment ->
+                                            comments = listOf(newComment) + comments
+                                        }
+                                } finally {
+                                    commentWrites--
+                                }
                             }
                         },
                         onDeleteComment = { commentId ->
                             coroutineScope.launch {
-                                viewModel.deleteComment(cardId, commentId)
-                                    .onSuccess {
-                                        comments = comments.filter { it.id != commentId }
-                                    }
+                                commentWrites++
+                                try {
+                                    viewModel.deleteComment(cardId, commentId)
+                                        .onSuccess {
+                                            comments = comments.filter { it.id != commentId }
+                                        }
+                                } finally {
+                                    commentWrites--
+                                }
                             }
                         },
                         onLoadActivity = {
