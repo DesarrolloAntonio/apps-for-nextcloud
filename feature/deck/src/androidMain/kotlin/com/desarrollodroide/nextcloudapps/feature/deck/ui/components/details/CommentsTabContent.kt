@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
-import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils as DeckDateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -217,7 +218,14 @@ fun CommentsTabContent(
                                 BasicTextField(
                                     value = commentText,
                                     onValueChange = { commentText = it },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    // Con tag propio: en esta pantalla hay DOS campos de texto —el
+                                    // título de la tarjeta en la cabecera es otro— y un test que
+                                    // busca «el primer EditText» acaba escribiendo el comentario
+                                    // en el título. Pasó: quedaron tarjetas llamadas
+                                    // «E2E test comment 1788884070694».
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("card_comment_input"),
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                                         color = MaterialTheme.colorScheme.onSurface
                                     ),
@@ -446,5 +454,12 @@ private fun getAvatarColor(actorId: String): Color {
  * el servidor manda UTC, así que un comentario escrito a las 07:48 en Madrid salía como 05:48 —dos
  * horas en el pasado, y justo debajo de un «Modified 07:47» que sí era local—.
  */
+/**
+ * «hace 2 h», no «2026-09-09 09:04».
+ *
+ * Se llamaba `formatRelativeTime` y devolvía la fecha absoluta, que es lo contrario de lo que
+ * promete el nombre. En una conversación la hora exacta no dice nada; lo que se quiere saber es
+ * si es de hace un rato o de la semana pasada.
+ */
 private fun formatRelativeTime(isoDateTime: String): String =
-    DateUtils.formatServerDateTime(isoDateTime)
+    DeckDateUtils.formatRelativeTime(isoDateTime)
