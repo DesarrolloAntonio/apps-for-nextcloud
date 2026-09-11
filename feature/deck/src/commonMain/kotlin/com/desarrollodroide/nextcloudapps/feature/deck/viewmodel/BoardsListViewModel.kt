@@ -230,7 +230,11 @@ class BoardsListViewModel(
 
     /**
      * Select a board (used by BoardDetailsScreen)
-     * Simple: fetch from server, save to Room, read from Room once
+     * Room first, then fetch from server, save to Room, and read from Room again.
+     *
+     * Leer Room ANTES de ir a la red: sin conexión la petición tarda ~9 s en darse por fallida, y
+     * mientras tanto el detalle decía «No labels yet» en un tablero que tenía sus etiquetas en
+     * local (medido en el simulador iOS con `--simulate-offline`, 2026-09-11).
      */
     fun selectBoard(boardId: Int) {
         selectBoardJob?.cancel()
@@ -241,6 +245,8 @@ class BoardsListViewModel(
                 _error.value = "No active account found"
                 return@launch
             }
+
+            manageBoardUseCase.getBoard(account, boardId)?.let { _selectedBoard.value = it }
 
             _isLoading.value = true
             _error.value = null

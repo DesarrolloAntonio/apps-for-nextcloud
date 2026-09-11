@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.deck.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -164,6 +165,8 @@ class FakeBoardRepository : BoardRepository {
     var cloneBoardResult: Result<Board> = Result.success(testBoard())
     var fetchBoardsResult: Result<List<Board>> = Result.success(emptyList())
     var refreshBoardResult: Result<Boolean> = Result.success(true)
+    /** Si está puesto, `refreshBoard` no contesta hasta que se complete: una red lenta o caída. */
+    var refreshBoardGate: CompletableDeferred<Unit>? = null
     var shareBoardResult: Result<Unit> = Result.success(Unit)
     var activityResult: Result<List<Activity>> = Result.success(emptyList())
     var createLabelResult: Result<Label> = Result.success(testLabel())
@@ -177,7 +180,10 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int) = boardById
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = fetchBoardsResult
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
-    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = refreshBoardResult
+    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean> {
+        refreshBoardGate?.await()
+        return refreshBoardResult
+    }
     override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board> {
         createBoardCalls.add(title to color)

@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
 import com.desarrollodroide.nextcloudapps.model.User
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -350,6 +351,51 @@ class BoardsListViewModelTest {
 
             viewModel.clearSelectedBoard()
             assertNull(viewModel.uiState.value.selectedBoard)
+        }
+    }
+
+    // MARK: - selectBoard
+
+    @Test
+    fun `selectBoard shows the local board before the network answers, then the refreshed one`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 7, title = "Local", labels = listOf(testLabel(boardId = 7)))
+        val network = CompletableDeferred<Unit>()
+        boardRepo.refreshBoardGate = network
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.selectBoard(7)
+
+            // La red aún no ha contestado (sin conexión tarda ~9 s en darse por fallida): lo de
+            // Room tiene que estar ya, etiquetas incluidas.
+            assertEquals("Local", viewModel.uiState.value.selectedBoard?.title)
+            assertEquals(1, viewModel.uiState.value.selectedBoard?.labels?.size)
+
+            // Y cuando contesta, se relee: lo refrescado sustituye a lo local.
+            boardRepo.boardById = testBoard(id = 7, title = "Refreshed")
+            network.complete(Unit)
+            assertEquals("Refreshed", viewModel.uiState.value.selectedBoard?.title)
+        }
+    }
+
+    @Test
+    fun `selectBoard keeps the local board when the refresh fails`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 7, title = "Local", labels = listOf(testLabel(boardId = 7)))
+        boardRepo.refreshBoardResult = Result.failure(Exception("Unable to resolve host"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.selectBoard(7)
+
+            assertEquals("Local", viewModel.uiState.value.selectedBoard?.title)
+            assertEquals(1, viewModel.uiState.value.selectedBoard?.labels?.size)
+            assertFalse(viewModel.uiState.value.isLoading)
         }
     }
 
