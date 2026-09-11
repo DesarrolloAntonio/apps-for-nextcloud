@@ -586,7 +586,12 @@ struct NewsArticlesView: View {
                     ) {
                         selectedArticle = article
                     }
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    // La tarjeta de cristal del lienzo se le da a la fila; el aire va DENTRO
+                    // de la tarjeta, o su `clipShape` le corta el texto.
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 13)
+                    .mistCard(radius: 26)
+                    .padding(.vertical, 7)
                     // IOS-36: las acciones de deslizar salen de los AJUSTES, no cableadas a mano.
                     //
                     // Estaban fijas —arrastrar a la derecha marcaba leído, a la izquierda ponía
@@ -606,9 +611,23 @@ struct NewsArticlesView: View {
                         rowMaxYs[article.id] = newMaxY
                         updateMarkAsReadFromGeometry()
                     }
+                    // Los `listRow*` tienen que ir **lo último**, DETRÁS de `.onGeometryChange`.
+                    //
+                    // Medido el 2026-09-11 por bisección: puestos antes, ese modificador los
+                    // envuelve y el `List` deja de verlos — fondo blanco opaco en cada fila,
+                    // separadores entre tarjetas, insets ignorados. Tres filas mínimas con los
+                    // mismos `listRow*` como último modificador salían perfectas en esta misma
+                    // lista, así que el contenedor estaba bien y el fallo era el orden.
+                    .listRowInsets(EdgeInsets(top: 0, leading: MistScheme.pad,
+                                              bottom: 0, trailing: MistScheme.pad))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             .listStyle(.plain)
+            .listSectionSeparator(.hidden, edges: .all)
+            .scrollContentBackground(.hidden)
+            .background { MistBackground() }
             .environment(\.defaultMinListRowHeight, 0)
             .coordinateSpace(name: "articleListSpace")
             .onAppear {
@@ -925,8 +944,10 @@ struct ArticleRowView: View {
                         .fontWeight(article.unread ? .bold : .regular)
                 }
 
-                // Body preview (2 lines like Android)
-                if let body = article.body {
+                // Body preview (2 lines like Android) — o la URL, si el artículo es sólo un enlace.
+                if let link = linkOnlyURL {
+                    linkLine(link)
+                } else if let body = article.body {
                     let preview = String(stripHTML(body).prefix(100))
                     if !preview.isEmpty {
                         Text(preview)
@@ -1032,8 +1053,10 @@ struct ArticleRowView: View {
                 }
             }
 
-            // Second row: body preview (full width, 150 chars, 2 lines)
-            if let body = article.body {
+            // Second row: body preview (full width, 150 chars, 2 lines) — o la URL.
+            if let link = linkOnlyURL {
+                linkLine(link)
+            } else if let body = article.body {
                 let preview = String(stripHTML(body).prefix(150))
                 if !preview.isEmpty {
                     Text(preview)
@@ -1042,6 +1065,42 @@ struct ArticleRowView: View {
                         .lineLimit(2)
                 }
             }
+        }
+    }
+
+    // MARK: - Artículo-enlace
+
+    /// La URL a enseñar cuando el artículo **no es más que un enlace** (feeds tipo Hacker News:
+    /// `hnrss.org` manda de cuerpo «Article URL: … Comments URL: … Points: … # Comments: …»).
+    ///
+    /// El lienzo (`N_LINKS` en `ios4-news.jsx`) pinta esos artículos con una línea «🔗 URL» en vez
+    /// de extracto. La app volcaba el cuerpo en crudo y salía «Article URL: https://… Comments
+    /// URL: https://…» (visto en el simulador el 2026-09-11).
+    ///
+    /// La regla no mira el nombre del feed: quita del texto las URLs y las etiquetas de ese
+    /// formato, y si no queda prosa, el artículo es un enlace.
+    private var linkOnlyURL: String? {
+        guard let url = article.url, !url.isEmpty else { return nil }
+        let text = stripHTML(article.body ?? "")
+        let withoutURLs = text.replacingOccurrences(of: "https?://\\S+", with: " ",
+                                                     options: .regularExpression)
+        let withoutLabels = withoutURLs.replacingOccurrences(
+            of: "(?i)(article url|comments url|points|# ?comments)\\s*:?|[0-9#:]",
+            with: " ", options: .regularExpression)
+        let letters = withoutLabels.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+        return letters < 15 ? url : nil
+    }
+
+    private func linkLine(_ url: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "link")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            Text(URLUtils.formatForDisplay(url))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
     }
 

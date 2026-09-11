@@ -13,8 +13,7 @@ struct UpcomingCardsView: View {
 
     var body: some View {
         ZStack {
-            // Background
-            backgroundGradient
+            MistBackground()
 
             if viewModel.isLoading {
                 loadingView
@@ -57,17 +56,11 @@ struct UpcomingCardsView: View {
         }
     }
 
-    // MARK: - Background
-
-    private var backgroundGradient: some View {
-        AppBackgroundGradient()
-    }
-
     // MARK: - Cards List
 
     private var cardsList: some View {
         ScrollView {
-            LazyVStack(spacing: 12) {
+            LazyVStack(spacing: 26) {
                 // Overdue section
                 if !viewModel.overdueCards.isEmpty {
                     CollapsibleSection(
@@ -78,8 +71,9 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.overdue),
                         onToggle: { viewModel.toggleSection(.overdue) }
                     ) {
-                        ForEach(viewModel.overdueCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.overdueCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
@@ -96,8 +90,9 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.today),
                         onToggle: { viewModel.toggleSection(.today) }
                     ) {
-                        ForEach(viewModel.todayCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.todayCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
@@ -114,8 +109,9 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.tomorrow),
                         onToggle: { viewModel.toggleSection(.tomorrow) }
                     ) {
-                        ForEach(viewModel.tomorrowCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.tomorrowCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
@@ -132,8 +128,9 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.next7Days),
                         onToggle: { viewModel.toggleSection(.next7Days) }
                     ) {
-                        ForEach(viewModel.next7DaysCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.next7DaysCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
@@ -150,8 +147,9 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.later),
                         onToggle: { viewModel.toggleSection(.later) }
                     ) {
-                        ForEach(viewModel.laterCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.laterCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
@@ -168,17 +166,19 @@ struct UpcomingCardsView: View {
                         isExpanded: viewModel.isExpanded(.noDueDate),
                         onToggle: { viewModel.toggleSection(.noDueDate) }
                     ) {
-                        ForEach(viewModel.noDueDateCards, id: \.id) { card in
-                            UpcomingCardRow(card: card, menu: menu(for: card)) {
+                        ForEach(Array(viewModel.noDueDateCards.enumerated()), id: \.element.id) { index, card in
+                            UpcomingCardRow(card: card, menu: menu(for: card),
+                                            showsTopSeparator: index > 0) {
                                 navigateToCard(card)
                             }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
         }
+        .scrollIndicators(.hidden)
     }
 
     // MARK: - Loading & Empty States
@@ -245,48 +245,46 @@ struct CollapsibleSection<Content: View>: View {
     let onToggle: () -> Void
     @ViewBuilder let content: () -> Content
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        VStack(spacing: 8) {
-            // Header
+        let s = MistScheme.current(colorScheme)
+        return VStack(spacing: 0) {
+            // La cabecera deja de ser un bloque macizo de color a todo lo ancho y pasa a ser la
+            // etiqueta pequeña del lienzo: el color se queda en el glifo. Se conserva el plegado,
+            // que el lienzo no tiene pero la app sí, con el chevron a la derecha.
             Button {
                 withAnimation(.easeInOut(duration: 0.3)) {
                     onToggle()
                 }
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                        .rotationEffect(.degrees(isExpanded ? 0 : 0))
-
+                HStack(spacing: 7) {
                     Image(systemName: icon)
-                        .foregroundStyle(.white)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(color)
+                    Text(title.uppercased())
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.7)
+                        .foregroundStyle(s.secondary)
 
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(.white)
+                    Spacer(minLength: 8)
 
                     Text("\(count)")
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.white.opacity(0.8))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(.white.opacity(0.2)))
-
-                    Spacer()
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.tertiary)
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(s.tertiary)
                 }
-                .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(color)
-                )
+                .padding(.horizontal, MistScheme.pad + 8)
+                .padding(.bottom, 8)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             // Content
             if isExpanded {
-                content()
+                MistGroup { content() }
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -321,50 +319,61 @@ struct UpcomingCardRow: View {
     /// parámetro, así que ponerlo detrás rompería las seis llamadas `UpcomingCardRow(card:) { … }`.
     var menu: UpcomingCardMenu? = nil
 
+    /// La separa de la fila de arriba dentro del grupo de cristal. Va **antes** de `onTap` por el
+    /// mismo motivo que `menu`: el cierre final se enlaza con el último parámetro.
+    var showsTopSeparator: Bool = true
+
     let onTap: () -> Void
 
     private var isDone: Bool { card.done?.isEmpty == false }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Button {
+        let s = MistScheme.current(colorScheme)
+        return Button {
             onTap()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 13) {
                 // Done indicator
                 Image(systemName: card.done?.isEmpty == false ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(card.done?.isEmpty == false ? .green : .secondary)
+                    .font(.system(size: 19))
+                    .foregroundStyle(card.done?.isEmpty == false ? s.ok : s.tertiary)
 
                 // Card info
                 VStack(alignment: .leading, spacing: 4) {
                     Text(card.title)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.primary)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(s.label)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     // Labels
                     if let labels = card.labels, !labels.isEmpty {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 5) {
                             ForEach(Array(labels.prefix(3)), id: \.id) { label in
                                 Circle()
                                     .fill(Color(hex: label.color))
-                                    .frame(width: 8, height: 8)
+                                    .frame(width: 9, height: 9)
                             }
                             if labels.count > 3 {
                                 Text("+\(labels.count - 3)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(s.secondary)
                             }
                         }
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 // Due date badge
                 if let dueDate = card.duedate {
                     Text(formatDueDate(dueDate))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.secondary)
+                        .fixedSize()
                 }
 
                 if let menu {
@@ -393,16 +402,23 @@ struct UpcomingCardRow: View {
                     }
                     .accessibilityIdentifier("deck_card_menu")
                 } else {
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    MistDisclosure()
                 }
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemBackground))
-            )
+            .padding(.leading, 18)
+            .padding(.trailing, 14)
+            .padding(.vertical, 12)
+            .frame(minHeight: 56)
+            // Sin tarjeta propia: la fila va dentro del `MistGroup` de su sección.
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if showsTopSeparator {
+                    Rectangle()
+                        .fill(s.separator)
+                        .frame(height: 0.5)
+                        .padding(.leading, 50)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

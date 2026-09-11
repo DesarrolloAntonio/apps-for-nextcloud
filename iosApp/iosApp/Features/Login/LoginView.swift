@@ -6,8 +6,9 @@ import ComposeApp
 struct LoginView: View {
     @EnvironmentObject private var authManager: AuthManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appAccent) private var accent
     @StateObject private var viewModel = LoginViewModelWrapper()
-    @State private var animateGradient = false
     @State private var showManualLogin = false
     @State private var showQrScanner = false
     @FocusState private var focusedField: LoginField?
@@ -19,25 +20,10 @@ struct LoginView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // Animated gradient background
-                LinearGradient(
-                    colors: [
-                        Color.nextcloudBlue.opacity(0.8),
-                        Color.nextcloudDarkBlue,
-                        Color(hex: "001f3f")
-                    ],
-                    startPoint: animateGradient ? .topLeading : .bottomLeading,
-                    endPoint: animateGradient ? .bottomTrailing : .topTrailing
-                )
-                .ignoresSafeArea()
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) {
-                        animateGradient.toggle()
-                    }
-                }
-
-                // Floating clouds decoration
-                FloatingCloudsView()
+                // El wash de Mist. Se van el degradado azul animado y las nubes flotantes: eran
+                // decoración atada al azul y sobre el lavanda no pegan (el lienzo tampoco las
+                // tiene). `FloatingCloudsView` se borró el 2026-09-11; está en el historial de git.
+                MistBackground()
 
                 // Main content
                 ScrollView {
@@ -97,29 +83,51 @@ struct LoginView: View {
     // MARK: - Logo Section
 
     private var logoSection: some View {
-        VStack(spacing: 12) {
-            // Animated cloud icon
-            ZStack {
-                // Glow effect
-                Circle()
-                    .fill(Color.white.opacity(0.2))
-                    .frame(width: 120, height: 120)
-                    .blur(radius: 20)
-
-                // Cloud icon with shadow
-                Image(systemName: "cloud.fill")
-                    .font(.system(size: 70, weight: .medium))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-            }
-
-            Text("Nextcloud Apps")
-                .font(.system(size: 36, weight: .bold, design: .rounded))
+        let s = MistScheme.current(colorScheme)
+        return VStack(spacing: 14) {
+            // La marca del lienzo: un cuadrado de 92 con el degradado del hero, no un icono suelto
+            // con halo. Sobre el lavanda el halo blanco no se veía.
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 46, weight: .medium))
                 .foregroundStyle(.white)
+                .frame(width: 92, height: 92)
+                .background { MistHeroSurface(tint: accent, radius: 30) }
 
-            Text("Deck · Bookmarks · News · Notes")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.8))
+            VStack(spacing: 6) {
+                Text("Nextcloud Apps")
+                    .font(.system(size: 35, weight: .bold))
+                    .tracking(-1.1)
+                    .foregroundStyle(s.label)
+
+                Text("Deck · Bookmarks · News · Notes")
+                    .font(.system(size: 15))
+                    .foregroundStyle(s.secondary)
+            }
+        }
+    }
+
+    /// El campo del lienzo: píldora de 52 con `fieldBg` y filo de tarjeta.
+    private func mistField<Content: View>(
+        systemImage: String,
+        isFocused: Bool,
+        hasError: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let s = MistScheme.current(colorScheme)
+        return HStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17))
+                .foregroundStyle(accent)
+            content()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 52)
+        .background(Capsule().fill(s.fieldBg))
+        .overlay {
+            Capsule().strokeBorder(
+                hasError ? s.error : (isFocused ? accent : s.cardRim),
+                lineWidth: hasError || isFocused ? 1.5 : 0.5
+            )
         }
     }
 
@@ -130,12 +138,12 @@ struct LoginView: View {
             // Card header
             VStack(spacing: 6) {
                 Text("Connect to Server")
-                    .font(.title3.bold())
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(MistScheme.current(colorScheme).label)
 
                 Text("Enter your Nextcloud server address")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
                     .multilineTextAlignment(.center)
             }
 
@@ -178,8 +186,19 @@ struct LoginView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    // «Cuesta pincharlo» (reportado 2026-09-10): fuera de un `Form`, SwiftUI NO cambia
+                    // un `Toggle` al tocar su texto — sólo responde el interruptor, que es pequeño,
+                    // mientras que el texto es lo grande y lo que invita a tocar. Medido con toques
+                    // de contacto real el 2026-09-11. El gesto va SÓLO en el texto: puesto sobre el
+                    // `Toggle` entero, tocar el interruptor lo cambiaría dos veces y se quedaría igual.
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        let newValue = !viewModel.rememberSession
+                        viewModel.rememberSession = newValue
+                        viewModel.updateRememberSession(remember: newValue)
+                    }
                 }
-                .tint(Color.nextcloudBlue)
+                .tint(accent)
                 // Identificador fijo para el test de UI: buscarlo por el texto visible ataba el
                 // test a la redacción, y al cambiarla en QA-17 habría dejado de encontrarlo.
                 .accessibilityIdentifier("rememberSessionToggle")
@@ -202,11 +221,12 @@ struct LoginView: View {
                     Image(systemName: showManualLogin ? "globe" : "person.badge.key")
                     Text(showManualLogin ? "Login via Browser" : "Login with Credentials")
                 }
+                .font(.system(size: 17, weight: .medium))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color(.systemGray6))
-                .foregroundStyle(.primary)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .frame(height: 52)
+                .foregroundStyle(accent)
+                .background(Capsule().fill(MistScheme.current(colorScheme).fieldBg))
+                .overlay { Capsule().strokeBorder(MistScheme.current(colorScheme).cardRim, lineWidth: 0.5) }
             }
 
             // Login por QR: el de *Ajustes → Seguridad → Crear contraseña de aplicación*.
@@ -218,28 +238,25 @@ struct LoginView: View {
                     Image(systemName: "qrcode.viewfinder")
                     Text("Scan QR Code")
                 }
+                .font(.system(size: 17, weight: .medium))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color(.systemGray6))
-                .foregroundStyle(.primary)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .frame(height: 52)
+                .foregroundStyle(accent)
+                .background(Capsule().fill(MistScheme.current(colorScheme).fieldBg))
+                .overlay { Capsule().strokeBorder(MistScheme.current(colorScheme).cardRim, lineWidth: 0.5) }
             }
         }
-        .padding(24)
-        .background(
-            RoundedRectangle(cornerRadius: 24)
-                .fill(.regularMaterial)
-                .shadow(color: .black.opacity(0.2), radius: 20, x: 0, y: 10)
-        )
+        .padding(.horizontal, 18)
+        .padding(.top, 22)
+        .padding(.bottom, 20)
+        .mistCard(radius: MistScheme.cardRadius)
     }
 
     private var serverUrlField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Image(systemName: "link")
-                    .foregroundStyle(Color.nextcloudBlue)
-                    .frame(width: 24)
-
+            mistField(systemImage: "link",
+                      isFocused: focusedField == .serverUrl,
+                      hasError: viewModel.urlError) {
                 TextField("cloud.example.com", text: $viewModel.serverUrl)
                     .textContentType(.URL)
                     .autocapitalization(.none)
@@ -255,19 +272,6 @@ struct LoginView: View {
                         }
                     }
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemGray6))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(
-                        viewModel.urlError ? Color.red :
-                            (focusedField == .serverUrl ? Color.nextcloudBlue : Color.clear),
-                        lineWidth: 2
-                    )
-            )
 
             if viewModel.urlError {
                 Label("Please enter a valid server URL", systemImage: "exclamationmark.triangle")
@@ -292,11 +296,9 @@ struct LoginView: View {
 
     private var usernameField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Image(systemName: "person")
-                    .foregroundStyle(Color.nextcloudBlue)
-                    .frame(width: 24)
-
+            mistField(systemImage: "person",
+                      isFocused: focusedField == .username,
+                      hasError: viewModel.usernameError != nil) {
                 TextField("Username", text: $viewModel.username)
                     .textContentType(.username)
                     .autocapitalization(.none)
@@ -307,19 +309,6 @@ struct LoginView: View {
                         focusedField = .password
                     }
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemGray6))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(
-                        viewModel.usernameError != nil ? Color.red :
-                            (focusedField == .username ? Color.nextcloudBlue : Color.clear),
-                        lineWidth: 2
-                    )
-            )
 
             if let error = viewModel.usernameError {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -332,11 +321,9 @@ struct LoginView: View {
 
     private var passwordField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Image(systemName: "lock")
-                    .foregroundStyle(Color.nextcloudBlue)
-                    .frame(width: 24)
-
+            mistField(systemImage: "lock",
+                      isFocused: focusedField == .password,
+                      hasError: viewModel.passwordError != nil) {
                 SecureField("Password", text: $viewModel.password)
                     .textContentType(.password)
                     .focused($focusedField, equals: .password)
@@ -345,19 +332,6 @@ struct LoginView: View {
                         viewModel.performManualLogin()
                     }
             }
-            .padding()
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.systemGray6))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(
-                        viewModel.passwordError != nil ? Color.red :
-                            (focusedField == .password ? Color.nextcloudBlue : Color.clear),
-                        lineWidth: 2
-                    )
-            )
 
             if let error = viewModel.passwordError {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -369,7 +343,8 @@ struct LoginView: View {
     }
 
     private var connectButton: some View {
-        Button {
+        let mist = MistScheme.current(colorScheme)
+        return Button {
             focusedField = nil
             if showManualLogin {
                 viewModel.performManualLogin()
@@ -388,20 +363,12 @@ struct LoginView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(
-                LinearGradient(
-                    colors: canConnect ?
-                        [Color.nextcloudBlue, Color.nextcloudDarkBlue] :
-                        [Color.gray.opacity(0.5), Color.gray.opacity(0.3)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: Color.nextcloudBlue.opacity(canConnect ? 0.4 : 0),
-                    radius: 10, x: 0, y: 5)
+            .frame(height: 52)
+            .background(Capsule().fill(canConnect
+                                       ? AnyShapeStyle(accent)
+                                       : AnyShapeStyle(mist.fieldBg)))
+            .foregroundStyle(canConnect ? accent.mistOnColor : mist.tertiary)
+            .shadow(color: accent.opacity(canConnect ? 0.24 : 0), radius: 10, x: 0, y: 8)
         }
         .disabled(viewModel.isLoading || !canConnect)
     }
@@ -417,14 +384,14 @@ struct LoginView: View {
     private var dividerSection: some View {
         HStack {
             Rectangle()
-                .fill(Color(.systemGray4))
-                .frame(height: 1)
+                .fill(MistScheme.current(colorScheme).separator)
+                .frame(height: 0.5)
             Text("or")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13))
+                .foregroundStyle(MistScheme.current(colorScheme).tertiary)
             Rectangle()
-                .fill(Color(.systemGray4))
-                .frame(height: 1)
+                .fill(MistScheme.current(colorScheme).separator)
+                .frame(height: 0.5)
         }
     }
 
@@ -436,8 +403,8 @@ struct LoginView: View {
                 Image(systemName: "lock.shield.fill")
                 Text("Your data stays on your server")
             }
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.7))
+            .font(.system(size: 13))
+            .foregroundStyle(MistScheme.current(colorScheme).secondary)
 
             // ABS-04: estos dos botones tenían un `// TODO` por cuerpo — se pintaban y no hacían
             // nada. Ahora cada uno sólo existe si hay URL que abrir, y la fuente de verdad es la
@@ -467,48 +434,6 @@ struct LoginView: View {
 }
 
 // MARK: - Floating Clouds Animation
-
-struct FloatingCloudsView: View {
-    @State private var animate = false
-
-    var body: some View {
-        ZStack {
-            // Cloud 1
-            Image(systemName: "cloud.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(.white.opacity(0.1))
-                .offset(x: animate ? -20 : 20, y: animate ? -10 : 10)
-                .offset(x: -100, y: -200)
-
-            // Cloud 2
-            Image(systemName: "cloud.fill")
-                .font(.system(size: 40))
-                .foregroundStyle(.white.opacity(0.08))
-                .offset(x: animate ? 30 : -30, y: animate ? 20 : -20)
-                .offset(x: 120, y: -150)
-
-            // Cloud 3
-            Image(systemName: "cloud.fill")
-                .font(.system(size: 50))
-                .foregroundStyle(.white.opacity(0.06))
-                .offset(x: animate ? -15 : 15, y: animate ? -15 : 15)
-                .offset(x: 80, y: 250)
-
-            // Cloud 4
-            Image(systemName: "cloud.fill")
-                .font(.system(size: 35))
-                .foregroundStyle(.white.opacity(0.05))
-                .offset(x: animate ? 25 : -25, y: animate ? 10 : -10)
-                .offset(x: -130, y: 180)
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 8).repeatForever(autoreverses: true)) {
-                animate = true
-            }
-        }
-    }
-}
-
 // MARK: - Nextcloud WebView Sheet (OAuth)
 
 struct NextcloudWebViewSheet: View {

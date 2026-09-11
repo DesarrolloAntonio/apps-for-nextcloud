@@ -1,9 +1,14 @@
 import SwiftUI
 import ComposeApp
 
-/// Full settings view with Appearance, Account, and About sections
+/// Full settings view with Appearance, Account, and About sections.
+///
+/// Repintada con la dirección **Mist** (`Core/Theme/MistTheme.swift` + `MistComponents.swift`).
+/// La estructura es la misma que había: el lienzo proponía partir Appearance en subpantallas y
+/// añadir un interruptor «Blurred bars», y las dos cosas se descartaron — en iOS el desenfoque de
+/// las barras lo da la plataforma, no es un ajuste. La barra de navegación y su botón «Done`
+/// (que pone `HomeView`) son nativos y no se tocan.
 struct SettingsFullView: View {
-    @Environment(\.appAccent) private var accent
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.colorScheme) private var colorScheme
@@ -13,22 +18,23 @@ struct SettingsFullView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                // Appearance section
-                appearanceSection
+            VStack(spacing: 0) {
+                MistGroupLabel("Appearance")
+                appearanceGroup
+                    .padding(.bottom, 26)
 
-                // Account section
-                accountSection
+                MistGroupLabel("Account")
+                accountGroup
+                    .padding(.bottom, 26)
 
-                // About section
-                aboutSection
+                MistGroupLabel("About")
+                aboutGroup
             }
-            .padding(.horizontal, 16)
             .padding(.top, 12)
-            .padding(.bottom, 32)
+            .padding(.bottom, 36)
         }
         .scrollIndicators(.hidden)
-        .background(backgroundGradient)
+        .background(MistBackground())
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
         .alert("Sign Out", isPresented: $showLogoutAlert) {
@@ -41,30 +47,22 @@ struct SettingsFullView: View {
         }
     }
 
-    // MARK: - Background
+    // MARK: - Appearance
 
-    private var backgroundGradient: some View {
-        SettingsBackgroundGradient()
-    }
-
-    // MARK: - Appearance Section
-
-    private var appearanceSection: some View {
-        SettingsSection(title: "Appearance", icon: "paintbrush.fill", iconColor: .purple, colorScheme: colorScheme) {
-            VStack(spacing: 20) {
-                // Theme selector
+    private var appearanceGroup: some View {
+        let s = MistScheme.current(colorScheme)
+        return MistGroup {
+            VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Theme")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(s.secondary)
 
                     HStack(spacing: 10) {
                         ForEach(ThemeMode.allCases, id: \.self) { mode in
                             ThemeOptionButton(
                                 mode: mode,
-                                isSelected: themeManager.themeMode == mode,
-                                colorScheme: colorScheme
+                                isSelected: themeManager.themeMode == mode
                             ) {
                                 withAnimation(.easeInOut(duration: 0.2)) {
                                     themeManager.themeMode = mode
@@ -74,147 +72,94 @@ struct SettingsFullView: View {
                     }
                 }
 
-                Divider()
-                    .background(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1))
+                Rectangle()
+                    .fill(s.separator)
+                    .frame(height: 0.5)
 
-                // Accent color selector
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Accent Color")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(s.secondary)
 
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6),
+                              spacing: 12) {
                         ForEach(accentColors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 40, height: 40)
-                                .overlay {
-                                    if selectedAccentColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .overlay {
-                                    Circle()
-                                        .strokeBorder(
-                                            selectedAccentColor == color
-                                                ? Color.white.opacity(0.3)
-                                                : Color.clear,
-                                            lineWidth: 2
-                                        )
-                                }
-                                .scaleEffect(selectedAccentColor == color ? 1.1 : 1.0)
-                                .animation(.spring(response: 0.3), value: selectedAccentColor)
-                                .onTapGesture {
-                                    withAnimation {
-                                        selectedAccentColor = color
-                                    }
-                                }
+                            accentSwatch(color)
                         }
                     }
                 }
             }
+            .padding(18)
         }
     }
 
-    // MARK: - Account Section
-
-    private var accountSection: some View {
-        SettingsSection(title: "Account", icon: "person.fill", iconColor: .blue, colorScheme: colorScheme) {
-            VStack(spacing: 16) {
-                // User info
-                HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(accent.opacity(colorScheme == .dark ? 0.3 : 0.15))
-                            .frame(width: 50, height: 50)
-
-                        Image(systemName: "person.fill")
-                            .font(.title2)
-                            .foregroundStyle(.tint)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(sessionUsername)
-                            .font(.body)
-                            .fontWeight(.medium)
-                            .accessibilityIdentifier("set_account_user")
-
-                        Text(sessionServerUrl)
-                            .accessibilityIdentifier("set_account_server")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            // `.tail` y no `.middle`: si aun así no cabe, se prefiere perder el
-                            // final (puerto, ruta) y conservar el host, que es lo que identifica
-                            // el servidor. Ver `sessionServerUrl`.
-                            .truncationMode(.tail)
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.green)
+    private func accentSwatch(_ color: String) -> some View {
+        let s = MistScheme.current(colorScheme)
+        let isSelected = selectedAccentColor == color
+        return Circle()
+            .fill(Color(hex: color))
+            .frame(width: 40, height: 40)
+            .overlay {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
                 }
-
-                Divider()
-                    .background(colorScheme == .dark ? Color.white.opacity(0.1) : Color.black.opacity(0.1))
-
-                // Logout button
-                Button(role: .destructive) {
-                    showLogoutAlert = true
-                } label: {
-                    HStack {
-                        Image(systemName: "rectangle.portrait.and.arrow.right")
-                            .font(.body)
-                        Text("Sign Out")
-                            .fontWeight(.medium)
-                        Spacer()
-                        if isLoggingOut {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .foregroundStyle(.red)
-                    .padding(.vertical, 4)
-                }
-                .disabled(isLoggingOut)
             }
+            .overlay {
+                Circle().strokeBorder(isSelected ? s.cardShine : .clear, lineWidth: 2)
+            }
+            .scaleEffect(isSelected ? 1.1 : 1.0)
+            .animation(.spring(response: 0.3), value: selectedAccentColor)
+            .onTapGesture {
+                withAnimation { selectedAccentColor = color }
+            }
+    }
+
+    // MARK: - Account
+
+    private var accountGroup: some View {
+        let s = MistScheme.current(colorScheme)
+        return MistGroup {
+            MistRow(title: sessionUsername,
+                    subtitle: sessionServerUrl,
+                    systemImage: "person.fill",
+                    accent: .coral,
+                    titleIdentifier: "set_account_user",
+                    subtitleIdentifier: "set_account_server") {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(s.ok)
+            }
+
+            MistRow(title: "Sign Out",
+                    subtitle: "Sign out from your Nextcloud account",
+                    systemImage: "rectangle.portrait.and.arrow.right",
+                    danger: true,
+                    isLast: true,
+                    action: { showLogoutAlert = true }) {
+                if isLoggingOut {
+                    ProgressView()
+                } else {
+                    MistDisclosure()
+                }
+            }
+            .disabled(isLoggingOut)
         }
     }
 
-    // MARK: - About Section
+    // MARK: - About
 
-    private var aboutSection: some View {
-        SettingsSection(title: "About", icon: "info.circle.fill", iconColor: .gray, colorScheme: colorScheme) {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(Color.gray.opacity(colorScheme == .dark ? 0.3 : 0.15))
-                        .frame(width: 50, height: 50)
-
-                    Image(systemName: "app.badge")
-                        .font(.title2)
-                        .foregroundStyle(.gray)
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Nextcloud Apps")
-                        .font(.body)
-                        .fontWeight(.medium)
-
-                    Text("Version \(appVersion)")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
+    private var aboutGroup: some View {
+        MistGroup {
+            MistRow(title: "Nextcloud Apps",
+                    subtitle: "Version \(appVersion)",
+                    systemImage: "info.circle.fill",
+                    accent: .gold,
+                    isLast: true) {
+                #if DEBUG
+                MistChip("DEBUG", accent: .gold)
+                #endif
             }
         }
     }
@@ -254,98 +199,40 @@ struct SettingsFullView: View {
     }
 }
 
-// MARK: - Settings Section
-
-struct SettingsSection<Content: View>: View {
-    let title: String
-    let icon: String
-    let iconColor: Color
-    let colorScheme: ColorScheme
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(iconColor)
-
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(iconColor)
-            }
-            .padding(.leading, 4)
-
-            // Content card
-            content()
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(colorScheme == .dark
-                            ? Color(hex: "2C2C2E")
-                            : Color.white
-                        )
-                        .shadow(
-                            color: colorScheme == .dark
-                                ? Color.clear
-                                : Color.black.opacity(0.06),
-                            radius: 8,
-                            x: 0,
-                            y: 2
-                        )
-                )
-        }
-    }
-}
-
 // MARK: - Theme Option Button
 
+/// Los tres modos de tema. El lienzo no tiene un control así —su Appearance son filas con
+/// interruptor—, de modo que se viste con lo que sí define: `fieldBg` + `cardRim` apagado, `tint`
+/// encendido, y el radio grande de la familia.
 struct ThemeOptionButton: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
     let mode: ThemeMode
     let isSelected: Bool
-    let colorScheme: ColorScheme
     let action: () -> Void
 
     var body: some View {
-        Button {
-            action()
-        } label: {
+        let s = MistScheme.current(colorScheme)
+        Button(action: action) {
             VStack(spacing: 8) {
                 Image(systemName: mode.icon)
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? .white : .primary)
+                    .font(.system(size: 19))
+                    .foregroundStyle(isSelected ? accent.mistOnColor : s.label)
 
                 Text(mode.title)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(isSelected ? .white : .secondary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(isSelected ? accent.mistOnColor : s.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected
-                        ? accent
-                        : (colorScheme == .dark
-                            ? Color(hex: "3A3A3C")
-                            : Color(hex: "F2F2F7")
-                        )
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(
-                        isSelected ? Color.clear : (colorScheme == .dark
-                            ? Color.white.opacity(0.1)
-                            : Color.black.opacity(0.05)
-                        ),
-                        lineWidth: 1
-                    )
-            )
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(isSelected ? AnyShapeStyle(accent) : AnyShapeStyle(s.fieldBg))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(isSelected ? .clear : s.cardRim, lineWidth: 0.5)
+            }
         }
         .buttonStyle(.plain)
     }

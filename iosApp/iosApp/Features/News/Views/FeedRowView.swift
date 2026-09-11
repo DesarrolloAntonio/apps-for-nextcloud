@@ -23,92 +23,83 @@ struct FeedRowView: View {
         displayCount ?? Int(feed.unreadCount)
     }
 
+    /// La separa de la fila de arriba dentro del grupo de cristal.
+    var showsTopSeparator: Bool = true
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// La fila del lienzo (`V4News`, grupo «Feeds»): miniatura redonda, nombre, cifra y chevron.
+    ///
+    /// Antes llevaba además la URL debajo del nombre, el contador en píldora y un botón ⋯ — y en
+    /// la columna de 240 pt del iPad al nombre le quedaban ~70 pt: «20MINU…». El lienzo no pinta
+    /// ninguna de las tres cosas. Las acciones (renombrar, mover, darse de baja) pasan a la
+    /// pulsación larga, que es el menú nativo de iOS.
     var body: some View {
-        HStack(spacing: 12) {
-            // Feed icon
+        let s = MistScheme.current(colorScheme)
+        return HStack(spacing: 13) {
             FaviconAsyncImage(
                 url: feed.faviconLink,
-                size: 24,
-                cornerRadius: 4,
+                size: 30,
+                cornerRadius: 15,
                 placeholderIcon: "globe",
                 accentColor: accentColor
             )
 
-            // Feed info
-            VStack(alignment: .leading, spacing: 2) {
-                Text(feed.title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
+            Text(feed.title)
+                .font(.system(size: 17))
+                .foregroundStyle(isSelected ? accentColor.mistInk(dark: s.isDark) : s.label)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
 
-                if let link = feed.link, !link.isEmpty {
-                    Text(link)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
+            Spacer(minLength: 6)
 
-            Spacer()
-
-            // Unread/search count badge
             if badgeCount > 0 {
+                // Cifra lisa, como el lienzo. Buscando, en el acento: es lo único que distingue
+                // «resultados de búsqueda» de «sin leer», que antes hacía el color de la píldora.
                 Text(badgeCount > 999 ? "999+" : "\(badgeCount)")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(isSearching ? Color.teal : accentColor)
-                    .clipShape(Capsule())
+                    .font(.system(size: 13, weight: isSearching ? .semibold : .regular))
+                    .foregroundStyle(isSearching ? accentColor.mistInk(dark: s.isDark) : s.secondary)
+                    .fixedSize()
             }
 
-            // Menu button (like BoardRowView)
-            if onDelete != nil || onRename != nil || onMove != nil {
-                Menu {
-                    if let onRename = onRename {
-                        Button {
-                            onRename()
-                        } label: {
-                            SwiftUI.Label("Rename", systemImage: "pencil")
-                        }
-                    }
-                    if let onMove = onMove {
-                        Button {
-                            onMove()
-                        } label: {
-                            SwiftUI.Label("Move to folder", systemImage: "folder")
-                        }
-                    }
-                    if let onDelete = onDelete {
-                        Button(role: .destructive) {
-                            onDelete()
-                        } label: {
-                            // Mismo texto que Android: «Delete feed» sonaba a borrar sólo la fila.
-                            SwiftUI.Label("Unsubscribe", systemImage: "trash")
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 32, height: 32)
-                        .contentShape(Rectangle())
-                }
+            // El ⋯ en el sitio del chevron: el chevron no decía nada (que un feed se abre al
+            // tocarlo ya se sabe) y el menú en pulsación larga no se descubría. Mismo ancho, así
+            // que los nombres siguen saliendo enteros. La pulsación larga se queda de atajo.
+            if hasActions {
+                MistMoreMenu { feedActions }
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isSelected ? accentColor.opacity(0.15) : Color(.systemBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(isSelected ? accentColor : Color.clear, lineWidth: 2)
-        )
+        .padding(.leading, 18)
+        .padding(.trailing, 10)
+        .padding(.vertical, 11)
+        .frame(minHeight: 52)
+        .background(isSelected ? accentColor.opacity(0.12) : .clear)
+        .contentShape(Rectangle())
+        .overlay(alignment: .top) {
+            if showsTopSeparator {
+                Rectangle().fill(s.separator).frame(height: 0.5).padding(.leading, 61)
+            }
+        }
+        .contextMenu { feedActions }
     }
 
+    private var hasActions: Bool { onRename != nil || onMove != nil || onDelete != nil }
+
+    @ViewBuilder
+    private var feedActions: some View {
+        if let onRename {
+            Button { onRename() } label: { SwiftUI.Label("Rename", systemImage: "pencil") }
+        }
+        if let onMove {
+            Button { onMove() } label: { SwiftUI.Label("Move to folder", systemImage: "folder") }
+        }
+        if let onDelete {
+            Button(role: .destructive) { onDelete() } label: {
+                // Mismo texto que Android: «Delete feed» sonaba a borrar sólo la fila.
+                SwiftUI.Label("Unsubscribe", systemImage: "trash")
+            }
+        }
+    }
 }
 
 // MARK: - Previews

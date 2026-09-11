@@ -24,9 +24,8 @@ struct BoardListSidebarContent: View {
 
     var body: some View {
         listContent
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(backgroundGradient)
+            .scrollIndicators(.hidden)
+            .background { MistBackground() }
             .refreshable {
                 await viewModel.refresh(selectedBoardId: selectedBoard?.id)
                 // Also notify the workspace to refresh if there's a selected board
@@ -60,72 +59,99 @@ struct BoardListSidebarContent: View {
 
     @ViewBuilder
     private var listContent: some View {
-        List {
-            if viewModel.isLoading && viewModel.boards.isEmpty {
-                loadingView
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else if filteredBoards.isEmpty && !viewModel.isLoading {
-                emptyStateView
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else {
-                upcomingCardsSection
-                activeBoardsSection
-                archivedBoardsSection
+        ScrollView {
+            VStack(spacing: 0) {
+                if viewModel.isLoading && viewModel.boards.isEmpty {
+                    loadingView
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                } else if filteredBoards.isEmpty && !viewModel.isLoading {
+                    emptyStateView
+                        .padding(.top, 40)
+                } else {
+                    upcomingCardsSection
+                        .padding(.horizontal, MistScheme.pad)
+                        .padding(.top, 8)
+                        .padding(.bottom, 26)
+
+                    MistGroupLabel("Boards")
+                    activeBoardsSection
+                        .padding(.bottom, 26)
+
+                    archivedBoardsSection
+                }
             }
+            .padding(.bottom, 40)
         }
     }
 
     // MARK: - List Sections
 
     private var upcomingCardsSection: some View {
-        Section {
-            Button {
-                showUpcomingCards = true
-            } label: {
-                upcomingCardsRow
-            }
-            .buttonStyle(.plain)
-            // Gemelo de `deck_upcoming_entry` en Compose.
-            .accessibilityIdentifier("deck_upcoming_entry")
+        // El hero del lienzo, con el mismo componente que usan Bookmarks, News y Notes.
+        AppHeroFilterCard(
+            title: "Upcoming cards",
+            subtitle: "View all upcoming cards",
+            icon: "clock",
+            tint: accent,
+            isSelected: showUpcomingCards,
+            showChevron: true
+        ) {
+            showUpcomingCards = true
         }
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        // Gemelo de `deck_upcoming_entry` en Compose.
+        .accessibilityIdentifier("deck_upcoming_entry")
     }
 
     private var activeBoardsSection: some View {
-        Section {
-            ForEach(activeBoards, id: \.id) { board in
+        MistGroup {
+            ForEach(Array(activeBoards.enumerated()), id: \.element.id) { index, board in
                 Button {
                     showUpcomingCards = false
                     selectedBoard = board
                 } label: {
-                    boardButton(for: board, isArchived: false)
+                    boardButton(for: board, isArchived: false, showsTopSeparator: index > 0)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
     }
 
     @ViewBuilder
     private var archivedBoardsSection: some View {
         if !archivedBoards.isEmpty {
-            Section {
-                archivedSection
+            MistGroupLabel("Archived (\(archivedBoards.count))") {
+                // El lienzo cambia el `DisclosureGroup` por un «Show/Hide» en la cabecera: el
+                // archivo es una nota al pie, no otro grupo con el mismo peso que «Boards».
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showArchived.toggle() }
+                } label: {
+                    Text(showArchived ? "Hide" : "Show")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("deck_archived_toggle")
             }
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+
+            if showArchived {
+                MistGroup {
+                    ForEach(Array(archivedBoards.enumerated()), id: \.element.id) { index, board in
+                        Button {
+                            showUpcomingCards = false
+                            selectedBoard = board
+                        } label: {
+                            boardButton(for: board, isArchived: true, showsTopSeparator: index > 0)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
     }
 
-    private func boardButton(for board: Board, isArchived: Bool) -> some View {
+    private func boardButton(for board: Board, isArchived: Bool,
+                             showsTopSeparator: Bool = true) -> some View {
         BoardRowView(
             board: board,
             isArchived: isArchived,
@@ -133,7 +159,13 @@ struct BoardListSidebarContent: View {
             isSelected: selectedBoard?.id == board.id && !showUpcomingCards,
             onMenuAction: { action in
                 handleMenuAction(action, for: board)
-            }
+            },
+            showsTopSeparator: showsTopSeparator,
+            // NO se puede usar `isPadLayout(horizontalSizeClass)`: dentro de la barra lateral de
+            // un `NavigationSplitView` el iPad reporta `.compact` (lo dice el comentario del
+            // `toolbarContent` de aquí abajo, que ya tropezó con esto). La señal buena es la misma
+            // que usa ese toolbar: en el iPad el padre pasa `onDismiss`.
+            showsDisclosure: onDismiss == nil
         )
     }
 
@@ -151,90 +183,6 @@ struct BoardListSidebarContent: View {
 
     private var archivedBoards: [Board] {
         filteredBoards.filter { $0.archived }
-    }
-
-    // MARK: - Background
-
-    private var backgroundGradient: some View {
-        AppBackgroundGradient()
-    }
-
-    // MARK: - Upcoming Cards Row
-
-    private var upcomingCardsRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "clock")
-                .font(.title3)
-                .foregroundStyle(.white)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Upcoming cards")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-
-                Text("View all upcoming cards")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-
-            Spacer()
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(accent)
-        )
-    }
-
-    // MARK: - Archived Section
-
-    private var archivedSection: some View {
-        DisclosureGroup(
-            isExpanded: $showArchived,
-            content: {
-                ForEach(archivedBoards, id: \.id) { board in
-                    Button {
-                        showUpcomingCards = false
-                        selectedBoard = board
-                    } label: {
-                        BoardRowView(
-                            board: board,
-                            isArchived: true,
-                            hasPendingSync: viewModel.hasPendingSync(boardId: board.id),
-                            isSelected: selectedBoard?.id == board.id && !showUpcomingCards,
-                            onMenuAction: { action in
-                                handleMenuAction(action, for: board)
-                            }
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            },
-            label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "archivebox.fill")
-                        .font(.title2)
-                        .foregroundStyle(.gray)
-                        .frame(width: 32)
-
-                    Text("Archived")
-                        .font(.body)
-
-                    Spacer()
-
-                    Text("\(archivedBoards.count)")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(.systemBackground))
-                )
-            }
-        )
-        .tint(.primary)
     }
 
     // MARK: - Loading & Empty States

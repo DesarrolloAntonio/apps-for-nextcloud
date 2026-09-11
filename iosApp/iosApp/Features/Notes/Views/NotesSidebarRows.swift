@@ -11,26 +11,26 @@ struct NotesSidebarCategoryRow: View {
     let count: Int
     /// La fila «Uncategorized» usa otro icono para que no parezca una categoría más.
     var icon: String = "tag.fill"
+    /// La separa de la fila de arriba dentro del grupo de cristal. Va **antes** de `onSelect`
+    /// porque el init por miembros exige el orden de declaración.
+    var showsTopSeparator: Bool = true
     let onSelect: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Button(action: onSelect) {
-            HStack {
-                Image(systemName: icon)
-                    .foregroundStyle(isSelected ? accent : .secondary)
-                    .frame(width: 24)
-                Text(category)
-                    .foregroundStyle(isSelected ? accent : .primary)
-                Spacer()
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+        MistGlyphRow(title: category,
+                     systemImage: icon,
+                     isSelected: isSelected,
+                     selectionColor: accent,
+                     showsTopSeparator: showsTopSeparator,
+                     action: onSelect) {
+            if count > 0 {
+                Text("\(count)")
+                    .font(.system(size: 15))
+                    .foregroundStyle(MistScheme.current(colorScheme).tertiary)
             }
+            MistDisclosure()
         }
-        .listRowBackground(
-            isSelected ? accent.opacity(0.1) : Color.clear
-        )
     }
 }

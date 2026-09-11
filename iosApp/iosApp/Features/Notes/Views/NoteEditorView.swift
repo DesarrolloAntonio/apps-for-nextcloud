@@ -7,6 +7,7 @@ import ComposeApp
 /// Designed for both iPhone (push from list) and iPad (detail pane in NavigationSplitView).
 struct NoteEditorView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Environment(\.dismiss) private var dismiss
 
@@ -39,7 +40,7 @@ struct NoteEditorView: View {
                 emptyState
             }
         }
-        .background(AppBackgroundGradient())
+        .background { MistBackground() }
         .navigationTitle(viewModel.isEditing ? (isNew ? "New note" : "Edit") : viewModel.selectedNote?.title ?? "Note")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
@@ -77,8 +78,7 @@ struct NoteEditorView: View {
                 get: { viewModel.editTitle },
                 set: { viewModel.updateEditTitle($0) }
             ))
-            .font(.title2)
-            .fontWeight(.semibold)
+            .font(.system(size: 26, weight: .bold))
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .focused($tituloEnfocado)
@@ -98,12 +98,10 @@ struct NoteEditorView: View {
                         Text(viewModel.editCategory.isEmpty ? "No category" : viewModel.editCategory)
                             .font(.caption)
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 5)
-                    .background(
-                        Capsule().fill(accent.opacity(0.12))
-                    )
-                    .foregroundStyle(.tint)
+                    .background(Capsule().fill(MistScheme.current(colorScheme).accent(.lilac).bg))
+                    .foregroundStyle(MistScheme.current(colorScheme).accent(.lilac).fg)
                 }
                 .buttonStyle(.plain)
                 Spacer()
@@ -135,52 +133,54 @@ struct NoteEditorView: View {
 
     // MARK: - Viewer (selected, not editing)
 
+    /// `12 — Notes · Editor` del lienzo en modo lectura: titular grande, «Modified …» con la
+    /// categoría en chip, y el cuerpo dentro de la tarjeta de cristal.
+    ///
+    /// El lienzo pinta el cuerpo en monoespaciada porque su nota de ejemplo es código; aquí se
+    /// sigue renderizando el markdown, que es lo que hace la app.
     private func viewerContent(for note: Note) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        let mist = MistScheme.current(colorScheme)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(note.title.isEmpty ? "Untitled" : note.title)
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                    .font(.system(size: 30, weight: .bold))
+                    .tracking(-1)
+                    .foregroundStyle(mist.label)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, MistScheme.pad + 6)
 
-                HStack(spacing: 8) {
+                HStack(spacing: 9) {
+                    Text("Modified \(NoteContentUtils.formatTimestamp(note.modified))")
+                        .font(.system(size: 13))
+                        .foregroundStyle(mist.secondary)
                     if !note.category.isEmpty {
-                        HStack(spacing: 4) {
-                            Image(systemName: "tag.fill")
-                                .font(.caption)
-                            Text(note.category)
-                                .font(.caption)
-                                .fontWeight(.medium)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(accent.opacity(0.12))
-                        )
-                        .foregroundStyle(.tint)
+                        MistChip(note.category, accent: .lilac)
                     }
-
-                    Text(NoteContentUtils.formatTimestamp(note.modified))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, MistScheme.pad + 6)
+                .padding(.top, 9)
 
-                Divider()
-
-                if showPreview {
-                    HTMLContentView(html: note.content.markdownToHTML())
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text(note.content.isEmpty ? "(empty)" : note.content)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // Sin esto el cuerpo de la nota en lectura no se puede copiar.
-                        .textSelection(.enabled)
+                Group {
+                    if showPreview {
+                        HTMLContentView(html: note.content.markdownToHTML())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(note.content.isEmpty ? "(empty)" : note.content)
+                            .font(.system(size: 15, design: .monospaced))
+                            .foregroundStyle(mist.label)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            // Sin esto el cuerpo de la nota en lectura no se puede copiar.
+                            .textSelection(.enabled)
+                    }
                 }
+                .padding(18)
+                .mistCard(radius: MistScheme.cardRadius)
+                .padding(.horizontal, MistScheme.pad)
+                .padding(.top, 18)
             }
-            .padding(20)
+            .padding(.top, 4)
+            .padding(.bottom, 40)
         }
     }
 

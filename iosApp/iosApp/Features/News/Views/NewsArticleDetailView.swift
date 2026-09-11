@@ -8,6 +8,8 @@ struct NewsArticleDetailView: View {
     let currentIndex: Int     // Current position in list
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appAccent) private var accent
 
     /// Callback to navigate to another article
     var onNavigateToArticle: ((NewsItem) -> Void)?
@@ -57,7 +59,8 @@ struct NewsArticleDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
+        let mist = MistScheme.current(colorScheme)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Featured image
                 if let url = featuredImageURL {
@@ -76,6 +79,8 @@ struct NewsArticleDetailView: View {
                                 .aspectRatio(contentMode: .fill)
                                 .frame(maxHeight: 250)
                                 .clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: MistScheme.cardRadius,
+                                                            style: .continuous))
                         case .failure:
                             Rectangle()
                                 .fill(Color.gray.opacity(0.1))
@@ -93,31 +98,36 @@ struct NewsArticleDetailView: View {
                             EmptyView()
                         }
                     }
+                    .padding(.horizontal, MistScheme.pad)
                 }
 
-                // Header
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(article.title ?? "Untitled")
-                        .font(.title2)
-                        .fontWeight(.bold)
-
-                    HStack(spacing: 12) {
-                        if let author = article.author, !author.isEmpty {
-                            Label(author, systemImage: "person")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        if let pubDate = article.pubDate?.int64Value {
-                            Label(formatDate(pubDate), systemImage: "calendar")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                // Cabecera al modo del lienzo: primero de dónde viene, luego cuándo, y el titular
+                // en grande. Antes el título iba de primero en `title2` y la procedencia se
+                // resolvía con dos `Label` de icono; el feed no se decía en ninguna parte.
+                VStack(alignment: .leading, spacing: 0) {
+                    if let feedName = viewModel.feedTitle(forFeedId: article.feedId), !feedName.isEmpty {
+                        Text(article.author.map { a in a.isEmpty ? feedName : "\(feedName) (\(a))" } ?? feedName)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(accent.mistInk(dark: mist.isDark))
+                            .lineLimit(2)
                     }
-                }
-                .padding(.horizontal)
 
-                Divider()
+                    if let pubDate = article.pubDate?.int64Value {
+                        Text(formatDate(pubDate).uppercased())
+                            .font(.system(size: 11, weight: .semibold))
+                            .tracking(0.5)
+                            .foregroundStyle(mist.secondary)
+                            .padding(.top, 5)
+                    }
+
+                    Text(article.title ?? "Untitled")
+                        .font(.system(size: 30, weight: .bold))
+                        .tracking(-1)
+                        .foregroundStyle(mist.label)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 14)
+                }
+                .padding(.horizontal, MistScheme.pad + 6)
 
                 // Body content with inline images (filter duplicate featured image)
                 if let body = article.body {
@@ -129,13 +139,14 @@ struct NewsArticleDetailView: View {
                             .compactMap { $0 }
                             .filter { !$0.isEmpty }
                     )
-                    .padding(.horizontal)
+                    .padding(.horizontal, MistScheme.pad + 6)
                 }
 
                 Spacer(minLength: 32)
             }
             .padding(.top, featuredImageURL == nil ? 16 : 0)
         }
+        .background { MistBackground() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {

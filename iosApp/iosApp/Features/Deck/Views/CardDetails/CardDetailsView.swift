@@ -33,7 +33,10 @@ struct CardDetailsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ZStack {
+            MistBackground()
+
+            VStack(spacing: 0) {
             // Vista previa del enlace, si la tarjeta salió de uno. Va encima de las pestañas, que
             // es donde la pone la web. Los márgenes van DENTRO del componente: puestos aquí, una
             // tarjeta sin enlace se comería el hueco igual.
@@ -82,6 +85,7 @@ struct CardDetailsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         // Etiqueta, no editor: aquí sí se resuelve el enlace, como hace la web en la cabecera del
         // diálogo. El campo de editar el título (dentro de la pestaña) usa `card.title` en crudo —
@@ -192,58 +196,29 @@ struct CardDetailsView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(CardDetailTab.allCases, id: \.self) { tab in
-                Button {
+        // El segmented del lienzo en vez de las pestañas con subrayado. Se conservan los
+        // contadores de ficheros y comentarios, que el lienzo no tiene y aquí sí informan.
+        MistSegmented(
+            items: CardDetailTab.allCases,
+            selection: Binding(
+                get: { selectedTab },
+                set: { tab in
                     selectedTab = tab
                     // Load data when tab is selected (like Android)
                     switch tab {
-                    case .attachments:
-                        viewModel.loadAttachments()
-                    case .comments:
-                        viewModel.loadComments()
-                    case .activity:
-                        viewModel.loadActivity()
-                    case .details:
-                        break
-                    }
-                } label: {
-                    VStack(spacing: 4) {
-                        HStack(spacing: 4) {
-                            Image(systemName: tab.icon)
-                                .font(.system(size: 16))
-
-                            let count = badgeCount(for: tab)
-                            if count > 0 {
-                                Text("\(count)")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(selectedTab == tab ? accent : Color.secondary))
-                            }
-                        }
-
-                        Text(tab.title)
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(selectedTab == tab ? accent : .secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    // El indicador es una línea debajo, como la `TabRow` de Android y como manda
-                    // iOS. El rectángulo teñido de antes pesaba más que el propio contenido.
-                    .overlay(alignment: .bottom) {
-                        Rectangle()
-                            .fill(selectedTab == tab ? accent : Color.clear)
-                            .frame(height: 2)
+                    case .attachments: viewModel.loadAttachments()
+                    case .comments: viewModel.loadComments()
+                    case .activity: viewModel.loadActivity()
+                    case .details: break
                     }
                 }
-            }
-        }
-        .padding(.top, 8)
-        .background(Color(.systemBackground))
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
+            ),
+            title: { $0.title },
+            badge: { badgeCount(for: $0) },
+            tint: accent
+        )
+        .padding(.horizontal, MistScheme.pad)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
     }
 }
