@@ -144,4 +144,14 @@ interface CardRepository {
     fun observePendingUnassignUsers(): kotlinx.coroutines.flow.Flow<List<AssignedUser>>
     suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String)
     suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String)
+
+    // Defaults no-op por lo mismo que las del clon: los fakes no tienen que cambiar.
+    /** ¿La caché ya trae a este usuario asignado desde el servidor (fila SYNCED)? */
+    suspend fun isUserAssignedOnServer(cardId: Int, participantUid: String): Boolean = false
+
+    /**
+     * Tira la asignación EN COLA (PENDING_CREATE) sin tocar la fila SYNCED del mismo usuario y card.
+     * [deletePendingAssignedUser] borra por card+usuario y se llevaría también la del servidor.
+     */
+    suspend fun discardPendingAssign(cardId: Int, participantUid: String) {}
 }

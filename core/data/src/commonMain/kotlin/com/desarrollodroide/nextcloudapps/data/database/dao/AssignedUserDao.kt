@@ -47,6 +47,18 @@ interface AssignedUserDao {
     @Query("DELETE FROM assigned_users WHERE cardId = :cardId")
     suspend fun deleteAssignedUsersForCard(cardId: Int)
 
+    @Query(
+        "DELETE FROM assigned_users " +
+            "WHERE cardId = :cardId AND participantUid = :participantUid AND syncStatus = :syncStatus"
+    )
+    suspend fun deleteAssignedUserWithStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus)
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM assigned_users " +
+            "WHERE cardId = :cardId AND participantUid = :participantUid AND syncStatus = :syncStatus)"
+    )
+    suspend fun hasAssignedUserWithStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus): Boolean
+
     @Query("DELETE FROM assigned_users WHERE cardId = :cardId AND syncStatus = :syncStatus")
     suspend fun deleteSyncedAssignedUsersForCard(cardId: Int, syncStatus: SyncStatus = SyncStatus.SYNCED)
 

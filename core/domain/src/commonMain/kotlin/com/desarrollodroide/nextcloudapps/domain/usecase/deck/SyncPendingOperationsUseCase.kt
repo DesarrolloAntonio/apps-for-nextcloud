@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
-import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 
@@ -10,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.deck.assignedUserUid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -31,8 +31,6 @@ class SyncPendingOperationsUseCase(
     private val commentRepository: CommentRepository
 ) {
 
-    private val logger = Logger.withTag("SyncPendingOperations")
-    
     /**
      * Sync all pending operations with the server.
      * Simple one-shot sync without retry.
@@ -157,10 +155,22 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.COMMENT_DELETE -> {
                     commentRepository.deletePendingComment(operation.entityId)
                 }
-                else -> {
-                    logger.w { "Descartar no está implementado para ${operation.type}; sigue en la cola" }
-                }
+                // Las asignaciones también caían en el `else`: la papelera de la hoja no hacía nada.
+                // Ya no hay `else`: un tipo nuevo sin descarte no compila, en vez de fallar callado.
+                PendingSyncOperationType.USER_ASSIGN,
+                PendingSyncOperationType.USER_UNASSIGN -> discardUserAssignment(operation)
             }
+        }
+    }
+
+    private suspend fun discardUserAssignment(operation: PendingSyncOperation) {
+        val uid = operation.assignedUserUid ?: return
+        if (operation.type == PendingSyncOperationType.USER_ASSIGN) {
+            // Sólo la fila en cola: si el servidor ya lo tiene asignado, eso se queda.
+            cardRepository.discardPendingAssign(operation.entityId, uid)
+        } else {
+            // Vuelve a SYNCED: sigue asignado, como en el servidor.
+            cardRepository.markAssignedUserAsSynced(operation.entityId, uid)
         }
     }
 

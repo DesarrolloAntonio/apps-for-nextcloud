@@ -501,6 +501,13 @@ class CardRepositoryImpl(
 
             Result.success(user)
         } catch (e: Exception) {
+            // DATA-5, como en updateCard. Un 400 («ya está asignado», «no es del tablero») no se
+            // arregla reintentando: encolado, se quedaba en «Pending Sync» fallando en cada Sync. Así
+            // nació la asignación duplicada de la card 818 (2026-09-11).
+            if (e.isServerRejection()) {
+                logger.w(e) { "El servidor rechazó asignar $userId a la card $cardId; no se encola" }
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to assign user online, creating offline" }
 
             // Check if user was previously marked for deletion (PENDING_DELETE)
@@ -548,6 +555,11 @@ class CardRepositoryImpl(
 
             Result.success(Unit)
         } catch (e: Exception) {
+            // DATA-5: lo mismo al quitarla — un 4xx encolado fallaría en cada Sync.
+            if (e.isServerRejection()) {
+                logger.w(e) { "El servidor rechazó quitar a $userId de la card $cardId; no se encola" }
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to unassign user online, marking for deletion locally" }
 
             val existingUser = assignedUserDao.getAssignedUserByCardAndUser(cardId, userId)
@@ -773,6 +785,13 @@ class CardRepositoryImpl(
 
     override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {
         assignedUserDao.deleteAssignedUser(cardId, participantUid)
+    }
+
+    override suspend fun isUserAssignedOnServer(cardId: Int, participantUid: String): Boolean =
+        assignedUserDao.hasAssignedUserWithStatus(cardId, participantUid, SyncStatus.SYNCED)
+
+    override suspend fun discardPendingAssign(cardId: Int, participantUid: String) {
+        assignedUserDao.deleteAssignedUserWithStatus(cardId, participantUid, SyncStatus.PENDING_CREATE)
     }
 }
 
