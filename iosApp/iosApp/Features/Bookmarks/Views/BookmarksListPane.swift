@@ -22,20 +22,29 @@ struct BookmarksListPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                // `02c — Bookmarks · folder` del lienzo: las subcarpetas en UN grupo con su
+                // etiqueta, y los enlaces debajo con la suya. Antes eran tarjetas sueltas, cada
+                // una con su material, y no se distinguía dónde acababan las carpetas.
                 if !folders.isEmpty {
-                    LazyVStack(spacing: 8) {
-                        ForEach(folders, id: \.id) { folder in
+                    MistGroupLabel("Folders")
+                    MistGroup {
+                        ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
                             BookmarksFolderCard(
                                 folder: folder,
                                 trashMode: viewModel.isTrashFilter,
                                 onRestore: { viewModel.restoreTrashedFolder(folder) },
                                 onDeletePermanently: { viewModel.permanentlyDeleteFolder(folder) },
-                                onTap: { viewModel.navigateToFolder(folder) }
+                                onTap: { viewModel.navigateToFolder(folder) },
+                                showsTopSeparator: index > 0
                             )
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+
+                    if !viewModel.bookmarks.isEmpty {
+                        MistGroupLabel("Links")
+                    }
                 }
 
                 bookmarksSection
@@ -84,8 +93,8 @@ struct BookmarksListPane: View {
         if viewModel.isGridView {
             // Adaptive columns: ~2 on a narrow iPhone, ~3 on the wider iPad pane.
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 160), spacing: 12)],
-                spacing: 12
+                columns: [GridItem(.adaptive(minimum: 160), spacing: MistScheme.tileGap)],
+                spacing: MistScheme.tileGap
             ) {
                 ForEach(viewModel.bookmarks, id: \.id) { bookmark in
                     BookmarkGridCard(
@@ -101,27 +110,29 @@ struct BookmarksListPane: View {
                     )
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, MistScheme.pad)
         } else {
-            // Tarjetas separadas por aire: el borde de cada una ya dice dónde acaba, así que aquí
-            // no hace falta línea.
-            LazyVStack(spacing: 12) {
-                ForEach(viewModel.bookmarks, id: \.id) { bookmark in
-                    BookmarkListRow(
-                        bookmark: bookmark,
-                        onTap: { viewModel.clickBookmark(bookmark) },
-                        onEdit: { editingBookmark = bookmark },
-                        onDelete: { handleDelete(bookmark) },
-                        onShowDetail: { detailBookmark = bookmark },
-                        onOpenInBrowser: { openInBrowser(bookmark) },
-                        onMoveToFolder: { movingBookmark = bookmark },
-                        trashMode: viewModel.isTrashFilter,
-                        onRestore: { viewModel.restoreBookmark(bookmark) }
-                    )
-
+            // UN grupo de cristal con todas las filas dentro, separadas por hairlines — no una
+            // tarjeta por marcador. Es lo que pide el lienzo y además deja de romper la lista en
+            // trocitos cuando hay muchos.
+            MistGroup {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
+                        BookmarkListRow(
+                            bookmark: bookmark,
+                            onTap: { viewModel.clickBookmark(bookmark) },
+                            onEdit: { editingBookmark = bookmark },
+                            onDelete: { handleDelete(bookmark) },
+                            onShowDetail: { detailBookmark = bookmark },
+                            onOpenInBrowser: { openInBrowser(bookmark) },
+                            onMoveToFolder: { movingBookmark = bookmark },
+                            trashMode: viewModel.isTrashFilter,
+                            onRestore: { viewModel.restoreBookmark(bookmark) },
+                            showsTopSeparator: index > 0
+                        )
+                    }
                 }
             }
-            .padding(.horizontal, 16)
         }
     }
 
@@ -159,40 +170,43 @@ struct BookmarksFolderCard: View {
     var onDeletePermanently: () -> Void = {}
     let onTap: () -> Void
 
+    /// La separa de la fila de arriba dentro del grupo de cristal.
+    var showsTopSeparator: Bool = true
+
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
+        let s = MistScheme.current(colorScheme)
+        return Button(action: onTap) {
+            HStack(spacing: 13) {
+                // La carpeta del lienzo: glifo relleno en el acento, sin caja detrás.
                 Image(systemName: "folder.fill")
-                    .font(.title3)
-                    .foregroundStyle(.tint)
-                    .frame(width: 44, height: 44)
-                    .background(accent.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .font(.system(size: 24))
+                    .foregroundStyle(accent)
+                    .frame(width: 28)
                 Text(folder.title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                Spacer()
+                    .font(.system(size: 17))
+                    .foregroundStyle(s.label)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
                 if trashMode {
-                    // Visible actions menu (long-press is not discoverable).
-                    Menu {
-                        trashActions
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                    }
-                    .buttonStyle(.borderless)
+                    // En la papelera el ⋯ ocupa el sitio del chevron, igual que en News.
+                    MistMoreMenu { trashActions }
+                } else {
+                    MistDisclosure()
                 }
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
             }
-            .padding(12)
-            // Material, no un color fijo: sobre el degradado teñido la tarjeta tiene que levantar
-            // igual en claro que en oscuro.
-            .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding(.leading, 18)
+            .padding(.trailing, trashMode ? 10 : 14)
+            .padding(.vertical, 12)
+            .frame(minHeight: 54)
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if showsTopSeparator {
+                    Rectangle().fill(s.separator).frame(height: 0.5).padding(.leading, 59)
+                }
+            }
         }
         .buttonStyle(.plain)
         .contextMenu {

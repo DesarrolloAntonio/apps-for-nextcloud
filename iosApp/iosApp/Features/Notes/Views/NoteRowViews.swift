@@ -84,13 +84,17 @@ struct NoteListRow: View {
             //
             // La marca de SELECCIÓN sustituye al material en vez de superponerse: en el iPad es lo
             // único que dice qué nota estás viendo en el otro panel, y tiene que ganar.
-            .padding(.vertical, 12)
-            .padding(.horizontal, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(isSelected ? AnyShapeStyle(accent.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
-                    .shadow(color: .black.opacity(isSelected ? 0 : 0.10), radius: 8, x: 0, y: 3)
-            )
+            .padding(.vertical, 15)
+            .padding(.horizontal, 16)
+            // Cristal de Mist. La marca de selección sigue sustituyendo al material, no
+            // superponiéndose: en el iPad es lo único que dice qué nota estás viendo.
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(accent.opacity(0.16))
+                }
+            }
+            .modifier(NoteCardSurface(isSelected: isSelected, radius: 26))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -193,18 +197,21 @@ struct NoteGridCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(14)
+            .padding(15)
             .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
-            // La rejilla SÍ necesita tarjeta —si no, no se sabe dónde acaba cada nota—, pero con
-            // material en lugar de `systemBackground`: así levanta del degradado en claro y oscuro.
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(isSelected ? AnyShapeStyle(accent.opacity(0.16)) : AnyShapeStyle(.regularMaterial))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(isSelected ? accent : Color.clear, lineWidth: 1.5)
-            )
+            // La rejilla SÍ necesita tarjeta —si no, no se sabe dónde acaba cada nota—, y en Mist
+            // esa tarjeta es la de cristal.
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(accent.opacity(0.16))
+                }
+            }
+            .modifier(NoteCardSurface(isSelected: isSelected, radius: 26))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
+            }
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -279,5 +286,23 @@ enum NoteContentUtils {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: date)
+    }
+}
+
+
+// MARK: - Superficie de la nota
+
+/// Aplica el cristal de Mist **sólo cuando la nota no está seleccionada**: la lámina del acento
+/// tiene que ganarle al material, no mezclarse con él.
+private struct NoteCardSurface: ViewModifier {
+    let isSelected: Bool
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        if isSelected {
+            content.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        } else {
+            content.mistCard(radius: radius)
+        }
     }
 }

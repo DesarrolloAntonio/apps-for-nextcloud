@@ -26,6 +26,9 @@ struct CardDateRow: View {
     let isArchived: Bool
     /// `nil` borra la fecha (`Patch.Set(null)` en el lado compartido, CARD-PUT-001).
     let onChange: (String?) -> Void
+    /// Sin fecha puesta, se pinta como píldora «Add …» en vez de como fila con «None». La hoja
+    /// del editor es la misma en los dos casos.
+    var asPill: Bool = false
 
     @State private var showEditor = false
 
@@ -42,17 +45,21 @@ struct CardDateRow: View {
         Button {
             showEditor = true
         } label: {
-            CardPropertyRow(
-                icon: kind.icon,
-                title: kind.title,
-                iconTint: isOverdue ? .red : .secondary,
-                showsChevron: !isArchived
-            ) {
-                if let currentDate {
-                    Text(Self.format(currentDate))
-                        .foregroundStyle(isOverdue ? Color.red : .primary)
-                } else {
-                    CardPropertyPlaceholder("None")
+            if asPill {
+                MistAddPill(kind == .due ? "Add due date" : "Add start date")
+            } else {
+                CardPropertyRow(
+                    icon: kind.icon,
+                    title: kind.title,
+                    iconTint: isOverdue ? .red : .secondary,
+                    showsChevron: !isArchived
+                ) {
+                    if let currentDate {
+                        Text(Self.format(currentDate))
+                            .foregroundStyle(isOverdue ? Color.red : .primary)
+                    } else {
+                        CardPropertyPlaceholder("None")
+                    }
                 }
             }
         }

@@ -132,7 +132,8 @@ extension View {
         self
             .environmentObject(theme)
             .environmentObject(auth)
-            .tint(theme.accentColor)
+            // Igual que en la raíz (`NextcloudAppsApp`): las hojas y covers llevan su propio árbol.
+            .tint(theme.accentColor.mistControlTint)
             .environment(\.appAccent, theme.accentColor)
     }
 }

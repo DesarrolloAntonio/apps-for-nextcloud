@@ -4,6 +4,7 @@ import ComposeApp
 /// News view for iPad using NavigationSplitView for list-detail layout
 /// Shows feeds list in sidebar and articles in detail pane
 struct NewsSplitView: View {
+    @Environment(\.colorScheme) private var colorScheme
     /// Optional callback to dismiss and return to Home (for iPad)
     var onDismiss: (() -> Void)?
 
@@ -134,33 +135,29 @@ struct NewsSplitView: View {
 
     private var sidebarContent: some View {
         ScrollViewReader { proxy in
-            List {
-                if viewModel.isLoading && viewModel.feeds.isEmpty {
-                    NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                } else if viewModel.feeds.isEmpty {
-                    NewsEmptyStateView(accentColor: themeManager.accentColor) {
-                        showAddFeedSheet = true
+            // Mismos grupos de cristal que el iPhone. Ver `NewsFeedsView.feedsContent`.
+            ScrollView {
+                VStack(spacing: 0) {
+                    if viewModel.isLoading && viewModel.feeds.isEmpty {
+                        NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 60)
+                    } else if viewModel.feeds.isEmpty {
+                        NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                            showAddFeedSheet = true
+                        }
+                        .padding(.top, 40)
+                    } else {
+                        quickFiltersSection
+                            .padding(.bottom, 26)
+                        feedsSection
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                } else {
-                    quickFiltersSection
-                    feedsSection
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 40)
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(
-                LinearGradient(
-                    colors: themeManager.gradientColors,
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-            )
+            .scrollIndicators(.hidden)
+            .background { MistBackground() }
             .refreshable {
                 await viewModel.refresh()
             }
@@ -209,88 +206,104 @@ struct NewsSplitView: View {
 
     // MARK: - Feeds & Folders Section
 
+    @ViewBuilder
     private var feedsSection: some View {
-        Section {
-            // Folders with their nested feeds
-            ForEach(viewModel.visibleFolders, id: \.id) { folder in
-                FolderRowView(
-                    folder: folder,
-                    feeds: viewModel.feeds(inFolder: folder.id),
-                    unreadCount: viewModel.displayCount(forFolder: folder.id),
-                    isSearching: viewModel.isSearching,
-                    getDisplayCountForFeed: { feed in viewModel.displayCount(for: feed) },
-                    isExpanded: Binding(
-                        get: { expandedFolders.contains(folder.id) },
-                        set: { isExpanded in
-                            if isExpanded {
-                                expandedFolders.insert(folder.id)
-                            } else {
-                                expandedFolders.remove(folder.id)
+        let folders = viewModel.visibleFolders
+        let loose = viewModel.feedsWithoutFolder
+
+        if !folders.isEmpty {
+            MistGroupLabel("Folders") { syncingIndicator }
+            MistGroup {
+                ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
+                    FolderRowView(
+                        folder: folder,
+                        feeds: viewModel.feeds(inFolder: folder.id),
+                        unreadCount: viewModel.displayCount(forFolder: folder.id),
+                        isSearching: viewModel.isSearching,
+                        getDisplayCountForFeed: { feed in viewModel.displayCount(for: feed) },
+                        isExpanded: Binding(
+                            get: { expandedFolders.contains(folder.id) },
+                            set: { isExpanded in
+                                if isExpanded {
+                                    expandedFolders.insert(folder.id)
+                                } else {
+                                    expandedFolders.remove(folder.id)
+                                }
                             }
-                        }
-                    ),
-                    isSelected: selectedFolder?.id == folder.id && !showAllArticles,
-                    selectedFeed: showAllArticles ? nil : selectedFeed,
-                    folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
-                    onFolderTap: {
-                        showAllArticles = false
-                        selectedFeed = nil
-                        selectedFolder = folder
-                        selectedArticle = nil
-                        viewModel.selectFolder(folder)
-                    },
-                    onFeedSelect: { feed in
+                        ),
+                        isSelected: selectedFolder?.id == folder.id && !showAllArticles,
+                        selectedFeed: showAllArticles ? nil : selectedFeed,
+                        folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
+                        onFolderTap: {
+                            showAllArticles = false
+                            selectedFeed = nil
+                            selectedFolder = folder
+                            selectedArticle = nil
+                            viewModel.selectFolder(folder)
+                        },
+                        onFeedSelect: { feed in
+                            showAllArticles = false
+                            selectedFolder = nil
+                            selectedFeed = feed
+                            selectedArticle = nil
+                            viewModel.selectFeed(feed)
+                        },
+                        onDeleteFolder: {
+                            viewModel.deleteFolder(folderId: folder.id)
+                        },
+                        onDeleteFeed: { feed in
+                            feedToUnsubscribe = feed
+                        },
+                        onRenameFeed: { feed in feedToRename = feed },
+                        onMoveFeed: { feed in feedToMove = feed },
+                        showsTopSeparator: index > 0
+                    )
+                }
+            }
+            .padding(.bottom, 26)
+        }
+
+        if !loose.isEmpty {
+            MistGroupLabel("Feeds") {
+                if folders.isEmpty { syncingIndicator }
+            }
+            MistGroup {
+                ForEach(Array(loose.enumerated()), id: \.element.id) { index, feed in
+                    Button {
                         showAllArticles = false
                         selectedFolder = nil
                         selectedFeed = feed
                         selectedArticle = nil
                         viewModel.selectFeed(feed)
-                    },
-                    onDeleteFolder: {
-                        viewModel.deleteFolder(folderId: folder.id)
-                    },
-                    onDeleteFeed: { feed in
-                        feedToUnsubscribe = feed
-                    },
-                    onRenameFeed: { feed in feedToRename = feed },
-                    onMoveFeed: { feed in feedToMove = feed }
-                )
-            }
-
-            // Feeds without folder
-            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
-                Button {
-                    showAllArticles = false
-                    selectedFolder = nil
-                    selectedFeed = feed
-                    selectedArticle = nil
-                    viewModel.selectFeed(feed)
-                } label: {
-                    FeedRowView(
-                        feed: feed,
-                        displayCount: viewModel.displayCount(for: feed),
-                        isSearching: viewModel.isSearching,
-                        isSelected: selectedFeed?.id == feed.id && !showAllArticles,
-                        onDelete: { feedToUnsubscribe = feed },
-                        onRename: { feedToRename = feed },
-                        onMove: { feedToMove = feed }
-                    )
-                }
-                .buttonStyle(.plain)
-                .id("feed-\(feed.id)")
-            }
-        } header: {
-            HStack(spacing: 6) {
-                Text((viewModel.isLoading || viewModel.isRefreshing) ? "Syncing feeds…" : "Feeds")
-                if viewModel.isLoading || viewModel.isRefreshing {
-                    ProgressView()
-                        .controlSize(.mini)
+                    } label: {
+                        FeedRowView(
+                            feed: feed,
+                            displayCount: viewModel.displayCount(for: feed),
+                            isSearching: viewModel.isSearching,
+                            isSelected: selectedFeed?.id == feed.id && !showAllArticles,
+                            onDelete: { feedToUnsubscribe = feed },
+                            onRename: { feedToRename = feed },
+                            onMove: { feedToMove = feed },
+                            showsTopSeparator: index > 0
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .id("feed-\(feed.id)")
                 }
             }
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+    }
+
+    @ViewBuilder
+    private var syncingIndicator: some View {
+        if viewModel.isLoading || viewModel.isRefreshing {
+            HStack(spacing: 5) {
+                ProgressView().controlSize(.mini)
+                Text("Syncing…")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
+            }
+        }
     }
 
     // MARK: - Detail Content

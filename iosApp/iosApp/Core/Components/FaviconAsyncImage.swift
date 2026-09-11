@@ -100,25 +100,6 @@ struct FeedIconPlaceholder: View {
     }
 }
 
-// MARK: - Nested Feed Icon (smaller, for feeds inside folders)
-
-/// Smaller favicon for nested feed rows
-struct NestedFeedIcon: View {
-    let url: String?
-    var accentColor: Color = .secondary
-
-    var body: some View {
-        FaviconAsyncImage(
-            url: url,
-            size: 20,
-            cornerRadius: 4,
-            placeholderIcon: "doc.text",
-            accentColor: accentColor,
-            placeholderFont: .subheadline
-        )
-    }
-}
-
 // MARK: - Previews
 
 #Preview("With URL") {
@@ -146,6 +127,3 @@ struct NestedFeedIcon: View {
     )
 }
 
-#Preview("Nested") {
-    NestedFeedIcon(url: nil)
-}

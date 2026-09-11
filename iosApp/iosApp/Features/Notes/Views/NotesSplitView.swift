@@ -142,12 +142,7 @@ struct NotesSplitView: View {
         // llevaban `AppBackgroundGradient()` y quedaban idénticos: no se distinguía dónde acababa
         // uno y empezaba el otro.
         .background(
-            LinearGradient(
-                colors: themeManager.gradientColors,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            MistBackground()
         )
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.large)

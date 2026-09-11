@@ -16,6 +16,8 @@ import ComposeApp
 /// 3. La descripción sube y se lleva el espacio.
 /// 4. Archivar se fue al menú ⋯ de la barra: es una acción rara y estaba como botón gigante.
 struct DetailsTab: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appAccent) private var accent
     let card: Card
     /// La columna donde vive la tarjeta. `nil` mientras no se conozca (p. ej. Upcoming cards).
     let stackTitle: String?
@@ -46,6 +48,8 @@ struct DetailsTab: View {
 
                 if isArchived {
                     archivedBanner
+                } else {
+                    markAsDoneButton
                 }
 
                 propertiesGroup
@@ -64,14 +68,19 @@ struct DetailsTab: View {
 
     // MARK: - Cabecera
 
+    /// La cabecera del lienzo (`06 — Deck · Card`): tarjeta teñida del color de la card, con la
+    /// columna en versalitas encima del título. Sustituye a la rayita de color de 44 pt, que era
+    /// lo único que decía de qué color era la tarjeta.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // El color de la tarjeta, que sólo vivía dentro de su caja, aquí sirve de algo: se ve
-            // nada más abrir, igual que el borde de color de la web.
-            if let color = card.color, !color.isEmpty {
-                Capsule()
-                    .fill(Color(hex: color))
-                    .frame(width: 44, height: 5)
+        let mist = MistScheme.current(colorScheme)
+        let tint = card.color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
+        let shape = RoundedRectangle(cornerRadius: MistScheme.cardRadius, style: .continuous)
+        return VStack(alignment: .leading, spacing: 10) {
+            if let stackTitle, !stackTitle.isEmpty {
+                Text(stackTitle.uppercased())
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(mist.secondary)
             }
 
             CardTitleField(
@@ -83,12 +92,56 @@ struct DetailsTab: View {
                 onCommit: onTitleChange
             )
 
-            if let stackTitle, !stackTitle.isEmpty {
-                SwiftUI.Label(stackTitle, systemImage: "rectangle.stack")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            // Las etiquetas, en la cabecera como en el lienzo: son lo que dice «de qué va» la
+            // tarjeta, y en una fila de la lista quedaban reducidas a dos chips y un «+3».
+            if !selectedLabels.isEmpty {
+                CardFlowLayout(spacing: 6) {
+                    ForEach(selectedLabels, id: \.id) { label in
+                        labelChip(label)
+                    }
+                }
+                .padding(.top, 4)
             }
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if let tint {
+                shape.fill(tint.opacity(mist.isDark ? 0.26 : 0.16))
+            } else {
+                shape.fill(.ultraThinMaterial).overlay { shape.fill(mist.cardTint) }
+            }
+        }
+        .overlay {
+            shape.strokeBorder(tint?.opacity(0.40) ?? mist.cardRim, lineWidth: 0.5)
+        }
+    }
+
+    /// «Mark as done» del lienzo: una píldora grande arriba, no un interruptor enterrado en la
+    /// lista de atributos. Es la acción más habitual sobre una card.
+    private var markAsDoneButton: some View {
+        let mist = MistScheme.current(colorScheme)
+        return Button(action: onMarkAsDone) {
+            HStack(spacing: 9) {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 19))
+                Text(isDone ? "Completed" : "Mark as done")
+                    .font(.system(size: 17, weight: .semibold))
+                if isDone, let doneDate = card.done, !doneDate.isEmpty {
+                    Text("· \(formatDateTime(doneDate))")
+                        .font(.system(size: 13))
+                        .opacity(0.8)
+                }
+            }
+            .foregroundStyle(isDone ? mist.ok : accent.mistOnColor)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .background(Capsule().fill(isDone ? mist.okBg : accent))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("card_mark_done")
     }
 
     private var archivedBanner: some View {
@@ -107,98 +160,98 @@ struct DetailsTab: View {
 
     // MARK: - Atributos
 
+    private enum Attribute: Hashable { case assignees, due, start, color }
+
+    private var hasDue: Bool { !(card.duedate ?? "").isEmpty }
+    private var hasStart: Bool { !(card.startdate ?? "").isEmpty }
+    private var hasColor: Bool { !(card.color ?? "").isEmpty }
+
+    /// Los atributos que TIENEN valor, en el orden del lienzo.
+    private var setAttributes: [Attribute] {
+        var list: [Attribute] = []
+        if !assignedUsers.isEmpty { list.append(.assignees) }
+        if hasDue { list.append(.due) }
+        if hasStart { list.append(.start) }
+        if hasColor { list.append(.color) }
+        return list
+    }
+
+    /// Lo puesto, como filas; lo vacío, como píldoras «Add …» debajo.
+    ///
+    /// Misma regla que Android (`DetailsTabContent.kt`, «ADD TO CARD», aprobada con el rediseño de
+    /// Claude Design) y que el lienzo de iOS: una tarjeta recién creada tenía cuatro filas seguidas
+    /// diciendo «None» —cuatro iconos, cuatro títulos y ni un dato—. Las etiquetas no llevan fila:
+    /// se ven en la cabecera, y aquí sólo queda su píldora.
     private var propertiesGroup: some View {
-        // Los dos `Group` no son decorativos: un `ViewBuilder` sólo admite diez vistas sueltas y
-        // aquí hay once (seis filas y cinco separadores).
-        CardPropertyGroup {
-            Group {
-                doneRow
-                CardPropertyDivider()
-                labelsRow
-                CardPropertyDivider()
-                assigneesRow
-            }
-            Group {
-                CardPropertyDivider()
-                CardDateRow(
-                    kind: .due,
-                    value: card.duedate,
-                    isArchived: isArchived,
-                    onChange: onDueDateChange
-                )
-                CardPropertyDivider()
-                CardDateRow(
-                    kind: .start,
-                    value: card.startdate,
-                    isArchived: isArchived,
-                    onChange: onStartDateChange
-                )
-                CardPropertyDivider()
-                CardColorRow(
-                    color: card.color,
-                    isArchived: isArchived,
-                    onColorChange: onColorChange
-                )
-            }
-        }
-    }
-
-    /// «Hecho» deja de ser un botón gris a media pantalla y pasa a ser un interruptor, que es lo
-    /// que es: un estado que se pone y se quita.
-    private var doneRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 17))
-                .foregroundStyle(isDone ? Color.green : .secondary)
-                .frame(width: 22)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Done")
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-
-                if isDone, let doneDate = card.done, !doneDate.isEmpty {
-                    Text(formatDateTime(doneDate))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            if !setAttributes.isEmpty {
+                CardPropertyGroup {
+                    ForEach(Array(setAttributes.enumerated()), id: \.element) { index, attribute in
+                        if index > 0 { CardPropertyDivider() }
+                        attributeRow(attribute)
+                    }
                 }
             }
 
-            Spacer(minLength: 8)
-
-            Toggle("", isOn: Binding(get: { isDone }, set: { _ in onMarkAsDone() }))
-                .labelsHidden()
-                .disabled(isArchived)
-        }
-        .cardPropertyRowPadding()
-    }
-
-    private var labelsRow: some View {
-        Menu {
-            ForEach(availableLabels, id: \.id) { label in
-                Toggle(isOn: labelBinding(label)) {
-                    Text(label.title)
-                }
-            }
-        } label: {
-            CardPropertyRow(icon: "tag", title: "Labels", showsChevron: !isArchived) {
-                if selectedLabels.isEmpty {
-                    CardPropertyPlaceholder(availableLabels.isEmpty ? "No labels on this board" : "None")
-                } else {
-                    HStack(spacing: 4) {
-                        ForEach(selectedLabels.prefix(2), id: \.id) { label in
-                            labelChip(label)
-                        }
-                        if selectedLabels.count > 2 {
-                            Text("+\(selectedLabels.count - 2)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+            if !isArchived {
+                CardFlowLayout(spacing: 8) {
+                    labelsPill
+                    if assignedUsers.isEmpty { assigneesPill }
+                    if !hasDue {
+                        CardDateRow(kind: .due, value: card.duedate, isArchived: isArchived,
+                                    onChange: onDueDateChange, asPill: true)
+                    }
+                    if !hasStart {
+                        CardDateRow(kind: .start, value: card.startdate, isArchived: isArchived,
+                                    onChange: onStartDateChange, asPill: true)
+                    }
+                    if !hasColor {
+                        CardColorRow(color: card.color, isArchived: isArchived,
+                                     onColorChange: onColorChange, asPill: true)
                     }
                 }
             }
         }
-        .disabled(isArchived || availableLabels.isEmpty)
+    }
+
+    @ViewBuilder
+    private func attributeRow(_ attribute: Attribute) -> some View {
+        switch attribute {
+        case .assignees:
+            assigneesRow
+        case .due:
+            CardDateRow(kind: .due, value: card.duedate, isArchived: isArchived,
+                        onChange: onDueDateChange)
+        case .start:
+            CardDateRow(kind: .start, value: card.startdate, isArchived: isArchived,
+                        onChange: onStartDateChange)
+        case .color:
+            CardColorRow(color: card.color, isArchived: isArchived, onColorChange: onColorChange)
+        }
+    }
+
+    private var labelsPill: some View {
+        Menu {
+            ForEach(availableLabels, id: \.id) { label in
+                Toggle(isOn: labelBinding(label)) { Text(label.title) }
+            }
+        } label: {
+            MistAddPill("Add labels")
+        }
+        .disabled(availableLabels.isEmpty)
+        .accessibilityIdentifier("card_add_labels")
+    }
+
+    private var assigneesPill: some View {
+        Menu {
+            ForEach(availableUsers, id: \.uid) { user in
+                Toggle(isOn: userBinding(user)) { Text(user.displayname ?? user.uid) }
+            }
+        } label: {
+            MistAddPill("Add assignee")
+        }
+        .disabled(availableUsers.isEmpty)
+        .accessibilityIdentifier("card_add_assignee")
     }
 
     private var assigneesRow: some View {

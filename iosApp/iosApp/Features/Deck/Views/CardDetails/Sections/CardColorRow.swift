@@ -27,6 +27,9 @@ struct CardColorRow: View {
     let color: String?
     let isArchived: Bool
     let onColorChange: (String?) -> Void
+    /// Sin color, píldora «Add color» (como Android y como la fila «Color»; el lienzo dice
+    /// «colour», en británico). La paleta es la misma.
+    var asPill: Bool = false
 
     @State private var showPalette = false
 
@@ -36,14 +39,18 @@ struct CardColorRow: View {
         Button {
             showPalette = true
         } label: {
-            CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isArchived) {
-                if hasNoColor {
-                    CardPropertyPlaceholder("None")
-                } else {
-                    Circle()
-                        .fill(Color(hex: color ?? ""))
-                        .frame(width: 22, height: 22)
-                        .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
+            if asPill {
+                MistAddPill("Add color")
+            } else {
+                CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isArchived) {
+                    if hasNoColor {
+                        CardPropertyPlaceholder("None")
+                    } else {
+                        Circle()
+                            .fill(Color(hex: color ?? ""))
+                            .frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
+                    }
                 }
             }
         }

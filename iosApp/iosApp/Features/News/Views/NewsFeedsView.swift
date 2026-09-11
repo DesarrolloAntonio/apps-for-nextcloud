@@ -3,6 +3,7 @@ import ComposeApp
 
 /// Main feeds list view for News (iPhone) - displays RSS feeds and folders
 struct NewsFeedsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NewsViewModelWrapper()
     @State private var localSearchText = ""
@@ -103,26 +104,31 @@ struct NewsFeedsView: View {
 
     @ViewBuilder
     private var feedsContent: some View {
-        List {
-            if viewModel.isLoading && viewModel.feeds.isEmpty {
-                NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else if viewModel.feeds.isEmpty {
-                NewsEmptyStateView(accentColor: themeManager.accentColor) {
-                    showAddFeedSheet = true
+        // Grupos de cristal del lienzo (`V4News`) en un `ScrollView`, no un `List`: esta lista no
+        // usa `swipeActions` (sus acciones van en la pulsación larga), así que no hay nada que
+        // retenga el `List`, y con él no había forma de agrupar varias filas en una tarjeta.
+        ScrollView {
+            VStack(spacing: 0) {
+                if viewModel.isLoading && viewModel.feeds.isEmpty {
+                    NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                } else if viewModel.feeds.isEmpty {
+                    NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                        showAddFeedSheet = true
+                    }
+                    .padding(.top, 40)
+                } else {
+                    quickFiltersSection
+                        .padding(.bottom, 26)
+                    feedsSection
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            } else {
-                quickFiltersSection
-                feedsSection
             }
+            .padding(.top, 8)
+            .padding(.bottom, 40)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(NewsBackgroundGradient(colors: themeManager.gradientColors))
+        .scrollIndicators(.hidden)
+        .background { MistBackground() }
         .navigationTitle("News")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -225,51 +231,63 @@ struct NewsFeedsView: View {
 
     // MARK: - Feeds & Folders Section
 
+    @ViewBuilder
     private var feedsSection: some View {
-        Section {
-            // Folders with their nested feeds
-            ForEach(viewModel.visibleFolders, id: \.id) { folder in
-                FolderRowView(
-                    folder: folder,
-                    feeds: viewModel.feeds(inFolder: folder.id),
-                    unreadCount: viewModel.displayCount(forFolder: folder.id),
-                    isSearching: viewModel.isSearching,
-                    getDisplayCountForFeed: { feed in viewModel.displayCount(for: feed) },
-                    isExpanded: Binding(
-                        get: { expandedFolders.contains(folder.id) },
-                        set: { isExpanded in
-                            if isExpanded {
-                                expandedFolders.insert(folder.id)
-                            } else {
-                                expandedFolders.remove(folder.id)
+        let folders = viewModel.visibleFolders
+        let loose = viewModel.feedsWithoutFolder
+
+        if !folders.isEmpty {
+            MistGroupLabel("Folders") { syncingIndicator }
+            MistGroup {
+                ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
+                    FolderRowView(
+                        folder: folder,
+                        feeds: viewModel.feeds(inFolder: folder.id),
+                        unreadCount: viewModel.displayCount(forFolder: folder.id),
+                        isSearching: viewModel.isSearching,
+                        getDisplayCountForFeed: { feed in viewModel.displayCount(for: feed) },
+                        isExpanded: Binding(
+                            get: { expandedFolders.contains(folder.id) },
+                            set: { isExpanded in
+                                if isExpanded {
+                                    expandedFolders.insert(folder.id)
+                                } else {
+                                    expandedFolders.remove(folder.id)
+                                }
                             }
-                        }
-                    ),
-                    isSelected: false,
-                    folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
-                    onFolderTap: {
-                        viewModel.selectFolder(folder)
-                        selectedFolder = folder
-                    },
-                    onFeedSelect: { feed in
+                        ),
+                        isSelected: false,
+                        folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
+                        onFolderTap: {
+                            viewModel.selectFolder(folder)
+                            selectedFolder = folder
+                        },
+                        onFeedSelect: { feed in
+                            viewModel.selectFeed(feed)
+                            selectedFeed = feed
+                        },
+                        // IOS-15: borrar un feed o una carpeta es irreversible y no pedía nada.
+                        onDeleteFolder: { pendingDeletion = .folder(folder) },
+                        onDeleteFeed: { feed in pendingDeletion = .feed(feed) },
+                        onRenameFeed: { feed in feedToRename = feed },
+                        onMoveFeed: { feed in feedToMove = feed },
+                        showsTopSeparator: index > 0
+                    )
+                }
+            }
+            .padding(.bottom, 26)
+        }
+
+        if !loose.isEmpty {
+            MistGroupLabel("Feeds") {
+                if folders.isEmpty { syncingIndicator }
+            }
+            MistGroup {
+                ForEach(Array(loose.enumerated()), id: \.element.id) { index, feed in
+                    Button {
                         viewModel.selectFeed(feed)
                         selectedFeed = feed
-                    },
-                    // IOS-15: borrar un feed o una carpeta es irreversible y no pedía nada.
-                    onDeleteFolder: { pendingDeletion = .folder(folder) },
-                    onDeleteFeed: { feed in pendingDeletion = .feed(feed) },
-                    onRenameFeed: { feed in feedToRename = feed },
-                    onMoveFeed: { feed in feedToMove = feed }
-                )
-            }
-
-            // Feeds without folder
-            ForEach(viewModel.feedsWithoutFolder, id: \.id) { feed in
-                Button {
-                    viewModel.selectFeed(feed)
-                    selectedFeed = feed
-                } label: {
-                    HStack {
+                    } label: {
                         FeedRowView(
                             feed: feed,
                             displayCount: viewModel.displayCount(for: feed),
@@ -277,30 +295,28 @@ struct NewsFeedsView: View {
                             isSelected: false,
                             onDelete: { pendingDeletion = .feed(feed) },
                             onRename: { feedToRename = feed },
-                            onMove: { feedToMove = feed }
+                            onMove: { feedToMove = feed },
+                            showsTopSeparator: index > 0
                         )
-
-                        // Chevron for navigation on iPhone
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .padding(.trailing, 8)
                     }
-                }
-                .buttonStyle(.plain)
-            }
-        } header: {
-            HStack(spacing: 6) {
-                Text((viewModel.isLoading || viewModel.isRefreshing) ? "Syncing feeds…" : "Feeds")
-                if viewModel.isLoading || viewModel.isRefreshing {
-                    ProgressView()
-                        .controlSize(.mini)
+                    .buttonStyle(.plain)
                 }
             }
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+    }
+
+    /// «Syncing feeds…» — antes era la cabecera entera de la sección; ahora va a la derecha de la
+    /// etiqueta del primer grupo, que es donde el lienzo pone lo accesorio.
+    @ViewBuilder
+    private var syncingIndicator: some View {
+        if viewModel.isLoading || viewModel.isRefreshing {
+            HStack(spacing: 5) {
+                ProgressView().controlSize(.mini)
+                Text("Syncing…")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
+            }
+        }
     }
 }
 

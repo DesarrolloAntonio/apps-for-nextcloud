@@ -1,20 +1,24 @@
 import SwiftUI
 
-/// Home screen with grid of available Nextcloud apps
+/// Home screen with grid of available Nextcloud apps.
+///
+/// Rediseño «Mist» (lienzo `Estilo E - Mist` de Claude Design): fondo lavanda con manchas de
+/// color, tarjetas de cristal y radios grandes — todo en `Core/Theme/MistTheme.swift`.
+/// **La navegación se queda nativa**: la `NavigationStack`, el `.toolbar` y sus botones no los
+/// toca el rediseño.
 struct HomeView: View {
     @EnvironmentObject private var authManager: AuthManager
-    /// El color de acento que el usuario elige en Ajustes. Hasta ahora esta pantalla llevaba el
-    /// azul de Nextcloud escrito a mano, así que el selector de color no hacía nada aquí —sólo en
-    /// News, que sí lo consultaba— y quedaba la sensación de que la Home ignora el tema.
+    /// El color de acento que el usuario elige en Ajustes. Sigue mandando en la barra nativa; el
+    /// contenido, en cambio, va con los tokens de Mist.
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedApp: NextcloudApp?
     @State private var showSettings = false
 
-    /// Adaptive grid columns: more columns on iPad, 2 fixed on iPhone
+    /// Adaptive grid columns: 2 en iPhone, más en iPad. El hueco es el `tileGap` del lienzo.
     private var columns: [GridItem] {
-        // Use adaptive layout like Android's GridCells.Adaptive(minSize = 160.dp)
-        [GridItem(.adaptive(minimum: 160), spacing: 16)]
+        [GridItem(.adaptive(minimum: 160), spacing: MistScheme.tileGap)]
     }
 
     var body: some View {
@@ -26,52 +30,29 @@ struct HomeView: View {
         // and rebuilds the whole tree.
         NavigationStack {
             ZStack {
-                // Background gradient
-                LinearGradient(
-                    colors: [
-                        themeManager.accentColor.opacity(0.1),
-                        Color(.systemBackground)
-                    ],
-                    startPoint: .top,
-                    endPoint: .center
-                )
-                .ignoresSafeArea()
+                MistBackground()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        // Welcome section
                         welcomeSection
-                            .padding(.horizontal, 24)
-                            .padding(.top, 8)
-                            .padding(.bottom, 32)
+                            .padding(.horizontal, MistScheme.headPad)
+                            .padding(.top, 20)
+                            .padding(.bottom, 22)
 
-                        // Apps grid - Available apps + Coming Soon card
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            // Deck - Available
-                            AppCard(app: .deck) {
-                                selectedApp = .deck
-                            }
-
-                            // Bookmarks - Available
-                            AppCard(app: .bookmarks) {
-                                selectedApp = .bookmarks
-                            }
-
-                            // News - Available
-                            AppCard(app: .news) {
-                                selectedApp = .news
-                            }
-
-                            // Notes - Available
-                            AppCard(app: .notes) {
-                                selectedApp = .notes
-                            }
-
-                            // Coming Soon placeholder
-                            ComingSoonCard()
+                        LazyVGrid(columns: columns, spacing: MistScheme.tileGap) {
+                            AppCard(app: .deck) { selectedApp = .deck }
+                            AppCard(app: .bookmarks) { selectedApp = .bookmarks }
+                            AppCard(app: .news) { selectedApp = .news }
+                            AppCard(app: .notes) { selectedApp = .notes }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
+                        .padding(.horizontal, MistScheme.pad)
+
+                        // «More apps» va a ancho completo debajo de la rejilla, no como una celda
+                        // más: en el lienzo es una fila punteada, no una tarjeta de app.
+                        MoreAppsCard()
+                            .padding(.horizontal, MistScheme.pad)
+                            .padding(.top, 14)
+                            .padding(.bottom, 24)
                     }
                 }
             }
@@ -157,14 +138,23 @@ struct HomeView: View {
     // MARK: - Welcome Section
 
     private var welcomeSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let s = MistScheme.current(colorScheme)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("YOUR APPS")
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(s.secondary)
+                .padding(.bottom, 8)
+
             Text("Welcome back!")
-                .font(.title)
-                .fontWeight(.bold)
+                .font(.system(size: 35, weight: .bold))
+                .tracking(-1.1)
+                .foregroundStyle(s.label)
 
             Text("Choose an app to get started")
-                .font(.body)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(s.secondary)
+                .padding(.top, 6)
         }
     }
 
@@ -192,62 +182,44 @@ struct HomeView: View {
 
 // MARK: - App Card
 
+/// Baldosa de app en cristal: marca redonda con el color de la app muy diluido, nombre y
+/// descripción. El alto es fijo para que las dos columnas casen aunque una descripción ocupe una
+/// línea y la otra dos.
 struct AppCard: View {
-    @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
     let app: NextcloudApp
     let onTap: () -> Void
 
-    @State private var isPressed = false
-
     var body: some View {
+        let s = MistScheme.current(colorScheme)
         Button {
             if app.isAvailable {
                 onTap()
             }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                // Icon
-                Image(systemName: app.isAvailable ? app.iconFilled : app.icon)
-                    .font(.system(size: 28))
-                    .foregroundStyle(app.isAvailable ? themeManager.accentColor : .secondary.opacity(0.5))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                MistAppMark(palette: app.mistPalette, systemImage: app.iconFilled, size: 50)
 
-                Spacer()
+                Text(app.displayName)
+                    .font(.system(size: 17, weight: .semibold))
+                    .tracking(-0.43)
+                    .foregroundStyle(s.label)
+                    .padding(.top, 15)
 
-                // Title and description
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(app.displayName)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
-
-                    Text(app.isComingSoon ? "Coming soon" : app.description)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                Text(app.isComingSoon ? "Coming soon" : app.description)
+                    .font(.system(size: 13))
+                    .foregroundStyle(s.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: MistScheme.tileDescMinHeight, alignment: .topLeading)
+                    .padding(.top, 3)
             }
-            .padding(16)
-            .frame(height: 140)
+            .padding(.horizontal, MistScheme.tilePadSide)
+            .padding(.top, MistScheme.tilePadTop)
+            .padding(.bottom, MistScheme.tilePadBottom)
+            .frame(height: 158, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(app.isAvailable
-                        ? themeManager.accentColor.opacity(0.08)
-                        : Color(.systemGray6))
-            )
-            .overlay(alignment: .topTrailing) {
-                if app.isComingSoon {
-                    Text("SOON")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.orange.opacity(0.9))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .padding(8)
-                }
-            }
+            .mistCard()
         }
         .buttonStyle(ScaleButtonStyle())
         // Mismo identificador que en Compose (`home_tile_deck`, …). Ver `NextcloudApp.testIdentifier`:
@@ -257,48 +229,47 @@ struct AppCard: View {
     }
 }
 
-// MARK: - Coming Soon Card
+// MARK: - More Apps
 
-struct ComingSoonCard: View {
+/// Fila punteada de «lo que aún no está». No lleva cristal a propósito: en el lienzo es un hueco
+/// marcado, no una tarjeta más, y con cristal competiría con las cuatro apps de verdad.
+struct MoreAppsCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Icon
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 28))
-                .foregroundStyle(.secondary.opacity(0.5))
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let s = MistScheme.current(colorScheme)
+        HStack(spacing: 14) {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(s.secondary)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(s.fieldBg))
 
-            Spacer()
-
-            // Title and description
-            VStack(alignment: .leading, spacing: 2) {
-                Text("More Apps")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-
-                Text("Coming soon...")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("More apps")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(s.label)
+                Text("Files, Talk, Photos…")
+                    .font(.system(size: 13))
+                    .foregroundStyle(s.secondary)
             }
-        }
-        .padding(16)
-        .frame(height: 140)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(.systemGray6))
-        )
-        .overlay(alignment: .topTrailing) {
+
+            Spacer(minLength: 8)
+
             Text("SOON")
-                .font(.system(size: 9, weight: .bold))
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(0.5)
                 .foregroundStyle(.white)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color.orange.opacity(0.9))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .padding(8)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(s.warn))
+        }
+        .padding(.horizontal, 17)
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay {
+            RoundedRectangle(cornerRadius: MistScheme.smallRadius, style: .continuous)
+                .strokeBorder(s.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
         }
     }
 }
@@ -308,8 +279,7 @@ struct ComingSoonCard: View {
 struct ScaleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .scaleEffect(configuration.isPressed ? 0.982 : 1.0)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
-

@@ -42,7 +42,10 @@ struct NextcloudAppsApp: App {
                 // IOS-63: el acento se reparte desde aquí por las dos vías. `themeManager` es un
                 // `@StateObject`, así que al cambiarlo en Ajustes este `body` se reevalúa y los dos
                 // valores bajan al árbol; sin esto, cada vista tendría que observarlo por su cuenta.
-                .tint(themeManager.accentColor)
+                // El tinte, en su versión legible (`mistControlTint`): con un acento claro, como el
+                // amarillo, los controles nativos que se tiñen de aquí no se leían en claro. El
+                // `appAccent` va sin tocar: lo usan los rellenos, donde el color exacto sí importa.
+                .tint(themeManager.accentColor.mistControlTint)
                 .environment(\.appAccent, themeManager.accentColor)
         }
     }

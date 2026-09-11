@@ -40,12 +40,7 @@ struct BookmarkGridCard: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Image(systemName: "globe")
-                        .font(.title2)
-                        .foregroundStyle(.tint)
-                        .frame(width: 40, height: 40)
-                        .background(accent.opacity(0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    MistSiteBadge(host: bookmark.url, size: 44)
 
                     Spacer()
 
@@ -105,14 +100,11 @@ struct BookmarkGridCard: View {
                 }
                 .foregroundStyle(.secondary)
             }
-            .padding(12)
+            .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // La rejilla SÍ necesita tarjeta —sin ella no se sabe dónde acaba cada una—, pero con
-            // material en vez de `systemBackground`: así levanta del degradado en claro y en oscuro.
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.regularMaterial)
-            )
+            // La rejilla SÍ necesita tarjeta —sin ella no se sabe dónde acaba cada una—, y en Mist
+            // esa tarjeta es la de cristal, la misma que las baldosas de la Home.
+            .mistCard(radius: 24)
         }
         .buttonStyle(.plain)
     }
@@ -239,6 +231,12 @@ struct BookmarkListRow: View {
     @EnvironmentObject private var themeManager: ThemeManager
     private var tint: Color { themeManager.accentColor }
 
+    /// La separa de la fila de arriba. La hairline va ARRIBA para que la primera fila del grupo
+    /// no deje una línea pegada al borde redondeado de la tarjeta.
+    var showsTopSeparator: Bool = true
+
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         // `bm_row_{id}` — el mismo identificador que el `testTag` de Compose, para que un
         // caso del plan de test se escriba una vez y valga en las dos plataformas.
@@ -247,7 +245,8 @@ struct BookmarkListRow: View {
     }
 
     private var content: some View {
-        Button {
+        let s = MistScheme.current(colorScheme)
+        return Button {
             if let onShowDetail = onShowDetail {
                 onShowDetail()
             } else {
@@ -255,25 +254,23 @@ struct BookmarkListRow: View {
                 URLUtils.open(bookmark.url)
             }
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "globe")
-                    .font(.title2)
-                    .foregroundStyle(tint)
-                    .frame(width: 48, height: 48)
-                    .background(tint.opacity(0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            HStack(alignment: .top, spacing: 16) {
+                MistSiteBadge(host: bookmark.url)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(bookmark.title)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .lineLimit(1)
-                        .foregroundStyle(.primary)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(s.label)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                    Text(URLUtils.formatForDisplay(bookmark.url))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    MistMetaLine(parts: [
+                        MistSiteBadge.cleanHost(bookmark.url),
+                        bookmark.clickcount > 0
+                            ? "\(bookmark.clickcount) click\(bookmark.clickcount == 1 ? "" : "s")"
+                            : ""
+                    ])
+                    .padding(.top, 3)
 
                     // QA 2026-08-12: la fila de la lista se dejaba **la descripción y las
                     // etiquetas**, que la tarjeta equivalente de Android (`BookmarkCard.kt`) sí
@@ -282,55 +279,42 @@ struct BookmarkListRow: View {
                     // no hay forma de ver de qué va un marcador ni cómo está clasificado.
                     if !bookmark.descriptionText.isEmpty {
                         Text(bookmark.descriptionText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(s.secondary)
                             .lineLimit(2)          // dos líneas, como Android
                             .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 6)
                     }
 
                     if !bookmark.tags.isEmpty {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 6) {
                             ForEach(Array(bookmark.tags.prefix(2)), id: \.self) { tag in
-                                Text(tag)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color(.systemGray5))
-                                    .clipShape(Capsule())
+                                MistChip(tag, accent: .lilac)
                             }
                             if bookmark.tags.count > 2 {
                                 Text("+\(bookmark.tags.count - 2)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(s.secondary)
                             }
                         }
+                        .padding(.top, 8)
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 // Row-level status icons (Android parity: LinkOff + Archive on the card).
                 if !bookmark.available {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.warn)
                 }
                 if bookmark.archivedFile != nil {
                     Image(systemName: "archivebox")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.secondary)
                 }
-
-                HStack(spacing: 4) {
-                    Image(systemName: "hand.tap")
-                    Text("\(bookmark.clickcount)")
-                }
-                .font(.caption)
-                .foregroundStyle(tint)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(tint.opacity(0.12)))
 
                 Menu {
                     if let onShowDetail = onShowDetail {
@@ -416,24 +400,27 @@ struct BookmarkListRow: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(s.tertiary)
                         // 44pt touch target (small icon was hard to hit by finger).
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .padding(.leading, 18)
+            .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Tarjeta con material y una sombra suave: cada marcador es un objeto con bordes
-            // propios. El material se adapta solo a claro y oscuro, que es justo lo que fallaba
-            // con `systemBackground` —negro puro sobre casi negro—.
-            .background(
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(.regularMaterial)
-                    .shadow(color: .black.opacity(0.10), radius: 8, x: 0, y: 3)
-            )
+            // Ya no lleva tarjeta propia: en Mist las filas van dentro de UN grupo de cristal
+            // (`MistGroup`) separadas por hairlines, no como tarjetas sueltas con aire entre ellas.
             .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if showsTopSeparator {
+                    Rectangle()
+                        .fill(s.separator)
+                        .frame(height: 0.5)
+                        .padding(.leading, 74)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

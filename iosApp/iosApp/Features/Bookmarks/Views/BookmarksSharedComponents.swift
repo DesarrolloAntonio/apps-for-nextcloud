@@ -6,6 +6,8 @@ import ComposeApp
 /// Capsule-shaped tag chip used in horizontal tag scroll views and detail screens.
 struct TagChip: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
+    private var mist: MistScheme { MistScheme.current(colorScheme) }
     let tag: String
     let isSelected: Bool
     /// Show a leading tag icon (used in the list filter row, not in detail screens).
@@ -25,57 +27,16 @@ struct TagChip: View {
                     .font(.caption)
                     .fontWeight(.medium)
             }
-            .foregroundStyle(isSelected ? .white : .primary)
+            .foregroundStyle(isSelected ? .white : mist.label)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(isSelected ? accent : Color(.systemGray5))
-            )
+            .background(Capsule().fill(isSelected ? AnyShapeStyle(accent) : AnyShapeStyle(mist.fieldBg)))
+            .overlay { Capsule().strokeBorder(isSelected ? .clear : mist.cardRim, lineWidth: 0.5) }
         }
     }
 }
 
 // MARK: - Stats Card
-
-/// Three-column stats: bookmarks, folders, tags. Used in iPhone list view header.
-struct BookmarksStatsCard: View {
-    let bookmarksCount: Int
-    let foldersCount: Int
-    let tagsCount: Int
-
-    var body: some View {
-        HStack(spacing: 24) {
-            statItem(value: "\(bookmarksCount)", label: "Bookmarks", icon: "bookmark.fill")
-            Divider().frame(height: 30)
-            statItem(value: "\(foldersCount)", label: "Folders", icon: "folder.fill")
-            Divider().frame(height: 30)
-            statItem(value: "\(tagsCount)", label: "Tags", icon: "tag.fill")
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.systemBackground))
-        )
-    }
-
-    private func statItem(value: String, label: String, icon: String) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.caption)
-                    .foregroundStyle(.tint)
-                Text(value)
-                    .font(.headline)
-                    .fontWeight(.bold)
-            }
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
 // MARK: - Tags Horizontal Scroll
 
 /// Horizontal scroll of tag chips. Tap to toggle.

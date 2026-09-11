@@ -7,9 +7,10 @@ struct CardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             content
         }
-        .padding()
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        // El `CardPanel` del lienzo: cristal y radio grande, la misma superficie que los grupos
+        // del resto de la app.
+        .mistCard(radius: MistScheme.cardRadius)
     }
 }

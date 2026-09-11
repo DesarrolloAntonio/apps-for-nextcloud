@@ -35,6 +35,10 @@ struct AppHeroFilterCard: View {
     var showChevron: Bool = false
     let action: () -> Void
 
+    /// Radio de la familia Mist: el grande para la tarjeta suelta del iPhone, uno menor cuando va
+    /// apilada en la barra lateral y compite con sus vecinas.
+    private var radius: CGFloat { showChevron ? MistScheme.cardRadius : MistScheme.smallRadius }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
@@ -56,8 +60,7 @@ struct AppHeroFilterCard: View {
 
                 if let count = count, count > 0 {
                     Text(count > 999 ? "999+" : "\(count)")
-                        .font(.caption)
-                        .fontWeight(.semibold)
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -71,15 +74,14 @@ struct AppHeroFilterCard: View {
                         .foregroundStyle(.white.opacity(0.6))
                 }
             }
-            .padding(showChevron ? 16 : 12)
-            .background(
-                RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
-                    .fill(tint)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: showChevron ? 16 : 12)
-                            .stroke(isSelected ? Color.white : Color.clear, lineWidth: 3)
-                    )
-            )
+            .padding(showChevron ? 18 : 14)
+            .background { MistHeroSurface(tint: tint, radius: radius) }
+            .overlay {
+                // La marca de «éste es el filtro activo». En Mist el filo ya es blanco a media
+                // opacidad, así que la selección sube a blanco entero en vez de engordar el trazo.
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(isSelected ? Color.white.opacity(0.9) : .clear, lineWidth: 2)
+            }
         }
         .buttonStyle(.plain)
     }

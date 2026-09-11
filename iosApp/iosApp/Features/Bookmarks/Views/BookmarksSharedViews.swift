@@ -16,6 +16,7 @@ import ComposeApp
 /// can present them in its own hierarchy.
 struct BookmarksSidebarContent: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Binding var tagSearchQuery: String
     /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
@@ -51,167 +52,50 @@ struct BookmarksSidebarContent: View {
     @State private var folderToDelete: Folder?
 
     var body: some View {
-        List {
-            // Hero filter card (matches News/Deck pattern)
-            Section {
-                AppHeroFilterCard(
-                    title: "All bookmarks",
-                    subtitle: "Everything you've saved",
-                    icon: "bookmark.fill",
-                    tint: accent,
-                    count: viewModel.totalBookmarkCount,
-                    isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil,
-                    showChevron: false
-                ) {
-                    viewModel.navigateToRoot()
-                    viewModel.selectFilter(.all)
-                    onNavigate()
+        ScrollView {
+            VStack(spacing: 0) {
+                // El «46 links · 4 folders» del lienzo. Va en el contenido y no como
+                // `.navigationSubtitle`: ese modificador pasa la barra a título inline y se pierde
+                // el título grande, que es justo lo que el lienzo quiere (medido en simulador).
+                Text(librarySummary)
+                    .font(.system(size: 15))
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, MistScheme.pad + 4)
+                    .padding(.bottom, 16)
+
+                hero
+                    .padding(.horizontal, MistScheme.pad)
+                    .padding(.top, 0)
+                    .padding(.bottom, 26)
+
+                MistGroupLabel("Quick access")
+                quickAccessGrid
+                    .padding(.horizontal, MistScheme.pad)
+                    .padding(.bottom, 26)
+
+                if viewModel.isFolderSelectionMode {
+                    bulkSelectionBar
+                        .padding(.bottom, 26)
+                }
+
+                MistGroupLabel("Folders")
+                foldersGroup
+                    .padding(.bottom, 26)
+
+                MistGroupLabel("Manage")
+                manageGroup
+                    .padding(.bottom, 26)
+
+                if !viewModel.tags.isEmpty {
+                    MistGroupLabel("Tags")
+                    tagsGroup
                 }
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-
-            Section {
-                ForEach([
-                    BookmarkFilterOption.recent,
-                    .frequentlyClicked,
-                    .sharedWithYou,
-                    .archived,
-                    .duplicated,
-                    // Mismo orden que Android (`BookmarksSidebarPaneContent.kt`): Untagged va
-                    // entre Duplicated y Broken links.
-                    .untagged,
-                    .brokenLinks,
-                    .trash
-                ], id: \.self) { option in
-                    AppSidebarFilterRow(
-                        icon: option.icon,
-                        title: option.displayName,
-                        isSelected: viewModel.activeFilter == option
-                    ) {
-                        viewModel.selectFilter(option)
-                        onNavigate()
-                    }
-                    .accessibilityIdentifier(option.testIdentifier)
-                }
-            } header: {
-                Text("Quick Access")
-            }
-
-            // Folders section — always shown so the "No folder" (root-only) entry is
-            // reachable even for accounts with no folders.
-            // Bulk-selection action bar (Android parity) — appears while folders are selected.
-            if viewModel.isFolderSelectionMode {
-                Section {
-                    HStack(spacing: 0) {
-                        Text("\(viewModel.selectedFolderIds.count) selected")
-                            .font(.subheadline).fontWeight(.medium)
-                        Spacer()
-                        // Icon buttons (Android parity: DriveFileMove / Delete / Close), 44pt targets.
-                        Button { onBulkMoveFolders() } label: {
-                            Image(systemName: "folder")
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Move")
-                        .accessibilityIdentifier("bm_bulk_move")
-                        Button(role: .destructive) { viewModel.deleteSelectedFolders() } label: {
-                            Image(systemName: "trash")
-                                .foregroundStyle(.red)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Delete")
-                        .accessibilityIdentifier("bm_bulk_delete")
-                        Button { viewModel.clearFolderSelection() } label: {
-                            Image(systemName: "xmark")
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Cancel")
-                        .accessibilityIdentifier("bm_bulk_cancel")
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-
-            Section {
-                // "No folder": bookmarks that live in root only (BookmarkFilter.ROOT).
-                AppSidebarFilterRow(
-                    icon: BookmarkFilterOption.noFolder.icon,
-                    title: BookmarkFilterOption.noFolder.displayName,
-                    isSelected: viewModel.activeFilter == .noFolder,
-                    count: viewModel.folderCounts[-1]
-                ) {
-                    viewModel.selectFilter(.noFolder)
-                    onNavigate()
-                }
-                .accessibilityIdentifier(BookmarkFilterOption.noFolder.testIdentifier)
-
-                ForEach(viewModel.folders, id: \.id) { folder in
-                    BookmarksSidebarFolderTree(
-                        folder: folder,
-                        level: 0,
-                        expandedIds: $expandedFolderIds,
-                        viewModel: viewModel,
-                        onNavigate: onNavigate,
-                        onRenameFolder: onRenameFolder,
-                        onDeleteFolder: { folderToDelete = $0 },
-                        onFolderDetails: onFolderDetails,
-                        onMoveFolder: onMoveFolder,
-                        onShareFolder: onShareFolder
-                    )
-                }
-            } header: {
-                Text("Folders")
-            }
-
-            if !viewModel.tags.isEmpty {
-                Section {
-                    if viewModel.tags.count > 5 {
-                        sidebarTagSearchField
-                    }
-
-                    let filteredTags = tagSearchQuery.isEmpty
-                        ? viewModel.tags
-                        : viewModel.tags.filter { $0.localizedCaseInsensitiveContains(tagSearchQuery) }
-
-                    ForEach(filteredTags, id: \.self) { tag in
-                        BookmarksSidebarTagRow(
-                            tag: tag,
-                            isSelected: viewModel.selectedTags.contains(tag),
-                            count: viewModel.tagCounts[tag],
-                            onToggle: {
-                                viewModel.selectTag(tag)
-                                onNavigate()
-                            },
-                            onRename: {
-                                renamedTagText = tag
-                                tagBeingRenamed = tag
-                            },
-                            onDelete: { tagToDelete = tag }
-                        )
-                    }
-                } header: {
-                    Text("Tags")
-                }
-            }
+            .padding(.bottom, 40)
         }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background {
-            if usesTintedSidebarBackground {
-                LinearGradient(
-                    colors: themeManager.gradientColors,
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-            } else {
-                AppBackgroundGradient()
-            }
-        }
+        .scrollIndicators(.hidden)
+        .background { MistBackground() }
         .navigationTitle("Bookmarks")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")
@@ -285,6 +169,197 @@ struct BookmarksSidebarContent: View {
         }
     }
 
+    // MARK: - Secciones
+
+    private var librarySummary: String {
+        let links = viewModel.totalBookmarkCount
+        let folders = viewModel.folders.count
+        return "\(links) link\(links == 1 ? "" : "s") · \(folders) folder\(folders == 1 ? "" : "s")"
+    }
+
+    private var hero: some View {
+        MistHeroCard(
+            kicker: "All bookmarks",
+            count: viewModel.totalBookmarkCount,
+            subtitle: "everything you've saved",
+            systemImage: "bookmark.fill",
+            tint: accent,
+            isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil
+        ) {
+            viewModel.navigateToRoot()
+            viewModel.selectFilter(.all)
+            onNavigate()
+        }
+    }
+
+    /// Los cuatro accesos rápidos, en rejilla. El lienzo acorta las etiquetas («Frequent», no
+    /// «Frequently Clicked») porque en media columna no cabe el nombre largo; el `displayName` del
+    /// enum se queda como está, que es el que se usa en la barra de la lista.
+    private var quickAccessGrid: some View {
+        let items: [(BookmarkFilterOption, String, String, Color)] = [
+            (.recent, "Recent", "clock.arrow.circlepath", Color(hex: "0A84FF")),
+            (.frequentlyClicked, "Frequent", "chart.line.uptrend.xyaxis", Color(hex: "FF375F")),
+            (.sharedWithYou, "Shared", "person.2.fill", Color(hex: "30B0C7")),
+            (.untagged, "Untagged", "tag.fill", Color(hex: "8E63E8"))
+        ]
+        // Dos columnas en el iPhone; **una** en la barra lateral del iPad, que es estrecha y
+        // partía las etiquetas («Frequ…», «Unta…»). Medido en el iPad Pro 11" el 2026-09-10.
+        let columns: [GridItem] = usesTintedSidebarBackground
+            ? [GridItem(.flexible())]
+            : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(items, id: \.0) { option, label, icon, tint in
+                MistQuickCard(title: label,
+                              systemImage: icon,
+                              tint: tint,
+                              isSelected: viewModel.activeFilter == option) {
+                    viewModel.selectFilter(option)
+                    onNavigate()
+                }
+                .accessibilityIdentifier(option.testIdentifier)
+            }
+        }
+    }
+
+    /// «Manage»: lo que el lienzo saca de la rejilla y baja a un grupo de filas.
+    private var manageGroup: some View {
+        let s = MistScheme.current(colorScheme)
+        let items: [(BookmarkFilterOption, String, Bool)] = [
+            (.archived, "archivebox", false),
+            (.duplicated, "doc.on.doc", false),
+            (.brokenLinks, "link.badge.plus", true),
+            (.trash, "trash", false)
+        ]
+        return MistGroup {
+            ForEach(Array(items.enumerated()), id: \.element.0) { index, item in
+                let (option, icon, isWarning) = item
+                MistGlyphRow(title: option.displayName,
+                             systemImage: icon,
+                             glyphColor: isWarning ? s.warn : nil,
+                             isSelected: viewModel.activeFilter == option,
+                             selectionColor: accent,
+                             showsTopSeparator: index > 0,
+                             action: {
+                                 viewModel.selectFilter(option)
+                                 onNavigate()
+                             }) {
+                    MistDisclosure()
+                }
+                .accessibilityIdentifier(option.testIdentifier)
+            }
+        }
+    }
+
+    private var foldersGroup: some View {
+        let s = MistScheme.current(colorScheme)
+        return MistGroup {
+            // "No folder": bookmarks that live in root only (BookmarkFilter.ROOT).
+            MistGlyphRow(title: BookmarkFilterOption.noFolder.displayName,
+                         systemImage: "folder.badge.questionmark",
+                         glyphColor: s.tertiary,
+                         glyphSize: 22,
+                         isSelected: viewModel.activeFilter == .noFolder,
+                         selectionColor: accent,
+                         showsTopSeparator: false,
+                         action: {
+                             viewModel.selectFilter(.noFolder)
+                             onNavigate()
+                         }) {
+                if let count = viewModel.folderCounts[-1], count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 15))
+                        .foregroundStyle(s.tertiary)
+                }
+                MistDisclosure()
+            }
+            .accessibilityIdentifier(BookmarkFilterOption.noFolder.testIdentifier)
+
+            ForEach(viewModel.folders, id: \.id) { folder in
+                BookmarksSidebarFolderTree(
+                    folder: folder,
+                    level: 0,
+                    expandedIds: $expandedFolderIds,
+                    viewModel: viewModel,
+                    onNavigate: onNavigate,
+                    onRenameFolder: onRenameFolder,
+                    onDeleteFolder: { folderToDelete = $0 },
+                    onFolderDetails: onFolderDetails,
+                    onMoveFolder: onMoveFolder,
+                    onShareFolder: onShareFolder
+                )
+            }
+        }
+    }
+
+    private var tagsGroup: some View {
+        let s = MistScheme.current(colorScheme)
+        let filteredTags = tagSearchQuery.isEmpty
+            ? viewModel.tags
+            : viewModel.tags.filter { $0.localizedCaseInsensitiveContains(tagSearchQuery) }
+        return MistGroup {
+            if viewModel.tags.count > 5 {
+                sidebarTagSearchField
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+            }
+            ForEach(Array(filteredTags.enumerated()), id: \.element) { index, tag in
+                BookmarksSidebarTagRow(
+                    tag: tag,
+                    isSelected: viewModel.selectedTags.contains(tag),
+                    count: viewModel.tagCounts[tag],
+                    showsTopSeparator: index > 0 || viewModel.tags.count > 5,
+                    onToggle: {
+                        viewModel.selectTag(tag)
+                        onNavigate()
+                    },
+                    onRename: {
+                        renamedTagText = tag
+                        tagBeingRenamed = tag
+                    },
+                    onDelete: { tagToDelete = tag }
+                )
+            }
+        }
+        .id(s.isDark)
+    }
+
+    /// Bulk-selection action bar (Android parity) — appears while folders are selected.
+    private var bulkSelectionBar: some View {
+        MistGroup(radius: MistScheme.smallRadius) {
+            HStack(spacing: 0) {
+                Text("\(viewModel.selectedFolderIds.count) selected")
+                    .font(.system(size: 15, weight: .medium))
+                    .padding(.leading, 18)
+                Spacer()
+                // Icon buttons (Android parity: DriveFileMove / Delete / Close), 44pt targets.
+                Button { onBulkMoveFolders() } label: {
+                    Image(systemName: "folder")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Move")
+                .accessibilityIdentifier("bm_bulk_move")
+                Button(role: .destructive) { viewModel.deleteSelectedFolders() } label: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(.red)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Delete")
+                .accessibilityIdentifier("bm_bulk_delete")
+                Button { viewModel.clearFolderSelection() } label: {
+                    Image(systemName: "xmark")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Cancel")
+                .accessibilityIdentifier("bm_bulk_cancel")
+            }
+            .buttonStyle(.borderless)
+            .padding(.trailing, 4)
+        }
+    }
+
     private var sidebarTagSearchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
@@ -330,20 +405,23 @@ struct BookmarksBookmarkListContent: View {
     /// (con menú «New bookmark» / «New folder»), así que saldrían dos idénticos en la misma
     /// pantalla.
     var showsAddButton: Bool = true
+    /// ¿Título grande? Sí en el iPhone; no en el panel de detalle del iPad.
+    var usesLargeTitle: Bool = true
 
     var body: some View {
         ZStack {
-            // El mismo degradado teñido que News. `AppBackgroundGradient()` en modo oscuro es casi
-            // negro, y las tarjetas —que iban en `systemBackground`, negro puro— desaparecían
-            // dentro de él.
-            LinearGradient(
-                colors: themeManager.gradientColors,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            MistBackground()
 
             VStack(spacing: 0) {
+                if usesLargeTitle {
+                    // El «6 of 46 · by recently added» del lienzo. Va en el contenido: con
+                    // `.navigationSubtitle` la barra pasa a título inline y se pierde el grande.
+                    MistMetaLine(parts: summaryParts)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, MistScheme.pad + 4)
+                    .padding(.top, 4)
+                }
+
                 tagChips
 
                 // "Shared with You" and Trash surface folders (shared-with-me / deleted) that live
@@ -371,8 +449,28 @@ struct BookmarksBookmarkListContent: View {
             }
         }
         .navigationTitle(viewModel.screenTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        // Título grande en el iPhone, como el lienzo. En el iPad esta misma vista es el panel de
+        // detalle de un split, donde un título grande no pinta nada: allí el padre pasa `false`.
+        .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
         .toolbar { toolbarContent }
+    }
+
+    /// El resumen bajo el título grande. Dentro de una carpeta cuenta lo que HAY en ella
+    /// («3 folders · 1 link», como el lienzo `02c`): el «1 of 46» de antes mezclaba lo de la
+    /// carpeta con el total de toda la cuenta y no se entendía.
+    private var summaryParts: [String] {
+        let links = viewModel.bookmarks.count
+        if viewModel.selectedFolder != nil {
+            let folders = folderCardsForActiveFilter.count
+            return [
+                "\(folders) folder\(folders == 1 ? "" : "s")",
+                "\(links) link\(links == 1 ? "" : "s")"
+            ]
+        }
+        return [
+            "\(links) of \(viewModel.totalBookmarkCount)",
+            "by \(viewModel.sortBy.displayName.lowercased())"
+        ]
     }
 
     /// Folders to render as cards in the content pane:

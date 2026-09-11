@@ -177,7 +177,9 @@ struct BoardWorkspaceView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        BoardTintedBackgroundGradient(boardColor: board.color)
+        // El color del tablero toma el sitio de la mancha violeta: recupera el tinte por tablero
+        // que había antes de Mist (`BoardTintedBackgroundGradient`).
+        MistBackground(tint: Color(hex: board.color))
     }
 
     // MARK: - Stacks Content
@@ -410,6 +412,7 @@ struct BoardWorkspaceView: View {
 
 struct StackColumnView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     let stack: Stack
     let boardColor: String
@@ -485,15 +488,17 @@ struct StackColumnView: View {
             addCardButton
         }
         .frame(width: columnWidth)
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(.systemBackground).opacity(isDropTargeted ? 0.95 : 0.9))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color(hex: boardColor).opacity(isDropTargeted ? 0.6 : 0), lineWidth: 2)
-        )
+        .padding(.horizontal, 4)
+        // Sin tarjeta maciza detrás: en el lienzo la columna es sólo su cabecera flotante y las
+        // tarjetas. Al soltar encima, el realce se queda — es la única señal de dónde va a caer.
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(hex: boardColor).opacity(isDropTargeted ? 0.10 : 0))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color(hex: boardColor).opacity(isDropTargeted ? 0.6 : 0), lineWidth: 2)
+        }
         .onDrop(of: [.deckCard], delegate: CardDropDelegate(
             stack: stack,
             boardColor: boardColor,
@@ -533,19 +538,18 @@ struct StackColumnView: View {
     }
 
     private var stackHeader: some View {
-        HStack {
+        let s = MistScheme.current(colorScheme)
+        return HStack(spacing: 8) {
             Text(stack.title)
-                .font(.headline)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(s.label)
                 .lineLimit(1)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Text("\(stack.cards.count)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color(.systemGray5)))
+                .font(.system(size: 13))
+                .foregroundStyle(s.secondary)
 
             Menu {
                 if canManage {
@@ -579,13 +583,19 @@ struct StackColumnView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(s.secondary)
+                    .frame(width: 30, height: 30)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("stack_menu_\(stack.title)")
         }
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        // La píldora del lienzo: la cabecera flota sobre el fondo en vez de ser el techo de una caja.
+        .background(Capsule().fill(s.fieldBg))
+        .overlay { Capsule().strokeBorder(s.cardRim, lineWidth: 0.5) }
         .padding(.bottom, 4)
     }
 
@@ -597,14 +607,15 @@ struct StackColumnView: View {
                 Image(systemName: "plus")
                 Text("Add Card")
             }
-            .font(.subheadline)
+            .font(.system(size: 15, weight: .medium))
             .foregroundStyle(Color(hex: boardColor))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color(hex: boardColor).opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [5]))
-            )
+            .frame(height: 44)
+            .background {
+                Capsule()
+                    .strokeBorder(Color(hex: boardColor).opacity(0.35),
+                                  style: StrokeStyle(lineWidth: 1, dash: [5]))
+            }
         }
         .accessibilityIdentifier("add_card_\(stack.title)")
     }
@@ -737,6 +748,8 @@ struct CardDropDelegate: DropDelegate {
 // MARK: - Card Item View
 
 struct CardItemView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     /// La URL de la tarjeta, si lleva alguna y se puede abrir.
     ///
     /// Sólo `http`/`https`: el título de una tarjeta lo escribe cualquiera con acceso al tablero,
@@ -936,33 +949,32 @@ struct CardItemView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(14)
         }
-        .background(
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(.secondarySystemBackground))
-
-                // Per-card colour: a light tint over the surface plus a solid leading strip.
-                // The tint is deliberately low so the title stays on a near-neutral background —
-                // a full colour fill (like the official Deck app) fails text contrast on the
-                // saturated swatches and clashes with dark mode.
-                if let colour = cardColor {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(colour.opacity(Self.colorTintAlpha))
-
-                    Rectangle()
-                        .fill(colour)
-                        .frame(width: Self.colorStripWidth)
+        // Cristal de Mist. El color propio de la tarjeta pasa de ser una franja lateral a teñir la
+        // superficie entera y el borde, como en el lienzo: la franja competía con el cuadrado de
+        // color del tablero y a 4 pt casi no se veía.
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            let mist = MistScheme.current(colorScheme)
+            shape
+                .fill(.ultraThinMaterial)
+                .overlay { shape.fill(mist.cardTint) }
+                .overlay {
+                    if let colour = cardColor {
+                        shape.fill(colour.opacity(mist.isDark ? 0.22 : 0.16))
+                    }
                 }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.black.opacity(0.04), lineWidth: 0.5)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(cardColor?.opacity(0.45) ?? MistScheme.current(colorScheme).cardRim,
+                              lineWidth: 0.5)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: MistScheme.current(colorScheme).shadows[0].color,
+                radius: 10, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { onTap() }
     }
 

@@ -201,7 +201,8 @@ struct BookmarksSplitView: View {
                 onAddInFolder: { folder in lockedCreateFolder = folder; lockCreateToRoot = false; showCreateSheet = true },
                 onAddInRoot: { lockedCreateFolder = nil; lockCreateToRoot = true; showCreateSheet = true },
                 // El "+" lo pone la barra lateral, que se ve a la vez que este panel.
-                showsAddButton: false
+                showsAddButton: false,
+                usesLargeTitle: false
             )
             .navigationDestination(item: $detailBookmark) { bookmark in
                 BookmarkDetailView(bookmark: bookmark, viewModel: viewModel)

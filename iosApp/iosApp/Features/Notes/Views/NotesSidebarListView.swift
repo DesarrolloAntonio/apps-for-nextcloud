@@ -24,52 +24,44 @@ struct NotesSidebarListView: View {
         ZStack {
             // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
             // negro y las filas se perdían dentro.
-            LinearGradient(
-                colors: themeManager.gradientColors,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            MistBackground()
 
-            List {
-                // Quick Access: All notes + Favorites (hero cards, like the iPad sidebar).
-                Section {
-                    AppHeroFilterCard(
-                        title: "All notes",
-                        subtitle: "Everything you've written",
-                        icon: "note.text",
-                        tint: accent,
-                        count: isInitialLoad ? nil : viewModel.allNotesCount,
-                        isSelected: false,
-                        showChevron: true
-                    ) {
-                        viewModel.selectCategory(nil)
-                        pushList = true
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Quick access: el lienzo lo quiere como DOS FILAS compactas en un grupo de
+                    // cristal, no como las tarjetas de degradado de `AppHeroFilterCard` —ésas son
+                    // de otras pantallas y aquí se comían media pantalla para decir dos cifras—.
+                    MistGroupLabel("Quick access")
+                    MistGroup {
+                        NotesSidebarCategoryRow(
+                            category: "All notes",
+                            isSelected: false,
+                            count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
+                            icon: "note.text",
+                            showsTopSeparator: false,
+                            onSelect: {
+                                viewModel.selectCategory(nil)
+                                pushList = true
+                            }
+                        )
+                        NotesSidebarCategoryRow(
+                            category: "Favorites",
+                            isSelected: false,
+                            count: isInitialLoad ? 0 : Int(viewModel.favoritesCount),
+                            icon: "star.fill",
+                            onSelect: {
+                                viewModel.toggleFavoritesFilter()
+                                pushList = true
+                            }
+                        )
                     }
+                    .padding(.bottom, 26)
 
-                    AppHeroFilterCard(
-                        title: "Favorites",
-                        subtitle: "Your starred notes",
-                        icon: "star.fill",
-                        tint: .orange,
-                        count: isInitialLoad ? nil : viewModel.favoritesCount,
-                        isSelected: false,
-                        showChevron: true
-                    ) {
-                        viewModel.toggleFavoritesFilter()
-                        pushList = true
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-
-
-                // El usuario entra, el servidor tarda unos segundos, y hasta ahora esta pantalla no
-                // decía NADA: sólo las dos tarjetas con un 0 y ninguna categoría. Parecía que la
-                // cuenta estaba vacía, no que estuviera cargando. Reportado en un iPhone real.
-                if isInitialLoad {
-                    Section {
+                    // El usuario entra, el servidor tarda unos segundos, y hasta ahora esta
+                    // pantalla no decía NADA: sólo las dos tarjetas con un 0 y ninguna categoría.
+                    // Parecía que la cuenta estaba vacía, no que estuviera cargando. Reportado en
+                    // un iPhone real.
+                    if isInitialLoad {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text(AppStrings.loadingNotes)
@@ -78,46 +70,47 @@ struct NotesSidebarListView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 12)
+                        .padding(.bottom, 14)
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
 
-                // Igual que en el iPad: el guard mira también las notas sin categoría, o esas
-                // notas se quedan sin puerta propia.
-                if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
-                    Section {
-                        ForEach(viewModel.categories, id: \.self) { category in
-                            NotesSidebarCategoryRow(
-                                category: category,
-                                isSelected: false,
-                                count: viewModel.countForCategory(category),
-                                onSelect: {
-                                    viewModel.selectCategory(category)
-                                    pushList = true
-                                }
-                            )
+                    // Igual que en el iPad: el guard mira también las notas sin categoría, o esas
+                    // notas se quedan sin puerta propia.
+                    if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
+                        MistGroupLabel("Categories")
+                        MistGroup {
+                            ForEach(Array(viewModel.categories.enumerated()), id: \.element) { index, category in
+                                NotesSidebarCategoryRow(
+                                    category: category,
+                                    isSelected: false,
+                                    count: viewModel.countForCategory(category),
+                                    showsTopSeparator: index > 0,
+                                    onSelect: {
+                                        viewModel.selectCategory(category)
+                                        pushList = true
+                                    }
+                                )
+                            }
+                            if viewModel.uncategorizedCount > 0 {
+                                NotesSidebarCategoryRow(
+                                    category: "Uncategorized",
+                                    isSelected: false,
+                                    count: viewModel.uncategorizedCount,
+                                    icon: "tag.slash.fill",
+                                    showsTopSeparator: !viewModel.categories.isEmpty,
+                                    onSelect: {
+                                        // "" es el centinela de «sin categoría».
+                                        viewModel.selectCategory("")
+                                        pushList = true
+                                    }
+                                )
+                            }
                         }
-                        if viewModel.uncategorizedCount > 0 {
-                            NotesSidebarCategoryRow(
-                                category: "Uncategorized",
-                                isSelected: false,
-                                count: viewModel.uncategorizedCount,
-                                icon: "tag.slash.fill",
-                                onSelect: {
-                                    // "" es el centinela de «sin categoría».
-                                    viewModel.selectCategory("")
-                                    pushList = true
-                                }
-                            )
-                        }
-                    } header: {
-                        Text("Categories")
                     }
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 40)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
         }
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.large)

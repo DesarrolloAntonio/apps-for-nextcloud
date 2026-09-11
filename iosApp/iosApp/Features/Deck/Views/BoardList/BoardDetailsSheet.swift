@@ -3,13 +3,15 @@ import ComposeApp
 
 // MARK: - Board Details Sheet (Tabbed like Android)
 
+/// Vestida con **Mist** (2026-09-11): las pestañas pasan de iconos con subrayado a `MistSegmented`
+/// —como el detalle de card, su hermana— y el contenido a grupos de cristal. El fondo lleva el color
+/// del tablero, igual que el kanban. La barra y su botón de volver son nativos y no se tocan; las
+/// hojas que abre (añadir usuario, permisos, editor de etiqueta) siguen nativas.
 struct BoardDetailsSheet: View {
-    @Environment(\.appAccent) private var accent
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
     let board: Board
-    @State private var selectedTab = 0
+    @State private var selectedTab: BoardDetailsTab = .sharing
 
     init(board: Board) {
         self.board = board
@@ -19,10 +21,19 @@ struct BoardDetailsSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                tabPicker
+                MistSegmented(
+                    items: BoardDetailsTab.allCases,
+                    selection: $selectedTab,
+                    title: { $0.title },
+                    badge: { badgeCount(for: $0) }
+                )
+                .padding(.horizontal, MistScheme.pad)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
+
                 tabContent
             }
-            .background(detailsBackground)
+            .background(MistBackground(tint: Color(hex: detailsViewModel.currentBoard.color)))
             .navigationTitle(board.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -37,38 +48,18 @@ struct BoardDetailsSheet: View {
         }
     }
 
-    private var tabPicker: some View {
-        HStack(spacing: 0) {
-            tabButton(icon: "square.and.arrow.up", index: 0)
-            tabButton(icon: "tag", index: 1)
-            tabButton(icon: "bolt", index: 2)
+    private func badgeCount(for tab: BoardDetailsTab) -> Int {
+        switch tab {
+        case .sharing: return detailsViewModel.currentBoard.acl.count
+        case .labels: return detailsViewModel.currentBoard.labels.count
+        case .activity: return 0
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-    }
-
-    private func tabButton(icon: String, index: Int) -> some View {
-        Button {
-            withAnimation { selectedTab = index }
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(selectedTab == index ? accent : .secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                Rectangle()
-                    .fill(selectedTab == index ? accent : .clear)
-                    .frame(height: 2)
-            }
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder
     private var tabContent: some View {
         switch selectedTab {
-        case 0:
+        case .sharing:
             ShareTabView(
                 board: detailsViewModel.currentBoard,
                 searchedUsers: detailsViewModel.searchedUsers,
@@ -81,37 +72,32 @@ struct BoardDetailsSheet: View {
                     detailsViewModel.updatePermissions(aclId: acl.id, canEdit: canEdit, canShare: canShare, canManage: canManage)
                 }
             )
-        case 1:
+        case .labels:
             LabelsTabView(
                 board: detailsViewModel.currentBoard,
                 onCreateLabel: { title, color in detailsViewModel.createLabel(title: title, color: color) },
                 onUpdateLabel: { labelId, title, color in detailsViewModel.updateLabel(labelId: labelId, title: title, color: color) },
                 onDeleteLabel: { labelId in detailsViewModel.deleteLabel(labelId: labelId) }
             )
-        case 2:
+        case .activity:
             ActivityTabView(
                 activities: detailsViewModel.activities,
                 isLoading: detailsViewModel.isLoadingActivities
             )
-        default:
-            EmptyView()
         }
     }
+}
 
-    private var detailsBackground: some View {
-        LinearGradient(
-            colors: colorScheme == .dark ? [
-                Color(hex: "000000"),
-                Color(hex: "1C1C1E")
-            ] : [
-                Color(hex: "F3F6FF"),
-                Color(hex: "E8EDFF").opacity(0.5),
-                Color.white
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+/// Las pestañas del detalle de tablero. Con texto y no sólo iconos, como la barra lateral de la web.
+enum BoardDetailsTab: CaseIterable, Hashable {
+    case sharing, labels, activity
+
+    var title: String {
+        switch self {
+        case .sharing: return "Sharing"
+        case .labels: return "Labels"
+        case .activity: return "Activity"
+        }
     }
 }
 
@@ -233,7 +219,7 @@ class BoardDetailsViewModelWrapper: ObservableObject {
 // MARK: - Share Tab
 
 struct ShareTabView: View {
-    @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
     let board: Board
     let searchedUsers: [User]
     let isSearchingUsers: Bool
@@ -250,15 +236,14 @@ struct ShareTabView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                headerText
-                addUserButton
-                ownerCard
-                sharedUsersContent
+            VStack(spacing: 26) {
+                peopleGroup
                 relatedResourcesSection
             }
-            .padding(.vertical)
+            .padding(.top, 4)
+            .padding(.bottom, 36)
         }
+        .scrollIndicators(.hidden)
         .sheet(isPresented: $showAddUserSheet) {
             AddUserSheet(
                 searchQuery: $searchQuery,
@@ -300,78 +285,48 @@ struct ShareTabView: View {
         }
     }
 
-    private var headerText: some View {
-        Text("Share board with a user, group or team")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal)
-    }
+    private var peopleGroup: some View {
+        let acl = Array(board.acl)
+        let ownerName = board.owner.displayname ?? board.owner.uid
+        return VStack(spacing: 0) {
+            MistGroupLabel("People")
+            MistGroup {
+                MistRow(title: "Add user",
+                        subtitle: "Share with a user, group or team",
+                        systemImage: "person.badge.plus",
+                        accent: .sky,
+                        action: { showAddUserSheet = true }) {
+                    MistDisclosure()
+                }
 
-    private var addUserButton: some View {
-        Button {
-            showAddUserSheet = true
-        } label: {
-            HStack {
-                Image(systemName: "person.badge.plus")
-                Text("Add user")
+                MistRow(title: ownerName,
+                        subtitle: "Board owner",
+                        systemImage: "person.fill",
+                        accent: .sage,
+                        avatar: ownerName,
+                        isLast: acl.isEmpty)
+
+                ForEach(Array(acl.enumerated()), id: \.element.id) { index, rule in
+                    sharedUserRow(acl: rule, isLast: index == acl.count - 1)
+                }
             }
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(accent.opacity(0.15))
-            .foregroundStyle(.tint)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .padding(.horizontal)
-    }
-
-    private var ownerCard: some View {
-        HStack(spacing: 12) {
-            userAvatar(name: board.owner.displayname ?? board.owner.uid, color: .green)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(board.owner.displayname ?? board.owner.uid)
-                    .font(.body)
-                    .fontWeight(.medium)
-                Text("Board owner")
-                    .font(.caption)
-                    .foregroundStyle(.tint)
-            }
-            Spacer()
-        }
-        .padding()
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
-    }
-
-    @ViewBuilder
-    private var sharedUsersContent: some View {
-        if board.acl.isEmpty {
-            Text("No shared users yet")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 32)
-        } else {
-            ForEach(Array(board.acl), id: \.id) { acl in
-                sharedUserRow(acl: acl)
+            if acl.isEmpty {
+                MistGroupFooter("No shared users yet")
             }
         }
     }
 
-    private func sharedUserRow(acl: AclRule) -> some View {
-        HStack(spacing: 12) {
-            userAvatar(name: acl.participant.displayname ?? acl.participant.uid, color: .blue)
-            Text(acl.participant.displayname ?? acl.participant.uid)
-                .font(.body)
-            Spacer()
-            HStack(spacing: 4) {
-                Image(systemName: acl.permissionEdit ? "checkmark.circle.fill" : "xmark.circle")
-                    .foregroundStyle(acl.permissionEdit ? .green : .secondary)
-                    .font(.caption)
-                Text("Edit")
-                    .font(.caption)
-            }
-            Menu {
+    private func sharedUserRow(acl: AclRule, isLast: Bool) -> some View {
+        let name = acl.participant.displayname ?? acl.participant.uid
+        return MistRow(title: name,
+                       systemImage: "person.fill",
+                       accent: .sky,
+                       avatar: name,
+                       isLast: isLast,
+                       labelAction: { userToEdit = acl }) {
+            MistChip(acl.permissionEdit ? "Can edit" : "View only",
+                     accent: acl.permissionEdit ? .sage : .lilac)
+            MistMoreMenu {
                 Button {
                     userToEdit = acl
                 } label: {
@@ -382,37 +337,15 @@ struct ShareTabView: View {
                 } label: {
                     SwiftUI.Label("Remove", systemImage: "trash")
                 }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
             }
         }
-        .padding()
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
     }
 
     private var relatedResourcesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Related resources")
-                .font(.headline)
-                .padding(.horizontal)
-            Text("Anything shared with the same group of people will show up here")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal)
-        }
-        .padding(.top, 24)
-    }
-
-    private func userAvatar(name: String, color: Color) -> some View {
-        ZStack {
-            Circle().fill(color).frame(width: 44, height: 44)
-            Text(String(name.prefix(1)).uppercased())
-                .font(.headline)
-                .foregroundStyle(.white)
+        VStack(spacing: 0) {
+            MistGroupLabel("Related resources")
+            MistGroupFooter("Anything shared with the same group of people will show up here")
+                .padding(.top, -8)
         }
     }
 }
@@ -575,7 +508,6 @@ extension AclRule: @retroactive Identifiable {
 // MARK: - Labels Tab
 
 struct LabelsTabView: View {
-    @Environment(\.appAccent) private var accent
     let board: Board
     let onCreateLabel: (String, String) -> Void
     let onUpdateLabel: (Int32, String, String) -> Void
@@ -586,14 +518,35 @@ struct LabelsTabView: View {
     @State private var labelToDelete: ComposeApp.Label?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                headerText
-                if board.permissions.manage { createLabelButton }
-                labelsContent
+        let labels = Array(board.labels)
+        let canManage = board.permissions.manage
+        return ScrollView {
+            VStack(spacing: 0) {
+                MistGroupLabel("Labels")
+                if canManage || !labels.isEmpty {
+                    MistGroup {
+                        if canManage {
+                            MistRow(title: "Create label",
+                                    systemImage: "plus",
+                                    accent: .lilac,
+                                    isLast: labels.isEmpty,
+                                    action: { showCreateSheet = true }) {
+                                MistDisclosure()
+                            }
+                        }
+                        ForEach(Array(labels.enumerated()), id: \.element.id) { index, label in
+                            labelRow(label: label, canManage: canManage, isLast: index == labels.count - 1)
+                        }
+                    }
+                }
+                if labels.isEmpty {
+                    MistGroupFooter("No labels yet. Create labels to organize your cards.")
+                }
             }
-            .padding(.vertical)
+            .padding(.top, 4)
+            .padding(.bottom, 36)
         }
+        .scrollIndicators(.hidden)
         .sheet(isPresented: $showCreateSheet) {
             LabelEditorSheet(
                 label: nil,
@@ -628,85 +581,34 @@ struct LabelsTabView: View {
         }
     }
 
-    private var headerText: some View {
-        Text(board.permissions.manage ? "Manage labels for this board" : "Labels for this board")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal)
-    }
-
-    private var createLabelButton: some View {
-        Button {
-            showCreateSheet = true
-        } label: {
-            HStack {
-                Image(systemName: "plus")
-                Text("Create label")
-            }
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(accent.opacity(0.15))
-            .foregroundStyle(.tint)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .padding(.horizontal)
-    }
-
+    /// Antes llevaba lápiz y papelera a la vista; ahora el ⋯ de siempre, y tocar la fila edita.
     @ViewBuilder
-    private var labelsContent: some View {
-        if board.labels.isEmpty {
-            emptyLabelsState
+    private func labelRow(label: ComposeApp.Label, canManage: Bool, isLast: Bool) -> some View {
+        if canManage {
+            MistRow(title: label.title,
+                    systemImage: "tag.fill",
+                    tileColor: Color(hex: label.color),
+                    isLast: isLast,
+                    labelAction: { labelToEdit = label }) {
+                MistMoreMenu {
+                    Button {
+                        labelToEdit = label
+                    } label: {
+                        SwiftUI.Label("Edit label", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        labelToDelete = label
+                    } label: {
+                        SwiftUI.Label("Delete label", systemImage: "trash")
+                    }
+                }
+            }
         } else {
-            ForEach(Array(board.labels), id: \.id) { label in
-                labelRow(label: label)
-            }
+            MistRow(title: label.title,
+                    systemImage: "tag.fill",
+                    tileColor: Color(hex: label.color),
+                    isLast: isLast)
         }
-    }
-
-    private var emptyLabelsState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "tag")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary.opacity(0.5))
-            Text("No labels yet")
-                .foregroundStyle(.secondary)
-            Text("Create labels to organize your cards")
-                .font(.caption)
-                .foregroundStyle(.secondary.opacity(0.7))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-    }
-
-    private func labelRow(label: ComposeApp.Label) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(hex: label.color).opacity(0.2))
-                    .frame(width: 40, height: 40)
-                Image(systemName: "tag.fill")
-                    .foregroundStyle(Color(hex: label.color))
-            }
-            Text(label.title)
-                .font(.body)
-            Spacer()
-            if board.permissions.manage {
-                Button {
-                    labelToEdit = label
-                } label: {
-                    Image(systemName: "pencil").foregroundStyle(.secondary)
-                }
-                Button {
-                    labelToDelete = label
-                } label: {
-                    Image(systemName: "trash").foregroundStyle(.red.opacity(0.7))
-                }
-            }
-        }
-        .padding()
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
     }
 }
 
@@ -818,103 +720,92 @@ extension ComposeApp.Label: @retroactive Identifiable {
 
 struct ActivityTabView: View {
     @Environment(\.appAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
     let activities: [Activity]
     let isLoading: Bool
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Recent activity")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal)
+            VStack(spacing: 0) {
+                MistGroupLabel("Recent activity")
 
                 if isLoading {
-                    loadingState
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 32)
                 } else if activities.isEmpty {
-                    emptyActivityState
+                    MistGroup { emptyActivityState }
                 } else {
-                    ForEach(activities, id: \.activityId) { activity in
-                        activityRow(activity: activity)
+                    MistGroup {
+                        ForEach(Array(activities.enumerated()), id: \.element.activityId) { index, activity in
+                            activityRow(activity: activity, isLast: index == activities.count - 1)
+                        }
                     }
                 }
             }
-            .padding(.vertical)
+            .padding(.top, 4)
+            .padding(.bottom, 36)
         }
-    }
-
-    private var loadingState: some View {
-        HStack {
-            Spacer()
-            ProgressView()
-            Spacer()
-        }
-        .padding(.vertical, 32)
+        .scrollIndicators(.hidden)
     }
 
     private var emptyActivityState: some View {
-        VStack(spacing: 12) {
+        let s = MistScheme.current(colorScheme)
+        return VStack(spacing: 8) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary.opacity(0.5))
+                .font(.system(size: 36))
+                .foregroundStyle(s.tertiary)
             Text("No activity yet")
-                .foregroundStyle(.secondary)
+                .font(.system(size: 17))
+                .foregroundStyle(s.secondary)
             Text("Board activity will appear here")
-                .font(.caption)
-                .foregroundStyle(.secondary.opacity(0.7))
+                .font(.system(size: 13))
+                .foregroundStyle(s.tertiary)
         }
         .frame(maxWidth: .infinity)
-        .padding()
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
+        .padding(.vertical, 28)
     }
 
-    private func activityRow(activity: Activity) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            // User avatar
-            ZStack {
-                Circle()
-                    .fill(accent.opacity(0.2))
-                    .frame(width: 40, height: 40)
-                Text(String(activity.user.prefix(2)).uppercased())
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.tint)
-            }
+    private func activityRow(activity: Activity, isLast: Bool) -> some View {
+        let s = MistScheme.current(colorScheme)
+        return HStack(alignment: .top, spacing: 13) {
+            MistAvatar(name: activity.user, accent: .lilac)
 
             VStack(alignment: .leading, spacing: 4) {
-                // Activity subject
                 Text(activity.subject)
-                    .font(.subheadline)
+                    .font(.system(size: 15))
+                    .foregroundStyle(s.label)
                     .lineLimit(3)
 
-                // User and timestamp
                 HStack(spacing: 8) {
                     Text(activity.user)
-                        .font(.caption)
-                        .foregroundStyle(.tint)
-                        .fontWeight(.medium)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(accent.mistInk(dark: s.isDark))
                     Text(formatActivityDate(activity.datetime))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.secondary)
                 }
 
-                // Object name if available
                 if !activity.objectName.isEmpty {
                     Text(activity.objectName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary.opacity(0.7))
+                        .font(.system(size: 13))
+                        .foregroundStyle(s.tertiary)
                         .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding()
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) {
+            if !isLast {
+                Rectangle()
+                    .fill(s.separator)
+                    .frame(height: 0.5)
+                    .padding(.leading, 62)
+            }
+        }
     }
 
     private func formatActivityDate(_ isoDateTime: String) -> String {

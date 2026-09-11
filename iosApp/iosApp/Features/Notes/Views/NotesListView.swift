@@ -24,12 +24,7 @@ struct NotesListView: View {
         ZStack {
             // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
             // negro y las filas se perdían dentro.
-            LinearGradient(
-                colors: themeManager.gradientColors,
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            MistBackground()
 
             VStack(spacing: 0) {
                 if showChips && !viewModel.categories.isEmpty {

@@ -73,7 +73,7 @@ struct BookmarkDetailView: View {
             }
             .padding(20)
         }
-        .background(AppBackgroundGradient())
+        .background { MistBackground() }
         .navigationTitle("Bookmark")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
