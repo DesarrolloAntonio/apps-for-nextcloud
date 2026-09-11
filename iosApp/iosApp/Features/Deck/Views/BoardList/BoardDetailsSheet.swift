@@ -146,8 +146,10 @@ class BoardDetailsViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.searchedUsers = Array(state.searchedUsers)
                 self?.isSearchingUsers = state.isSearchingUsers
-                // Update board if it was refreshed
-                if let updatedBoard = state.selectedBoard {
+                // Update board if it was refreshed. Sólo si es ESTE tablero: `selectBoard` va a red,
+                // y uno lanzado desde otra hoja que se cerró deprisa podría llegar tarde y pintar
+                // aquí el tablero anterior.
+                if let updatedBoard = state.selectedBoard, updatedBoard.id == self?.currentBoard.id {
                     self?.currentBoard = updatedBoard
                 }
             }
@@ -157,6 +159,12 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     private func loadData() {
         // Initialize selected board in ViewModel and load activity
         viewModel.initializeSelectedBoard(board: currentBoard)
+        // …y completarlo, como hace Android (`DeckNavigation` → `selectBoard`). El tablero que llega
+        // de la lista sale de `observeBoards`, que junta el tablero con su ACL pero NO con sus
+        // etiquetas: la pestaña Labels decía «No labels yet» en tableros que las tenían.
+        // `selectBoard` refresca del servidor y relee de Room con las etiquetas; sin red, se queda
+        // con las de Room.
+        viewModel.selectBoard(boardId: currentBoard.id)
         viewModel.loadBoardActivity(boardId: currentBoard.id)
     }
 
