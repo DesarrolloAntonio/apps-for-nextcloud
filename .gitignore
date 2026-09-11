@@ -40,3 +40,9 @@ GoogleService-Info.plist
 
 # graphify: el grafo se reconstruye desde el código, no se versiona
 graphify-out/
+
+# Campaña de QA: capturas de trabajo y referencias visuales (pesan; ver docs/testplans/CAMPAIGN.md §2.1)
+qa-shots/
+qa-baselines/
+__pycache__/
+.claude/settings.local.json
