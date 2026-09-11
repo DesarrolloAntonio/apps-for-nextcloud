@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.deck.userAssignmentOperationId
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
@@ -613,6 +614,15 @@ class DeckSyncManager(
                     return@forEach
                 }
 
+                // El usuario ya está asignado en el servidor (hay fila SYNCED para la misma card y
+                // usuario): mandarlo sólo gana un 400 «already assigned», en cada Sync, para siempre.
+                // Lo que se quería ya está hecho: se tira la copia de la cola y nada más.
+                if (cardRepository.isUserAssignedOnServer(assignedUser.cardId, assignedUser.participant.uid)) {
+                    cardRepository.discardPendingAssign(assignedUser.cardId, assignedUser.participant.uid)
+                    synced++
+                    return@forEach
+                }
+
                 val boardId = cardRepository.getBoardIdForStack(
                     stackRepository.getStackIdForCard(assignedUser.cardId)
                 )
@@ -1026,7 +1036,9 @@ class DeckSyncManager(
         assignUsers.forEach { assignedUser ->
             operations.add(
                 PendingSyncOperation(
-                    id = "user_assign_${assignedUser.cardId}_${assignedUser.participant.uid}",
+                    id = userAssignmentOperationId(
+                        PendingSyncOperationType.USER_ASSIGN, assignedUser.cardId, assignedUser.participant.uid
+                    ),
                     type = PendingSyncOperationType.USER_ASSIGN,
                     title = "Assign user",
                     description = assignedUser.participant.displayname ?: assignedUser.participant.uid,
@@ -1039,7 +1051,9 @@ class DeckSyncManager(
         unassignUsers.forEach { assignedUser ->
             operations.add(
                 PendingSyncOperation(
-                    id = "user_unassign_${assignedUser.cardId}_${assignedUser.participant.uid}",
+                    id = userAssignmentOperationId(
+                        PendingSyncOperationType.USER_UNASSIGN, assignedUser.cardId, assignedUser.participant.uid
+                    ),
                     type = PendingSyncOperationType.USER_UNASSIGN,
                     title = "Unassign user",
                     description = assignedUser.participant.displayname ?: assignedUser.participant.uid,

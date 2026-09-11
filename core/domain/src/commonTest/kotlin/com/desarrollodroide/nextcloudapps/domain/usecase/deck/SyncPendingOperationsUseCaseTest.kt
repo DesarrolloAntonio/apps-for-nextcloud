@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.deck.userAssignmentOperationId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -193,6 +194,39 @@ class SyncPendingOperationsUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf(99), stackRepository.syncedStackIds)
     }
+
+    @Test
+    fun `discardPendingOperation USER_ASSIGN tira solo la asignacion en cola`() = runTest {
+        // Antes caía en el `else`: la papelera de «Pending Sync» no hacía nada. El uid con guiones
+        // bajos comprueba que se lee bien del id, que también los usa de separador.
+        val operation = userOperation(PendingSyncOperationType.USER_ASSIGN, cardId = 818, uid = "city_ville_1")
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(818 to "city_ville_1"), cardRepository.discardedPendingAssigns)
+        assertTrue(cardRepository.syncedAssignedUsers.isEmpty())
+    }
+
+    @Test
+    fun `discardPendingOperation USER_UNASSIGN deja al usuario asignado`() = runTest {
+        val operation = userOperation(PendingSyncOperationType.USER_UNASSIGN, cardId = 818, uid = "city_ville_1")
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(818 to "city_ville_1"), cardRepository.syncedAssignedUsers)
+        assertTrue(cardRepository.discardedPendingAssigns.isEmpty())
+    }
+
+    private fun userOperation(type: PendingSyncOperationType, cardId: Int, uid: String) = PendingSyncOperation(
+        id = userAssignmentOperationId(type, cardId, uid),
+        type = type,
+        title = "User",
+        description = uid,
+        entityId = cardId,
+        timestamp = 0L
+    )
 
     @Test
     fun `discardPendingOperation with unknown type succeeds silently`() = runTest {

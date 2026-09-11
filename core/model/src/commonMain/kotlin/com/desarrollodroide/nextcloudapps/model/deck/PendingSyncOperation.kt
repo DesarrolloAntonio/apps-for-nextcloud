@@ -32,3 +32,19 @@ enum class PendingSyncOperationType {
     USER_ASSIGN,
     USER_UNASSIGN
 }
+
+/**
+ * Id de una operación USER_ASSIGN / USER_UNASSIGN. Lleva el usuario dentro porque `entityId` es la
+ * card, y para descartarla hacen falta los dos. [assignedUserUid] lo lee con este mismo formato.
+ */
+fun userAssignmentOperationId(type: PendingSyncOperationType, cardId: Int, uid: String): String =
+    "${type.name.lowercase()}_${cardId}_$uid"
+
+/** El usuario de una operación USER_ASSIGN / USER_UNASSIGN; null para cualquier otra. */
+val PendingSyncOperation.assignedUserUid: String?
+    get() = when (type) {
+        PendingSyncOperationType.USER_ASSIGN,
+        PendingSyncOperationType.USER_UNASSIGN ->
+            id.removePrefix(userAssignmentOperationId(type, entityId, uid = ""))
+        else -> null
+    }

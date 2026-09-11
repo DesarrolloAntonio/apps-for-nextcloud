@@ -664,6 +664,21 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
         store.touch()
     }
 
+    override suspend fun deleteAssignedUserWithStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus) {
+        store.assignedUsers.values.removeAll {
+            it.cardId == cardId && it.participantUid == participantUid && it.syncStatus == syncStatus
+        }
+        store.touch()
+    }
+
+    override suspend fun hasAssignedUserWithStatus(
+        cardId: Int,
+        participantUid: String,
+        syncStatus: SyncStatus
+    ): Boolean = store.assignedUsers.values.any {
+        it.cardId == cardId && it.participantUid == participantUid && it.syncStatus == syncStatus
+    }
+
     override suspend fun getAssignedUsersBySyncStatus(syncStatus: SyncStatus): List<AssignedUserEntity> =
         store.assignedUsers.values.filter { it.syncStatus == syncStatus }
 

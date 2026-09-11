@@ -256,8 +256,15 @@ class FakeCardRepository : CardRepository {
     override suspend fun getPendingUnassignUsers() = emptyList<AssignedUser>()
     override fun observePendingAssignUsers() = flowOf(emptyList<AssignedUser>())
     override fun observePendingUnassignUsers() = flowOf(emptyList<AssignedUser>())
-    override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {}
+    val syncedAssignedUsers = mutableListOf<Pair<Int, String>>()
+    val discardedPendingAssigns = mutableListOf<Pair<Int, String>>()
+    override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {
+        syncedAssignedUsers.add(cardId to participantUid)
+    }
     override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {}
+    override suspend fun discardPendingAssign(cardId: Int, participantUid: String) {
+        discardedPendingAssigns.add(cardId to participantUid)
+    }
 }
 
 // ── Fake BoardRepository ─────────────────────────────────────────────

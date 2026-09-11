@@ -234,6 +234,38 @@ class DeckSyncManagerTest {
         assertTrue(fakeDeckApi.serverBoards.isEmpty())
     }
     
+    @Test
+    fun `una asignacion en cola que el servidor ya tiene se tira sin mandarla`() = runTest {
+        // Card 818 del Pixel 6a (2026-09-11): la fila SYNCED del servidor y una copia PENDING_CREATE
+        // del mismo usuario. Mandarla daba 400 «already assigned» en cada Sync, para siempre.
+        fakeCardRepository.pendingAssignUsers.add(pendingAssign(cardId = 818, uid = "cityvillecuenta1"))
+        fakeCardRepository.assignedOnServer.add(818 to "cityvillecuenta1")
+
+        val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeDeckApi.assignedUsers.isEmpty(), "no se manda lo que el servidor ya tiene")
+        assertEquals(listOf(818 to "cityvillecuenta1"), fakeCardRepository.discardedPendingAssigns)
+    }
+
+    @Test
+    fun `una asignacion en cola que el servidor NO tiene se sigue mandando`() = runTest {
+        // La pareja negativa: sin ella, el test de arriba pasaría igual si el sync no mandara nada.
+        fakeCardRepository.pendingAssignUsers.add(pendingAssign(cardId = 818, uid = "cityvillecuenta1"))
+
+        val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(818 to "cityvillecuenta1"), fakeDeckApi.assignedUsers)
+        assertTrue(fakeCardRepository.discardedPendingAssigns.isEmpty())
+    }
+
+    private fun pendingAssign(cardId: Int, uid: String) = AssignedUser(
+        id = -1,
+        participant = Owner(primaryKey = uid, uid = uid, displayname = uid),
+        cardId = cardId
+    )
+
     private fun createTestBoard(
         id: Int,
         title: String = "Test Board",
@@ -389,7 +421,11 @@ class FakeMainDeckApi : DeckApi {
     override suspend fun updateCard(boardId: Int, stackId: Int, cardId: Int, title: String?, description: String?, type: String?, owner: String?, order: Int?, duedate: String?, archived: Boolean?, done: String?, color: String?, startdate: String?): CardDTO = throw NotImplementedError()
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) = throw NotImplementedError()
     override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
-    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
+    val assignedUsers = mutableListOf<Pair<Int, String>>()
+    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO {
+        assignedUsers.add(cardId to userId)
+        return AssignedUserDTO(id = 1, participant = OwnerDTO(userId, userId, userId, 0), cardId = cardId)
+    }
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
@@ -603,12 +639,21 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun getAllCards() = emptyList<Card>()
 
     // Assigned user sync methods
-    override suspend fun getPendingAssignUsers(): List<AssignedUser> = emptyList()
+    val pendingAssignUsers = mutableListOf<AssignedUser>()
+    /** Card + usuario que ya tienen fila SYNCED, como si el refresco los hubiera traído del servidor. */
+    val assignedOnServer = mutableSetOf<Pair<Int, String>>()
+    val discardedPendingAssigns = mutableListOf<Pair<Int, String>>()
+    override suspend fun getPendingAssignUsers(): List<AssignedUser> = pendingAssignUsers.toList()
     override suspend fun getPendingUnassignUsers(): List<AssignedUser> = emptyList()
     override fun observePendingAssignUsers(): Flow<List<AssignedUser>> = flowOf(emptyList())
     override fun observePendingUnassignUsers(): Flow<List<AssignedUser>> = flowOf(emptyList())
     override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {}
     override suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String) {}
+    override suspend fun isUserAssignedOnServer(cardId: Int, participantUid: String) =
+        (cardId to participantUid) in assignedOnServer
+    override suspend fun discardPendingAssign(cardId: Int, participantUid: String) {
+        discardedPendingAssigns.add(cardId to participantUid)
+    }
 }
 
 // Fake Comments Api
