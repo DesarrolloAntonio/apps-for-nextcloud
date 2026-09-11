@@ -146,6 +146,22 @@ abstract class BaseE2ETest {
 
 
     /**
+     * Pulsa el botón que confirma un `AlertDialog` y devuelve si lo encontró.
+     *
+     * Desde el rediseño (2026-09) los borrados que no se deshacen preguntan antes —«Delete card» en
+     * el tablero, «Delete permanently?» en la papelera de Bookmarks—. Un test escrito antes pulsaba
+     * la entrada del menú y seguía: el diálogo se quedaba abierto, la aserción fallaba y la basura se
+     * quedaba en el servidor (y empujaba los tableros de fixture por debajo del borde, README §1.4).
+     * Se busca por texto **exacto**: el título del diálogo también contiene «Delete».
+     */
+    protected fun confirmDialog(button: String = "Delete", timeoutMs: Long = 5_000): Boolean {
+        val boton = device.wait(Until.findObject(By.text(button)), timeoutMs) ?: return false
+        boton.click()
+        device.waitForIdle(1_000)
+        return true
+    }
+
+    /**
      * Waits for a specified duration.
      * Use sparingly - prefer UI-based waiting when possible.
      */

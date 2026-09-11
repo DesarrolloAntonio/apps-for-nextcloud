@@ -176,12 +176,13 @@ class CardE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Deletes a card via its menu (no confirmation dialog required).
+     * Deletes a card via its menu and confirms the «Delete card» dialog (DECK-A6, 2026-09-03).
      */
     private fun deleteCard(cardName: String) {
         if (cardExists(cardName)) {
             openCardMenu(cardName)
             clickMenuItem("Delete card")
+            confirmDialog()
             waitFor(3000)
         }
     }

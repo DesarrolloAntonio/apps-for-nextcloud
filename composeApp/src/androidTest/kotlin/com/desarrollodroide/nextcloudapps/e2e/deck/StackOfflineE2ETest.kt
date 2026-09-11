@@ -118,11 +118,13 @@ class StackOfflineE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Clicks the "+" button to open the Add List dialog.
+     * Opens the Add List dialog: FAB «Add list» (`board_action_add_stack`) in the narrow pane,
+     * «Add stack» in the wide one (see StackE2ETest).
      */
     private fun clickAddStackButton() {
-        val addButton = device.wait(Until.findObject(By.desc("Add stack")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add stack' button")
+        val addButton = device.wait(Until.findObject(By.res("board_action_add_stack")), TIMEOUT)
+            ?: device.findObject(By.desc("Add stack"))
+            ?: throw AssertionError("Could not find the add-list button")
         addButton.click()
         waitFor(1000)
     }

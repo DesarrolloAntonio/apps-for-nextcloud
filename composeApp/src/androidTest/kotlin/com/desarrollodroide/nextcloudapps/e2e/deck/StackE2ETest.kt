@@ -113,11 +113,12 @@ class StackE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Clicks the "+" button in the TopAppBar to open the Add List dialog.
-     * The button has contentDescription "Add stack".
+     * Opens the Add List dialog. Since the redesign the narrow pane (phone, tablet in portrait)
+     * uses the FAB «Add list» (`board_action_add_stack`); only the wide pane keeps «Add stack».
      */
     private fun clickAddStackButton() {
-        val addButton = device.wait(Until.findObject(By.desc("Add stack")), TIMEOUT)
+        val addButton = device.wait(Until.findObject(By.res("board_action_add_stack")), TIMEOUT)
+            ?: device.findObject(By.desc("Add stack"))
         if (addButton != null) {
             addButton.click()
             waitFor(1000)

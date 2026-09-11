@@ -329,7 +329,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         takeScreenshot("trash_menu_restricted_actions")
 
         // Clean up — permanent delete so we don't leave detritus on the server.
-        device.findObject(By.textContains("Delete permanently"))?.click()
+        device.findObject(By.textContains("Delete permanently"))?.let { it.click(); confirmDialog() }
         waitFor(POST_ACTION_REFRESH_MS)
     }
 
@@ -397,7 +397,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         navigateBackToSidebar()
         navigateToTrash()
         if (openBookmarkMenu(title)) {
-            device.findObject(By.textContains("Delete permanently"))?.click()
+            device.findObject(By.textContains("Delete permanently"))?.let { it.click(); confirmDialog() }
             waitFor(POST_ACTION_REFRESH_MS)
         }
     }
@@ -433,7 +433,9 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
             "Bookmark should be in Trash before permanent delete",
             openBookmarkMenu(title)
         )
-        device.wait(Until.findObject(By.textContains("Delete permanently")), TIMEOUT)?.click()
+        // Desde 2026-09 el borrado definitivo pregunta («Delete permanently?» → «Delete»).
+        device.wait(Until.findObject(By.textContains("Delete permanently")), TIMEOUT)
+            ?.let { it.click(); confirmDialog() }
         waitFor(POST_ACTION_REFRESH_MS)
 
         // Gone from Trash.
@@ -503,7 +505,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         // Clean up the seed item.
         if (openBookmarkMenu(title)) {
-            device.findObject(By.textContains("Delete permanently"))?.click()
+            device.findObject(By.textContains("Delete permanently"))?.let { it.click(); confirmDialog() }
             waitFor(POST_ACTION_REFRESH_MS)
         }
     }
