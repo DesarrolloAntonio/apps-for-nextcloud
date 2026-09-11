@@ -941,6 +941,7 @@ struct ArticleRowView: View {
                         .font(.subheadline)
                         .foregroundStyle(article.unread ? .primary : .secondary)
                         .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .fontWeight(article.unread ? .bold : .regular)
                 }
 
@@ -1023,6 +1024,10 @@ struct ArticleRowView: View {
                             .font(.subheadline)
                             .foregroundStyle(article.unread ? .primary : .secondary)
                             .lineLimit(2)
+                            // Sin esto, en las filas CON miniatura el `List` le daba una sola línea
+                            // y cortaba el titular con «…» pese al `lineLimit(2)`; en las que no
+                            // llevan imagen sí salían dos (visto en el simulador el 2026-09-11).
+                            .fixedSize(horizontal: false, vertical: true)
                             .fontWeight(article.unread ? .bold : .regular)
                     }
 
