@@ -164,6 +164,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             if (device.findObject(By.text(cardName)) != null) {
                 openCardMenu(cardName)
                 clickMenuItem("Delete card")
+                confirmDialog()
                 waitFor(3000)
             }
         } catch (e: Throwable) {

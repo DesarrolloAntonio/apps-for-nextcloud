@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.e2e.bookmarks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
+import java.util.regex.Pattern
 import androidx.test.uiautomator.Until
 import com.desarrollodroide.nextcloudapps.e2e.deck.BaseE2ETest
 import com.desarrollodroide.nextcloudapps.e2e.deck.E2ETestConfig
@@ -99,7 +100,8 @@ class SharedFolderPermissionsE2ETest : BaseE2ETest() {
             device.wait(Until.findObject(By.res(HOME_TILE_BOOKMARKS)), TIMEOUT)
         )
         device.findObject(By.res(HOME_TILE_BOOKMARKS))?.click()
-        device.wait(Until.findObject(By.textContains("Folders")), LIST_TIMEOUT)
+        // La sección se pinta «FOLDERS» (SectionLabel) y UiAutomator distingue mayúsculas.
+        device.wait(Until.findObject(By.text(Pattern.compile("(?i).*folders.*"))), LIST_TIMEOUT)
     }
 
     /**

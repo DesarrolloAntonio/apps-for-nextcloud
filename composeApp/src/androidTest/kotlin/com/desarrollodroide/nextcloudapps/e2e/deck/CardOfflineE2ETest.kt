@@ -150,6 +150,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         if (cardExists(cardName)) {
             openCardMenu(cardName)
             clickMenuItem("Delete card")
+            confirmDialog()
             waitFor(3000)
         }
     }
