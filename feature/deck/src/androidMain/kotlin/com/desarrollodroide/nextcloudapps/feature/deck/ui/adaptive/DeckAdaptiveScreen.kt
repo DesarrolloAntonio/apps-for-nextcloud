@@ -11,6 +11,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -99,6 +100,11 @@ fun DeckAdaptiveScreen(
         scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
     )
     val scope = rememberCoroutineScope()
+
+    // QA-A5-15: la tarjeta abierta, guardada en el Bundle. El `NavHost` interno del panel de
+    // detalle se recrea al cambiar el ancho (girar el teléfono pasa de 840 dp y el tablero se va a
+    // dos paneles), y con él se perdía la tarjeta.
+    var tarjetaAbierta by rememberSaveable { mutableStateOf<Int?>(null) }
 
     // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
     // while still hidden and the search field grabs focus when the user
@@ -235,6 +241,10 @@ fun DeckAdaptiveScreen(
                         BoardDetailPaneContent(
                             boardId = content.boardId,
                             boardContentViewModel = boardContentViewModel,
+                            // QA-A5-15: el id vive aquí, que sobrevive a girar.
+                            openCardId = tarjetaAbierta,
+                            onOpenCard = { tarjetaAbierta = it },
+                            onCloseCard = { tarjetaAbierta = null },
                             onBackToList = {
                                 scope.launch { navigator.navigateBack() }
                             },
