@@ -27,7 +27,19 @@ fun BoardDetailPaneContent(
     boardContentViewModel: BoardContentViewModel,
     onBackToList: () -> Unit,
     isExpanded: Boolean = false,
-    onBoardDetailsClick: ((Int) -> Unit)? = null
+    onBoardDetailsClick: ((Int) -> Unit)? = null,
+    /**
+     * La tarjeta abierta, o null si se está viendo el tablero.
+     *
+     * QA-A5-15: la tarjeta abierta vivía **sólo** en este `NavHost` interno, y al girar el teléfono
+     * en horizontal pasa de 840 dp → el tablero se va a dos paneles, este composable se recrea en
+     * otro sitio y el `NavHost` vuelve a «workspace»: el usuario acababa mirando el tablero, con la
+     * descripción a medio escribir por el camino. Ahora el id lo guarda quien sí sobrevive a la
+     * recreación (`rememberSaveable` en la pantalla adaptativa) y aquí sólo se obedece.
+     */
+    openCardId: Int? = null,
+    onOpenCard: (Int) -> Unit = {},
+    onCloseCard: () -> Unit = {}
 ) {
     val detailNavController = rememberNavController()
 
@@ -39,6 +51,17 @@ fun BoardDetailPaneContent(
             route = "workspace",
             inclusive = false
         )
+    }
+
+    // El destino sigue a `openCardId`, también cuando llega ya puesto tras una recreación.
+    LaunchedEffect(openCardId) {
+        if (openCardId != null) {
+            if (detailNavController.currentDestination?.route != "card/{cardId}") {
+                detailNavController.navigate("card/$openCardId")
+            }
+        } else {
+            detailNavController.popBackStack(route = "workspace", inclusive = false)
+        }
     }
 
     Surface(
@@ -53,9 +76,7 @@ fun BoardDetailPaneContent(
                 BoardWorkspacePaneContent(
                     boardId = boardId,
                     viewModel = boardContentViewModel,
-                    onCardClick = { cardId ->
-                        detailNavController.navigate("card/$cardId")
-                    },
+                    onCardClick = { cardId -> onOpenCard(cardId) },
                     // Only show back button in compact mode (phones), not in expanded mode (tablets)
                     onBackClick = if (isExpanded) null else onBackToList,
                     onBoardDetailsClick = onBoardDetailsClick?.let { open -> { open(boardId) } }
@@ -70,7 +91,7 @@ fun BoardDetailPaneContent(
                 CardDetailsPaneContent(
                     cardId = cardId,
                     viewModel = boardContentViewModel,
-                    onBackClick = { detailNavController.popBackStack() }
+                    onBackClick = { onCloseCard() }
                 )
             }
         }
