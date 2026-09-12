@@ -94,9 +94,12 @@ fun NoteCard(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // QA-A7-01: 38 dp se queda por debajo del objetivo mínimo de toque de
+                    // Material 3 (48 dp). En el teléfono el relleno mínimo del IconButton lo
+                    // disimulaba; en la tablet `ui.py a11y` lo cazó: dianas de 38×48 dp.
                     IconButton(
                         onClick = onFavoriteClick,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = if (note.favorite) {
@@ -121,7 +124,7 @@ fun NoteCard(
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
