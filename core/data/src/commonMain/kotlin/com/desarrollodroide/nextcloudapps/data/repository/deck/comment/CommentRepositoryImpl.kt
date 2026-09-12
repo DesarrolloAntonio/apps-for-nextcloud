@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
 
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
@@ -86,6 +87,9 @@ class CommentRepositoryImpl(
 
             comment
         }.recoverCatching { e ->
+            // QA-A5-10: 403/401 = el servidor lo ha rechazado; encolarlo deja un comentario
+            // pendiente eterno que nunca va a subir.
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to create comment online, creating offline" }
 
             // Create offline comment with temporary negative ID
@@ -138,6 +142,7 @@ class CommentRepositoryImpl(
 
             comment
         }.recoverCatching { e ->
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to update comment online, updating locally" }
 
             val existingComment = commentDao.getCommentById(commentId)
@@ -171,6 +176,10 @@ class CommentRepositoryImpl(
             // Delete from local database
             commentDao.deleteCommentById(commentId)
         }.recoverCatching { e ->
+            // QA-A5-10: el ⋮ ofrece la papelera en TODOS los comentarios, también los ajenos. Con
+            // el 403 tratado como «sin red», el comentario de otro desaparecía en local y el
+            // drenaje fallaba para siempre.
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to delete comment online, marking for deletion locally" }
 
             val existingComment = commentDao.getCommentById(commentId)

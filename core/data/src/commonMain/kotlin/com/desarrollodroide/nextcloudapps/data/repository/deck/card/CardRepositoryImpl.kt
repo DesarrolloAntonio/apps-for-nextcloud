@@ -17,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.orElse
 import com.desarrollodroide.nextcloudapps.model.deck.orNull
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -134,6 +135,15 @@ class CardRepositoryImpl(
             logger.d { "✅ Card synced: ${optimisticCard.id} → ${domainCard.id}" }
             Result.success(domainCard)
         } catch (e: Exception) {
+            // QA-A5-09: un 403/401 no es estar sin red. En un tablero compartido de sólo lectura
+            // esto fingía éxito —la tarjeta se quedaba en pantalla como `PENDING_CREATE`— y la cola
+            // la reintentaba para siempre contra un servidor que siempre iba a decir que no. Se
+            // tira la tarjeta optimista y se devuelve el fallo, que es lo que ha pasado.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "El servidor rechaza crear la tarjeta en el tablero $boardId" }
+                cardDao.deleteCardById(optimisticCard.id)
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to create card online, keeping local optimistic card as pending" }
             // Optimistic card is already in DB with PENDING_CREATE status
             Result.success(optimisticCard)
@@ -468,6 +478,13 @@ class CardRepositoryImpl(
 
             Result.success(domainCards)
         } catch (e: Exception) {
+            // QA-A5-09: idem. Mover o reordenar una tarjeta donde no tienes permiso dejaba el
+            // cambio en local y `PENDING_UPDATE` para siempre; el tablero se veía distinto de como
+            // está en el servidor y la cola nunca drenaba.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "El servidor rechaza mover la tarjeta $cardId" }
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to reorder card on server, saved locally as pending" }
             // Card already updated locally with PENDING status, just return it
             val localCard = cardDao.getCardById(cardId)

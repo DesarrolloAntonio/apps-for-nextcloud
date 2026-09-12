@@ -553,7 +553,8 @@ fun BoardWorkspacePaneContent(
     // Sheets
     ReorderStacksSheet(
         isVisible = showReorderStacksSheet,
-        stacks = uiState.stacks,
+        // QA-A5-11: el tablero entero, no lo que deje ver la búsqueda.
+        stacks = uiState.allStacks,
         onDismiss = { showReorderStacksSheet = false },
         onReorderStacks = { reorderedStacks ->
             viewModel.reorderStacks(reorderedStacks)
