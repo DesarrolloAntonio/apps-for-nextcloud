@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeLabelDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakePendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeStackDao
+import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -50,6 +51,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -163,6 +165,150 @@ class CardRepositoryImplTest {
             fakeCardDao.cards.values.none { it.title == "No puedo" },
             "la tarjeta optimista se retira: nunca va a existir"
         )
+    }
+
+    // ── QA-A13-05: las etiquetas de tarjeta se encolan sin red ──
+
+    @Test
+    fun `poner una etiqueta sin red la deja en cola y a la vista`() = runTest {
+        // Antes las etiquetas de tarjeta eran sólo-online: sin red la casilla no cambiaba y el
+        // usuario se quedaba con un aviso. Ahora la fila entra como PENDING_CREATE.
+        prepararTarjetaConEtiqueta()
+        fakeDeckApi.assignLabelError = RuntimeException("Unable to resolve host")
+
+        val resultado = repository.assignLabelToCard(testAccount, boardId = 1, stackId = 1, cardId = 1, labelId = 7)
+
+        assertTrue(resultado.isSuccess)
+        assertEquals(
+            expected = SyncStatus.PENDING_CREATE,
+            actual = fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7)?.syncStatus
+        )
+        assertEquals(
+            expected = listOf(7),
+            actual = fakeLabelDao.getVisibleLabelsForCard(1).map { it.id },
+            message = "y se pinta: el usuario la ve puesta"
+        )
+    }
+
+    @Test
+    fun `un 403 al poner la etiqueta NO la encola`() = runTest {
+        // La pareja negativa de arriba: en un tablero compartido sin permiso la etiqueta nunca va a
+        // entrar, así que encolarla sólo sirve para reintentarla en cada sync para siempre.
+        prepararTarjetaConEtiqueta()
+        fakeDeckApi.assignLabelError = HttpException(403, "Forbidden")
+
+        val resultado = repository.assignLabelToCard(testAccount, boardId = 1, stackId = 1, cardId = 1, labelId = 7)
+
+        assertTrue(resultado.isFailure)
+        assertNull(fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7))
+    }
+
+    @Test
+    fun `quitar sin red una etiqueta del servidor la deja pendiente de borrar y deja de pintarse`() = runTest {
+        prepararTarjetaConEtiqueta(conEtiquetaPuesta = true)
+        fakeDeckApi.removeLabelError = RuntimeException("Unable to resolve host")
+
+        val resultado = repository.removeLabelFromCard(testAccount, boardId = 1, stackId = 1, cardId = 1, labelId = 7)
+
+        assertTrue(resultado.isSuccess)
+        assertEquals(
+            expected = SyncStatus.PENDING_DELETE,
+            actual = fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7)?.syncStatus,
+            message = "la fila SIGUE, que es lo que permite mandar el DELETE cuando vuelva la red"
+        )
+        assertTrue(
+            fakeLabelDao.getVisibleLabelsForCard(1).isEmpty(),
+            "pero no se pinta: para el usuario ya está quitada"
+        )
+    }
+
+    @Test
+    fun `quitar sin red una etiqueta que tampoco tiene el servidor no deja nada en cola`() = runTest {
+        // La otra pareja negativa: si la puso sin red y se arrepiente antes de sincronizar, el
+        // servidor nunca la vio y no hay ningún DELETE que mandar.
+        prepararTarjetaConEtiqueta()
+        fakeDeckApi.assignLabelError = RuntimeException("Unable to resolve host")
+        repository.assignLabelToCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+        fakeDeckApi.removeLabelError = RuntimeException("Unable to resolve host")
+
+        repository.removeLabelFromCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+
+        assertNull(fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7))
+        assertTrue(repository.getPendingLabelAssignments().isEmpty())
+        assertTrue(repository.getPendingLabelRemovals().isEmpty())
+    }
+
+    @Test
+    fun `volver a poner sin red la que habia quitado la devuelve a SYNCED`() = runTest {
+        // Y aquí tampoco hay nada que mandar: el servidor la tiene y la va a seguir teniendo.
+        prepararTarjetaConEtiqueta(conEtiquetaPuesta = true)
+        fakeDeckApi.removeLabelError = RuntimeException("Unable to resolve host")
+        repository.removeLabelFromCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+        fakeDeckApi.assignLabelError = RuntimeException("Unable to resolve host")
+
+        repository.assignLabelToCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+
+        assertEquals(
+            expected = SyncStatus.SYNCED,
+            actual = fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7)?.syncStatus
+        )
+        assertTrue(repository.getPendingLabelRemovals().isEmpty())
+    }
+
+    @Test
+    fun `un 403 al quitar la etiqueta la deja como estaba`() = runTest {
+        prepararTarjetaConEtiqueta(conEtiquetaPuesta = true)
+        fakeDeckApi.removeLabelError = HttpException(403, "Forbidden")
+
+        val resultado = repository.removeLabelFromCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+
+        assertTrue(resultado.isFailure)
+        assertEquals(
+            expected = SyncStatus.SYNCED,
+            actual = fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7)?.syncStatus,
+            message = "sigue puesta, que es la verdad del servidor"
+        )
+    }
+
+    @Test
+    fun `refrescar la tarjeta desde el servidor no deshace la etiqueta quitada sin red`() = runTest {
+        // El fallo que se comía todo lo demás: `replaceCardLabelRelations` borraba TODAS las filas
+        // de la tarjeta y reinsertaba las del servidor, así que el primer refresco del tablero
+        // resucitaba la etiqueta que el usuario acababa de quitar.
+        prepararTarjetaConEtiqueta(conEtiquetaPuesta = true)
+        fakeDeckApi.removeLabelError = RuntimeException("Unable to resolve host")
+        repository.removeLabelFromCard(testAccount, 1, 1, cardId = 1, labelId = 7)
+
+        fakeLabelDao.replaceCardLabelRelations(
+            cardId = 1,
+            labels = listOf(deckLabel(id = 7, boardId = 1)),
+            refs = listOf(CardLabelCrossRef(cardId = 1, labelId = 7))
+        )
+
+        assertEquals(
+            expected = SyncStatus.PENDING_DELETE,
+            actual = fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7)?.syncStatus
+        )
+    }
+
+    @Test
+    fun `refrescar la tarjeta SI poda las etiquetas que el servidor ya no tiene`() = runTest {
+        // La pareja negativa de la anterior: conservar lo pendiente no puede convertirse en no
+        // podar nada, o una etiqueta quitada desde la web se quedaría aquí para siempre.
+        prepararTarjetaConEtiqueta(conEtiquetaPuesta = true)
+
+        fakeLabelDao.replaceCardLabelRelations(cardId = 1, labels = emptyList(), refs = emptyList())
+
+        assertNull(fakeLabelDao.getCardLabelCrossRef(cardId = 1, labelId = 7))
+    }
+
+    /** Tarjeta 1 en la lista 1 del tablero 1, con la etiqueta 7 existiendo en el tablero. */
+    private fun prepararTarjetaConEtiqueta(conEtiquetaPuesta: Boolean = false) {
+        fakeCardDao.cards[1] = createTestCardEntity(id = 1, stackId = 1, title = "QA")
+        fakeDatabase.store.labels[7] = deckLabel(id = 7, boardId = 1, title = "Urgente")
+        if (conEtiquetaPuesta) {
+            fakeDatabase.store.cardLabels.add(CardLabelCrossRef(cardId = 1, labelId = 7))
+        }
     }
 
     // ── 2. createCard_apiFailure_returnsError ──

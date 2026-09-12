@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.deck.assignedUserUid
+import com.desarrollodroide.nextcloudapps.model.deck.pendingLabelId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -167,6 +168,8 @@ class SyncPendingOperationsUseCase(
                 // Ya no hay `else`: un tipo nuevo sin descarte no compila, en vez de fallar callado.
                 PendingSyncOperationType.USER_ASSIGN,
                 PendingSyncOperationType.USER_UNASSIGN -> discardUserAssignment(operation)
+                PendingSyncOperationType.LABEL_ASSIGN,
+                PendingSyncOperationType.LABEL_UNASSIGN -> discardCardLabel(operation)
             }
         }
     }
@@ -179,6 +182,17 @@ class SyncPendingOperationsUseCase(
         } else {
             // Vuelve a SYNCED: sigue asignado, como en el servidor.
             cardRepository.markAssignedUserAsSynced(operation.entityId, uid)
+        }
+    }
+
+    private suspend fun discardCardLabel(operation: PendingSyncOperation) {
+        val labelId = operation.pendingLabelId ?: return
+        if (operation.type == PendingSyncOperationType.LABEL_ASSIGN) {
+            // Se puso sin red y nunca llegó al servidor: fuera la fila y fuera de la tarjeta.
+            cardRepository.deletePendingCardLabel(operation.entityId, labelId)
+        } else {
+            // Vuelve a SYNCED: la etiqueta sigue puesta, como en el servidor.
+            cardRepository.markCardLabelAsSynced(operation.entityId, labelId)
         }
     }
 

@@ -101,7 +101,9 @@ class StackRepositoryImpl(
             val result = stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getVisibleCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
-                    val labels = labelDao.getLabelsForCard(cardEntity.id).map { it.toDomain() }
+                    // getVisible*: la etiqueta quitada sin red sigue en la tabla para poder
+                    // mandar el DELETE, pero no se pinta (QA-A13-05).
+                    val labels = labelDao.getVisibleLabelsForCard(cardEntity.id).map { it.toDomain() }
                     // Use getVisibleAssignedUsersForCard to exclude PENDING_DELETE users
                     val assignedUsers = database.assignedUserDao()
                         .getVisibleAssignedUsersForCard(cardEntity.id)
@@ -560,13 +562,15 @@ class StackRepositoryImpl(
                         cardDao.updateCard(card.toEntity())
                     }
                 }
-                labelDao.deleteCardLabelsByCardId(card.id)
+                // Poda las que el servidor ya no tiene, dejando en pie lo que está en cola
+                // (QA-A13-05) — igual que las asignaciones de abajo.
+                labelDao.deleteSyncedCardLabelsForCard(card.id)
 
                 card.labels?.forEach { label ->
                     try {
                         // Use IGNORE to avoid CASCADE deletes when label already exists
                         labelDao.insertLabelIfNotExists(label.toEntity(boardId))
-                        labelDao.insertCardLabelCrossRef(
+                        labelDao.insertCardLabelCrossRefIfAbsent(
                             CardLabelCrossRef(
                                 cardId = card.id,
                                 labelId = label.id

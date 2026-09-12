@@ -30,6 +30,8 @@ kotlin {
             implementation(libs.multiplatform.settings.test)
         }
         androidInstrumentedTest.dependencies {
+            // MigrationTestHelper: los .json de `schemas` se prueban de verdad, no a ojo.
+            implementation(libs.androidx.room.testing)
             implementation(libs.androidx.test.junit)
             implementation(libs.androidx.test.runner)
             implementation(libs.androidx.test.core)

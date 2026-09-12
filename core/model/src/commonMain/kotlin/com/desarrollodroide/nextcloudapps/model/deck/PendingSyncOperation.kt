@@ -30,7 +30,9 @@ enum class PendingSyncOperationType {
     COMMENT_UPDATE,
     COMMENT_DELETE,
     USER_ASSIGN,
-    USER_UNASSIGN;
+    USER_UNASSIGN,
+    LABEL_ASSIGN,
+    LABEL_UNASSIGN;
 
     /**
      * Qué pasa de verdad al **descartar** esta operación, para poder decírselo al usuario.
@@ -48,6 +50,8 @@ enum class PendingSyncOperationType {
                 "The deletion is cancelled: it stays as it was."
             USER_ASSIGN, USER_UNASSIGN ->
                 "The assignment change is dropped and never reaches the server."
+            LABEL_ASSIGN, LABEL_UNASSIGN ->
+                "The label change is dropped and never reaches the server."
             BOARD_UPDATE, STACK_UPDATE, CARD_UPDATE, LABEL_UPDATE, COMMENT_UPDATE ->
                 "The change stays on this device but is no longer queued, so the server keeps its " +
                     "own version until something else updates it."
@@ -67,5 +71,22 @@ val PendingSyncOperation.assignedUserUid: String?
         PendingSyncOperationType.USER_ASSIGN,
         PendingSyncOperationType.USER_UNASSIGN ->
             id.removePrefix(userAssignmentOperationId(type, entityId, uid = ""))
+        else -> null
+    }
+
+/**
+ * Id de una operación LABEL_ASSIGN / LABEL_UNASSIGN. Igual que las asignaciones de usuario:
+ * `entityId` es la tarjeta y la etiqueta va dentro del id, porque para descartarla hacen falta las
+ * dos. [pendingLabelId] lo lee con este mismo formato.
+ */
+fun cardLabelOperationId(type: PendingSyncOperationType, cardId: Int, labelId: Int): String =
+    "${type.name.lowercase()}_${cardId}_$labelId"
+
+/** La etiqueta de una operación LABEL_ASSIGN / LABEL_UNASSIGN; null para cualquier otra. */
+val PendingSyncOperation.pendingLabelId: Int?
+    get() = when (type) {
+        PendingSyncOperationType.LABEL_ASSIGN,
+        PendingSyncOperationType.LABEL_UNASSIGN ->
+            id.removePrefix("${type.name.lowercase()}_${entityId}_").toIntOrNull()
         else -> null
     }

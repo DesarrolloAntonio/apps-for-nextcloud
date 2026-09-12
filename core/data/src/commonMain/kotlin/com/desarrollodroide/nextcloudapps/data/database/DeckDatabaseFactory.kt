@@ -49,13 +49,29 @@ val DECK_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
+/**
+ * v2 → v3: añade `syncStatus` a `card_label_cross_ref` (QA-A13-05, poner y quitar etiquetas sin
+ * red).
+ *
+ * `NOT NULL DEFAULT 'SYNCED'` porque todo lo que ya está en la tabla vino del servidor. El literal
+ * entrecomillado es exactamente lo que produce `@ColumnInfo(defaultValue = "SYNCED")`, así que el
+ * esquema migrado casa con el que Room espera.
+ */
+val DECK_MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "ALTER TABLE `card_label_cross_ref` ADD COLUMN `syncStatus` TEXT NOT NULL DEFAULT 'SYNCED'"
+        )
+    }
+}
+
 fun getRoomDatabase(
     builder: RoomDatabase.Builder<DeckDatabase>
 ): DeckDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(DECK_MIGRATION_1_2)
+        .addMigrations(DECK_MIGRATION_1_2, DECK_MIGRATION_2_3)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

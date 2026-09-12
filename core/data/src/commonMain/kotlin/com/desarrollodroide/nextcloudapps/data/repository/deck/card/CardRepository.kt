@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
@@ -154,4 +155,24 @@ interface CardRepository {
      * [deletePendingAssignedUser] borra por card+usuario y se llevaría también la del servidor.
      */
     suspend fun discardPendingAssign(cardId: Int, participantUid: String) {}
+
+    // Etiquetas de tarjeta en cola (QA-A13-05). Con default vacío por lo mismo que arriba: son
+    // muchos fakes y ninguno tiene etiquetas en cola.
+    /** Puestas sin red: el servidor todavía no las tiene. */
+    suspend fun getPendingLabelAssignments(): List<PendingCardLabel> = emptyList()
+
+    /** Quitadas sin red: el servidor todavía las tiene. */
+    suspend fun getPendingLabelRemovals(): List<PendingCardLabel> = emptyList()
+
+    fun observePendingLabelAssignments(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
+    fun observePendingLabelRemovals(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
+
+    /** La etiqueta ya está donde tiene que estar: la fila vuelve a SYNCED. */
+    suspend fun markCardLabelAsSynced(cardId: Int, labelId: Int) {}
+
+    /** La etiqueta ya no está: fuera la fila. */
+    suspend fun deletePendingCardLabel(cardId: Int, labelId: Int) {}
 }

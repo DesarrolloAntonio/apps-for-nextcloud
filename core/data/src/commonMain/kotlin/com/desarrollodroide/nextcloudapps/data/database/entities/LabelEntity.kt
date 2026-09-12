@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -53,5 +54,14 @@ data class LabelEntity @OptIn(ExperimentalTime::class) constructor(
 )
 data class CardLabelCrossRef(
     val cardId: Int,
-    val labelId: Int
+    val labelId: Int,
+    /**
+     * Las etiquetas de una tarjeta ya no son sólo-online (QA-A13-05).
+     *
+     * `PENDING_CREATE` = puesta sin red y el servidor no la tiene todavía; `PENDING_DELETE` =
+     * quitada sin red y el servidor todavía la tiene, así que la fila sigue aquí para poder mandar
+     * el DELETE — quien pinte etiquetas tiene que saltársela.
+     */
+    @ColumnInfo(defaultValue = "SYNCED")
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )
