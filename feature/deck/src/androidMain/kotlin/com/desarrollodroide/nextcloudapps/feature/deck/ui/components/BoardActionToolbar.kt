@@ -163,7 +163,9 @@ private fun ToolbarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.size(46.dp)) {
+    // QA-A5-08: 46 dp se quedaba **por debajo** del objetivo mínimo de toque de Material 3
+    // (48 dp), y `ui.py a11y` lo cazaba en el tablero: dos avisos de diana pequeña.
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(
             imageVector = icon,
             contentDescription = label,
