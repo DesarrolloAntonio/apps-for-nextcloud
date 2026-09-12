@@ -65,8 +65,13 @@ interface NewsFeedDao {
      * se hacía nada, así que se quedaban apuntando a una carpeta inexistente y **desaparecían de la
      * pantalla** — ni en su carpeta (ya no está) ni en la raíz. Volvían al siguiente sync completo,
      * pero mientras tanto el usuario creía haber borrado sus feeds.
+     *
+     * QA-A4-09: ponía `folderId = 0`, y la columna tiene clave ajena contra `news_folders` — no
+     * existe ninguna carpeta 0, así que SQLite rechaza la escritura («FOREIGN KEY constraint
+     * failed») **después** de que el servidor ya haya borrado la carpeta. Y aunque pasara, la raíz
+     * se pinta con `folderId == null`, así que los feeds seguirían sin verse. La raíz es NULL.
      */
-    @Query("UPDATE news_feeds SET folderId = 0 WHERE accountId = :accountId AND folderId = :folderId")
+    @Query("UPDATE news_feeds SET folderId = NULL WHERE accountId = :accountId AND folderId = :folderId")
     suspend fun moveFeedsToRoot(accountId: String, folderId: Long)
 
     @Query("DELETE FROM news_feeds WHERE accountId = :accountId")
