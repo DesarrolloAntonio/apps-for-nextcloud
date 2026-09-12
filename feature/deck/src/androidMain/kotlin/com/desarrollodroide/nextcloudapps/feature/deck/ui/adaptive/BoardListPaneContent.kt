@@ -109,8 +109,14 @@ fun BoardListPaneContent(
                             }
                         },
                         actions = {
-                            // Pending sync count button — hidden on tablets (shown in workspace pane instead)
-                            if (pendingSyncCount > 0 && !isExpanded) {
+                            // QA-A13-06: esto estaba escondido en tablet «porque ya está en el
+                            // panel del tablero», y no es lo mismo: el del tablero cuenta SÓLO las
+                            // columnas y tarjetas del tablero abierto
+                            // (`observePendingSyncCountForBoard`). Con un tablero renombrado o
+                            // borrado sin red —o una etiqueta— el contador de allí es 0, el botón
+                            // no sale, y en la tablet no quedaba NINGUNA forma de ver esa cola ni
+                            // de descartarla. Aquí el contador es el de toda la app.
+                            if (pendingSyncCount > 0) {
                                 BadgedBox(
                                     badge = {
                                         Badge(

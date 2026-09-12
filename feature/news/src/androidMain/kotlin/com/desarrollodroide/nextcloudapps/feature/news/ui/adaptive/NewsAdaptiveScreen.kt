@@ -6,6 +6,7 @@ import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -239,7 +240,13 @@ fun NewsAdaptiveScreen(
     }
 
     // Auto-select first feed with unread articles when data finishes loading (expanded mode)
-    var hasAutoSelected by remember { mutableStateOf(false) }
+    //
+    // QA-A13-07: `rememberSaveable`, no `remember`. Girar recrea la Activity (el manifest no
+    // declara `configChanges`), así que con `remember` esto volvía a false y la auto-selección se
+    // repetía: se llevaba por delante el artículo abierto —verificado en la tablet: al volver a
+    // horizontal el panel derecho ya no era el artículo, sino una lista— y, con un filtro global
+    // puesto, elegía un feed y reseteaba el filtro. Es lo mismo que QA-A5-15 en Deck.
+    var hasAutoSelected by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isExpanded, uiState.isLoading, uiState.feeds) {
         if (isExpanded && !hasAutoSelected && !uiState.isLoading && uiState.feeds.isNotEmpty()) {
             hasAutoSelected = true
