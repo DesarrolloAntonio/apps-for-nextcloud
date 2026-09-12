@@ -372,6 +372,38 @@ class NewsViewModelTest {
         assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
     }
 
+    // MARK: - Filtro ALL global (QA-A4-05)
+
+    @Test
+    fun `con la lista abierta, el filtro All ensena articulos`() = runTest {
+        // QA-A4-05: sin feed ni carpeta, «All» caía en la rama de «no hay nada que observar» y la
+        // lista se quedaba VACÍA: la pantalla decía «No articles yet» con «2001 unread» en la
+        // cabecera (medido en el emulador el 2026-09-12).
+        setupSession()
+        newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(true))
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.ALL))
+
+        assertTrue(viewModel.uiState.value.items.isNotEmpty(), "con la lista abierta hay artículos")
+    }
+
+    @Test
+    fun `en la pantalla de feeds, All no carga la cuenta entera`() = runTest {
+        // La pareja negativa: la pantalla de entrada sólo enseña feeds, y cargar todos los
+        // artículos —con su cuerpo— para no pintarlos es tirar memoria (el aviso S10 del
+        // inventario: 9.470 artículos y ~50 MB de cuerpos en la cuenta real).
+        setupSession()
+        newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(false))
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.ALL))
+
+        assertTrue(viewModel.uiState.value.items.isEmpty())
+    }
+
     // MARK: - UpdateSearchQuery
 
     @Test

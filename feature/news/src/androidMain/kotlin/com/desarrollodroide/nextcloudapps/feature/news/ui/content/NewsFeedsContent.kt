@@ -396,9 +396,12 @@ private fun NewsFeedsInnerContent(
                         isSelected = selectedFolder?.id == folder.id,
                         isExpanded = isExpanded,
                         onFolderClick = {
-                            // Only toggle expand/collapse, don't navigate to folder articles
+                            // El tap pliega y despliega…
                             onToggleFolderExpand(folder.id)
                         },
+                        // …y la pulsación larga abre la carpeta (QA-A4-06), que es lo que
+                        // prometen los ajustes y lo único que enciende `SelectFolder`.
+                        onFolderLongClick = { onFolderClick(folder) },
                         onFeedClick = onFeedClick,
                         selectedFeed = selectedFeed,
                         searchResultCountByFeed = searchResultCountByFeed,
