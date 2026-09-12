@@ -404,6 +404,33 @@ class NewsViewModelTest {
         assertTrue(viewModel.uiState.value.items.isEmpty())
     }
 
+    // MARK: - Avisos (QA-A13-03)
+
+    @Test
+    fun `el aviso no repite el prefijo que ya trae la excepcion`() = runTest {
+        // Medido en el emulador: al añadir un feed con una URL que no existe salía
+        // «Failed to create feed: Failed to create feed: 404 Not Found».
+        setupSession()
+        newsRepo.createFeedResult = Result.failure(IllegalStateException("Failed to create feed: 404 Not Found"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFeed("https://no-existe.example.com/rss", null))
+
+        assertEquals("Failed to create feed: 404 Not Found", viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `si la excepcion no trae el prefijo, se le pone`() = runTest {
+        // La pareja negativa: quitar el prefijo a secas dejaría avisos sin contexto («404»).
+        setupSession()
+        newsRepo.createFeedResult = Result.failure(IllegalStateException("404 Not Found"))
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.CreateFeed("https://no-existe.example.com/rss", null))
+
+        assertEquals("Failed to create feed: 404 Not Found", viewModel.uiState.value.error)
+    }
+
     // MARK: - UpdateSearchQuery
 
     @Test

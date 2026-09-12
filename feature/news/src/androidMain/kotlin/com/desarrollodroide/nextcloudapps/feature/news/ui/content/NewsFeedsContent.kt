@@ -263,7 +263,16 @@ private fun NewsFeedsInnerContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Couldn't sync — showing saved articles",
+                                // QA-A13-01: todos los errores se pintaban con esta misma frase,
+                                // así que un «Failed to create feed: …» —que dice exactamente qué
+                                // ha pasado— se anunciaba como si fuera un problema de red. Sólo
+                                // los fallos de sincronización llevan la frase amable; el resto
+                                // dice lo suyo.
+                                text = if (error.startsWith("Failed to sync")) {
+                                    "Couldn't sync — showing saved articles"
+                                } else {
+                                    error
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.weight(1f)

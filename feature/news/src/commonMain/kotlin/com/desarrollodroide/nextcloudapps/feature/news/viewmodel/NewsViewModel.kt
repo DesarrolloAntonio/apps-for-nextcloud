@@ -138,7 +138,7 @@ class NewsViewModel(
                                 onFailure = { exception ->
                                     _uiState.update {
                                         it.copy(
-                                            error = "Failed to sync: ${exception.message}",
+                                            error = aviso("Failed to sync", exception),
                                             isLoading = false,
                                             initialSyncProgress = null
                                         )
@@ -296,7 +296,7 @@ class NewsViewModel(
                             onFailure = { exception ->
                                 _uiState.update {
                                     it.copy(
-                                        error = "Failed to sync: ${exception.message}",
+                                        error = aviso("Failed to sync", exception),
                                         isRefreshing = false,
                                         initialSyncProgress = null
                                     )
@@ -310,7 +310,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = "Failed to sync: ${exception.message}",
+                            error = aviso("Failed to sync", exception),
                             isRefreshing = false
                         )
                     }
@@ -544,7 +544,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to update item: ${exception.message}")
+                        it.copy(error = aviso("Failed to update item", exception))
                     }
                 }
             )
@@ -574,7 +574,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to update item: ${exception.message}")
+                        it.copy(error = aviso("Failed to update item", exception))
                     }
                 }
             )
@@ -592,11 +592,22 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to mark all as read: ${exception.message}")
+                        it.copy(error = aviso("Failed to mark all as read", exception))
                     }
                 }
             )
         }
+    }
+
+    /**
+     * Un aviso sin el prefijo repetido (QA-A13-03).
+     *
+     * La capa de red ya dice «Failed to create feed: 404 Not Found» y aquí se volvía a anteponer lo
+     * mismo: en pantalla salía **«Failed to create feed: Failed to create feed: 404 Not Found»**.
+     */
+    private fun aviso(queFallo: String, error: Throwable): String {
+        val detalle = error.message?.takeIf { it.isNotBlank() } ?: return queFallo
+        return if (detalle.startsWith(queFallo, ignoreCase = true)) detalle else "$queFallo: $detalle"
     }
 
     private fun setArticlesPaneVisible(visible: Boolean) {
@@ -616,7 +627,7 @@ class NewsViewModel(
                 onSuccess = { pushPendingSilently() },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to mark as read: ${exception.message}")
+                        it.copy(error = aviso("Failed to mark as read", exception))
                     }
                 }
             )
@@ -634,7 +645,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to mark feed as read: ${exception.message}")
+                        it.copy(error = aviso("Failed to mark feed as read", exception))
                     }
                 }
             )
@@ -655,7 +666,7 @@ class NewsViewModel(
                 onSuccess = { pushPendingSilently() },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to mark folder as read: ${exception.message}")
+                        it.copy(error = aviso("Failed to mark folder as read", exception))
                     }
                 }
             )
@@ -718,7 +729,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = "Failed to create feed: ${exception.message}",
+                            error = aviso("Failed to create feed", exception),
                             isLoading = false
                         )
                     }
@@ -745,7 +756,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = "Failed to delete feed: ${exception.message}",
+                            error = aviso("Failed to delete feed", exception),
                             isLoading = false
                         )
                     }
@@ -764,7 +775,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to rename feed: ${exception.message}")
+                        it.copy(error = aviso("Failed to rename feed", exception))
                     }
                 }
             )
@@ -788,7 +799,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to move feed: ${exception.message}")
+                        it.copy(error = aviso("Failed to move feed", exception))
                     }
                 }
             )
@@ -809,7 +820,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = "Failed to create folder: ${exception.message}",
+                            error = aviso("Failed to create folder", exception),
                             isLoading = false
                         )
                     }
@@ -836,7 +847,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = "Failed to delete folder: ${exception.message}",
+                            error = aviso("Failed to delete folder", exception),
                             isLoading = false
                         )
                     }
@@ -855,7 +866,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = "Failed to rename folder: ${exception.message}")
+                        it.copy(error = aviso("Failed to rename folder", exception))
                     }
                 }
             )
