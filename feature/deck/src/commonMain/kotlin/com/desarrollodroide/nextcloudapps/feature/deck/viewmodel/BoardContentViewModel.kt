@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 class BoardContentViewModel(
     private val sessionUseCase: SessionUseCase,
@@ -1392,7 +1393,7 @@ class BoardContentViewModel(
                             val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
                             if (leftover > 0) {
                                 _error.value =
-                                    "$leftover change(s) could not be synced. They are still queued."
+                                    "${countOf(leftover, "change")} could not be synced. They are still queued."
                             }
                             loadBoardUseCase(boardId, forceRefresh = true)
                         }

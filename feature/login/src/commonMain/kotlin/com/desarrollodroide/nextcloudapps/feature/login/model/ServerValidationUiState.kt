@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.model
 
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+
 /**
  * Inline validation state shown on the `ServerUrlTextField`, driven by the
  * debounced `validateServer()` call in `LoginViewModel`.
@@ -22,5 +24,30 @@ sealed class ServerValidationUiState {
 
     data class Valid(val version: String) : ServerValidationUiState()
 
-    data class Invalid(val message: String) : ServerValidationUiState()
+    /**
+     * @param retryable el fallo puede ser pasajero (sin red, timeout, 5xx, mantenimiento): Connect
+     *   se queda activo, porque al pulsarlo se vuelve a validar. Antes cualquier `Invalid` lo
+     *   apagaba y la validación sólo se repetía al cambiar el texto: sin red → vuelve la red →
+     *   Connect seguía gris con el error viejo y había que editar la URL (QA-A1-02).
+     */
+    data class Invalid(val message: String, val retryable: Boolean = false) : ServerValidationUiState()
+}
+
+/**
+ * ¿Merece la pena dejar reintentar? Sí cuando la culpa puede ser de la red o de un estado pasajero
+ * del servidor; no cuando la dirección es mala o no es un Nextcloud, que no cambia por insistir.
+ */
+fun ServerValidationResult.isRetryable(): Boolean = when (this) {
+    ServerValidationResult.UnknownHost,
+    ServerValidationResult.ConnectionTimeout,
+    ServerValidationResult.RequestTimeout,
+    ServerValidationResult.MaintenanceMode,
+    is ServerValidationResult.ServerError,
+    is ServerValidationResult.Unknown -> true
+    is ServerValidationResult.Valid,
+    ServerValidationResult.InvalidUrl,
+    is ServerValidationResult.TlsFailure,
+    ServerValidationResult.NotNextcloud,
+    ServerValidationResult.NotInstalled,
+    is ServerValidationResult.ClientError -> false
 }

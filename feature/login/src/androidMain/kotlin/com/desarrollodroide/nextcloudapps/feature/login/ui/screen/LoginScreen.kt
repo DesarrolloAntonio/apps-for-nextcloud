@@ -34,6 +34,14 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavig
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -354,6 +362,12 @@ fun LoginWebViewSheet(
             )
         )
 
+        // QA-A1-12: la barra de progreso no se quitaba nunca y `onError` estaba vacío, así que sin
+        // red la página se quedaba como estaba y tocar «Log in» no hacía NADA, sin decir por qué.
+        var cargando by remember { mutableStateOf(true) }
+        var errorCarga by remember { mutableStateOf<String?>(null) }
+        var reintento by remember { mutableStateOf(0) }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -362,16 +376,57 @@ fun LoginWebViewSheet(
             LoginWebView(
                 url = url,
                 modifier = Modifier.fillMaxSize(),
+                onPageStarted = { cargando = true; errorCarga = null },
+                onPageFinished = { cargando = false },
                 onError = { error ->
-                }
+                    cargando = false
+                    errorCarga = error
+                },
+                reloadSignal = reintento
             )
 
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter),
-                color = MaterialTheme.colorScheme.primary
-            )
+            if (cargando) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            errorCarga?.let { mensaje ->
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Couldn't load the login page. Check your connection.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            // El código crudo del WebView ayuda a diagnosticar (certificado,
+                            // DNS…), pero en pequeño: el mensaje de arriba es el que se lee.
+                            Text(
+                                text = mensaje,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
+                            )
+                        }
+                        TextButton(onClick = { errorCarga = null; cargando = true; reintento++ }) {
+                            Text("Try again")
+                        }
+                    }
+                }
+            }
         }
     }
 }

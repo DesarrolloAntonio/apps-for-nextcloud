@@ -5,6 +5,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -15,8 +19,11 @@ fun LoginWebView(
     modifier: Modifier = Modifier,
     onPageStarted: (String) -> Unit = {},
     onPageFinished: (String) -> Unit = {},
-    onError: (String) -> Unit = {}
+    onError: (String) -> Unit = {},
+    /** Cambiarlo recarga la página: es el «Try again» del error (QA-A1-12). */
+    reloadSignal: Int = 0
 ) {
+    var lastReload by remember { mutableStateOf(reloadSignal) }
     AndroidView(
         factory = { context ->
             WebView(context).apply {
@@ -48,6 +55,9 @@ fun LoginWebView(
                         error: android.webkit.WebResourceError?
                     ) {
                         super.onReceivedError(view, request, error)
+                        // Sólo el fallo de LA página: un favicon o un script que no cargan no
+                        // significan que el login esté roto.
+                        if (request?.isForMainFrame != true) return
                         error?.description?.toString()?.let { onError(it) }
                     }
                 }
@@ -59,6 +69,9 @@ fun LoginWebView(
         update = { webView ->
             if (webView.url != url) {
                 webView.loadUrl(url)
+            } else if (lastReload != reloadSignal) {
+                lastReload = reloadSignal
+                webView.reload()
             }
         }
     )

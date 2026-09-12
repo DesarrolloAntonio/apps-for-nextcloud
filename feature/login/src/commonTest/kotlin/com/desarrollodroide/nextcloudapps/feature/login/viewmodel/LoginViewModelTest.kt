@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -101,6 +102,25 @@ class LoginViewModelTest {
         assertNotNull(saved)
         assertEquals("user", saved.username)
         assertEquals("", saved.password, "la contraseña primaria no puede acabar en disco")
+    }
+
+    @Test
+    fun `QA-A1-03 manual login without network blames the network, not the server`() = runTest {
+        // Sin red, `loginDirect` sólo sabe que «no es un servidor» y la app decía «Not a valid
+        // Nextcloud server» (medido en el emulador en modo avión, 2026-09-11).
+        authRepo.currentSession = null
+        authRepo.validateServerResult = ServerValidationResult.UnknownHost
+        authRepo.loginDirectResult = AuthResult.Error("Not a valid Nextcloud server")
+        val viewModel = createViewModel()
+
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.updateManualUsername("user")
+        viewModel.updateManualPassword("secret")
+        viewModel.performManualLogin()
+
+        val state = assertIs<LoginUiState.Error>(viewModel.uiState.value)
+        assertTrue("network" in state.message, "tiene que hablar de la red: «${state.message}»")
+        assertFalse("Not a valid" in state.message)
     }
 
     // ── DATA-44: si la sesión no se guarda, no se declara el login correcto ──

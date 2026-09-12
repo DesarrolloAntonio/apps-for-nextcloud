@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.navigation
 
+import androidx.navigation.NavOptionsBuilder
+import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -22,6 +24,26 @@ import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import org.koin.compose.koinInject
 
+/**
+ * Navegar **una sola vez** por toque.
+ *
+ * QA-A1-14 (2026-09-12): dos toques rápidos en el ← de Settings ejecutaban dos `popBackStack()` —el
+ * segundo llega antes de que la pantalla se vaya—, así que se sacaba también a Home y la app se
+ * quedaba en **blanco**, sin más salida que Back (que cierra la app). El truco de siempre: sólo
+ * actúa si la pantalla que lo pide sigue siendo la de arriba (RESUMED); el segundo toque cae en una
+ * entrada que ya está saliendo y no hace nada. Vale igual para abrir dos veces el mismo destino.
+ */
+private fun NavHostController.enPantalla(): Boolean =
+    currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
+
+private fun NavHostController.popUnaVez() {
+    if (enPantalla()) popBackStack()
+}
+
+private fun NavHostController.navegarUnaVez(ruta: String, builder: NavOptionsBuilder.() -> Unit = {}) {
+    if (enPantalla()) navigate(ruta, builder)
+}
+
 @Composable
 fun NextcloudNavHost(
     modifier: Modifier = Modifier,
@@ -43,63 +65,63 @@ fun NextcloudNavHost(
 
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
-            navController.navigate(NavigationRoutes.Home.graph) {
+            navController.navegarUnaVez(NavigationRoutes.Home.graph) {
                 popUpTo(NavigationRoutes.Login.graph) { inclusive = true }
             }
         }
         
         override fun goBack() {
-            navController.popBackStack()
+            navController.popUnaVez()
         }
     }
     
     val homeNavigator = object : HomeNavigator {
         override fun goToDeck() {
-            navController.navigate(NavigationRoutes.Deck.graph)
+            navController.navegarUnaVez(NavigationRoutes.Deck.graph)
         }
 
         override fun goToBookmarks() {
-            navController.navigate(NavigationRoutes.Bookmarks.graph)
+            navController.navegarUnaVez(NavigationRoutes.Bookmarks.graph)
         }
 
         override fun goToNews() {
-            navController.navigate(NavigationRoutes.News.graph)
+            navController.navegarUnaVez(NavigationRoutes.News.graph)
         }
 
         override fun goToNotes() {
-            navController.navigate(NavigationRoutes.Notes.graph)
+            navController.navegarUnaVez(NavigationRoutes.Notes.graph)
         }
 
         override fun goToSettings() {
-            navController.navigate(NavigationRoutes.Settings.screen)
+            navController.navegarUnaVez(NavigationRoutes.Settings.screen)
         }
 
         override fun goToAppTheme() {
-            navController.navigate(NavigationRoutes.Settings.appTheme)
+            navController.navegarUnaVez(NavigationRoutes.Settings.appTheme)
         }
 
         override fun goToLogin() {
-            navController.navigate(NavigationRoutes.Login.graph) {
+            navController.navegarUnaVez(NavigationRoutes.Login.graph) {
                 popUpTo(0) { inclusive = true }
             }
         }
 
         override fun goBack() {
-            navController.popBackStack()
+            navController.popUnaVez()
         }
     }
     
     val deckNavigator = object : DeckNavigator {
         override fun navigateToBoardDetails(boardId: Int) {
-            navController.navigate(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
+            navController.navegarUnaVez(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
         }
 
         override fun navigateToCardDetails(boardId: Int, cardId: Int) {
-            navController.navigate(NavigationRoutes.Deck.createCardDetailsRoute(boardId, cardId))
+            navController.navegarUnaVez(NavigationRoutes.Deck.createCardDetailsRoute(boardId, cardId))
         }
 
         override fun navigateToUpcomingCards() {
-            navController.navigate(NavigationRoutes.Deck.upcomingCards)
+            navController.navegarUnaVez(NavigationRoutes.Deck.upcomingCards)
         }
 
         override fun navigateUp() {
@@ -109,11 +131,11 @@ fun NextcloudNavHost(
 
     val bookmarksNavigator = object : BookmarksNavigator {
         override fun navigateToAdd() {
-            navController.navigate(NavigationRoutes.Bookmarks.add)
+            navController.navegarUnaVez(NavigationRoutes.Bookmarks.add)
         }
 
         override fun navigateToEdit(bookmarkId: Long) {
-            navController.navigate(NavigationRoutes.Bookmarks.createEditRoute(bookmarkId))
+            navController.navegarUnaVez(NavigationRoutes.Bookmarks.createEditRoute(bookmarkId))
         }
 
         override fun navigateUp() {

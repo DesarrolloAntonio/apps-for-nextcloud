@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.di
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import org.koin.dsl.module
@@ -34,6 +35,15 @@ val nextcloudDomainModule = module {
     factory {
         SearchUsersUseCase(
             userRepository = get()
+        )
+    }
+
+    factory {
+        ObservePendingOfflineChangesUseCase(
+            deckSyncManager = get(),
+            notesSyncManager = get(),
+            bookmarksSyncManager = get(),
+            newsSyncManager = get()
         )
     }
 }

@@ -61,6 +61,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @Composable
 fun SettingsScreen(
@@ -92,7 +95,8 @@ fun SettingsScreen(
     onNavigateToAppTheme: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    var showLogoutDialog by remember { mutableStateOf(false) }
+    // Saveable: girar recrea la Activity y el diálogo se cerraba solo (QA-A1-08).
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldNavigateToLogin) {
         if (state.shouldNavigateToLogin) {
@@ -262,6 +266,14 @@ fun SettingsContent(
                     // tocarlo fija LIGHT o DARK explícitamente; AUTO se sigue eligiendo desde el
                     // diálogo de App Theme, y el subtítulo lo dice para que el interruptor no
                     // aparente ser toda la verdad.
+                    //
+                    // «Ahora» incluye AUTO: el VM sólo sabe el modo guardado, así que en AUTO con
+                    // el sistema en oscuro el interruptor salía OFF con la app oscura (QA-A1-06).
+                    val showsDark = when (state.themeMode) {
+                        ThemeMode.DARK -> true
+                        ThemeMode.LIGHT -> false
+                        ThemeMode.AUTO -> isSystemInDarkTheme()
+                    }
                     SettingsRow(
                         icon = Icons.Default.DarkMode,
                         title = "Dark theme",
@@ -272,13 +284,12 @@ fun SettingsContent(
                         },
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
-                        onClick = { onDarkThemeChanged(!state.isDarkMode) },
+                        onClick = { onDarkThemeChanged(!showsDark) },
+                        toggled = showsDark,
                         showDivider = showBlurOption,
                         trailing = {
-                            Switch(
-                                checked = state.isDarkMode,
-                                onCheckedChange = onDarkThemeChanged
-                            )
+                            // Sin onCheckedChange: el toque lo lleva la fila (QA-A1-07).
+                            Switch(checked = showsDark, onCheckedChange = null)
                         }
                     )
                     if (showBlurOption) {
@@ -293,12 +304,10 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Sunny,
                             pressShape = ExpressiveShape.Burst,
                             onClick = { onBlurEffectsChanged(!state.useBlurEffects) },
+                            toggled = state.useBlurEffects,
                             showDivider = false,
                             trailing = {
-                                Switch(
-                                    checked = state.useBlurEffects,
-                                    onCheckedChange = onBlurEffectsChanged
-                                )
+                                Switch(checked = state.useBlurEffects, onCheckedChange = null)
                             }
                         )
                     }
@@ -411,7 +420,7 @@ fun LogoutConfirmationDialog(
             // dice cuántos son y qué hacer antes de seguir.
             Text(
                 text = if (pendingOfflineChanges > 0) {
-                    "You have $pendingOfflineChanges change(s) made offline that haven't reached " +
+                    "You have ${countOf(pendingOfflineChanges, "change")} made offline that haven't reached " +
                         "the server yet. Logging out deletes them for good. Connect and let them " +
                         "sync first, or log out and lose them."
                 } else {

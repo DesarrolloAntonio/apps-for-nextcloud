@@ -5,10 +5,8 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
-import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.SyncPendingBookmarksUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +18,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val sessionUseCase: SessionUseCase,
-    private val syncNotesUseCase: SyncNotesUseCase,
-    private val syncPendingBookmarksUseCase: SyncPendingBookmarksUseCase,
-    private val syncPendingOperationsUseCase: SyncPendingOperationsUseCase
+    private val observePendingOfflineChangesUseCase: ObservePendingOfflineChangesUseCase
 ) : ViewModel() {
 
     private val logger = Logger.withTag("SettingsViewModel")
@@ -40,8 +36,8 @@ class SettingsViewModel(
      * sin red que todavía no han llegado al servidor. Se cuentan aquí para poder avisar en el
      * diálogo en vez de destruirlos en silencio.
      *
-     * Deck no necesita cuenta (su cola es global); Notes y Bookmarks sí, y si no hay sesión no hay
-     * nada pendiente que perder.
+     * La suma de los cuatro módulos la hace [ObservePendingOfflineChangesUseCase]; si no hay sesión
+     * no hay nada pendiente que perder.
      */
     /**
      * `ABS-01` — publica servidor y usuario para que la pantalla pueda enseñarlos.
@@ -69,11 +65,8 @@ class SettingsViewModel(
     private fun observePendingOfflineChanges() {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
-            combine(
-                syncPendingOperationsUseCase.observePendingSyncCount(),
-                syncNotesUseCase.observePendingSyncCount(account),
-                syncPendingBookmarksUseCase.observePendingSyncCount(account)
-            ) { deck, notes, bookmarks -> deck + notes + bookmarks }
+            // Los cuatro módulos: aquí se perdió News una vez (QA-A1-01).
+            observePendingOfflineChangesUseCase(account)
                 .collect { total -> _state.update { it.copy(pendingOfflineChanges = total) } }
         }
     }

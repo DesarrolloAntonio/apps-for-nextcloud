@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.components
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.border
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -247,11 +249,14 @@ private fun ImageProxy.decodeQrOrNull(reader: QRCodeReader): String? {
 private fun ScannerOverlay() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // QA-A1-09: sobre una escena clara, un visor al 6 % de blanco y un texto blanco a
+            // pelo no se ven. El marco lleva borde y el texto, su propia píldora oscura.
             Box(
                 modifier = Modifier
                     .size(240.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color.White.copy(alpha = 0.06f))
+                    .border(2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(24.dp))
             )
             Text(
                 text = "Point the camera at the QR code from\nSettings → Security → " +
@@ -259,7 +264,11 @@ private fun ScannerOverlay() {
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 24.dp, start = 32.dp, end = 32.dp)
+                modifier = Modifier
+                    .padding(top = 24.dp, start = 24.dp, end = 24.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }
     }
@@ -267,6 +276,7 @@ private fun ScannerOverlay() {
 
 @Composable
 private fun CameraPermissionDenied(onDismiss: () -> Unit) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -282,14 +292,31 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge
         )
+        // QA-A1-10: el texto mandaba a Ajustes y no había forma de ir. `openAppSettings()` ya
+        // existía y no lo usaba nadie.
         Button(
-            onClick = onDismiss,
+            onClick = { context.startActivity(intentAjustesDeLaApp(context)) },
             modifier = Modifier
                 .padding(top = 24.dp)
                 .fillMaxWidth()
                 .height(50.dp)
         ) {
-            Text("Back to login")
+            Text("Open app settings")
+        }
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+        ) {
+            Text("Back to login", color = Color.White)
         }
     }
 }
+
+/** Ajustes › Apps › esta app › Permisos, que es donde se concede la cámara ya denegada. */
+private fun intentAjustesDeLaApp(context: android.content.Context) =
+    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = android.net.Uri.fromParts("package", context.packageName, null)
+        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+    }
