@@ -143,15 +143,19 @@ fun NoteCard(
                                     onEditClick()
                                 }
                             )
-                            AppDropdownMenuItem(
-                                text = "Change category",
-                                icon = Icons.Default.Label,
-                                accent = AppMenuAccent.Blue,
-                                onClick = {
-                                    showMenu = false
-                                    onCategoryClick()
-                                }
-                            )
+                            // QA-A2-06: sin permiso de escritura el servidor rechaza las dos, y
+                            // «Delete» además escondía la nota con un «Note deleted» mentiroso.
+                            if (!note.readonly) {
+                                AppDropdownMenuItem(
+                                    text = "Change category",
+                                    icon = Icons.Default.Label,
+                                    accent = AppMenuAccent.Blue,
+                                    onClick = {
+                                        showMenu = false
+                                        onCategoryClick()
+                                    }
+                                )
+                            }
                             AppDropdownMenuItem(
                                 text = if (note.favorite) "Remove favorite" else "Add favorite",
                                 icon = if (note.favorite) {
@@ -165,16 +169,18 @@ fun NoteCard(
                                     onFavoriteClick()
                                 }
                             )
-                            AppDropdownMenuDivider()
-                            AppDropdownMenuItem(
-                                text = "Delete",
-                                icon = Icons.Default.Delete,
-                                isDestructive = true,
-                                onClick = {
-                                    showMenu = false
-                                    onDeleteClick()
-                                }
-                            )
+                            if (!note.readonly) {
+                                AppDropdownMenuDivider()
+                                AppDropdownMenuItem(
+                                    text = "Delete",
+                                    icon = Icons.Default.Delete,
+                                    isDestructive = true,
+                                    onClick = {
+                                        showMenu = false
+                                        onDeleteClick()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -223,6 +229,30 @@ fun NoteCard(
                             text = "Conflict",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(start = 5.dp),
+                        )
+                    }
+                }
+
+                if (note.readonly) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Read-only",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 5.dp),
                         )
                     }

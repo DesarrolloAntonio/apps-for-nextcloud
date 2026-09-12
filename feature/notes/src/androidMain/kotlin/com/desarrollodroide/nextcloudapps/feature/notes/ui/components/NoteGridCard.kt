@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
@@ -66,7 +67,10 @@ fun NoteGridCard(
                         Icon(
                             imageVector = if (note.favorite) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
-                            contentDescription = null,
+                            // QA-A2-05: sin nombre, TalkBack lee «botón» y ya. Mismo texto que la
+                            // tarjeta de lista, que sí lo tenía.
+                            contentDescription = if (note.favorite) "Remove from favorites"
+                            else "Add to favorites",
                             tint = if (note.favorite) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
@@ -106,6 +110,17 @@ fun NoteGridCard(
                     )
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
+                }
+
+                // QA-A2-06: en la lista la nota de sólo lectura lleva su distintivo; en la rejilla
+                // se veía igual que una editable.
+                if (note.readonly) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read-only",
+                        modifier = Modifier.size(13.dp).padding(end = 1.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Text(
