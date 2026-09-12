@@ -158,6 +158,7 @@ class MinimalFakeBoardRepository : BoardRepository {
     override suspend fun getPendingDeleteBoards() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>()
     override suspend fun replacePendingBoard(oldId: Int, newBoard: com.desarrollodroide.nextcloudapps.model.deck.Board) {}
     override suspend fun markBoardAsSynced(boardId: Int) {}
+    override suspend fun undoPendingBoardDelete(boardId: Int) {}
     override suspend fun deletePendingBoard(boardId: Int) {}
     override suspend fun getPendingCreateBoardsCount() = 0
     override suspend fun getPendingUpdateBoardsCount() = 0
