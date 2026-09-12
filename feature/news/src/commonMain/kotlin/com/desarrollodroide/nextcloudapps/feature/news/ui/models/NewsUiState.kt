@@ -97,6 +97,15 @@ sealed class NewsUiAction {
      * y el estado de no-leído no se puede recuperar.
      */
     data class MarkFolderRead(val folderId: Long, val newestItemId: Long) : NewsUiAction()
+
+    /**
+     * «Marcar todo como leído» en una vista **sin feed ni carpeta** pero filtrada: *Starred* o una
+     * búsqueda.
+     *
+     * QA-A4-01: ahí se caía en [MarkAllRead], que corta por id sobre toda la cuenta, mientras el
+     * diálogo prometía «every article in "Starred"». El alcance ahora es la lista que se ve.
+     */
+    data class MarkItemsRead(val itemIds: List<Long>) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()

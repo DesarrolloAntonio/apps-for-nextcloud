@@ -344,6 +344,34 @@ class NewsViewModelTest {
         assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
     }
 
+    // MARK: - MarkItemsRead (QA-A4-01)
+
+    @Test
+    fun `marcar leidos en Starred toca SOLO esos articulos, nunca la cuenta entera`() = runTest {
+        // QA-A4-01. En *Starred* (y con una búsqueda puesta) no hay feed ni carpeta, así que la
+        // pantalla caía en `MarkAllRead`, que es `unread = 1 AND id <= :newest` sobre TODA la
+        // cuenta —mientras el diálogo prometía «every article in "Starred"»—. No se puede deshacer.
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkItemsRead(listOf(11L, 12L, 13L)))
+
+        assertEquals(listOf(11L, 12L, 13L), newsRepo.marcadosPorId)
+        assertTrue(newsRepo.markAllItemsReadCalls.isEmpty(), "la cuenta entera no se toca")
+    }
+
+    @Test
+    fun `sin articulos que marcar no se llama a nadie`() = runTest {
+        // La pareja negativa: una lista vacía no debe convertirse en «márcalo todo».
+        setupSession()
+        val viewModel = createViewModel()
+
+        viewModel.onAction(NewsUiAction.MarkItemsRead(emptyList()))
+
+        assertTrue(newsRepo.marcadosPorId.isEmpty())
+        assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
+    }
+
     // MARK: - UpdateSearchQuery
 
     @Test

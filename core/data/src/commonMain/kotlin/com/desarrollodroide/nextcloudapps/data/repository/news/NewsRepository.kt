@@ -70,6 +70,9 @@ interface NewsRepository {
 
     suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit>
 
+    /** Marca leídos exactamente [itemIds] — el alcance es la lista, no un corte por id (QA-A4-01). */
+    suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
+
     // Status operations
     suspend fun getVersion(account: NextcloudAccount): Result<String>
 

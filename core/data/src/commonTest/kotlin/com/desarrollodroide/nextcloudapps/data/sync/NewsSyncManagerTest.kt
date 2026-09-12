@@ -669,6 +669,15 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
     override suspend fun markItemsAsRead(itemIds: List<Long>) {}
+    /** QA-A4-01: ids marcados con alcance exacto. */
+    val leidosPorId = mutableListOf<Long>()
+    override suspend fun marcarLeidosPendientes(
+        accountId: String,
+        itemIds: List<Long>,
+        syncStatus: NewsReadSyncStatus
+    ) {
+        leidosPorId += itemIds
+    }
     /** DATA-32: favoritos SYNCED que tiene el móvil, y a cuáles se les acabó quitando la estrella. */
     var localStarredIds = listOf<Long>()
     val unstarred = mutableListOf<Long>()

@@ -97,6 +97,16 @@ interface NewsItemDao {
     @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id <= :newestItemId")
     suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus)
 
+    /**
+     * Marca leídos **exactamente** estos artículos.
+     *
+     * QA-A4-01: en *Starred* y en una búsqueda no hay feed ni carpeta, así que «marcar todo leído»
+     * caía en [markAllAsRead], que corta por id sobre TODA la cuenta — y el diálogo prometía
+     * «every article in "Starred"». Sin vuelta atrás. Aquí la lista de ids ES el alcance.
+     */
+    @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id IN (:itemIds)")
+    suspend fun marcarLeidosPendientes(accountId: String, itemIds: List<Long>, syncStatus: NewsReadSyncStatus)
+
     @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND id <= :newestItemId")
     suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus)
 

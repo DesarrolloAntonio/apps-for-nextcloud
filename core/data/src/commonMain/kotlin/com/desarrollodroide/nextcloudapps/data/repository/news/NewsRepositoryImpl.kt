@@ -353,6 +353,20 @@ class NewsRepositoryImpl(
         }
     }
 
+    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
+        if (itemIds.isEmpty()) return Result.success(Unit)
+        return try {
+            // Igual que el resto: optimista en Room y la cola de PENDING_READ ya se drena sola.
+            // En trozos porque SQLite tiene un tope de variables por sentencia (999 por defecto).
+            itemIds.chunked(500).forEach { lote ->
+                newsItemDao.marcarLeidosPendientes(account.id, lote, NewsReadSyncStatus.PENDING_READ)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     // ==================== Folder CRUD: direct to API ====================
 
     override suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder> {
