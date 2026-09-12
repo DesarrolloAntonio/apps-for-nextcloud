@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -370,9 +371,13 @@ private fun DescriptionSection(
     onDescriptionChange: (String) -> Unit,
     isArchived: Boolean
 ) {
-    var isEditing by remember { mutableStateOf(false) }
+    // QA-A5-14: con `remember` a secas, girar el móvil se llevaba por delante la descripción a
+    // medio escribir —la Activity se recrea, el manifest no declara `configChanges`— y el guard del
+    // atrás no cubre la rotación: no había aviso ni forma de recuperarla. `rememberSaveable` la
+    // guarda en el `Bundle`, que es lo que sobrevive a la recreación.
+    var isEditing by rememberSaveable { mutableStateOf(false) }
     // Local state for editing - only sync to server when user saves
-    var editingDescription by remember(description) { mutableStateOf(description) }
+    var editingDescription by rememberSaveable(description) { mutableStateOf(description) }
 
     // Avisar antes de tirar la descripción.
     //
@@ -381,7 +386,7 @@ private fun DescriptionSection(
     // Aquí NO se autoguarda como en Notes a propósito: la descripción de una card es un campo con
     // botón de guardar explícito, y guardar a escondidas sería igual de sorprendente que perderlo.
     val hasUnsavedDescription = isEditing && editingDescription != description
-    var showDiscardDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     // El atrás no saca de la pantalla mientras haya texto sin guardar: pregunta primero.
     InterceptBackWhile(enabled = hasUnsavedDescription) { showDiscardDialog = true }
