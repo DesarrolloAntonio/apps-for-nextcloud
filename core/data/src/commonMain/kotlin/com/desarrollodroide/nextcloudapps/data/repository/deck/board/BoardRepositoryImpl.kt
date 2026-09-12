@@ -16,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
@@ -596,6 +597,14 @@ class BoardRepositoryImpl(
             upsertBoard(fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
             Result.success(fixedBoard)
         } catch (e: Exception) {
+            // QA-A5-07: un 403/401 NO es estar sin red — el servidor lo ha rechazado y reintentarlo
+            // no va a funcionar nunca. Encolarlo dejaba el tablero «Pending» para siempre, con su
+            // insignia y su reintento en cada sync. Es el mismo arreglo que ya tenían las columnas
+            // (ver `isAuthorizationFailure`), que nunca se aplicó a tableros ni a etiquetas.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "El servidor rechaza el cambio en el tablero $boardId" }
+                return Result.failure(e)
+            }
             val existingBoard = boardDao.getBoardById(boardId)
             if (existingBoard != null) {
                 val currentTime = Clock.System.now().epochSeconds
@@ -640,6 +649,12 @@ class BoardRepositoryImpl(
             boardDao.deleteBoardById(boardId)
             Result.success(Unit)
         } catch (e: Exception) {
+            // QA-A5-07: igual que arriba. Un borrado rechazado por permisos encolado es un
+            // tablero que desaparece de la pantalla y nunca se borra en el servidor.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "El servidor rechaza borrar el tablero $boardId" }
+                return Result.failure(e)
+            }
             if (existingBoard != null) {
                 val currentTime = Clock.System.now().epochSeconds
                 val deletedBoard = existingBoard.copy(
@@ -974,6 +989,9 @@ class BoardRepositoryImpl(
 
             label
         }.recoverCatching { e ->
+            // QA-A5-07: 403/401 = el servidor dice que no. Encolarlo deja una etiqueta pendiente
+            // para siempre, reintentándose en cada sync contra un servidor que nunca va a aceptarla.
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to create label online, creating offline" }
             
             // Create offline label with temporary negative ID
@@ -1020,6 +1038,7 @@ class BoardRepositoryImpl(
 
             label
         }.recoverCatching { e ->
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to update label online, updating locally" }
 
             val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
@@ -1065,6 +1084,7 @@ class BoardRepositoryImpl(
             // Invalidate board ETag to get fresh labels on next sync
             boardDao.clearBoardEtag(boardId)
         }.recoverCatching { e ->
+            if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to delete label online, marking for deletion locally" }
             
             val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }

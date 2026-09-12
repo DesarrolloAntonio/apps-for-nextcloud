@@ -905,8 +905,15 @@ class FakeDeckApi : DeckApi {
     override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse = throw NotImplementedError()
     override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
-    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()
-    override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()
+    /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-07). */
+    var updateBoardError: Throwable? = null
+    var deleteBoardError: Throwable? = null
+
+    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO =
+        throw (updateBoardError ?: NotImplementedError())
+    override suspend fun deleteBoard(boardId: Int) {
+        throw (deleteBoardError ?: NotImplementedError())
+    }
     override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()

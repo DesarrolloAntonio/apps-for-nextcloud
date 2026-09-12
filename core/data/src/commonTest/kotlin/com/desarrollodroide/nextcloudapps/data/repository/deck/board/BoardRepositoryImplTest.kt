@@ -10,11 +10,13 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -201,6 +203,52 @@ class BoardRepositoryImplTest {
         val resultado = repository.transferBoardOwnership(cuenta, boardId = 7, newOwnerUid = "bea")
 
         assertTrue(resultado.isFailure)
+    }
+
+    // ── QA-A5-07: un rechazo del servidor no se encola ───────────────────────
+
+    @Test
+    fun `un 403 al editar el tablero NO lo deja pendiente para siempre`() = runTest {
+        // El `catch` se tragaba cualquier excepción como «estamos sin red» y encolaba el cambio:
+        // en un tablero compartido sin permiso de `manage`, renombrarlo dejaba el tablero
+        // «Pending» para siempre, reintentándose en cada sync contra un servidor que siempre iba a
+        // decir que no. Es el mismo arreglo que ya tenían las columnas.
+        db.store.boards[7] = deckBoard(7, title = "Original")
+        api.updateBoardError = HttpException(403, "Forbidden")
+
+        val resultado = repository.updateBoard(cuenta, boardId = 7, request = UpdateBoardRequest(title = "Nuevo"))
+
+        assertTrue(resultado.isFailure)
+        val fila = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.SYNCED, fila.syncStatus, "no se encola lo que el servidor ha rechazado")
+        assertEquals("Original", fila.title, "y el título local no se toca")
+    }
+
+    @Test
+    fun `sin red, editar el tablero SÍ se encola`() = runTest {
+        // La pareja negativa: el modo offline sigue funcionando igual.
+        db.store.boards[7] = deckBoard(7, title = "Original")
+        api.updateBoardError = RuntimeException("sin red")
+
+        val resultado = repository.updateBoard(cuenta, boardId = 7, request = UpdateBoardRequest(title = "Nuevo"))
+
+        assertTrue(resultado.isSuccess)
+        val fila = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.PENDING_UPDATE, fila.syncStatus)
+        assertEquals("Nuevo", fila.title)
+    }
+
+    @Test
+    fun `un 403 al borrar el tablero no lo esconde`() = runTest {
+        db.store.boards[7] = deckBoard(7)
+        api.deleteBoardError = HttpException(403, "Forbidden")
+
+        val resultado = repository.deleteBoard(cuenta, boardId = 7)
+
+        assertTrue(resultado.isFailure)
+        val fila = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.SYNCED, fila.syncStatus)
+        assertEquals(0, fila.deletedAt, "el tablero sigue a la vista")
     }
 
     private val cuenta = NextcloudAccount(
