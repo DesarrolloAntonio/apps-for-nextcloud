@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -84,11 +85,17 @@ fun NoteEditor(
     // sea que editando a mitad de una nota y pulsando «negrita» los `**text**` se iban al final del
     // documento. iOS ya lo hacía bien (por eso su `MarkdownTextView` es un `UITextView`).
     var contentField by remember { mutableStateOf(TextFieldValue(content)) }
+    var escribiendo by remember { mutableStateOf(false) }
     // Realineado cuando el texto cambia desde FUERA (cambiar de nota, restaurar tras matar el
-    // proceso, resolver un conflicto). Si el cambio viene de teclear, los dos ya coinciden y no
-    // se toca la selección.
-    LaunchedEffect(content) {
-        if (content != contentField.text) {
+    // proceso, resolver un conflicto) **y sólo mientras nadie está escribiendo**.
+    //
+    // QA-A2-02: el estado del ViewModel llega con retraso —una actualización asíncrona por tecla—,
+    // así que en una ráfaga este efecto se disparaba con un valor VIEJO y reponía el campo con él:
+    // se perdían y se desordenaban caracteres. Medido en el emulador: «RAPIDO0123456789» acababa
+    // en «RAPDO034679…1I». Con el foco puesto manda el campo, que es lo que dice la guía de Compose
+    // para estado hospedado de forma asíncrona; sin foco manda quien traiga el texto de fuera.
+    LaunchedEffect(content, escribiendo) {
+        if (!escribiendo && content != contentField.text) {
             val caret = contentField.selection.start.coerceIn(0, content.length)
             contentField = TextFieldValue(content, TextRange(caret))
         }
@@ -389,7 +396,9 @@ fun NoteEditor(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        // Con el foco puesto manda el campo: ver el comentario de `escribiendo`.
+                        .onFocusChanged { escribiendo = it.isFocused },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
