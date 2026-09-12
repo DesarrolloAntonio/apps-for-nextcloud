@@ -31,7 +31,15 @@ data class UpcomingCardsUiState(
     val laterCards: List<Card> = emptyList(),
     val noDueDateCards: List<Card> = emptyList(),
     val isLoading: Boolean = true,
-    val expandedSections: Set<DateUtils.UpcomingCategory> = DateUtils.UpcomingCategory.entries.toSet()
+    val expandedSections: Set<DateUtils.UpcomingCategory> = DateUtils.UpcomingCategory.entries.toSet(),
+    /**
+     * Aviso para el usuario, o null (QA-A5-05).
+     *
+     * Todo lo que se hacía desde el ⋮ de *Upcoming* —marcar hecha, asignarse, archivar— fallaba
+     * **en silencio**: el error sólo iba al log, así que la tarjeta se quedaba igual sin ninguna
+     * explicación.
+     */
+    val actionError: String? = null
 )
 
 class UpcomingCardsViewModel(
@@ -45,6 +53,8 @@ class UpcomingCardsViewModel(
 
     private val _expandedSections = MutableStateFlow(DateUtils.UpcomingCategory.entries.toSet())
     private val _isLoading = MutableStateFlow(true)
+    /** QA-A5-05: aviso de la última acción del ⋮ que falló. */
+    private val _actionError = MutableStateFlow<String?>(null)
 
     private val upcomingCardsFlow = getUpcomingCardsUseCase.observeUpcomingCards()
         .onEach { cards ->
@@ -57,8 +67,9 @@ class UpcomingCardsViewModel(
     val uiState: StateFlow<UpcomingCardsUiState> = combine(
         upcomingCardsFlow,
         _expandedSections,
-        _isLoading
-    ) { cards, expandedSections, isLoading ->
+        _isLoading,
+        _actionError
+    ) { cards, expandedSections, isLoading, actionError ->
         val grouped = cards.groupBy { card ->
             DateUtils.getUpcomingCategory(card.duedate)
         }
@@ -73,7 +84,8 @@ class UpcomingCardsViewModel(
             // Sólo se dice «cargando» mientras no haya nada que pintar: si Room ya tiene
             // tarjetas de una visita anterior, se enseñan y la descarga va por detrás.
             isLoading = isLoading && cards.isEmpty(),
-            expandedSections = expandedSections
+            expandedSections = expandedSections,
+            actionError = actionError
         )
     }.stateIn(
         scope = viewModelScope,
@@ -155,16 +167,26 @@ class UpcomingCardsViewModel(
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: run {
                 logger.w { "$what: sin sesión, se ignora" }
+                _actionError.value = "$what: no hay sesión"
                 return@launch
             }
             val boardId = runCatching { getUpcomingCardsUseCase.getBoardIdForStack(card.stackId) }
                 .getOrElse { e ->
                     logger.e(e) { "$what: no se pudo resolver el tablero de la pila ${card.stackId}" }
+                    _actionError.value = "$what: no se encontró el tablero"
                     return@launch
                 }
             action(account, boardId)
-                .onFailure { e -> logger.e(e) { "$what falló para la tarjeta ${card.id}" } }
+                .onFailure { e ->
+                    logger.e(e) { "$what falló para la tarjeta ${card.id}" }
+                    _actionError.value = "$what: ${e.message ?: "no se pudo"}"
+                }
         }
+    }
+
+    /** El aviso ya se ha enseñado. */
+    fun clearActionError() {
+        _actionError.value = null
     }
 
     fun toggleMarkDone(card: Card) = onCard(card, "Marcar hecha") { account, boardId ->

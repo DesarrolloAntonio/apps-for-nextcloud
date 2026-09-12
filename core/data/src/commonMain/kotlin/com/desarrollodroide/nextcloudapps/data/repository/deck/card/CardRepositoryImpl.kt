@@ -749,14 +749,26 @@ class CardRepositoryImpl(
         return cardDao.getAllCards().map { it.toDomain() }
     }
 
+    /**
+     * Las tarjetas visibles **con sus asignados**.
+     *
+     * QA-A5-04: esto mapeaba la fila a secas, así que toda tarjeta de *Upcoming* llegaba con
+     * `assignedUsers` vacío: el ⋮ ofrecía siempre «Assign to me» —también en las que ya tienes, y
+     * volver a asignarte devuelve 400— y nunca «Unassign myself». Se excluyen los `PENDING_DELETE`,
+     * igual que hace el tablero.
+     */
     override fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
         return cardDao.observeVisibleCards()
-            .map { cards -> cards.map { it.toDomain() } }
+            .map { cards -> cards.map { it.toDomain().conAsignados() } }
     }
 
     override suspend fun getVisibleCards(): List<Card> {
-        return cardDao.getVisibleCards().map { it.toDomain() }
+        return cardDao.getVisibleCards().map { it.toDomain().conAsignados() }
     }
+
+    private suspend fun Card.conAsignados(): Card = copy(
+        assignedUsers = assignedUserDao.getVisibleAssignedUsersForCard(id).map { it.toDomain() }
+    )
 
     // AssignedUsers sync methods
     override suspend fun getPendingAssignUsers(): List<AssignedUser> {

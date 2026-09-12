@@ -10,6 +10,8 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.AlertDialog
@@ -162,9 +164,19 @@ private fun UpcomingCardsListContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
+        // QA-A5-05: lo que se hace desde el ⋮ de aquí fallaba en silencio (sólo al log).
+        val snackbarHostState = remember { SnackbarHostState() }
+        LaunchedEffect(uiState.actionError) {
+            uiState.actionError?.let { aviso ->
+                snackbarHostState.showSnackbar(aviso)
+                viewModel.clearActionError()
+            }
+        }
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                     TopAppBar(
@@ -220,7 +232,8 @@ private fun UpcomingCardsListContent(
                     onToggleSection = { category ->
                         viewModel.toggleSection(category)
                     },
-                    cardMenuActions = cardMenuActions
+                    cardMenuActions = cardMenuActions,
+                    currentUserId = sessionInfo.username
                 )
             }
         }
