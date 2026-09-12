@@ -262,6 +262,8 @@ fun NewsAdaptiveScreen(
                 NewsFeedsPaneContent(
                     error = uiState.error, // IOS-70
                     folders = uiState.visibleFolders,
+                    // Los selectores de destino usan todas, no sólo las visibles (QA-A4-10).
+                    allFolders = uiState.folders,
                     feeds = uiState.feeds,
                     selectedFeed = if (isExpanded) uiState.selectedFeed else null,
                     selectedFolder = if (isExpanded) uiState.selectedFolder else null,

@@ -39,6 +39,14 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 @Composable
 fun NewsFeedsPaneContent(
     folders: List<NewsFolder>,
+    /**
+     * TODAS las carpetas de la cuenta, para los selectores de destino.
+     *
+     * QA-A4-10: los diálogos de añadir y mover feed usaban la lista **visible**, y con «Hide empty
+     * folders» puesto una carpeta recién creada —vacía, por definición— no salía como destino: no
+     * había forma de meter el primer feed en ella.
+     */
+    allFolders: List<NewsFolder> = folders,
     feeds: List<NewsFeed>,
     selectedFeed: NewsFeed?,
     selectedFolder: NewsFolder?,
@@ -259,7 +267,7 @@ fun NewsFeedsPaneContent(
     // Add feed dialog
     if (showAddFeedDialog) {
         AddFeedDialog(
-            folders = folders,
+            folders = allFolders,
             onDismiss = { showAddFeedDialog = false },
             onConfirm = { url, folderId ->
                 onCreateFeed(url, folderId)
@@ -334,7 +342,7 @@ fun NewsFeedsPaneContent(
     feedToMove?.let { feed ->
         MoveFeedDialog(
             feed = feed,
-            folders = folders,
+            folders = allFolders,
             onDismiss = { feedToMove = null },
             onConfirm = { folderId ->
                 onMoveFeed(feed.id, folderId)
