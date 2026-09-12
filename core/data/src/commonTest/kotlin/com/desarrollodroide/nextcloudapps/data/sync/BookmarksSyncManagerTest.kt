@@ -147,6 +147,41 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
+    fun `el pull nunca pide mas de 500 marcadores y encadena paginas`() = runTest {
+        // QA-A3-01. Esto pedía `limit = 1000` de un tirón y el servidor contesta **HTTP 500 con
+        // cualquier limit por encima de 500** (medido contra el NAS el 2026-09-11/12: 500 → 200,
+        // 501 → 500), así que el pull de Bookmarks fallaba SIEMPRE y la deduplicación al crear se
+        // quedaba sin lista —en silencio, porque su catch devuelve vacío—.
+        fakeApi.bookmarkPages = listOf(
+            BookmarkResponseDTO(status = "success", data = (1..500).map { bookmarkDTO(id = it) }),
+            BookmarkResponseDTO(status = "success", data = (501..503).map { bookmarkDTO(id = it) })
+        )
+
+        val result = manager.pullUpdates(account)
+
+        assertTrue(result.isSuccess)
+        assertTrue(
+            fakeApi.getBookmarksCalls.all { (_, limit) -> limit <= 500 },
+            "con limit > 500 el servidor devuelve 500: ${fakeApi.getBookmarksCalls}"
+        )
+        assertEquals(listOf(0, 1), fakeApi.getBookmarksCalls.map { it.first }, "la página llena pide la siguiente")
+        assertEquals(503, dao.stored.count { it.accountId == accId }, "no se pierde ningún marcador")
+    }
+
+    @Test
+    fun `una pagina corta cierra el pull, no se pide una de mas`() = runTest {
+        // La pareja negativa: sin esto, «pagina» pasaría igual con un código que pidiera páginas
+        // eternamente (o que se quedara en la primera y perdiera marcadores).
+        fakeApi.bookmarkPages = listOf(
+            BookmarkResponseDTO(status = "success", data = listOf(bookmarkDTO(id = 1), bookmarkDTO(id = 2)))
+        )
+
+        manager.pullUpdates(account)
+
+        assertEquals(listOf(0), fakeApi.getBookmarksCalls.map { it.first })
+    }
+
+    @Test
     fun observePendingSyncCount_countsAllPendingStates() = runTest {
         dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
         dao.stored.add(bookmarkEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.SYNCED))

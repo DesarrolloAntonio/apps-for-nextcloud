@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
@@ -49,8 +51,12 @@ fun BookmarksDialogs(
     onDismissBulkTag: () -> Unit,
     showBulkFolderMoveDialog: Boolean = false,
     onDismissBulkFolderMove: () -> Unit = {},
+    showBulkFolderDeleteConfirm: Boolean = false,
+    onDismissBulkFolderDelete: () -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
+    val portapapeles = LocalClipboardManager.current
+
     if (showCreateDialog) {
         CreateBookmarkDialog(
             folders = uiState.folders,
@@ -216,7 +222,12 @@ fun BookmarksDialogs(
             },
             onDeleteShare = { viewModel.deleteShare(it) },
             onTogglePublicLink = { viewModel.togglePublicLink() },
-            onCopyPublicLink = { /* clipboard handled by caller if needed */ }
+            // QA-A3-02: el botón estaba puesto y no hacía NADA (callback vacío). El enlace
+            // público no se puede seleccionar ni ver entero en el diálogo, así que copiarlo era
+            // la única forma de usarlo.
+            onCopyPublicLink = { enlace ->
+                portapapeles.setText(AnnotatedString(enlace))
+            }
         )
     }
 
@@ -281,6 +292,47 @@ SelectionContainer {
             },
             dismissButton = {
                 TextButton(onClick = onDismissBulkDelete) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // QA-A3-03: borrar carpetas en lote NO preguntaba nada —y con la carpeta se va lo que tiene
+    // dentro—, mientras que borrar una sola sí confirma.
+    if (showBulkFolderDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = onDismissBulkFolderDelete,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Delete " + countOf(uiState.selectedFolders.size, "folder") + "?") },
+            text = {
+                val una = uiState.selectedFolders.size == 1
+                Text(
+                    if (una) {
+                        "The folder and the bookmarks inside it will be moved to the trash."
+                    } else {
+                        "The folders and the bookmarks inside them will be moved to the trash."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteSelectedFolders()
+                        onDismissBulkFolderDelete()
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissBulkFolderDelete) {
                     Text("Cancel")
                 }
             }

@@ -181,10 +181,19 @@ class ManageFoldersUseCase(
         return ids
     }
     
+    /**
+     * Huella del contenido de una carpeta, para saltarse la descarga si no ha cambiado nada.
+     *
+     * QA-A3-07: los campos por defecto eran sólo `title` y `url`, así que editar la **descripción**
+     * o las **etiquetas** desde la web no movía la huella y la app se saltaba la descarga: Room se
+     * quedaba con lo viejo hasta que alguien tocara el título (comprobado contra el NAS el
+     * 2026-09-12: con `title,url` el hash no cambia; con `description,tags` sí). `target` no lo
+     * admite el servidor —400 «Unsupported operation»—, así que estos cuatro son el máximo.
+     */
     suspend fun getFolderHash(
         account: NextcloudAccount,
         folderId: Int,
-        fields: List<String> = listOf("title", "url")
+        fields: List<String> = listOf("title", "url", "description", "tags")
     ): Result<String> {
         return bookmarksRepository.getFolderHash(account, folderId, fields)
     }

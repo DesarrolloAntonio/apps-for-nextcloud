@@ -20,6 +20,7 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,16 +122,22 @@ fun BookmarksAdaptiveScreen(
     }
 
     // Dialog state (shared between panes)
-    var showCreateDialog by remember { mutableStateOf(false) }
+    //
+    // QA-A3-04: `remember` a secas se pierde al girar, y girar recrea la Activity (el manifest no
+    // declara `configChanges`): el diálogo abierto desaparecía a media frase. Los que sólo son un
+    // interruptor se guardan con `rememberSaveable`; los que llevan un `Bookmark` o una etiqueta
+    // guardan su identificador, que es lo que se puede meter en un Bundle.
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var editingBookmark by remember { mutableStateOf<Bookmark?>(null) }
     var bookmarkToDelete by remember { mutableStateOf<Bookmark?>(null) }
     var bookmarkToPermanentlyDelete by remember { mutableStateOf<Bookmark?>(null) }
     var bookmarkToMove by remember { mutableStateOf<Bookmark?>(null) }
-    var showBulkTagDialog by remember { mutableStateOf(false) }
-    var showBulkMoveDialog by remember { mutableStateOf(false) }
-    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
-    var tagToDelete by remember { mutableStateOf<String?>(null) }
-    var showBulkFolderMoveDialog by remember { mutableStateOf(false) }
+    var showBulkTagDialog by rememberSaveable { mutableStateOf(false) }
+    var showBulkMoveDialog by rememberSaveable { mutableStateOf(false) }
+    var showBulkDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var tagToDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var showBulkFolderMoveDialog by rememberSaveable { mutableStateOf(false) }
+    var showBulkFolderDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
@@ -219,7 +226,7 @@ fun BookmarksAdaptiveScreen(
                     currentUserId = uiState.currentUserId,
                     writableSharedFolders = uiState.writableSharedFolders,
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
-                    onDeleteSelectedFolders = { viewModel.deleteSelectedFolders() },
+                    onDeleteSelectedFolders = { showBulkFolderDeleteConfirm = true },
                     onMoveSelectedFolders = { showBulkFolderMoveDialog = true },
                     onRenameTag = { viewModel.showEditTag(it) },
                     onDeleteTag = { tagToDelete = it },
@@ -335,6 +342,8 @@ fun BookmarksAdaptiveScreen(
         onDismissBulkTag = { showBulkTagDialog = false },
         showBulkFolderMoveDialog = showBulkFolderMoveDialog,
         onDismissBulkFolderMove = { showBulkFolderMoveDialog = false },
+        showBulkFolderDeleteConfirm = showBulkFolderDeleteConfirm,
+        onDismissBulkFolderDelete = { showBulkFolderDeleteConfirm = false },
         onBookmarkClick = onBookmarkClick
     )
 

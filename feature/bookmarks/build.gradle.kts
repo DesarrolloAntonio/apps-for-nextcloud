@@ -28,6 +28,13 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
+        // Los helpers puros del Compose de Android (por ejemplo `aplanarCarpetas`, del
+        // desplegable «Save to») también tienen test: viven en androidMain, así que su test no
+        // cabe en commonTest.
+        androidUnitTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
+
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
             // Adaptive layouts for tablets
