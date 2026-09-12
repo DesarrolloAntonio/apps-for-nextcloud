@@ -76,7 +76,13 @@ fun UpcomingCardsContent(
      * `/index.php/apps/deck/upcoming`), así que esto debería venir siempre relleno; se deja
      * anulable para no romper las previews.
      */
-    cardMenuActions: CardMenuActions? = null
+    cardMenuActions: CardMenuActions? = null,
+    /**
+     * QA-A5-04: sin esto el ⋮ de *Upcoming* ofrecía siempre «Assign to me», también en las
+     * tarjetas que YA tienes asignadas —volver a asignarte devuelve 400— y nunca «Unassign
+     * myself», así que desde aquí no había forma de quitarse una tarjeta de encima.
+     */
+    currentUserId: String? = null
 ) {
     if (uiState.isLoading) {
         Box(
@@ -151,7 +157,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -170,7 +177,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -189,7 +197,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -208,7 +217,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -227,7 +237,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -246,7 +257,8 @@ fun UpcomingCardsContent(
                             authHeader = authHeader,
                             serverUrl = serverUrl,
                             onCardClick = onCardClick,
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }
@@ -267,7 +279,8 @@ private fun CollapsibleSection(
     authHeader: String,
     serverUrl: String,
     onCardClick: (Card) -> Unit,
-    cardMenuActions: CardMenuActions? = null
+    cardMenuActions: CardMenuActions? = null,
+    currentUserId: String? = null
 ) {
     val rotationAngle by animateFloatAsState(
         targetValue = if (isExpanded) 0f else -90f,
@@ -347,7 +360,8 @@ private fun CollapsibleSection(
                             isCompact = false,
                             showImages = false,
                             onClick = { onCardClick(card) },
-                            cardMenuActions = cardMenuActions
+                            cardMenuActions = cardMenuActions,
+                            currentUserId = currentUserId
                         )
                     }
                 }

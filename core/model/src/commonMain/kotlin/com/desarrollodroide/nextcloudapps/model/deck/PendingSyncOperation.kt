@@ -30,7 +30,28 @@ enum class PendingSyncOperationType {
     COMMENT_UPDATE,
     COMMENT_DELETE,
     USER_ASSIGN,
-    USER_UNASSIGN
+    USER_UNASSIGN;
+
+    /**
+     * Qué pasa de verdad al **descartar** esta operación, para poder decírselo al usuario.
+     *
+     * QA-A5-03: el diálogo decía siempre «It only exists on this device, so it will be lost», y eso
+     * sólo es cierto para lo que se creó sin red. Descartar una **edición** conserva el cambio
+     * local (que se queda distinto del servidor hasta el siguiente sync) y descartar un **borrado**
+     * devuelve lo borrado.
+     */
+    val consecuenciaAlDescartar: String
+        get() = when (this) {
+            BOARD_CREATE, STACK_CREATE, CARD_CREATE, CARD_CLONE, LABEL_CREATE, COMMENT_CREATE ->
+                "It only exists on this device, so it will be lost."
+            BOARD_DELETE, STACK_DELETE, CARD_DELETE, LABEL_DELETE, COMMENT_DELETE ->
+                "The deletion is cancelled: it stays as it was."
+            USER_ASSIGN, USER_UNASSIGN ->
+                "The assignment change is dropped and never reaches the server."
+            BOARD_UPDATE, STACK_UPDATE, CARD_UPDATE, LABEL_UPDATE, COMMENT_UPDATE ->
+                "The change stays on this device but is no longer queued, so the server keeps its " +
+                    "own version until something else updates it."
+        }
 }
 
 /**

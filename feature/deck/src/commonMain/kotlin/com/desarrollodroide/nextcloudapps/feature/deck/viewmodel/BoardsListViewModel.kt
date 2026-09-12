@@ -659,11 +659,15 @@ class BoardsListViewModel(
                             selectBoard(boardId)
                         }
                         .onFailure { error ->
-                            _error.value = "Failed to transfer ownership: ${error.message}"
+                            // QA-A5-06: transferir la propiedad es **irreversible** y su fallo iba
+                            // a `_error`, que esta pantalla no pinta: la hoja se cerraba como si
+                            // hubiera funcionado y el tablero seguía siendo tuyo. Los demás errores
+                            // de acción de esta pantalla van a `actionError`, que sí sale.
+                            _actionError.value = "Failed to transfer ownership: ${error.message}"
                         }
                 }
             } catch (e: Exception) {
-                _error.value = "Error transferring ownership: ${e.message}"
+                _actionError.value = "Error transferring ownership: ${e.message}"
             } finally {
                 _isLoading.value = false
             }

@@ -165,7 +165,9 @@ private fun PendingSyncItemCard(
             text = {
                 Text(
                     "${item.title} — ${item.description}\n\n" +
-                        "It only exists on this device, so it will be lost."
+                        // QA-A5-03: lo que pasa depende del tipo de operación; decir siempre
+                        // «se pierde» era mentira para las ediciones y para los borrados.
+                        item.type.consecuenciaAlDescartar
                 )
             },
             confirmButton = {

@@ -208,6 +208,12 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun getPendingDeleteBoards() = emptyList<Board>()
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {}
     override suspend fun markBoardAsSynced(boardId: Int) {}
+
+    /** QA-A5-01 */
+    val borradosDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingBoardDelete(boardId: Int) {
+        borradosDeshechos += boardId
+    }
     override suspend fun deletePendingBoard(boardId: Int) {}
     override suspend fun getPendingCreateBoardsCount() = 0
     override suspend fun getPendingUpdateBoardsCount() = 0
@@ -277,6 +283,12 @@ class FakeStackRepository : StackRepository {
     override fun observeAllPendingUpdateStacks() = flowOf(emptyList<Stack>())
     override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
     override suspend fun markStackAsSynced(stackId: Int) {}
+
+    /** QA-A5-02 */
+    val borradosDeListaDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingStackDelete(stackId: Int) {
+        borradosDeListaDeshechos += stackId
+    }
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
     override suspend fun clearStacksCache(boardId: Int) {}
@@ -467,6 +479,10 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
+
+    /** QA-A4-01 */
+    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
+        Result.success(Unit)
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("1.0")
     override suspend fun getStatus(account: NextcloudAccount) = Result.success(NewsStatus(version = "1.0", warnings = NewsWarnings()))
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
