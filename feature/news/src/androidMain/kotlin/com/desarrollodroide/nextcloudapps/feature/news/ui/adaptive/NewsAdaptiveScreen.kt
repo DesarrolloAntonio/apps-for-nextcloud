@@ -416,6 +416,13 @@ fun NewsAdaptiveScreen(
                                     // artículos dejaba leída la cuenta entera, sin deshacer.
                                     val selectedFeed = uiState.selectedFeed
                                     val selectedFolder = uiState.selectedFolder
+                                    // QA-A4-01: en *Starred* y con una búsqueda puesta tampoco hay
+                                    // feed ni carpeta, así que esto caía igualmente en MarkAllRead
+                                    // —toda la cuenta— mientras el diálogo prometía «every article
+                                    // in "Starred"». El alcance ahí es la lista que se está viendo.
+                                    val vistaFiltradaSinFeed =
+                                        uiState.currentFilter == NewsFilter.STARRED ||
+                                            uiState.searchQuery.isNotBlank()
                                     when {
                                         selectedFeed != null ->
                                             viewModel.onAction(
@@ -424,6 +431,12 @@ fun NewsAdaptiveScreen(
                                         selectedFolder != null ->
                                             viewModel.onAction(
                                                 NewsUiAction.MarkFolderRead(selectedFolder.id, newestId)
+                                            )
+                                        vistaFiltradaSinFeed ->
+                                            viewModel.onAction(
+                                                NewsUiAction.MarkItemsRead(
+                                                    sortedItems.filter { it.unread }.map { it.id }
+                                                )
                                             )
                                         else ->
                                             viewModel.onAction(NewsUiAction.MarkAllRead(newestId))

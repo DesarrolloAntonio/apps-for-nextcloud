@@ -38,6 +38,10 @@ class ManageNewsItemsUseCase(
         return newsRepository.markMultipleItemsUnstarred(account, itemIds)
     }
 
+    suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
+        return newsRepository.markItemsRead(account, itemIds)
+    }
+
     suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit> {
         return newsRepository.markAllItemsRead(account, newestItemId)
     }

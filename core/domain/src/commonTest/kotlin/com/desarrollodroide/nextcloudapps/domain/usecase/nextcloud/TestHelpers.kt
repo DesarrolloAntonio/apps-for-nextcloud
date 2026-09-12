@@ -260,6 +260,13 @@ class FakeNewsRepository : NewsRepository {
     override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
+
+    /** QA-A4-01: alcance exacto. */
+    val marcadosPorId = mutableListOf<Long>()
+    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
+        marcadosPorId += itemIds
+        return Result.success(Unit)
+    }
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("15.3.0")
     override suspend fun getStatus(account: NextcloudAccount) = Result.success(NewsStatus("15.3.0", NewsWarnings(false, false)))
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())

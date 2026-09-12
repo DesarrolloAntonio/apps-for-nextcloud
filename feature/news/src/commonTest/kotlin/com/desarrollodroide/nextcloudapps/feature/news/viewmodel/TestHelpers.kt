@@ -315,6 +315,13 @@ class FakeNewsRepository : NewsRepository {
         return markAllItemsReadResult
     }
 
+    /** QA-A4-01: alcance exacto. */
+    val marcadosPorId = mutableListOf<Long>()
+    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
+        marcadosPorId += itemIds
+        return Result.success(Unit)
+    }
+
     // Status operations
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("15.3.0")
     override suspend fun getStatus(account: NextcloudAccount) = Result.success(NewsStatus("15.3.0", NewsWarnings(false, false)))
