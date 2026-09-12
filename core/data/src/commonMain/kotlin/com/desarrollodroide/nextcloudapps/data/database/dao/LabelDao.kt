@@ -38,6 +38,18 @@ interface LabelDao {
     """)
     suspend fun getLabelsForCard(cardId: Int): List<LabelEntity>
 
+    /**
+     * Las etiquetas de la tarjeta TAL Y COMO las ve el usuario: la que ha quitado sin red sigue en
+     * la tabla —hace falta para mandar el DELETE cuando vuelva— pero no se pinta (QA-A13-05).
+     */
+    @Query("""
+        SELECT labels.* FROM labels
+        INNER JOIN card_label_cross_ref ON labels.id = card_label_cross_ref.labelId
+        WHERE card_label_cross_ref.cardId = :cardId
+          AND card_label_cross_ref.syncStatus != 'PENDING_DELETE'
+    """)
+    suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity>
+
     // C4 fix: @Upsert (UPDATE in place) instead of @Insert(REPLACE) (DELETE +
     // INSERT). REPLACE cascade-deleted card_label_cross_ref rows (FK onDelete
     // CASCADE), wiping card-label assignments on every board sync.
@@ -74,6 +86,33 @@ interface LabelDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef)
 
+    /**
+     * Para volcar lo que dice el servidor SIN pisar lo que está en cola: si la fila ya existe se
+     * deja como está, que puede ser `PENDING_DELETE`. Con REPLACE, refrescar el tablero deshacía
+     * en silencio la etiqueta que el usuario acababa de quitar sin red.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef)
+
+    @Query("SELECT * FROM card_label_cross_ref WHERE cardId = :cardId AND labelId = :labelId")
+    suspend fun getCardLabelCrossRef(cardId: Int, labelId: Int): CardLabelCrossRef?
+
+    @Query("UPDATE card_label_cross_ref SET syncStatus = :syncStatus WHERE cardId = :cardId AND labelId = :labelId")
+    suspend fun updateCardLabelSyncStatus(cardId: Int, labelId: Int, syncStatus: SyncStatus)
+
+    @Query("SELECT * FROM card_label_cross_ref WHERE syncStatus = :syncStatus")
+    suspend fun getCardLabelsBySyncStatus(syncStatus: SyncStatus): List<CardLabelCrossRef>
+
+    @Query("SELECT * FROM card_label_cross_ref WHERE syncStatus = :syncStatus")
+    fun observeCardLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<CardLabelCrossRef>>
+
+    /**
+     * Poda las etiquetas que el servidor ya no tiene dejando en pie las que están en cola. La
+     * pareja de [deleteCardLabelsByCardId], que se lleva también lo pendiente.
+     */
+    @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND syncStatus = :syncStatus")
+    suspend fun deleteSyncedCardLabelsForCard(cardId: Int, syncStatus: SyncStatus = SyncStatus.SYNCED)
+
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId")
     suspend fun deleteCardLabelsByCardId(cardId: Int)
 
@@ -88,9 +127,11 @@ interface LabelDao {
         labels: List<LabelEntity>,
         refs: List<CardLabelCrossRef>
     ) {
-        deleteCardLabelsByCardId(cardId)
+        // QA-A13-05: sólo se poda lo SYNCED y se inserta con IGNORE, así que lo que el usuario
+        // tiene en cola sobrevive a un refresco del tablero.
+        deleteSyncedCardLabelsForCard(cardId)
         labels.forEach { insertLabelIfNotExists(it) }
-        refs.forEach { insertCardLabelCrossRef(it) }
+        refs.forEach { insertCardLabelCrossRefIfAbsent(it) }
     }
 
     @Query("SELECT * FROM card_label_cross_ref WHERE labelId = :labelId")

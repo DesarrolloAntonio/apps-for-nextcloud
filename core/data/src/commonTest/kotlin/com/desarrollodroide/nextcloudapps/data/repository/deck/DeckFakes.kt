@@ -470,7 +470,46 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
 
     override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
         insertedCrossRefs.add(crossRef)
+        // REPLACE de verdad: la clave primaria es (cardId, labelId), así que insertar sobre una
+        // fila existente la SUSTITUYE. Añadirla sin más duplicaba, y con `syncStatus` encima la
+        // copia vieja tapaba a la nueva.
+        store.cardLabels.removeAll { it.cardId == crossRef.cardId && it.labelId == crossRef.labelId }
         store.cardLabels.add(crossRef)
+        store.touch()
+    }
+
+    override suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef) {
+        insertedCrossRefs.add(crossRef)
+        val yaEsta = store.cardLabels.any { it.cardId == crossRef.cardId && it.labelId == crossRef.labelId }
+        if (!yaEsta) {
+            store.cardLabels.add(crossRef)
+            store.touch()
+        }
+    }
+
+    override suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity> =
+        store.cardLabels
+            .filter { it.cardId == cardId && it.syncStatus != SyncStatus.PENDING_DELETE }
+            .mapNotNull { store.labels[it.labelId] }
+
+    override suspend fun getCardLabelCrossRef(cardId: Int, labelId: Int): CardLabelCrossRef? =
+        store.cardLabels.find { it.cardId == cardId && it.labelId == labelId }
+
+    override suspend fun updateCardLabelSyncStatus(cardId: Int, labelId: Int, syncStatus: SyncStatus) {
+        val fila = store.cardLabels.find { it.cardId == cardId && it.labelId == labelId } ?: return
+        store.cardLabels.remove(fila)
+        store.cardLabels.add(fila.copy(syncStatus = syncStatus))
+        store.touch()
+    }
+
+    override suspend fun getCardLabelsBySyncStatus(syncStatus: SyncStatus): List<CardLabelCrossRef> =
+        store.cardLabels.filter { it.syncStatus == syncStatus }
+
+    override fun observeCardLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<CardLabelCrossRef>> =
+        store.observe { store.cardLabels.filter { it.syncStatus == syncStatus } }
+
+    override suspend fun deleteSyncedCardLabelsForCard(cardId: Int, syncStatus: SyncStatus) {
+        store.cardLabels.removeAll { it.cardId == cardId && it.syncStatus == syncStatus }
         store.touch()
     }
 
@@ -839,6 +878,10 @@ class FakeDeckApi : DeckApi {
     var reorderCardResult: List<CardDTO>? = null
     var assignUserResult: AssignedUserDTO? = null
     var assignLabelSuccess: Boolean = false
+    var removeLabelSuccess: Boolean = false
+    /** Si están puestos, las etiquetas de tarjeta lanzan esto (QA-A13-05). */
+    var assignLabelError: Throwable? = null
+    var removeLabelError: Throwable? = null
     /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-09). */
     var createCardError: Throwable? = null
     var reorderCardError: Throwable? = null
@@ -902,6 +945,7 @@ class FakeDeckApi : DeckApi {
     }
 
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
+        assignLabelError?.let { throw it }
         if (!assignLabelSuccess) throw RuntimeException("API error: assignLabel")
     }
 
@@ -937,7 +981,10 @@ class FakeDeckApi : DeckApi {
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
-    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
+    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
+        removeLabelError?.let { throw it }
+        if (!removeLabelSuccess) throw RuntimeException("API error: removeLabel")
+    }
     override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()

@@ -1123,10 +1123,15 @@ class BoardContentViewModel(
      * Son **sólo online**: no hay cola, así que sin red la casilla no llega a cambiar. El texto
      * crudo de la excepción no dice eso —y muchas veces es `null`, con lo que no salía nada—.
      */
+    /**
+     * Desde QA-A13-05 las etiquetas se encolan sin red, así que llegar aquí ya no es «estás
+     * offline»: es que el servidor ha dicho que no (tablero compartido sin permiso). El texto crudo
+     * de la excepción a veces es nulo, o sea **nada**, y ése era el fallo QA-A5-13.
+     */
     private fun mensajeDeEtiqueta(error: Throwable, queFallo: String): String {
         val detalle = error.message?.takeIf { it.isNotBlank() }
         return if (detalle == null) {
-            "$queFallo — labels need a connection."
+            "$queFallo — the server turned it down."
         } else {
             "$queFallo: $detalle"
         }
@@ -1551,9 +1556,6 @@ class BoardContentViewModel(
             manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to assign label" }
-                    // QA-A5-13: las etiquetas de una tarjeta son sólo online y no se encolan, así
-                    // que sin red la casilla no cambia. Antes el aviso era `error.message` —el
-                    // texto crudo de Ktor, a veces nulo, o sea **nada**—.
                     _error.value = mensajeDeEtiqueta(error, "Couldn't add the label")
                 }
         }

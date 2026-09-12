@@ -17,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.orElse
 import com.desarrollodroide.nextcloudapps.model.deck.orNull
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.map
@@ -610,11 +611,27 @@ class CardRepositoryImpl(
                 labelId = labelId
             )
             // Update local DB
-            labelDao.insertCardLabelCrossRef(CardLabelCrossRef(cardId, labelId))
+            labelDao.insertCardLabelCrossRef(CardLabelCrossRef(cardId, labelId, SyncStatus.SYNCED))
             Result.success(Unit)
         } catch (e: Exception) {
-            logger.e(e) { "Failed to assign label to card" }
-            Result.failure(e)
+            // 401/403 no es estar sin red: el servidor ha dicho que no (tablero compartido de sólo
+            // lectura). Encolarlo sería reintentarlo para siempre contra la misma negativa.
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "Server rejected the label for card $cardId; not queueing" }
+                return Result.failure(e)
+            }
+            logger.w(e) { "Queueing label $labelId for card $cardId (offline)" }
+            val enCola = labelDao.getCardLabelCrossRef(cardId, labelId)
+            if (enCola?.syncStatus == SyncStatus.PENDING_DELETE) {
+                // La tenía el servidor, la quitó sin red y la vuelve a poner: se queda como estaba
+                // y no hay nada que mandar.
+                labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.SYNCED)
+            } else {
+                labelDao.insertCardLabelCrossRef(
+                    CardLabelCrossRef(cardId, labelId, SyncStatus.PENDING_CREATE)
+                )
+            }
+            Result.success(Unit)
         }
     }
     
@@ -636,8 +653,20 @@ class CardRepositoryImpl(
             labelDao.deleteCardLabel(cardId, labelId)
             Result.success(Unit)
         } catch (e: Exception) {
-            logger.e(e) { "Failed to remove label from card" }
-            Result.failure(e)
+            if (e.isAuthorizationFailure()) {
+                logger.w(e) { "Server rejected removing the label from card $cardId; not queueing" }
+                return Result.failure(e)
+            }
+            logger.w(e) { "Queueing label $labelId removal for card $cardId (offline)" }
+            val enCola = labelDao.getCardLabelCrossRef(cardId, labelId)
+            when (enCola?.syncStatus) {
+                // La puso sin red y la quita antes de sincronizar: el servidor nunca la vio.
+                SyncStatus.PENDING_CREATE -> labelDao.deleteCardLabel(cardId, labelId)
+                // No está en local, así que tampoco hay nada que quitar en el servidor.
+                null -> Unit
+                else -> labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.PENDING_DELETE)
+            }
+            Result.success(Unit)
         }
     }
     
@@ -822,6 +851,39 @@ class CardRepositoryImpl(
     override suspend fun discardPendingAssign(cardId: Int, participantUid: String) {
         assignedUserDao.deleteAssignedUserWithStatus(cardId, participantUid, SyncStatus.PENDING_CREATE)
     }
+
+    // ---- Etiquetas de tarjeta en cola (QA-A13-05) ----
+
+    override suspend fun getPendingLabelAssignments(): List<PendingCardLabel> =
+        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_CREATE).map { it.aPendiente() }
+
+    override suspend fun getPendingLabelRemovals(): List<PendingCardLabel> =
+        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_DELETE).map { it.aPendiente() }
+
+    override fun observePendingLabelAssignments(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
+        labelDao.observeCardLabelsBySyncStatus(SyncStatus.PENDING_CREATE)
+            .map { refs -> refs.map { it.aPendiente() } }
+
+    override fun observePendingLabelRemovals(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
+        labelDao.observeCardLabelsBySyncStatus(SyncStatus.PENDING_DELETE)
+            .map { refs -> refs.map { it.aPendiente() } }
+
+    override suspend fun markCardLabelAsSynced(cardId: Int, labelId: Int) {
+        labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.SYNCED)
+    }
+
+    override suspend fun deletePendingCardLabel(cardId: Int, labelId: Int) {
+        labelDao.deleteCardLabel(cardId, labelId)
+    }
+
+    /** Los títulos son para la hoja de «Pending Sync»; si la fila ya no está, el id sirve igual. */
+    private suspend fun CardLabelCrossRef.aPendiente(): PendingCardLabel = PendingCardLabel(
+        cardId = cardId,
+        labelId = labelId,
+        cardTitle = cardDao.getCardById(cardId)?.title ?: "Card #$cardId",
+        labelTitle = labelDao.getLabelsForCard(cardId).find { it.id == labelId }?.title
+            ?: "Label #$labelId"
+    )
 }
 
 /**

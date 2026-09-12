@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardReposito
 import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
@@ -13,11 +14,13 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.deck.cardLabelOperationId
 import com.desarrollodroide.nextcloudapps.model.deck.userAssignmentOperationId
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -51,6 +54,7 @@ class DeckSyncManager(
             synced += syncPendingLabels()
             synced += syncPendingComments(account)
             synced += syncPendingAssignedUsers()
+            synced += syncPendingCardLabels()
 
             synced
         }.onFailure { error ->
@@ -672,6 +676,72 @@ class DeckSyncManager(
         return synced
     }
 
+    /**
+     * Etiquetas puestas o quitadas sin red (QA-A13-05). Mismo patrón que las asignaciones de
+     * usuario: lo que el servidor rechaza no se reintenta eternamente, se deja la fila como estaba.
+     */
+    private suspend fun syncPendingCardLabels(): Int {
+        var synced = 0
+
+        cardRepository.getPendingLabelAssignments().forEach { pendiente ->
+            try {
+                if (pendiente.cardId < 0) {
+                    // La tarjeta todavía no existe en el servidor: primero tiene que subir ella.
+                    logger.w { "Skipping label sync for card ${pendiente.cardId} (card not synced yet)" }
+                    return@forEach
+                }
+                val stackId = stackRepository.getStackIdForCard(pendiente.cardId)
+                deckApi.assignLabel(
+                    boardId = cardRepository.getBoardIdForStack(stackId),
+                    stackId = stackId,
+                    cardId = pendiente.cardId,
+                    labelId = pendiente.labelId
+                )
+                cardRepository.markCardLabelAsSynced(pendiente.cardId, pendiente.labelId)
+                synced++
+            } catch (e: Exception) {
+                if (e.isAuthorizationFailure()) {
+                    // Tablero compartido sin permiso: la etiqueta nunca va a entrar. Se retira de
+                    // la cola y de la tarjeta, en vez de reintentarla en cada sync.
+                    logger.w(e) { "Server rejected label ${pendiente.labelId}; dropping it" }
+                    cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                } else {
+                    logger.e("Failed to sync label ${pendiente.labelId} for card ${pendiente.cardId}", e)
+                }
+            }
+        }
+
+        cardRepository.getPendingLabelRemovals().forEach { pendiente ->
+            try {
+                if (pendiente.cardId < 0) {
+                    cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                    synced++
+                    return@forEach
+                }
+                val stackId = stackRepository.getStackIdForCard(pendiente.cardId)
+                deckApi.removeLabel(
+                    boardId = cardRepository.getBoardIdForStack(stackId),
+                    stackId = stackId,
+                    cardId = pendiente.cardId,
+                    labelId = pendiente.labelId
+                )
+                cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                synced++
+            } catch (e: Exception) {
+                if (e.isAuthorizationFailure()) {
+                    // No se puede quitar: la etiqueta sigue en el servidor, así que la fila vuelve
+                    // a SYNCED y la tarjeta la enseña otra vez, que es la verdad.
+                    logger.w(e) { "Server rejected removing label ${pendiente.labelId}; keeping it" }
+                    cardRepository.markCardLabelAsSynced(pendiente.cardId, pendiente.labelId)
+                } else {
+                    logger.e("Failed to sync label removal ${pendiente.labelId} for card ${pendiente.cardId}", e)
+                }
+            }
+        }
+
+        return synced
+    }
+
     override suspend fun getPendingSyncCount(): Int {
         val pendingBoards = boardRepository.getPendingCreateBoards().size +
                 boardRepository.getPendingUpdateBoards().size +
@@ -703,10 +773,13 @@ class DeckSyncManager(
         val pendingAssignedUsers = cardRepository.getPendingAssignUsers().size +
                 cardRepository.getPendingUnassignUsers().size
 
+        val pendingCardLabels = cardRepository.getPendingLabelAssignments().size +
+                cardRepository.getPendingLabelRemovals().size
+
         val pendingClones = cardRepository.getPendingCloneCardsCount()
 
         return pendingBoards + pendingStacks + pendingCards + pendingLabels +
-                pendingComments + pendingAssignedUsers + pendingClones
+                pendingComments + pendingAssignedUsers + pendingClones + pendingCardLabels
     }
 
     override fun observePendingSyncCount(): Flow<Int> {
@@ -728,7 +801,9 @@ class DeckSyncManager(
             commentRepository.observePendingDeleteComments(),
             cardRepository.observePendingAssignUsers(),
             cardRepository.observePendingUnassignUsers(),
-            cardRepository.observePendingCloneCards()
+            cardRepository.observePendingCloneCards(),
+            cardRepository.observePendingLabelAssignments(),
+            cardRepository.observePendingLabelRemovals()
         ) { arrays: Array<*> ->
             arrays.sumOf { (it as List<*>).size }
         }
@@ -753,7 +828,9 @@ class DeckSyncManager(
             commentRepository.observePendingDeleteComments(),
             cardRepository.observePendingAssignUsers(),
             cardRepository.observePendingUnassignUsers(),
-            cardRepository.observePendingCloneCards()
+            cardRepository.observePendingCloneCards(),
+            cardRepository.observePendingLabelAssignments(),
+            cardRepository.observePendingLabelRemovals()
         ) { arrays: Array<*> ->
             @Suppress("UNCHECKED_CAST")
             val createBoards = arrays[0] as List<Board>
@@ -791,6 +868,10 @@ class DeckSyncManager(
             val unassignUsers = arrays[16] as List<AssignedUser>
             @Suppress("UNCHECKED_CAST")
             val cloneCards = arrays[17] as List<Card>
+            @Suppress("UNCHECKED_CAST")
+            val assignLabels = arrays[18] as List<PendingCardLabel>
+            @Suppress("UNCHECKED_CAST")
+            val unassignLabels = arrays[19] as List<PendingCardLabel>
 
             buildPendingSyncOperationsList(
                 createBoards, updateBoards, deleteBoards,
@@ -798,7 +879,8 @@ class DeckSyncManager(
                 createCards, updateCards, deleteCards,
                 createLabels, updateLabels, deleteLabels,
                 createComments, updateComments, deleteComments,
-                assignUsers, unassignUsers, cloneCards
+                assignUsers, unassignUsers, cloneCards,
+                assignLabels, unassignLabels
             )
         }
     }
@@ -821,7 +903,9 @@ class DeckSyncManager(
         deleteComments: List<Comment>,
         assignUsers: List<AssignedUser>,
         unassignUsers: List<AssignedUser>,
-        cloneCards: List<Card>
+        cloneCards: List<Card>,
+        assignLabels: List<PendingCardLabel>,
+        unassignLabels: List<PendingCardLabel>
     ): List<PendingSyncOperation> {
         val operations = mutableListOf<PendingSyncOperation>()
 
@@ -1058,6 +1142,36 @@ class DeckSyncManager(
                     title = "Unassign user",
                     description = assignedUser.participant.displayname ?: assignedUser.participant.uid,
                     entityId = assignedUser.cardId,
+                    timestamp = 0L
+                )
+            )
+        }
+
+        assignLabels.forEach { pendiente ->
+            operations.add(
+                PendingSyncOperation(
+                    id = cardLabelOperationId(
+                        PendingSyncOperationType.LABEL_ASSIGN, pendiente.cardId, pendiente.labelId
+                    ),
+                    type = PendingSyncOperationType.LABEL_ASSIGN,
+                    title = "Add label: ${pendiente.labelTitle}",
+                    description = pendiente.cardTitle,
+                    entityId = pendiente.cardId,
+                    timestamp = 0L
+                )
+            )
+        }
+
+        unassignLabels.forEach { pendiente ->
+            operations.add(
+                PendingSyncOperation(
+                    id = cardLabelOperationId(
+                        PendingSyncOperationType.LABEL_UNASSIGN, pendiente.cardId, pendiente.labelId
+                    ),
+                    type = PendingSyncOperationType.LABEL_UNASSIGN,
+                    title = "Remove label: ${pendiente.labelTitle}",
+                    description = pendiente.cardTitle,
+                    entityId = pendiente.cardId,
                     timestamp = 0L
                 )
             )
