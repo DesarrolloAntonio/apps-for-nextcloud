@@ -225,6 +225,9 @@ fun BookmarksAdaptiveScreen(
                     isFolderSelectionMode = uiState.isFolderSelectionMode,
                     currentUserId = uiState.currentUserId,
                     writableSharedFolders = uiState.writableSharedFolders,
+                    // En tablet el aviso lo pinta el panel de contenido, que se ve a la vez.
+                    snackbarMessage = if (isExpanded) null else uiState.snackbarMessage,
+                    onSnackbarShown = { viewModel.clearSnackbar() },
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
                     onDeleteSelectedFolders = { showBulkFolderDeleteConfirm = true },
                     onMoveSelectedFolders = { showBulkFolderMoveDialog = true },

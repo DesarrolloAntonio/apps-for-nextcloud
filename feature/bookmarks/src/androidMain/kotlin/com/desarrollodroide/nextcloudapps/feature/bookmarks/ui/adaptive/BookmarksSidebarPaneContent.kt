@@ -70,6 +70,16 @@ fun BookmarksSidebarPaneContent(
     onShareFolder: (Folder) -> Unit = {},
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
+    /**
+     * Mensaje pendiente para el snackbar, o null (QA-A3-08).
+     *
+     * En el teléfono ESTA es la pantalla de entrada de Bookmarks y no tenía `snackbarHost`: los
+     * avisos del ViewModel —«Couldn't sync», un movimiento de carpeta rechazado sin red, los
+     * errores de compartir— no se veían hasta entrar en una lista, cuando ya no venían a cuento.
+     * En tablet lo enseña el panel de contenido, que se ve a la vez: por eso llega null desde allí.
+     */
+    snackbarMessage: String? = null,
+    onSnackbarShown: () -> Unit = {},
     currentUserId: String? = null,
     /** Carpetas ajenas con permiso de escritura (raíces compartidas). Ver `BookmarksUiState`. */
     writableSharedFolders: Set<Int> = emptySet(),
@@ -91,9 +101,18 @@ fun BookmarksSidebarPaneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
+        val snackbarHostState = remember { SnackbarHostState() }
+        LaunchedEffect(snackbarMessage) {
+            snackbarMessage?.let { mensaje ->
+                snackbarHostState.showSnackbar(mensaje)
+                onSnackbarShown()
+            }
+        }
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 TopAppBar(
