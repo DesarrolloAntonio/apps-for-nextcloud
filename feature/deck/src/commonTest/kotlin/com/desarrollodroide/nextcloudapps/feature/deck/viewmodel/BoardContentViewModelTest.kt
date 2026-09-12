@@ -126,6 +126,43 @@ class BoardContentViewModelTest {
     }
 
     @Test
+    fun `reordenar columnas con el buscador puesto NO manda un orden a medias`() = runTest {
+        // QA-A5-11: el tablero enseña un subconjunto cuando hay búsqueda, y reordenar ese
+        // subconjunto numerándolo 0..n-1 dejaba a las columnas escondidas con sus números viejos:
+        // el orden que llegaba al servidor no era ni el de antes ni el que el usuario había dejado.
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            val soloUna = viewModel.uiState.value.allStacks.take(1)
+
+            viewModel.reorderStacks(soloUna)
+
+            assertTrue(stackRepo.updateStackCalls.isEmpty(), "no se manda un orden calculado a medias")
+            assertEquals("Clear the search to reorder lists", viewModel.uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `reordenar el tablero entero sí se manda`() = runTest {
+        // La pareja negativa: el guard no puede cargarse el reordenado normal.
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            val alReves = viewModel.uiState.value.allStacks.reversed()
+
+            viewModel.reorderStacks(alReves)
+
+            assertEquals(
+                listOf<Pair<Int, Int?>>(11 to 0, 10 to 1),
+                stackRepo.updateStackCalls.toList(),
+                "cada columna con su posición nueva"
+            )
+        }
+    }
+
+    @Test
     fun `buscar deja solo las tarjetas que coinciden`() = runTest {
         val viewModel = givenBoardWithStacks()
 

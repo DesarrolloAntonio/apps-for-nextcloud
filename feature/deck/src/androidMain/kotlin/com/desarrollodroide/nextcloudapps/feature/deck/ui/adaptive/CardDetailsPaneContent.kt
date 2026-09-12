@@ -137,9 +137,21 @@ fun CardDetailsPaneContent(
         // dos tintes encima del otro. El lienzo pinta `surface` plano. (En News ya se había
         // quitado por lo mismo: «to avoid double-tinting».)
 
+        // QA-A5-12: este panel no tenía `SnackbarHost`, así que los errores del detalle —etiquetas
+        // que no se pueden poner, un 4xx al guardar, un título demasiado largo— no se veían: salían
+        // tarde al volver al tablero, o nunca si otro éxito ponía `error` a null por el camino.
+        val snackbarHostState = remember { SnackbarHostState() }
+        LaunchedEffect(uiState.error) {
+            uiState.error?.let { mensaje ->
+                snackbarHostState.showSnackbar(message = mensaje, duration = SnackbarDuration.Long)
+                viewModel.clearError()
+            }
+        }
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             // Sólo el hueco de ABAJO. Arriba lo gestiona la propia cabecera, que se mete debajo
             // de la barra de estado a propósito para que su color llegue al borde de la pantalla;
             // dejando que el Scaffold lo reservara también, salían dos huecos y la cabecera

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
@@ -140,6 +141,28 @@ class CardRepositoryImplTest {
         val storedCard = fakeCardDao.cards[42]
         assertNotNull(storedCard)
         assertEquals(expected = SyncStatus.SYNCED, actual = storedCard.syncStatus)
+    }
+
+    @Test
+    fun `un 403 al crear la tarjeta no la deja pendiente para siempre`() = runTest {
+        // QA-A5-09. El `catch` se tragaba cualquier excepción como «sin red» y devolvía éxito con
+        // la tarjeta optimista: en un tablero compartido de sólo lectura la tarjeta se quedaba en
+        // pantalla como PENDING_CREATE y la cola la reintentaba en cada sync contra un servidor que
+        // siempre iba a decir que no.
+        fakeDeckApi.createCardError = HttpException(403, "Forbidden")
+
+        val result = repository.createCard(
+            account = testAccount,
+            boardId = 1,
+            stackId = 1,
+            request = CreateCardRequest(title = "No puedo")
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(
+            fakeCardDao.cards.values.none { it.title == "No puedo" },
+            "la tarjeta optimista se retira: nunca va a existir"
+        )
     }
 
     // ── 2. createCard_apiFailure_returnsError ──

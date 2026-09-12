@@ -263,7 +263,12 @@ class FakeStackRepository : StackRepository {
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = getStacksResult
     override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
-    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = updateStackResult
+    /** QA-A5-11: (stackId, order) de cada `updateStack`. */
+    val updateStackCalls = mutableListOf<Pair<Int, Int?>>()
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest): Result<Stack> {
+        updateStackCalls += stackId to request.order
+        return updateStackResult
+    }
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = deleteStackResult
 
     override suspend fun hasPendingOperations(boardId: Int) = false

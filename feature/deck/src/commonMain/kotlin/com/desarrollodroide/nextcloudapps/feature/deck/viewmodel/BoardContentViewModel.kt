@@ -257,6 +257,7 @@ class BoardContentViewModel(
         BoardUiState(
             board = board,
             stacks = filteredStacks,
+            allStacks = stacks,
             isLoading = effectiveIsLoading,
             error = loadState.error,
             showArchivedCards = prefs.showArchived,
@@ -1116,6 +1117,21 @@ class BoardContentViewModel(
         return users
     }
 
+    /**
+     * Un aviso que se pueda leer para las etiquetas (QA-A5-13).
+     *
+     * Son **sólo online**: no hay cola, así que sin red la casilla no llega a cambiar. El texto
+     * crudo de la excepción no dice eso —y muchas veces es `null`, con lo que no salía nada—.
+     */
+    private fun mensajeDeEtiqueta(error: Throwable, queFallo: String): String {
+        val detalle = error.message?.takeIf { it.isNotBlank() }
+        return if (detalle == null) {
+            "$queFallo — labels need a connection."
+        } else {
+            "$queFallo: $detalle"
+        }
+    }
+
     fun clearError() {
         _error.value = null
     }
@@ -1200,6 +1216,15 @@ class BoardContentViewModel(
     fun reorderStacks(reorderedStacks: List<Stack>) {
         val boardId = _boardId.value ?: return
         val currentStacks = _stacks.value
+
+        // QA-A5-11: con el buscador puesto, el tablero enseña un SUBCONJUNTO de columnas. Numerar
+        // ese subconjunto 0..n-1 deja a las escondidas con sus números viejos y el orden que acaba
+        // en el servidor no es ni el de antes ni el que el usuario acaba de dejar. Reordenar pide
+        // ver el tablero entero.
+        if (reorderedStacks.size != currentStacks.size) {
+            _error.value = "Clear the search to reorder lists"
+            return
+        }
 
         viewModelScope.launch {
             try {
@@ -1526,7 +1551,10 @@ class BoardContentViewModel(
             manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to assign label" }
-                    _error.value = error.message
+                    // QA-A5-13: las etiquetas de una tarjeta son sólo online y no se encolan, así
+                    // que sin red la casilla no cambia. Antes el aviso era `error.message` —el
+                    // texto crudo de Ktor, a veces nulo, o sea **nada**—.
+                    _error.value = mensajeDeEtiqueta(error, "Couldn't add the label")
                 }
         }
     }
@@ -1539,7 +1567,7 @@ class BoardContentViewModel(
             manageCardsUseCase.removeLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to remove label" }
-                    _error.value = error.message
+                    _error.value = mensajeDeEtiqueta(error, "Couldn't remove the label")
                 }
         }
     }
@@ -1643,6 +1671,15 @@ private fun applyBoardSearch(stacks: List<Stack>, query: String): List<Stack> {
 data class BoardUiState(
     val board: Board? = null,
     val stacks: List<Stack> = emptyList(),
+    /**
+     * Las columnas **sin filtrar**, para lo que necesita el tablero entero.
+     *
+     * QA-A5-11: la hoja de «Reorder lists» recibía `stacks`, que viene filtrado por la búsqueda.
+     * Con un texto en el buscador se reordenaba un subconjunto numerándolo 0..n-1, y las columnas
+     * escondidas se quedaban con sus números viejos: el orden que acababa en el servidor no era ni
+     * el de antes ni el que el usuario acababa de dejar.
+     */
+    val allStacks: List<Stack> = emptyList(),
     val isLoading: Boolean = true, // Start as true to show loading initially
     val error: String? = null,
     val showArchivedCards: Boolean = false,

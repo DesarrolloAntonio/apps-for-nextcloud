@@ -839,6 +839,9 @@ class FakeDeckApi : DeckApi {
     var reorderCardResult: List<CardDTO>? = null
     var assignUserResult: AssignedUserDTO? = null
     var assignLabelSuccess: Boolean = false
+    /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-09). */
+    var createCardError: Throwable? = null
+    var reorderCardError: Throwable? = null
 
     override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO {
         return getCardResult ?: throw RuntimeException("API error: getCard")
@@ -853,6 +856,7 @@ class FakeDeckApi : DeckApi {
         order: Int?,
         duedate: String?
     ): CardDTO {
+        createCardError?.let { throw it }
         return createCardResult ?: throw RuntimeException("API error: createCard")
     }
 
