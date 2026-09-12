@@ -1,8 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.window.core.layout.WindowSizeClass
@@ -109,6 +111,7 @@ fun NewsAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
 
     // Get current window adaptive info for proper scaffold directive calculation
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
@@ -404,8 +407,19 @@ fun NewsAdaptiveScreen(
                             onToggleItemStarred = { itemId, isStarred ->
                                 viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId, isStarred))
                             },
+                            // QA-A4-02: el gesto estaba puesto —y se ofrece en los ajustes de
+                            // deslizamiento—, la tarjeta pintaba su fondo azul… y el callback
+                            // estaba vacío: no pasaba nada. Mismo compartir que Bookmarks.
                             onShareItem = { item ->
-                                // TODO: Implement share functionality
+                                val enlace = item.url
+                                if (!enlace.isNullOrBlank()) {
+                                    val envio = Intent(Intent.ACTION_SEND).apply {
+                                        putExtra(Intent.EXTRA_TEXT, enlace)
+                                        putExtra(Intent.EXTRA_SUBJECT, item.title)
+                                        type = "text/plain"
+                                    }
+                                    contexto.startActivity(Intent.createChooser(envio, null))
+                                }
                             },
                             onMarkAllRead = {
                                 val newestId = sortedItems.maxOfOrNull { it.id }

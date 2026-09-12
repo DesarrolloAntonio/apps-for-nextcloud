@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
@@ -295,15 +296,25 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.Outlined.Article, label = "Articles")
                 SettingsGroup {
+                    // QA-A4-04: esto escribía `sortNewestFirst` y la lista ordena por
+                    // `sortOption` — dos preferencias distintas—, así que el ajuste no hacía nada.
+                    // Se escriben las dos para no dejar la vieja mintiendo si alguien la lee.
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
                         title = "Sort order",
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
-                        options = listOf(true, false),
-                        selected = settings.sortNewestFirst,
-                        label = { if (it) "Newest first" else "Oldest first" },
-                        onSelect = { onSettingsChange(settings.copy(sortNewestFirst = it)) },
+                        options = NewsSortOption.entries,
+                        selected = settings.sortOption,
+                        label = { it.displayName },
+                        onSelect = { opcion ->
+                            onSettingsChange(
+                                settings.copy(
+                                    sortOption = opcion,
+                                    sortNewestFirst = opcion == NewsSortOption.NEWEST_FIRST
+                                )
+                            )
+                        },
                     )
                     NewsChoiceRow(
                         icon = Icons.Outlined.SwipeLeft,
