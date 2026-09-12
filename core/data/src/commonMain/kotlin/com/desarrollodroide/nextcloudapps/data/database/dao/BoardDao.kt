@@ -71,6 +71,18 @@ interface BoardDao {
     
     @Query("UPDATE boards SET syncStatus = :status WHERE id = :boardId")
     suspend fun updateSyncStatus(boardId: Int, status: SyncStatus)
+
+    /**
+     * Deshace un borrado local: quita la marca de borrado y lo deja sincronizado.
+     *
+     * QA-A5-01: descartar un «Delete board» pendiente sólo cambiaba `syncStatus`, y `deletedAt`
+     * se quedaba puesto. Como TODAS las consultas de esta tabla filtran `deletedAt = 0`, el tablero
+     * seguía escondido; y en el siguiente sync `handleLocalDeletedRemoteActive` lo volvía a marcar
+     * `PENDING_DELETE` (`deletedAt > remote.lastModified`) y acababa borrado en el servidor. O sea:
+     * el usuario descartaba el borrado y perdía el tablero igual.
+     */
+    @Query("UPDATE boards SET syncStatus = 'SYNCED', deletedAt = 0 WHERE id = :boardId")
+    suspend fun undoLocalDelete(boardId: Int)
     
     @Query("SELECT * FROM boards ORDER BY lastModified DESC")
     suspend fun getAllBoardsSync(): List<BoardEntity>

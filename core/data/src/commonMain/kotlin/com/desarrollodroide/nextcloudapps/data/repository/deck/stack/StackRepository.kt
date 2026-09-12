@@ -69,6 +69,9 @@ interface StackRepository {
     fun observeAllPendingDeleteStacks(): Flow<List<Stack>>
 
     suspend fun markStackAsSynced(stackId: Int)
+
+    /** Deshace un borrado local pendiente: la lista vuelve a estar (QA-A5-02). */
+    suspend fun undoPendingStackDelete(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)
 

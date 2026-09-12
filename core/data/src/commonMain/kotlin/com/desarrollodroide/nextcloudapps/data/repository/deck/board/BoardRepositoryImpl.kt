@@ -764,6 +764,10 @@ class BoardRepositoryImpl(
     override suspend fun markBoardAsSynced(boardId: Int) {
         boardDao.updateSyncStatus(boardId, SyncStatus.SYNCED)
     }
+
+    override suspend fun undoPendingBoardDelete(boardId: Int) {
+        boardDao.undoLocalDelete(boardId)
+    }
     
     override suspend fun deletePendingBoard(boardId: Int) {
         boardDao.deleteBoardById(boardId)
