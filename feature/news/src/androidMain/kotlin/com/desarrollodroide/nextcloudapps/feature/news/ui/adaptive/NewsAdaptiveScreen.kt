@@ -359,6 +359,7 @@ fun NewsAdaptiveScreen(
                     onDeleteFeed = { feedId ->
                         viewModel.onAction(NewsUiAction.DeleteFeed(feedId))
                     },
+                    folderTapBehavior = settings.folderTapBehavior,
                     initialSyncProgress = uiState.initialSyncProgress,
                     showRefreshIndicator = !isExpanded,
                     feedsListState = feedsListState

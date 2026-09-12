@@ -28,6 +28,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPositio
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
@@ -67,6 +68,8 @@ fun NewsFeedsContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
+    /** Qué hace el toque en una fila de carpeta (QA-A4-07). */
+    folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFolderRename: ((NewsFolder) -> Unit)? = null,
     onFolderDelete: ((NewsFolder) -> Unit)? = null,
     onFeedRename: ((NewsFeed) -> Unit)? = null,
@@ -131,6 +134,7 @@ fun NewsFeedsContent(
             onUnreadClick = onUnreadClick,
             onStarredClick = onStarredClick,
             onToggleFolderExpand = onToggleFolderExpand,
+            folderTapBehavior = folderTapBehavior,
             onFolderRename = onFolderRename,
             onFolderDelete = onFolderDelete,
             onFeedRename = onFeedRename,
@@ -173,6 +177,7 @@ private fun NewsFeedsInnerContent(
     onStarredClick: () -> Unit,
     isRefreshing: Boolean = false,
     onToggleFolderExpand: (Long) -> Unit,
+    folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFolderRename: ((NewsFolder) -> Unit)? = null,
     onFolderDelete: ((NewsFolder) -> Unit)? = null,
     onFeedRename: ((NewsFeed) -> Unit)? = null,
@@ -402,6 +407,7 @@ private fun NewsFeedsInnerContent(
                         // …y la pulsación larga abre la carpeta (QA-A4-06), que es lo que
                         // prometen los ajustes y lo único que enciende `SelectFolder`.
                         onFolderLongClick = { onFolderClick(folder) },
+                        tapBehavior = folderTapBehavior,
                         onFeedClick = onFeedClick,
                         selectedFeed = selectedFeed,
                         searchResultCountByFeed = searchResultCountByFeed,
