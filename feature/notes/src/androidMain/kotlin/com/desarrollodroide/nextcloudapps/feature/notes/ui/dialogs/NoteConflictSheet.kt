@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs
 
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -164,19 +165,53 @@ private fun ConflictRow(
             }
             Spacer(Modifier.height(12.dp))
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = { onResolve(NoteConflictResolution.KEEP_LOCAL) }) {
-                Text("Keep mine")
+        // QA-A2-03: «Keep mine» y «Keep server» **tiran una versión para siempre** y lo hacían al
+        // primer toque, decidiendo sobre una vista previa de cuatro líneas. Ahora piden confirmar
+        // en la propia fila —un diálogo encima de la hoja tapa justo lo que hay que leer— y dicen
+        // qué se pierde. «Keep both», que no destruye nada, sigue a un toque.
+        var porConfirmar by remember { mutableStateOf<NoteConflictResolution?>(null) }
+        when (val pendiente = porConfirmar) {
+            null -> FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = { porConfirmar = NoteConflictResolution.KEEP_LOCAL }) {
+                    Text("Keep mine")
+                }
+                OutlinedButton(onClick = { porConfirmar = NoteConflictResolution.KEEP_REMOTE }) {
+                    Text("Keep server")
+                }
+                // "Keep both" es la opción no destructiva, y por eso es la resaltada.
+                Button(onClick = { onResolve(NoteConflictResolution.KEEP_BOTH) }) {
+                    Text("Keep both")
+                }
             }
-            OutlinedButton(onClick = { onResolve(NoteConflictResolution.KEEP_REMOTE) }) {
-                Text("Keep server")
-            }
-            // "Keep both" es la opción no destructiva, y por eso es la resaltada.
-            Button(onClick = { onResolve(NoteConflictResolution.KEEP_BOTH) }) {
-                Text("Keep both")
+            else -> Column {
+                Text(
+                    text = if (pendiente == NoteConflictResolution.KEEP_LOCAL) {
+                        "Keeping yours deletes the server version. This can't be undone."
+                    } else {
+                        "Keeping the server version deletes yours. This can't be undone."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { porConfirmar = null; onResolve(pendiente) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text(if (pendiente == NoteConflictResolution.KEEP_LOCAL) "Delete server version" else "Delete mine")
+                    }
+                    OutlinedButton(onClick = { porConfirmar = null }) { Text("Cancel") }
+                }
             }
         }
     }
