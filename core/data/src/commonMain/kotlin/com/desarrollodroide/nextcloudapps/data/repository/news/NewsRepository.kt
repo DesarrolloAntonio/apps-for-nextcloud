@@ -73,6 +73,14 @@ interface NewsRepository {
     /** Marca leídos exactamente [itemIds] — el alcance es la lista, no un corte por id (QA-A4-01). */
     suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
 
+    /**
+     * Un artículo **entero** —con su cuerpo sin recortar— desde Room (QA-A13-04).
+     *
+     * Las listas de toda la cuenta traen el cuerpo recortado para no meter 50 MB en memoria; el
+     * detalle necesita el texto completo, y lo pide por id.
+     */
+    suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem?
+
     // Status operations
     suspend fun getVersion(account: NextcloudAccount): Result<String>
 

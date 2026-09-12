@@ -488,6 +488,7 @@ class MinimalFakeNewsRepository : NewsRepository {
     /** QA-A4-01 */
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("1.0")
     override suspend fun getStatus(account: NextcloudAccount) = Result.success(NewsStatus(version = "1.0", warnings = NewsWarnings()))
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())

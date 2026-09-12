@@ -353,6 +353,9 @@ class NewsRepositoryImpl(
         }
     }
 
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? =
+        newsItemDao.getItemById(itemId, account.id)?.toDomain()
+
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         if (itemIds.isEmpty()) return Result.success(Unit)
         return try {

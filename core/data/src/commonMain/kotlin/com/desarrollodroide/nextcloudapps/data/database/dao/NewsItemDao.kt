@@ -21,13 +21,22 @@ interface NewsItemDao {
 
     // === Observe (source of truth for UI) ===
 
-    @Query("SELECT * FROM news_items WHERE accountId = :accountId ORDER BY pubDate DESC")
+    /**
+     * Las listas de TODA la cuenta traen el cuerpo **recortado**.
+     *
+     * QA-A13-04: `SELECT *` sobre las tres consultas globales se traía el `body` entero de cada
+     * artículo: con la cuenta real son ~9.500 artículos y unos 50 MB de cuerpos en memoria, para
+     * pintar una vista previa de 100 caracteres. 500 bytes sobran para esa vista previa incluso
+     * quitando etiquetas HTML. El detalle **no** usa esta fila: `selectItem` va a buscar el
+     * artículo entero por id (ver `NewsViewModel.selectItem`).
+     */
+    @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId ORDER BY pubDate DESC")
     fun observeAllItems(accountId: String): Flow<List<NewsItemEntity>>
 
-    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND unread = 1 ORDER BY pubDate DESC")
+    @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND unread = 1 ORDER BY pubDate DESC")
     fun observeUnreadItems(accountId: String): Flow<List<NewsItemEntity>>
 
-    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND starred = 1 ORDER BY pubDate DESC")
+    @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND starred = 1 ORDER BY pubDate DESC")
     fun observeStarredItems(accountId: String): Flow<List<NewsItemEntity>>
 
     @Query("SELECT * FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")

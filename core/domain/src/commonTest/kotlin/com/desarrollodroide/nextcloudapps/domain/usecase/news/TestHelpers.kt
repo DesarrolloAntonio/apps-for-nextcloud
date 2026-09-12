@@ -116,6 +116,9 @@ fun testNewsStatus(
 
 class FakeNewsRepository : NewsRepository {
 
+    /** QA-A13-04 */
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
+
     // --- Configurable results ---
     var getFoldersResult: Result<List<NewsFolder>> = Result.success(emptyList())
     var createFolderResult: Result<NewsFolder> = Result.success(testNewsFolder())

@@ -191,6 +191,9 @@ class MinimalFakeBoardRepository : BoardRepository {
 // =============================================================================
 
 class FakeNewsRepository : NewsRepository {
+
+    /** QA-A13-04 */
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
     // Observable flows (MutableStateFlows for dynamic test data)
     val foldersFlow = MutableStateFlow<List<NewsFolder>>(emptyList())
     val feedsFlow = MutableStateFlow<List<NewsFeed>>(emptyList())
