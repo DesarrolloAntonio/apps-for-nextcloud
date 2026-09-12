@@ -120,11 +120,17 @@ fun NewsArticlesPaneContent(
     val nextFeed = if (currentFeedIndex in 0 until sortedFeeds.lastIndex) sortedFeeds[currentFeedIndex + 1] else null
 
     // Apply local in-memory filter when viewing a specific feed/folder
-    val displayedItems = remember(items, activeFilter) {
-        when (activeFilter) {
-            NewsFilter.ALL -> items
-            NewsFilter.UNREAD -> items.filter { it.unread }
-            NewsFilter.STARRED -> items.filter { it.starred }
+    // QA-A4-11: sin feed ni carpeta lo que llega YA viene filtrado por el ViewModel, con la
+    // reposición de lo recién leído incluida; filtrar otra vez aquí la tiraba.
+    val displayedItems = remember(items, activeFilter, hasFeedOrFolder) {
+        if (!hasFeedOrFolder) {
+            items
+        } else {
+            when (activeFilter) {
+                NewsFilter.ALL -> items
+                NewsFilter.UNREAD -> items.filter { it.unread }
+                NewsFilter.STARRED -> items.filter { it.starred }
+            }
         }
     }
 
