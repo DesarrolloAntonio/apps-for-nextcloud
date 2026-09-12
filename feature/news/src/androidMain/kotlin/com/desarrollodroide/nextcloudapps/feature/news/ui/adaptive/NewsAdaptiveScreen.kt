@@ -483,6 +483,9 @@ fun NewsAdaptiveScreen(
                                 }
                             },
                             onRefresh = { viewModel.onAction(NewsUiAction.Refresh) },
+                            // QA-A13-02: hasta ahora el aviso sólo existía en el panel de feeds,
+                            // que en el teléfono ni se ve mientras lees la lista.
+                            error = uiState.error,
                             onFilterChange = { filter ->
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
                             },

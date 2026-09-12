@@ -1,5 +1,12 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -82,7 +89,15 @@ fun NewsArticlesPaneContent(
     pendingSyncCount: Int = 0,
     isSyncing: Boolean = false,
     onSyncPendingChanges: () -> Unit = {},
-    onFeedChange: ((NewsFeed) -> Unit)? = null
+    onFeedChange: ((NewsFeed) -> Unit)? = null,
+    /**
+     * Aviso de error, o null (QA-A13-02).
+     *
+     * Este panel no tenía **ninguna** UI de error: un refresco o un sync que fallan desde la lista
+     * de artículos no decían nada, y lo que se hace desde aquí —marcar leído, marcar todo leído—
+     * tampoco. El aviso que sí existía vivía en el panel de feeds, que en el teléfono ni se ve.
+     */
+    error: String? = null
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showMarkAllReadDialog by remember { mutableStateOf(false) }
@@ -389,6 +404,17 @@ fun NewsArticlesPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
             ) {
+                if (error != null) {
+                    ErrorBand(
+                        error = error,
+                        onRefresh = onRefresh,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topInset + 8.dp, start = 12.dp, end = 12.dp)
+                            .zIndex(1f)
+                    )
+                }
+
                 NewsListContent(
                     items = displayedItems,
                     feeds = feeds,
@@ -461,5 +487,52 @@ fun NewsArticlesPaneContent(
                 }
             }
         )
+    }
+}
+
+
+/**
+ * Banda discreta de error sobre la lista de artículos (QA-A13-02).
+ *
+ * La misma forma que la del panel de feeds: no tapa el contenido cacheado, dice lo que ha pasado y
+ * ofrece reintentar. Los fallos de sincronización llevan la frase amable; el resto dice lo suyo.
+ */
+@Composable
+private fun ErrorBand(
+    error: String,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        tonalElevation = 3.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (error.startsWith("Failed to sync")) {
+                    "Couldn't sync — showing saved articles"
+                } else {
+                    error
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onRefresh) {
+                Text(text = "Retry", color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
     }
 }
