@@ -16,6 +16,14 @@ data class NewsUiState(
     val error: String? = null,
     val searchQuery: String = "",
     val currentFilter: NewsFilter = NewsFilter.ALL,
+    /**
+     * La lista de artículos está a la vista (QA-A4-05).
+     *
+     * Hace falta para distinguir el filtro **All** elegido por el usuario dentro de la lista —que
+     * tiene que enseñar la cuenta entera— del `ALL` por defecto de la pantalla de entrada, donde
+     * sólo se ven los feeds y cargar todos los artículos con su cuerpo sería tirar memoria.
+     */
+    val articlesPaneVisible: Boolean = false,
     val totalUnreadCount: Int = 0,
     val totalStarredCount: Int = 0,
     val settings: NewsSettings = NewsSettings(),
@@ -106,6 +114,9 @@ sealed class NewsUiAction {
      * diálogo prometía «every article in "Starred"». El alcance ahora es la lista que se ve.
      */
     data class MarkItemsRead(val itemIds: List<Long>) : NewsUiAction()
+
+    /** La lista de artículos se ha abierto o cerrado (QA-A4-05). */
+    data class SetArticlesPaneVisible(val visible: Boolean) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()

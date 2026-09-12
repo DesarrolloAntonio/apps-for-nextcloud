@@ -4,6 +4,8 @@ import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -367,6 +369,17 @@ fun NewsAdaptiveScreen(
             AnimatedPane {
                 when (val content = navigator.currentDestination?.contentKey) {
                     is NewsDetailPaneContent.ArticlesList -> {
+                        // QA-A4-05: el ViewModel necesita saber que la lista está a la vista para
+                        // poder servir el filtro «All» sin cargar la cuenta entera en la pantalla
+                        // de entrada, donde sólo se ven los feeds.
+                        LaunchedEffect(Unit) {
+                            viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(true))
+                        }
+                        DisposableEffect(Unit) {
+                            onDispose {
+                                viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(false))
+                            }
+                        }
                         NewsArticlesPaneContent(
                             items = sortedItems,
                             feeds = uiState.feeds,

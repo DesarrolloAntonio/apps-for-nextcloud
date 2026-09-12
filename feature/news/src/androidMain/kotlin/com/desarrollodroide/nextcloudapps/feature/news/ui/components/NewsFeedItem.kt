@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -217,6 +219,7 @@ fun NewsFeedItem(
  * @param searchResultCountByFeed When searching, map of feedId to result count. Empty map means no search active.
  * @param modifier Modifier for the composable
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NewsFolderItem(
     folder: NewsFolder,
@@ -224,6 +227,13 @@ fun NewsFolderItem(
     isSelected: Boolean,
     isExpanded: Boolean,
     onFolderClick: () -> Unit,
+    /**
+     * QA-A4-06: **abrir** la carpeta —ver todos sus artículos juntos—. El tap sólo pliega y
+     * despliega, así que sin esto `SelectFolder` y `MarkFolderRead` estaban muertos en Android: no
+     * había forma de llegar a los artículos de una carpeta. Y los ajustes ya prometían el gesto:
+     * «Long press to view all its articles».
+     */
+    onFolderLongClick: (() -> Unit)? = null,
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
     searchResultCountByFeed: Map<Long, Int> = emptyMap(),
@@ -260,8 +270,13 @@ fun NewsFolderItem(
         //  - Leading slot uses a MaterialShape "cookie" disk for the
         //    organic, expressive feel from the M3 lists guidelines.
         Surface(
-            onClick = onFolderClick,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onFolderClick,
+                    onLongClick = onFolderLongClick,
+                    onLongClickLabel = "Open folder"
+                ),
             // M3 Expressive "connected list" group shape: full corners on
             // the outer edges of the group, tight corners where it meets
             // siblings. Reads as a single block rather than independent

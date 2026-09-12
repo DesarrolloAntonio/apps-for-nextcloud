@@ -177,6 +177,7 @@ class NewsViewModel(
             is NewsUiAction.MarkFeedRead -> markFeedRead(action.feedId, action.newestItemId)
             is NewsUiAction.MarkFolderRead -> markFolderRead(action.folderId, action.newestItemId)
             is NewsUiAction.MarkItemsRead -> markItemsRead(action.itemIds)
+            is NewsUiAction.SetArticlesPaneVisible -> setArticlesPaneVisible(action.visible)
             is NewsUiAction.UpdateSearchQuery -> updateSearchQuery(action.query)
             is NewsUiAction.UpdateFilter -> updateFilter(action.filter)
             is NewsUiAction.CreateFeed -> createFeed(action.url, action.folderId)
@@ -383,7 +384,13 @@ class NewsViewModel(
             currentFilter == NewsFilter.UNREAD -> getNewsItemsUseCase.observeUnreadItems(account)
             // Load all items and filter in memory so unstarred items remain visible via stickyStarredIds
             currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeItems(account)
-            // No selection, no filter → feeds list only, don't load items
+            // QA-A4-05: sin feed ni carpeta, el filtro «All» caía en el `else` de abajo y **vaciaba
+            // la lista**: la pantalla decía «No articles yet» con «2001 unread» en la cabecera
+            // (medido en el emulador el 2026-09-12). Es el filtro de la vista global, no una
+            // ausencia de filtro: se carga la cuenta entera, igual que STARRED.
+            currentFilter == NewsFilter.ALL && _uiState.value.articlesPaneVisible ->
+                getNewsItemsUseCase.observeItems(account)
+            // Sin selección y sin filtro → sólo la lista de feeds, no hacen falta artículos
             else -> {
                 observeItemsJob = null
                 _uiState.update { it.copy(items = emptyList()) }
@@ -590,6 +597,14 @@ class NewsViewModel(
                 }
             )
         }
+    }
+
+    private fun setArticlesPaneVisible(visible: Boolean) {
+        if (_uiState.value.articlesPaneVisible == visible) return
+        _uiState.update { it.copy(articlesPaneVisible = visible) }
+        // Con «All» el observador depende de esto: al abrir la lista hay que empezar a mirar, y al
+        // cerrarla, dejar de cargar la cuenta entera.
+        observeItems()
     }
 
     private fun markItemsRead(itemIds: List<Long>) {
