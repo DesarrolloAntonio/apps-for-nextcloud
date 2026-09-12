@@ -91,7 +91,7 @@ class NotesRepositoryImpl(
             logger.d { "Starting initial sync for $id" }
             val notes = notesApi.getNotes().map { it.toDomain() }
             val protected = protectedIds(id)
-            noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })
+            noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) }.conservandoSoloLectura(id))
             logger.d { "Initial sync complete: ${notes.size} notes" }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -129,7 +129,7 @@ class NotesRepositoryImpl(
             // Cache server notes, but never clobber rows with unsynced local changes (anti-clobber).
             try {
                 val protected = protectedIds(id)
-                noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) })
+                noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) }.conservandoSoloLectura(id))
 
                 // DATA-8: Notes no podaba NUNCA. Una nota borrada desde la web o desde otro
                 // dispositivo se quedaba en Room para siempre: seguía apareciendo en la lista, en
@@ -380,6 +380,17 @@ class NotesRepositoryImpl(
             noteDao.markNoteAsSynced(noteId, accId, remote.etag, remote.modified, localModifiedEnviado)
             return
         }
+        // QA-A2-04: una nota compartida SIN permiso de escritura responde 412 igual que un
+        // conflicto de verdad, y la app la dejaba en CONFLICT: un conflicto fantasma cuyo «Keep
+        // mine» no puede funcionar nunca. La respuesta la trae el propio servidor en `readonly`
+        // (tarda un poco en reflejarlo tras crear el recurso compartido: al minuto ya venía `true`).
+        // Ojo: un `PUT` que no cambia nada devuelve 200 aunque no haya permiso, así que probar a
+        // escribir NO sirve para distinguirlo (medido el 2026-09-12).
+        if (remote != null && remote.readonly) {
+            logger.w { "La nota $noteId es de sólo lectura: el servidor no deja escribirla" }
+            noteDao.markNoteReadonly(noteId, accId, remote.content, remote.etag)
+            return
+        }
         noteDao.markNoteConflict(noteId, accId, remote?.content, remote?.etag)
     }
 
@@ -522,4 +533,18 @@ class NotesRepositoryImpl(
     }
 
     // endregion
+
+    /**
+     * El `readonly` del LISTADO de la API miente: devuelve `false` incluso en una nota compartida
+     * sin permiso de escritura, y sólo el detalle (`GET /notes/{id}`) lo dice bien (medido el
+     * 2026-09-12). Así que una nota que ya sabemos de sólo lectura no puede volver a marcarse
+     * editable por un listado: si lo hiciera, la app ofrecería editarla otra vez y acabaría
+     * intentando guardar lo que el servidor rechaza (QA-A2-04).
+     */
+    private suspend fun List<NoteEntity>.conservandoSoloLectura(accId: String): List<NoteEntity> {
+        val soloLectura = noteDao.getAllNotes(accId).filter { it.readonly }.map { it.id }.toSet()
+        if (soloLectura.isEmpty()) return this
+        return map { if (it.id in soloLectura) it.copy(readonly = true) else it }
+    }
+
 }

@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNotesApi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +82,52 @@ class NotesSyncManagerTest {
 
         assertTrue(dao.stored.none { it.id == 9 })
     }
+
+    @Test
+    fun `una nota compartida sin permiso de escritura se marca de solo lectura, no como conflicto`() = runTest {
+        // QA-A2-04. Una nota compartida con permiso de lectura contesta al PUT con el MISMO 412 que
+        // un conflicto de verdad, y acababa parada en CONFLICT: una hoja «Keep mine / Keep server»
+        // cuyo «Keep mine» no puede funcionar nunca —el servidor va a rechazar el PUT siempre— y que
+        // reaparece en cada sync (medido contra el NAS el 2026-09-12).
+        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
+        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que hay en el servidor", soloLectura = true))
+        api.throwOnUpdate = HttpException(412, "Precondition Failed")
+
+        syncManager.pushPending(account)
+
+        val fila = dao.stored.single { it.id == 7 }
+        assertTrue(fila.readonly, "la nota tiene que quedar marcada de sólo lectura")
+        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus, "no puede quedarse reintentando ni en CONFLICT")
+        assertEquals("lo que hay en el servidor", fila.content, "manda el servidor: aquí no se puede escribir")
+        assertNull(fila.conflictRemoteContent, "no es un conflicto: no hay nada que resolver")
+    }
+
+    @Test
+    fun `un conflicto de verdad sigue parando en CONFLICT`() = runTest {
+        // La pareja negativa de la anterior: sin esto, «se marca de sólo lectura» pasaría igual con
+        // un código que se tragase TODOS los 412 y dejase al usuario sin saber que perdió su texto.
+        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
+        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que escribió el otro", soloLectura = false))
+        api.throwOnUpdate = HttpException(412, "Precondition Failed")
+
+        syncManager.pushPending(account)
+
+        val fila = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.CONFLICT, fila.syncStatus)
+        assertEquals("lo que escribí yo", fila.content, "lo escrito aquí no se toca hasta que el usuario elija")
+        assertEquals("lo que escribió el otro", fila.conflictRemoteContent)
+        assertTrue(!fila.readonly)
+    }
+
+    private fun dtoRemoto(id: Int, texto: String, soloLectura: Boolean) = NoteDTO(
+        id = id,
+        title = "Nota $id",
+        content = texto,
+        category = "",
+        favorite = false,
+        readonly = soloLectura,
+        etag = "servidor-$id"
+    )
 
     private fun pendiente(id: Int, texto: String) = NoteEntity(
         id = id,

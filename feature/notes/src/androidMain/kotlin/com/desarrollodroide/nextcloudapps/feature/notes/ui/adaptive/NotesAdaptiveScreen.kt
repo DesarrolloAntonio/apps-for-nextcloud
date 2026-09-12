@@ -304,6 +304,7 @@ fun NotesAdaptiveScreen(
                 modified = editedNote?.modified ?: 0L,
                 isFavorite = editedNote?.favorite ?: false,
                 isNewNote = uiState.editingNoteId == null,
+                readOnly = editedNote?.readonly == true,
                 onTitleChange = viewModel::updateEditTitle,
                 onContentChange = viewModel::updateEditContent,
                 onCategoryClick = {

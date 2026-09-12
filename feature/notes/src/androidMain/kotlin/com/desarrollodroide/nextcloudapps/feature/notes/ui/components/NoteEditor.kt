@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AssistChip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -47,6 +49,11 @@ fun NoteEditor(
     modified: Long = 0,
     isFavorite: Boolean = false,
     isNewNote: Boolean = false,
+    /**
+     * La nota está compartida contigo **sin permiso de escritura**. No se ofrece editarla: el
+     * servidor rechaza el `PUT` y antes eso acababa en un conflicto fantasma (QA-A2-04).
+     */
+    readOnly: Boolean = false,
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
     onCategoryClick: () -> Unit,
@@ -79,6 +86,7 @@ fun NoteEditor(
     // a modo lectura a mitad de escribir.
     val startedAsNewNote = remember { isNewNote }
     var isPreviewMode by remember { mutableStateOf(!startedAsNewNote) }
+    if (readOnly && !isPreviewMode) isPreviewMode = true
 
     // El cuerpo se edita como `TextFieldValue` y no como `String` porque la barra de markdown
     // necesita saber **dónde está el cursor**: antes hacía `onContentChange(content + markdown)`, o
@@ -186,18 +194,34 @@ fun NoteEditor(
                         }
                     },
                     actions = {
-                        FilledIconButton(
-                            onClick = { isPreviewMode = !isPreviewMode },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        if (readOnly) {
+                            // En vez del lápiz, decir por qué no lo hay.
+                            AssistChip(
+                                onClick = { },
+                                enabled = false,
+                                label = { Text("Read-only") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             )
-                        ) {
-                            Icon(
-                                imageVector = if (isPreviewMode) Icons.Default.Edit
-                                else Icons.Default.Visibility,
-                                contentDescription = if (isPreviewMode) "Edit" else "Preview"
-                            )
+                        } else {
+                            FilledIconButton(
+                                onClick = { isPreviewMode = !isPreviewMode },
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (isPreviewMode) Icons.Default.Edit
+                                    else Icons.Default.Visibility,
+                                    contentDescription = if (isPreviewMode) "Edit" else "Preview"
+                                )
+                            }
                         }
                         if (onToggleFavorite != null) {
                             FilledIconButton(
@@ -216,7 +240,9 @@ fun NoteEditor(
                                 )
                             }
                         }
-                        if (onDelete != null) {
+                        // Sin permiso de escritura tampoco se puede borrar: el servidor responde
+                        // 403 y la nota se quedaría en `PENDING_DELETE` escondida para siempre.
+                        if (onDelete != null && !readOnly) {
                             FilledIconButton(
                                 onClick = onDelete,
                                 colors = IconButtonDefaults.filledIconButtonColors(
@@ -230,7 +256,7 @@ fun NoteEditor(
                                 )
                             }
                         }
-                        FilledIconButton(
+                        if (!readOnly) FilledIconButton(
                             onClick = onSave,
                             // Nextcloud Notes deriva el título de la primera línea, así que exigir
                             // título aparte bloquearía guardar una nota con sólo cuerpo. Sólo se
