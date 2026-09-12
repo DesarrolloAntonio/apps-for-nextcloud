@@ -110,7 +110,19 @@ enum class BookmarkFilter {
      * `docs/testplans/README.md §1.1`.
      */
     UNTAGGED,
-    TRASH
+    TRASH;
+
+    /**
+     * ¿Esta vista hace caso al selector de orden?
+     *
+     * QA-A3-13: *Recent* y *Frequently clicked* tienen un orden fijo por definición (fecha y
+     * clicks), y las vistas que vienen directas del servidor —compartidas, duplicados, enlaces
+     * rotos, papelera— se pintan tal cual llegan. En todas ellas el menú de orden se abría, la
+     * marca se movía de sitio… y la lista no cambiaba (medido en el emulador el 2026-09-12).
+     * Ahora el control no se ofrece donde no hace nada.
+     */
+    val admiteOrden: Boolean
+        get() = this == ALL || this == ROOT || this == ARCHIVED || this == UNTAGGED
 }
 
 sealed class BookmarkAction {

@@ -22,7 +22,13 @@ fun BulkEditingBar(
     onDelete: () -> Unit,
     onMoveToFolder: () -> Unit,
     onAddTags: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * QA-A3-15: dentro de la **papelera** las tres acciones son imposibles —borrar, mover y
+     * etiquetar exigen la fila en la caché local, y lo borrado no está ahí: el repositorio contesta
+     * «it isn't in the local cache»—. Se dejan sólo *Seleccionar todo* y *Cancelar*, que sí valen.
+     */
+    permiteEditar: Boolean = true
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("bm_bulk_bar"),
@@ -56,26 +62,28 @@ fun BulkEditingBar(
                 )
             }
 
-            IconButton(onClick = onAddTags, modifier = Modifier.testTag("bm_bulk_add_tags")) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Label,
-                    contentDescription = "Add tags"
-                )
-            }
+            if (permiteEditar) {
+                IconButton(onClick = onAddTags, modifier = Modifier.testTag("bm_bulk_add_tags")) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Label,
+                        contentDescription = "Add tags"
+                    )
+                }
 
-            IconButton(onClick = onMoveToFolder, modifier = Modifier.testTag("bm_bulk_move")) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
-                    contentDescription = "Move to folder"
-                )
-            }
+                IconButton(onClick = onMoveToFolder, modifier = Modifier.testTag("bm_bulk_move")) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                        contentDescription = "Move to folder"
+                    )
+                }
 
-            IconButton(onClick = onDelete, modifier = Modifier.testTag("bm_bulk_delete")) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete selected",
-                    tint = MaterialTheme.colorScheme.error
-                )
+                IconButton(onClick = onDelete, modifier = Modifier.testTag("bm_bulk_delete")) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete selected",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

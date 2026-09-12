@@ -128,6 +128,17 @@ fun BookmarksContentPaneContent(
         onClearSelection()
     }
 
+    // QA-A3-14: el atrás del SISTEMA se iba directo al scaffold, que devuelve el panel de la barra
+    // lateral pero **no toca el ViewModel**: la carpeta seguía seleccionada por dentro. Con la raíz
+    // en pantalla, «New folder» creaba dentro de la última carpeta abierta —comprobado en el
+    // emulador el 2026-09-12: `QA_A3_Carpeta` acabó dentro de *Downloads*— y lo mismo el marcador
+    // nuevo. Ahora hace exactamente lo que la flecha: subir de carpeta y, si no hay padre, volver.
+    BackHandler(enabled = !isBulkMode && onBackClick != null) {
+        if (!onNavigateUp()) {
+            onBackClick?.invoke()
+        }
+    }
+
     // When inside a folder, show only tags from bookmarks in that folder
     val displayTags = remember(bookmarks, selectedFolder, tags) {
         if (selectedFolder != null) {
@@ -190,7 +201,8 @@ fun BookmarksContentPaneContent(
                             onClearSelection = onClearSelection,
                             onDelete = onBulkDelete,
                             onMoveToFolder = onBulkMove,
-                            onAddTags = onBulkTag
+                            onAddTags = onBulkTag,
+                            permiteEditar = activeFilter != BookmarkFilter.TRASH
                         )
                     } else {
                         TopAppBar(
@@ -348,6 +360,10 @@ fun BookmarksContentPaneContent(
                                 }
 
                                 // Sort button (opens a dropdown)
+                                // QA-A3-13: sólo donde el orden se aplica de verdad. En Recent,
+                                // Frequently clicked y las vistas que vienen directas del servidor
+                                // el menú se abría, la marca se movía y la lista no cambiaba.
+                                if (activeFilter.admiteOrden) {
                                 FilledIconButton(
                                     onClick = { showSortMenu = true },
                                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -396,6 +412,7 @@ fun BookmarksContentPaneContent(
                                             )
                                         )
                                     }
+                                }
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
