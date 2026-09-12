@@ -221,11 +221,20 @@ fun NewsAdaptiveScreen(
     val activeArticlesFilter =
         if (uiState.selectedFeed != null || uiState.selectedFolder != null) feedLocalFilter
         else uiState.currentFilter
-    val displayedItems = remember(sortedItems, activeArticlesFilter) {
-        when (activeArticlesFilter) {
-            NewsFilter.ALL -> sortedItems
-            NewsFilter.UNREAD -> sortedItems.filter { it.unread }
-            NewsFilter.STARRED -> sortedItems.filter { it.starred }
+    // QA-A4-11: en la vista GLOBAL el ViewModel ya ha filtrado —y además repone lo que se acaba de
+    // leer para que la lista no encoja bajo el dedo—, así que volver a filtrar aquí deshacía
+    // justamente eso. El filtro local sólo manda dentro de un feed o una carpeta, donde el
+    // ViewModel trae todo.
+    val hayFeedOCarpeta = uiState.selectedFeed != null || uiState.selectedFolder != null
+    val displayedItems = remember(sortedItems, activeArticlesFilter, hayFeedOCarpeta) {
+        if (!hayFeedOCarpeta) {
+            sortedItems
+        } else {
+            when (activeArticlesFilter) {
+                NewsFilter.ALL -> sortedItems
+                NewsFilter.UNREAD -> sortedItems.filter { it.unread }
+                NewsFilter.STARRED -> sortedItems.filter { it.starred }
+            }
         }
     }
 
