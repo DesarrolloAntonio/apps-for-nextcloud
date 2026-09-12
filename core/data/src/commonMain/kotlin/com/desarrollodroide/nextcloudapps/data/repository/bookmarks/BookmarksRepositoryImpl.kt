@@ -21,10 +21,16 @@ import com.desarrollodroide.nextcloudapps.network.mapper.*
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+
+/** Cuántas peticiones por carpeta se lanzan a la vez al traer las compartidas (QA-A13-10). */
+private const val PETICIONES_EN_PARALELO = 6
 
 class BookmarksRepositoryImpl(
     private val bookmarksApi: BookmarksApi,
@@ -1092,14 +1098,23 @@ class BookmarksRepositoryImpl(
                 return Result.success(emptyList())
             }
 
-            val folders = mutableListOf<Folder>()
-            for (folderId in folderIds) {
-                try {
-                    val response = bookmarksApi.getFolder(folderId)
-                    response.item?.toDomain()?.let { folders += it }
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to fetch shared folder $folderId" }
-                }
+            // QA-A13-10: en paralelo, no en serie. `/folder/shared` sólo da ids, así que hay una
+            // petición por carpeta; medido contra el NAS con la cuenta B —21 carpetas— eran ~1,45 s
+            // cada una, **30 segundos** mirando una pantalla que además decía «Nothing shared yet».
+            // De 6 en 6 para no abrir 21 conexiones a la vez.
+            val folders = coroutineScope {
+                folderIds.chunked(PETICIONES_EN_PARALELO).flatMap { tanda ->
+                    tanda.map { folderId ->
+                        async {
+                            try {
+                                bookmarksApi.getFolder(folderId).item?.toDomain()
+                            } catch (e: Exception) {
+                                logger.w(e) { "Failed to fetch shared folder $folderId" }
+                                null
+                            }
+                        }
+                    }.awaitAll()
+                }.filterNotNull()
             }
             Result.success(folders)
         } catch (e: Exception) {

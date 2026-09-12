@@ -229,6 +229,74 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `un 412 sobre una nota de solo lectura NO se cuenta como guardada`() = runTest {
+        // QA-A13-09. El servidor de Notes contesta **412** —no 403— a un PUT sobre una nota
+        // compartida en sólo lectura (medido con la cuenta B como destinataria). `stashConflict` ya
+        // revertía la fila y la marcaba readonly, pero esto seguía devolviendo ÉXITO: el editor se
+        // cerraba y el usuario leía «Note updated» encima de una edición que el servidor había
+        // rechazado y que ya no existía ni en local.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = true))
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isFailure, "no se puede decir «guardada» de algo que el servidor rechazó")
+        val stored = fakeDao.stored.single { it.id == 5 }
+        assertTrue(stored.readonly)
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "no queda nada en cola")
+        assertEquals("content 5", stored.content, "gana el servidor")
+    }
+
+    @Test
+    fun `un 412 de conflicto DE VERDAD sigue siendo un guardado correcto`() = runTest {
+        // La pareja negativa: el 412 normal —la nota cambió en otro sitio— no puede empezar a
+        // fallar, porque la edición local se conserva y se resuelve desde la bandeja de conflictos.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
+        fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = false))
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isSuccess)
+        assertEquals(NotesSyncStatus.CONFLICT, fakeDao.stored.single { it.id == 5 }.syncStatus)
+    }
+
+    @Test
+    fun `un 403 al guardar la nota NO se encola, la marca de solo lectura`() = runTest {
+        // QA-A13-09, encontrado con la cuenta B como destinataria de un share de sólo lectura.
+        // Antes esto caía en la rama de «no hemos podido llegar al servidor»: devolvía ÉXITO, el
+        // editor se cerraba, el usuario leía «Note updated» y la fila se quedaba PENDING_UPDATE
+        // reintentándose contra un servidor que siempre iba a decir que no.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.throwOnUpdate = HttpException(403, "Forbidden")
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isFailure)
+        val stored = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "no queda nada en cola")
+        assertEquals("content 5", stored.content, "la edición rechazada no se queda en local")
+        assertTrue(stored.readonly, "y la pantalla ya puede dejar de ofrecer Editar")
+    }
+
+    @Test
+    fun `pero un fallo de red SIGUE encolando la edición`() = runTest {
+        // La pareja negativa: si cualquier fallo revirtiera, se llevaría por delante la cola
+        // offline, que es media app. Sólo el rechazo del servidor (401/403) revierte.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.throwOnUpdate = RuntimeException("Unable to resolve host")
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "edited")
+
+        assertTrue(result.isSuccess)
+        val stored = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, stored.syncStatus)
+        assertEquals("edited", stored.content)
+        assertTrue(!stored.readonly, "un fallo de red no dice nada sobre los permisos")
+    }
+
+    @Test
     fun updateNote_success_cachesUpdatedNote() = runTest {
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
 
@@ -474,12 +542,18 @@ class NotesRepositoryImplTest {
         )
     }
 
-    private fun dto(id: Int, category: String = "", etag: String = "e$id") = NoteDTO(
+    private fun dto(
+        id: Int,
+        category: String = "",
+        etag: String = "e$id",
+        readonly: Boolean = false
+    ) = NoteDTO(
         id = id,
         title = "Note $id",
         content = "content $id",
         category = category,
-        etag = etag
+        etag = etag,
+        readonly = readonly
     )
 
     private fun entity(

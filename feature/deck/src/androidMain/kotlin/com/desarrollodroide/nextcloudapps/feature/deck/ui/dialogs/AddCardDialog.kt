@@ -33,7 +33,11 @@ fun AddCardDialog(
                     onValueChange = { if (it.length <= 255) title = it },
                     label = { Text("Card Title") },
                     modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("${title.length}/255") }
+                    supportingText = { Text("${title.length}/255") },
+                    // QA-A13-08: sin esto el Intro METE UN SALTO DE LÍNEA en el título, y la
+                    // tarjeta se crea con él —medido contra el servidor: `QA_A11_TarjetaDeB\n`—.
+                    // Los diálogos de renombrar ya lo tenían; los de crear, no.
+                    singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
@@ -47,7 +51,7 @@ fun AddCardDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onAdd(title, description) },
+                onClick = { onAdd(title.trim(), description) },
                 enabled = title.isNotBlank()
             ) {
                 Text("Add")

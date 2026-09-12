@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.delay
@@ -269,7 +270,7 @@ class NotesRepositoryImpl(
 
         // Read-only notes can't be edited (gotcha Notes point 6): don't queue, fail clearly.
         if (existing.readonly) {
-            return Result.failure(IllegalStateException("This note is read-only"))
+            return Result.failure(notaDeSoloLectura())
         }
         // Don't resurrect a note already queued for deletion via a stale reference.
         if (existing.syncStatus == NotesSyncStatus.PENDING_DELETE) {
@@ -317,8 +318,29 @@ class NotesRepositoryImpl(
                 // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
-                stashConflict(noteId, id, updated.content, updated.localModified)
-                Result.success(updated.toDomain())
+                if (stashConflict(noteId, id, updated.content, updated.localModified)) {
+                    // QA-A13-09: el servidor contesta **412** —no 403— a un PUT sobre una nota
+                    // compartida en sólo lectura, y `stashConflict` acaba de revertir la fila. Pero
+                    // esto seguía devolviendo ÉXITO: el editor se cerraba y el usuario leía «Note
+                    // updated» encima de una edición que el servidor había rechazado y que ya no
+                    // existía ni en local. Medido con la cuenta B como destinataria (A11).
+                    Result.failure(notaDeSoloLectura())
+                } else {
+                    Result.success(updated.toDomain())
+                }
+            } else if (e.isAuthorizationFailure()) {
+                // QA-A13-09. Un 401/403 NO es estar sin red: el servidor ha dicho que no, y en una
+                // nota compartida en sólo lectura va a decir que no siempre. Antes caía en el
+                // `else` de abajo, o sea: se devolvía ÉXITO, el editor se cerraba, el usuario leía
+                // «Note updated» y la fila se quedaba PENDING_UPDATE reintentándose para siempre.
+                //
+                // La guarda de `existing.readonly` de arriba no lo caza porque **el listado miente**
+                // (`GET /notes` da `readonly: false` en una nota que el servidor no deja escribir,
+                // medido contra el NAS). Aquí es donde se aprende: se revierte la fila a como
+                // estaba y se marca de sólo lectura, así que la pantalla deja de ofrecer Editar.
+                logger.w(e) { "Server refused note $noteId (${e.statusCode}); it is read-only" }
+                noteDao.upsertNote(existing.copy(readonly = true))
+                Result.failure(e)
             } else {
                 logger.w(e) { "Failed to update note $noteId online (${e.statusCode}), kept PENDING_UPDATE" }
                 Result.success(updated.toDomain())
@@ -380,12 +402,21 @@ class NotesRepositoryImpl(
      * mandar, ganó nuestra propia escritura y sólo hay que refrescar el `etag`. Sólo si difiere de
      * verdad hay conflicto que enseñar.
      */
+    /**
+     * El mismo texto para las tres formas de enterarse: la guarda local, el DELETE que devuelve 403
+     * y el PUT que devuelve 412 sobre una nota que resulta ser de sólo lectura. Lo pinta
+     * `NotesViewModel.mensajeDeError`, que para lo que no es `HttpException` usa `message` tal cual.
+     */
+    private fun notaDeSoloLectura() = IllegalStateException(
+        "You don't have permission to edit this note — it's shared with you as read-only."
+    )
+
     private suspend fun stashConflict(
         noteId: Int,
         accId: String,
         contenidoEnviado: String?,
         localModifiedEnviado: Long
-    ) {
+    ): Boolean {
         val remote = try {
             notesApi.getNote(noteId).toDomain()
         } catch (e: Exception) {
@@ -395,7 +426,7 @@ class NotesRepositoryImpl(
         if (remote != null && contenidoEnviado != null && remote.content == contenidoEnviado) {
             logger.d { "412 en la nota $noteId pero el servidor tiene lo nuestro: no es conflicto" }
             noteDao.markNoteAsSynced(noteId, accId, remote.etag, remote.modified, localModifiedEnviado)
-            return
+            return false
         }
         // QA-A2-04: una nota compartida SIN permiso de escritura responde 412 igual que un
         // conflicto de verdad, y la app la dejaba en CONFLICT: un conflicto fantasma cuyo «Keep
@@ -406,9 +437,10 @@ class NotesRepositoryImpl(
         if (remote != null && remote.readonly) {
             logger.w { "La nota $noteId es de sólo lectura: el servidor no deja escribirla" }
             noteDao.markNoteReadonly(noteId, accId, remote.content, remote.etag)
-            return
+            return true
         }
         noteDao.markNoteConflict(noteId, accId, remote?.content, remote?.etag)
+        return false
     }
 
     @OptIn(ExperimentalTime::class)
@@ -429,7 +461,7 @@ class NotesRepositoryImpl(
         // en el servidor, con la fila atascada en PENDING_DELETE **para siempre** (badge incluido).
         // Igual que en `updateNote`: no se encola, se dice.
         if (existing.readonly) {
-            return Result.failure(IllegalStateException("This note is read-only"))
+            return Result.failure(notaDeSoloLectura())
         }
 
         // QA-A11-01: idem — el ETag viejo describe una lista que ya no es la nuestra.

@@ -443,8 +443,15 @@ class BookmarksViewModel(
 
             val result = when (_uiState.value.activeFilter) {
                 BookmarkFilter.SHARED_WITH_YOU -> {
-                    // Shows the shared folders as cards (loadSharedFolders()); the bookmark list
-                    // stays empty — the user opens one of those folders to see the bookmarks inside.
+                    // Las carpetas compartidas se pintan como tarjetas; la lista de marcadores se
+                    // queda vacía a propósito — se entra en una carpeta para ver lo que tiene.
+                    //
+                    // QA-A13-10: la carga va AQUÍ, no en un `loadSharedFolders()` suelto. Suelta,
+                    // corría fuera de `isLoading`, así que esta rama devolvía «lista vacía» al
+                    // instante, `isLoading` pasaba a false y la pantalla enseñaba **«Nothing shared
+                    // yet»** durante los ~30 s que tardaba en traerse las carpetas (medido con la
+                    // cuenta B: 21 carpetas compartidas). El usuario leía que no tenía nada.
+                    cargarCarpetasCompartidas(account)
                     Result.success(emptyList())
                 }
                 // COMMON-27: se piden SERVER_FILTER_LIMIT + 1 a propósito. Estos tres filtros los
@@ -733,16 +740,24 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
         loadFolderChildrenJob?.cancel()
         loadFolderChildrenJob = viewModelScope.launch {
-            getBookmarksUseCase.getSharedWithMeFolders(account).fold(
-                onSuccess = { folders ->
-                    _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
-                },
-                onFailure = { error ->
-                    logger.w(error) { "Failed to load shared folders" }
-                    _uiState.update { it.copy(currentFolderChildren = emptyList()) }
-                }
-            )
+            cargarCarpetasCompartidas(account)
         }
+    }
+
+    /**
+     * Trae las carpetas que otros han compartido conmigo. **Suspende**: quien la llama decide si
+     * eso ocurre dentro de un `isLoading` (QA-A13-10) o en su propia corrutina.
+     */
+    private suspend fun cargarCarpetasCompartidas(account: NextcloudAccount) {
+        getBookmarksUseCase.getSharedWithMeFolders(account).fold(
+            onSuccess = { folders ->
+                _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
+            },
+            onFailure = { error ->
+                logger.w(error) { "Failed to load shared folders" }
+                _uiState.update { it.copy(currentFolderChildren = emptyList()) }
+            }
+        )
     }
 
     /** Loads folders currently in trash into `currentFolderChildren`. */
