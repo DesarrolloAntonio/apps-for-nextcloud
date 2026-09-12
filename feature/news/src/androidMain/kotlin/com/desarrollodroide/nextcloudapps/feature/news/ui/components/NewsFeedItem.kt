@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
@@ -234,6 +235,11 @@ fun NewsFolderItem(
      * «Long press to view all its articles».
      */
     onFolderLongClick: (() -> Unit)? = null,
+    /**
+     * QA-A4-07: el ajuste «Expand folder by tapping» se guardaba y **nadie lo leía**, así que
+     * *Chevron only* no hacía nada. Aquí decide qué hace el toque en la fila.
+     */
+    tapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
     searchResultCountByFeed: Map<Long, Int> = emptyMap(),
@@ -273,8 +279,18 @@ fun NewsFolderItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = onFolderClick,
-                    onLongClick = onFolderLongClick,
+                    // *Entire row*: el toque pliega y la pulsación larga abre.
+                    // *Chevron only*: el toque abre y de plegar se encarga el chevrón.
+                    onClick = if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
+                        { onFolderLongClick?.invoke() ?: Unit }
+                    } else {
+                        onFolderClick
+                    },
+                    onLongClick = if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
+                        null
+                    } else {
+                        onFolderLongClick
+                    },
                     onLongClickLabel = "Open folder"
                 ),
             // M3 Expressive "connected list" group shape: full corners on
@@ -407,12 +423,23 @@ fun NewsFolderItem(
                             }
                         }
 
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isExpanded) "Collapse" else "Expand",
-                            modifier = Modifier.rotate(chevronRotation),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
+                            IconButton(onClick = onFolderClick) {
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                    modifier = Modifier.rotate(chevronRotation),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                modifier = Modifier.rotate(chevronRotation),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 },
                 colors = ListItemDefaults.colors(

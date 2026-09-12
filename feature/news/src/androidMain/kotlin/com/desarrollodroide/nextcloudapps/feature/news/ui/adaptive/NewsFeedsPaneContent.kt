@@ -22,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -61,6 +62,8 @@ fun NewsFeedsPaneContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
+    /** Ajuste «Expand folder by tapping» (QA-A4-07). */
+    folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onCreateFeed: (String, Long?) -> Unit,
@@ -233,6 +236,7 @@ fun NewsFeedsPaneContent(
                     onStarredClick = onStarredClick,
                     onRefresh = onRefresh,
                     onToggleFolderExpand = onToggleFolderExpand,
+                    folderTapBehavior = folderTapBehavior,
                     onFolderRename = { folder -> folderToRename = folder },
                     onFolderDelete = { folder -> folderToDelete = folder },
                     onFeedRename = { feed -> feedToRename = feed },

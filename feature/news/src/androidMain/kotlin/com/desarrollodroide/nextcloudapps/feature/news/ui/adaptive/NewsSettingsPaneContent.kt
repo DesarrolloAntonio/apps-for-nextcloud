@@ -253,26 +253,12 @@ fun NewsSettingsPaneContent(
                                 onCheckedChange = { onSettingsChange(settings.copy(markReadOnScroll = it)) },
                             )
                         },
-                    )
-                    SettingsRow(
-                        icon = Icons.Outlined.OpenInBrowser,
-                        title = "Open links in browser",
-                        subtitle = if (settings.openInExternalBrowser) {
-                            "Links open in external browser"
-                        } else {
-                            "Links open in in-app browser"
-                        },
-                        restShape = ExpressiveShape.Sunny,
-                        pressShape = ExpressiveShape.Burst,
                         showDivider = false,
-                        onClick = { onSettingsChange(settings.copy(openInExternalBrowser = !settings.openInExternalBrowser)) },
-                        trailing = {
-                            Switch(
-                                checked = settings.openInExternalBrowser,
-                                onCheckedChange = { onSettingsChange(settings.copy(openInExternalBrowser = it)) },
-                            )
-                        },
                     )
+                    // QA-A4-08: aquí había un interruptor «Open links in browser» que **nadie
+                    // leía**: los enlaces salen siempre al navegador del sistema (`openUrl`), y el
+                    // subtítulo llegaba a decir «Links open in in-app browser» —un navegador
+                    // interno que no existe—. Fuera el control hasta que haya algo que elegir.
                 }
 
                 SettingsSectionHeader(icon = Icons.Outlined.Sync, label = "Sync")
