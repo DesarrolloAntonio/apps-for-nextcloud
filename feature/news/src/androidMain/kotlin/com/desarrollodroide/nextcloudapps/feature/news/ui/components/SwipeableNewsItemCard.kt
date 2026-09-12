@@ -56,6 +56,16 @@ fun SwipeableNewsItemCard(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var actionTriggered by remember { mutableStateOf(false) }
 
+    // QA-A4-03: el bloque de gestos sólo se reinicia cuando cambian las dos acciones configuradas,
+    // así que se quedaba con el `item` y los callbacks de la PRIMERA composición: tras deslizar una
+    // vez, el segundo deslizamiento sobre la misma tarjeta repetía la acción con el estado viejo —no
+    // se podía quitar la estrella ni volver a no-leído deslizando—. Con `rememberUpdatedState` el
+    // gesto lee siempre lo último sin recrear el `pointerInput` a cada recomposición.
+    val itemActual by rememberUpdatedState(item)
+    val alMarcarLeido by rememberUpdatedState(onToggleRead)
+    val alDarEstrella by rememberUpdatedState(onStarClick)
+    val alCompartir by rememberUpdatedState(onShare)
+
     val animatedOffsetX by animateFloatAsState(
         targetValue = offsetX,
         label = "swipe_offset"
@@ -104,10 +114,16 @@ fun SwipeableNewsItemCard(
                                 actionTriggered = true
                                 when {
                                     offsetX > 0 && swipeRightAction != NewsSwipeAction.NONE -> {
-                                        executeSwipeAction(swipeRightAction, item, onToggleRead, onStarClick, onShare)
+                                        executeSwipeAction(
+                                            swipeRightAction, itemActual,
+                                            alMarcarLeido, alDarEstrella, alCompartir
+                                        )
                                     }
                                     offsetX < 0 && swipeLeftAction != NewsSwipeAction.NONE -> {
-                                        executeSwipeAction(swipeLeftAction, item, onToggleRead, onStarClick, onShare)
+                                        executeSwipeAction(
+                                            swipeLeftAction, itemActual,
+                                            alMarcarLeido, alDarEstrella, alCompartir
+                                        )
                                     }
                                 }
                             }
