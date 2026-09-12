@@ -212,6 +212,7 @@ class MinimalFakeBoardRepository : BoardRepository {
     override suspend fun getPendingDeleteBoards() = emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>()
     override suspend fun replacePendingBoard(oldId: Int, newBoard: com.desarrollodroide.nextcloudapps.model.deck.Board) {}
     override suspend fun markBoardAsSynced(boardId: Int) {}
+    override suspend fun undoPendingBoardDelete(boardId: Int) {}
     override suspend fun deletePendingBoard(boardId: Int) {}
     override suspend fun getPendingCreateBoardsCount() = 0
     override suspend fun getPendingUpdateBoardsCount() = 0
@@ -272,6 +273,8 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
+    override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
+        Result.success(Unit)
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("15.3.0")
     override suspend fun getStatus(account: NextcloudAccount) = Result.success(NewsStatus("15.3.0", NewsWarnings(false, false)))
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
