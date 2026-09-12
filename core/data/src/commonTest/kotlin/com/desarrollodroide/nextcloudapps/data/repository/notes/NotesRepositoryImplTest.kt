@@ -383,6 +383,37 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `tras crear una nota, el siguiente pull NO va condicionado`() = runTest {
+        // QA-A11-01. El ETag de la lista es un hash del contenido, así que vuelve a un valor
+        // anterior cuando el servidor vuelve a un estado anterior (medido contra el NAS: crear una
+        // nota lo cambia y borrarla lo devuelve al de antes). Si la app cambia la lista por su
+        // cuenta y sigue mandando el ETag viejo, la carga siguiente se lleva un 304 y **no poda**:
+        // una nota borrada desde otro dispositivo se quedaba a la vista hasta reiniciar la app.
+        fakeApi.etagToReturn = "etag-1"
+        repository.getNotes(accountA)
+
+        repository.createNote(accountA, title = "Nueva", content = "x", category = "", favorite = false)
+        repository.getNotes(accountA)
+
+        assertNull(
+            fakeApi.getNotesCalls.last().ifNoneMatch,
+            "tras crear, la lista se pide entera"
+        )
+    }
+
+    @Test
+    fun `sin tocar nada, el pull sí va condicionado`() = runTest {
+        // La pareja negativa: la petición condicional es lo que ahorra la descarga entera, y no se
+        // puede perder por el camino.
+        fakeApi.etagToReturn = "etag-1"
+        repository.getNotes(accountA)
+
+        repository.getNotes(accountA)
+
+        assertEquals("etag-1", fakeApi.getNotesCalls.last().ifNoneMatch)
+    }
+
+    @Test
     fun getCachedNotes_returnsOnlyThisAccountsNotes() = runTest {
         fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Mine"))
         fakeDao.stored.add(entity(id = 2, accountId = "bob@https://other.test.com", title = "Bob's"))

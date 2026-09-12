@@ -100,6 +100,21 @@ class NotesRepositoryImpl(
         }
     }
 
+    /**
+     * Olvida el ETag de la LISTA de esta cuenta.
+     *
+     * QA-A11-01: el ETag de `GET /notes` es un hash del contenido, así que **vuelve a un valor
+     * anterior** cuando el servidor vuelve a un estado anterior (medido contra el NAS el
+     * 2026-09-12: crear una nota lo cambia y borrarla lo devuelve exactamente al de antes). Si la
+     * app ha cambiado la lista por su cuenta —crear, borrar, resolver un conflicto con «Keep
+     * both»— y no olvida el ETag viejo, la siguiente carga se lleva un **304** y no refresca ni
+     * poda: una nota borrada desde otro dispositivo se quedaba a la vista hasta reiniciar la app.
+     * Medido en A11 con el teléfono y la tablet a la vez.
+     */
+    private fun olvidarEtagDeLista(accountId: String) {
+        notesEtagByAccount.remove(accountId)
+    }
+
     override suspend fun clearLocalCache() {
         noteDao.deleteAll()
         // Conditional-request state must die with the cache: a surviving ETag
@@ -218,6 +233,8 @@ class NotesRepositoryImpl(
             localModified = now
         )
         noteDao.upsertNote(optimistic)
+        // QA-A11-01: la lista ya no es la que corresponde al ETag guardado.
+        olvidarEtagDeLista(id)
         logger.d { "📝 Optimistic note created locally: $tempId ($title)" }
 
         return try {
@@ -415,6 +432,9 @@ class NotesRepositoryImpl(
             return Result.failure(IllegalStateException("This note is read-only"))
         }
 
+        // QA-A11-01: idem — el ETag viejo describe una lista que ya no es la nuestra.
+        olvidarEtagDeLista(id)
+
         // Soft-delete: hidden from the list immediately, row survives until the server confirms.
         noteDao.upsertNote(
             existing.copy(
@@ -478,6 +498,9 @@ class NotesRepositoryImpl(
         val id = accountId(account)
         val note = noteDao.getNoteById(noteId, id)
             ?: return Result.failure(NoSuchElementException("Note $noteId not found"))
+        // QA-A11-01: «Keep both» crea una nota nueva y las otras dos ramas cambian contenido; en
+        // todos los casos el ETag guardado deja de describir lo que tenemos.
+        olvidarEtagDeLista(id)
         return try {
             when (resolution) {
                 NoteConflictResolution.KEEP_REMOTE -> {
