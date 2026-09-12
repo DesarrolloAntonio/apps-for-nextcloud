@@ -233,4 +233,18 @@ class ManageFoldersUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals("hash123", result.getOrNull())
     }
+
+    @Test
+    fun `la huella incluye descripcion y etiquetas, no solo titulo y url`() = runTest {
+        // QA-A3-07. La huella decide si hace falta descargar. Con sólo `title,url`, editar la
+        // descripción o las etiquetas desde la web NO la movía —comprobado contra el NAS el
+        // 2026-09-12— y la app se saltaba la descarga: Room se quedaba con lo viejo hasta que
+        // alguien tocara el título. `target` no vale: el servidor contesta 400.
+        useCase.getFolderHash(account, folderId = -1)
+
+        assertEquals(
+            listOf("title", "url", "description", "tags"),
+            repository.camposDelUltimoHash
+        )
+    }
 }

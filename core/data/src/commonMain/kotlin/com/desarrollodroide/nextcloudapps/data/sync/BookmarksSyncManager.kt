@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
@@ -214,10 +215,10 @@ class BookmarksSyncManager(
         val creates = pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }
         if (creates.isNotEmpty()) {
             val serverBookmarks = try {
-                bookmarksApi.getBookmarks(limit = 1000).data?.map { it.toDomain() } ?: emptyList()
+                todosLosMarcadoresDelServidor()
             } catch (e: Exception) {
                 logger.w(e) { "Couldn't fetch server bookmarks for create-dedup; posting without adoption" }
-                emptyList()
+                emptyList<Bookmark>()
             }
             val localIds = bookmarkDao.getAllBookmarks(id).map { it.id }.toSet()
             creates.forEach { bm ->
@@ -340,12 +341,37 @@ class BookmarksSyncManager(
         return synced
     }
 
+    /**
+     * Todos los marcadores del servidor, **por páginas**.
+     *
+     * QA-A3-01: esto pedía `limit = 1000` de una vez y el servidor contesta **HTTP 500 con
+     * cualquier `limit` por encima de 500** (comprobado contra el NAS el 2026-09-11/12: 500 → 200,
+     * 501 → 500). O sea que el pull de Bookmarks fallaba SIEMPRE y la deduplicación al crear se
+     * quedaba sin lista de gemelos —y se apagaba en silencio, porque su `catch` devuelve una lista
+     * vacía—, así que un marcador creado sin red podía duplicarse.
+     */
+    private suspend fun todosLosMarcadoresDelServidor(): List<Bookmark> {
+        val porPagina = 500
+        val todos = mutableListOf<Bookmark>()
+        var pagina = 0
+        while (true) {
+            val lote = bookmarksApi.getBookmarks(page = pagina, limit = porPagina)
+                .data?.map { it.toDomain() } ?: emptyList()
+            todos += lote
+            // Página corta = última. Y un tope por si el servidor ignorase `page` y devolviera
+            // siempre lo mismo: mejor una lista incompleta que un bucle infinito.
+            if (lote.size < porPagina || pagina >= 40) break
+            pagina++
+        }
+        return todos
+    }
+
     // ==================== Pull ====================
 
     override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> {
         val id = accountId(account)
         return try {
-            val server = bookmarksApi.getBookmarks(limit = 1000).data?.map { it.toDomain() } ?: emptyList()
+            val server = todosLosMarcadoresDelServidor()
             // Anti-clobber: never overwrite a row with unsynced local changes (PENDING_*).
             val protected = bookmarkDao.getAllBookmarks(id)
                 .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }

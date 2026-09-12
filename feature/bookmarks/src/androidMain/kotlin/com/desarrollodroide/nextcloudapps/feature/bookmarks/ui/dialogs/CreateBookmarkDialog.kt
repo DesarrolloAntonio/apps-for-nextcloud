@@ -36,6 +36,14 @@ fun CreateBookmarkDialog(
     // Selected destination folder. null = root ("No folder"), matching the iOS "Save to" picker.
     var selectedFolderId by remember { mutableStateOf(initialFolderId) }
     var folderMenuExpanded by remember { mutableStateOf(false) }
+
+    // QA-A3-05: `folders` es un ÁRBOL —cada carpeta lleva sus `children`—, así que listar sólo el
+    // primer nivel dejaba las subcarpetas fuera del desplegable. Y peor: al crear desde dentro de
+    // una subcarpeta, `initialFolderId` no se encontraba en esa lista y el campo decía
+    // «No folder (root)» mientras el marcador se creaba **dentro** de la subcarpeta.
+    val carpetasEnLista = remember(folders, currentUserId, writableSharedFolders) {
+        aplanarCarpetas(folders, currentUserId, writableSharedFolders)
+    }
     
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el
@@ -140,8 +148,8 @@ fun CreateBookmarkDialog(
                     onExpandedChange = { folderMenuExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = folders.firstOrNull { it.id == selectedFolderId }?.title
-                            ?: "No folder (root)",
+                        value = carpetasEnLista.firstOrNull { it.carpeta.id == selectedFolderId }
+                            ?.carpeta?.title ?: "No folder (root)",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Save to") },
@@ -171,15 +179,16 @@ fun CreateBookmarkDialog(
                                 folderMenuExpanded = false
                             }
                         )
-                        // Se saltan las ajenas SIN permiso de escritura: en las compartidas con
-                        // `canWrite` el servidor sí deja crear, y la web las ofrece.
-                        folders.filter {
-                            it.userId == null || it.userId == currentUserId ||
-                                it.id in writableSharedFolders
-                        }.forEach { folder ->
+                        carpetasEnLista.forEach { (folder, profundidad) ->
                             DropdownMenuItem(
                                 text = { Text(folder.title) },
-                                leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Folder,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(start = (profundidad * 12).dp)
+                                    )
+                                },
                                 onClick = {
                                     selectedFolderId = folder.id
                                     folderMenuExpanded = false
@@ -229,4 +238,31 @@ fun CreateBookmarkDialog(
 
 private fun isValidUrl(url: String): Boolean {
     return url.startsWith("http://") || url.startsWith("https://") || url.contains(".")
+}
+
+
+/** Una carpeta del desplegable «Save to» con su profundidad en el árbol. */
+internal data class CarpetaEnLista(val carpeta: BookmarkFolder, val profundidad: Int)
+
+/**
+ * Aplana el árbol de carpetas para el desplegable, saltándose las **ajenas sin permiso de
+ * escritura** (en las compartidas con `canWrite` el servidor sí deja crear, y la web las ofrece).
+ *
+ * Una subcarpeta de una carpeta ajena sin permiso tampoco se ofrece: si el padre no vale, lo de
+ * dentro tampoco.
+ */
+internal fun aplanarCarpetas(
+    folders: List<BookmarkFolder>,
+    currentUserId: String?,
+    writableSharedFolders: Set<Int>,
+    profundidad: Int = 0
+): List<CarpetaEnLista> = folders.flatMap { folder ->
+    val propia = folder.userId == null || folder.userId == currentUserId ||
+        folder.id in writableSharedFolders
+    if (!propia) {
+        emptyList()
+    } else {
+        listOf(CarpetaEnLista(folder, profundidad)) +
+            aplanarCarpetas(folder.children.orEmpty(), currentUserId, writableSharedFolders, profundidad + 1)
+    }
 }

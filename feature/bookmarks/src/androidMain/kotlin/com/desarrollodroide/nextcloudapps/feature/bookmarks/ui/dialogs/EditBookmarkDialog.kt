@@ -24,6 +24,10 @@ fun EditBookmarkDialog(
     var url by remember { mutableStateOf(bookmark.url) }
     var description by remember { mutableStateOf(bookmark.description) }
     var tagsText by remember { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    // QA-A3-06: aquí no se validaba nada. El caso de uso exige esquema (`^(https?|ftp|file)://`),
+    // así que escribir «example.com» —que el diálogo de crear acepta y completa solo— cerraba el
+    // diálogo, perdía lo escrito y sustituía la LISTA por un error a pantalla completa.
+    var urlError by remember { mutableStateOf(false) }
     
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el
@@ -58,8 +62,17 @@ fun EditBookmarkDialog(
                 // URL (editable)
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        url = it
+                        urlError = false
+                    },
                     label = { Text("URL") },
+                    isError = urlError,
+                    supportingText = if (urlError) {
+                        { Text("Enter a valid address, like example.com") }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("bm_dlg_edit_bookmark_url"),
                     enabled = true,
                     singleLine = true
@@ -117,8 +130,15 @@ fun EditBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    onSave(title, url, description, tags)
+                    // Mismo criterio que al crear: se completa el esquema que falte y, si aun así
+                    // no vale, el diálogo se queda abierto con lo escrito y el error en el campo.
+                    val normalizada = normalizarUrl(url)
+                    if (normalizada == null) {
+                        urlError = true
+                    } else {
+                        val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        onSave(title, normalizada, description, tags)
+                    }
                 }
             ) {
                 Text("Save")
@@ -130,4 +150,25 @@ fun EditBookmarkDialog(
             }
         }
     )
+}
+
+
+/**
+ * La URL tal y como hay que mandarla, o `null` si no vale.
+ *
+ * `ManageBookmarksUseCase` exige esquema, así que «example.com» se completa a «https://example.com»
+ * —es lo que hace el diálogo de crear— en vez de rebotar contra el caso de uso.
+ */
+internal fun normalizarUrl(url: String): String? {
+    val limpia = url.trim()
+    if (limpia.isBlank()) return null
+    val conEsquema = when {
+        limpia.startsWith("http://") || limpia.startsWith("https://") -> limpia
+        // Un esquema distinto (ftp://, file://) se respeta: el caso de uso los acepta.
+        Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(limpia) -> limpia
+        else -> "https://$limpia"
+    }
+    // Detrás del esquema tiene que haber algo que parezca un host.
+    val resto = conEsquema.substringAfter("://")
+    return if (resto.isNotBlank() && !resto.startsWith("/")) conEsquema else null
 }

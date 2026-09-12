@@ -297,6 +297,12 @@ class FakeBookmarksApi : BookmarksApi {
     var lastRenamedFrom: String? = null
     val calledMethods = mutableListOf<String>()
 
+    /** (page, limit) de cada `getBookmarks`, para poder afirmar cómo se pagina (QA-A3-01). */
+    val getBookmarksCalls = mutableListOf<Pair<Int, Int>>()
+
+    /** Respuesta por página; si es null, todas las páginas devuelven [bookmarkResponse]. */
+    var bookmarkPages: List<BookmarkResponseDTO>? = null
+
     private fun <T> checkFail(block: () -> T): T {
         if (shouldFail) throw RuntimeException("API failure")
         return block()
@@ -318,7 +324,8 @@ class FakeBookmarksApi : BookmarksApi {
         rootOnly: Boolean
     ): BookmarkResponseDTO = checkFail {
         calledMethods.add("getBookmarks")
-        bookmarkResponse
+        getBookmarksCalls.add(page to limit)
+        bookmarkPages?.getOrNull(page) ?: bookmarkResponse
     }
 
     override suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO = checkFail {

@@ -322,8 +322,12 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>): Result<String> {
         getFolderHashCalls.add(Unit)
+        camposDelUltimoHash = fields
         return getFolderHashResult
     }
+
+    /** Campos pedidos en el último `getFolderHash` (QA-A3-07). */
+    var camposDelUltimoHash: List<String> = emptyList()
 
     var persistedRootHash: String? = null
     override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash
