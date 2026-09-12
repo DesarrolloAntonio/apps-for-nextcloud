@@ -17,6 +17,10 @@ import org.junit.runner.RunWith
  * ANDROID_SERIAL=<device> ./gradlew :composeApp:connectedDebugAndroidTest \
  *   -Pandroid.testInstrumentationRunnerArguments.class=…QaLoginE2ETest
  * ```
+ *
+ * Con `#dejaLaSesionDeB` / `#dejaLaSesionDeC` al final del `class=` se deja el device con la cuenta
+ * **B** o **C** en vez de la A, que es lo que hace falta para probar el lado DESTINATARIO de los
+ * shares (A11).
  */
 @RunWith(AndroidJUnit4::class)
 @SmallTest
@@ -26,5 +30,22 @@ class QaLoginE2ETest {
     fun dejaLaSesionPuesta() {
         AuthHelper.injectAuthenticatedSession()
         assertTrue("La sesión debería quedar inyectada", AuthHelper.hasActiveSession())
+    }
+
+    /**
+     * La cuenta **B**, destinataria de los shares (A11). La app guarda UNA sesión, así que esto
+     * **sustituye** a la A en este device: se usa en el segundo device, no en el de la campaña.
+     */
+    @Test
+    fun dejaLaSesionDeB() {
+        AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountB)
+        assertTrue("La sesión de B debería quedar inyectada", AuthHelper.hasActiveSession())
+    }
+
+    /** La cuenta **C**, el control negativo: no se le comparte nada. */
+    @Test
+    fun dejaLaSesionDeC() {
+        AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountC)
+        assertTrue("La sesión de C debería quedar inyectada", AuthHelper.hasActiveSession())
     }
 }

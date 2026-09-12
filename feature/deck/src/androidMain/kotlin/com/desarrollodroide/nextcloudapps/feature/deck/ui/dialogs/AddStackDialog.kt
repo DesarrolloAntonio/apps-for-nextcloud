@@ -24,12 +24,15 @@ fun AddStackDialog(
                 value = title,
                 onValueChange = { title = it },
                 label = { Text("List Title") },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                // QA-A13-08: sin esto el Intro METE UN SALTO DE LÍNEA en el título, y la columna
+                // se crea con él. Los diálogos de renombrar ya lo tenían; los de crear, no.
+                singleLine = true
             )
         },
         confirmButton = {
             TextButton(
-                onClick = { onAdd(title) },
+                onClick = { onAdd(title.trim()) },
                 enabled = title.isNotBlank()
             ) {
                 Text("Add")
