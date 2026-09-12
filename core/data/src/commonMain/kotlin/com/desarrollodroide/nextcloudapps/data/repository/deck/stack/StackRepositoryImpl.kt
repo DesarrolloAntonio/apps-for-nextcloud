@@ -655,6 +655,10 @@ class StackRepositoryImpl(
         stackDao.updateSyncStatus(stackId, SyncStatus.SYNCED)
     }
 
+    override suspend fun undoPendingStackDelete(stackId: Int) {
+        stackDao.undoLocalDelete(stackId)
+    }
+
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
         val syncedStack = newStack.toEntity(newStack.boardId).copy(syncStatus = SyncStatus.SYNCED)
 

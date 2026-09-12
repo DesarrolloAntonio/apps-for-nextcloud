@@ -44,6 +44,16 @@ interface StackDao {
     @Query("UPDATE stacks SET syncStatus = :status WHERE id = :stackId")
     suspend fun updateSyncStatus(stackId: Int, status: SyncStatus)
 
+    /**
+     * Deshace un borrado local de la lista (QA-A5-02, misma forma que en tableros).
+     *
+     * Descartar un «Delete stack» pendiente sólo cambiaba `syncStatus`, y como las consultas
+     * filtran `deletedAt = 0` la lista seguía escondida hasta que el siguiente sync del tablero la
+     * repusiera desde el servidor.
+     */
+    @Query("UPDATE stacks SET syncStatus = 'SYNCED', deletedAt = 0 WHERE id = :stackId")
+    suspend fun undoLocalDelete(stackId: Int)
+
     @Query("SELECT COUNT(*) FROM stacks WHERE syncStatus = 'PENDING_CREATE' AND boardId = :boardId")
     suspend fun getPendingCreateStacksCount(boardId: Int): Int
 

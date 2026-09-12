@@ -324,7 +324,17 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun getPendingUpdateBoardsCount() = 0
     override suspend fun getPendingDeleteBoardsCount() = 0
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {}
-    override suspend fun markBoardAsSynced(boardId: Int) {}
+    /** QA-A5-01: ids marcados «synced» sin tocar el borrado. */
+    val marcadosSynced = mutableListOf<Int>()
+    override suspend fun markBoardAsSynced(boardId: Int) {
+        marcadosSynced += boardId
+    }
+
+    /** QA-A5-01: ids a los que se les deshizo el borrado. */
+    val borradosDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingBoardDelete(boardId: Int) {
+        borradosDeshechos += boardId
+    }
     override suspend fun deletePendingBoard(boardId: Int) {}
     override fun observePendingCreateBoards() = flowOf(emptyList<Board>())
     override fun observePendingUpdateBoards() = flowOf(emptyList<Board>())
@@ -355,6 +365,12 @@ class FakeBoardRepository : BoardRepository {
 // ── Fake StackRepository ─────────────────────────────────────────────
 
 class FakeStackRepository : StackRepository {
+
+    /** QA-A5-02: listas a las que se les deshizo el borrado. */
+    val borradosDeListaDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingStackDelete(stackId: Int) {
+        borradosDeListaDeshechos += stackId
+    }
 
     /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
     var clearAllStacksEtagsCalls = 0

@@ -16,6 +16,7 @@ class SyncPendingOperationsUseCaseTest {
     private lateinit var syncManager: FakeSyncManager
     private lateinit var stackRepository: FakeStackRepository
     private lateinit var cardRepository: FakeCardRepository
+    private lateinit var boardRepository: FakeBoardRepository
     private lateinit var useCase: SyncPendingOperationsUseCase
     private val account = testAccount()
 
@@ -26,9 +27,10 @@ class SyncPendingOperationsUseCaseTest {
         cardRepository = FakeCardRepository()
         // DATA-22: descartar tableros, etiquetas y comentarios ya no cae en un `else` vacío, así
         // que el use case necesita esos dos repositorios.
+        boardRepository = FakeBoardRepository()
         useCase = SyncPendingOperationsUseCase(
             syncManager, stackRepository, cardRepository,
-            FakeBoardRepository(), FakeCommentRepository()
+            boardRepository, FakeCommentRepository()
         )
     }
 
@@ -128,6 +130,69 @@ class SyncPendingOperationsUseCaseTest {
     }
 
     @Test
+    fun `descartar un borrado de tablero DEVUELVE el tablero`() = runTest {
+        // QA-A5-01. Esto llamaba a `markBoardAsSynced`, que sólo cambia `syncStatus` y deja
+        // `deletedAt` puesto: como todas las consultas de la tabla filtran `deletedAt = 0`, el
+        // tablero seguía escondido, y en el siguiente sync `handleLocalDeletedRemoteActive` lo
+        // volvía a poner en PENDING_DELETE y acababa borrado en el servidor. El usuario descartaba
+        // el borrado y perdía el tablero igual, sin vuelta atrás.
+        val operation = PendingSyncOperation(
+            id = "op-board-del",
+            type = PendingSyncOperationType.BOARD_DELETE,
+            title = "Tablero",
+            description = "Borrado sin red",
+            entityId = 7,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(7), boardRepository.borradosDeshechos, "hay que quitar la marca de borrado")
+        assertTrue(boardRepository.marcadosSynced.isEmpty(), "con «synced» a secas el tablero se queda escondido")
+    }
+
+    @Test
+    fun `descartar un borrado de lista DEVUELVE la lista`() = runTest {
+        // QA-A5-02: misma forma que en tableros. Con «synced» a secas la lista se quedaba
+        // escondida (las consultas filtran `deletedAt = 0`) hasta que el siguiente sync del tablero
+        // la repusiera desde el servidor.
+        val operation = PendingSyncOperation(
+            id = "op-stack-del",
+            type = PendingSyncOperationType.STACK_DELETE,
+            title = "Lista",
+            description = "Borrada sin red",
+            entityId = 5,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(5), stackRepository.borradosDeListaDeshechos)
+    }
+
+    @Test
+    fun `descartar una EDICION de tablero conserva el cambio local y no toca el borrado`() = runTest {
+        // La pareja negativa: deshacer el borrado sólo vale para BOARD_DELETE; una edición
+        // descartada se queda como está, fuera de la cola.
+        val operation = PendingSyncOperation(
+            id = "op-board-upd",
+            type = PendingSyncOperationType.BOARD_UPDATE,
+            title = "Tablero",
+            description = "Renombrado sin red",
+            entityId = 7,
+            timestamp = 1000L
+        )
+
+        val result = useCase.discardPendingOperation(operation)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(7), boardRepository.marcadosSynced)
+        assertTrue(boardRepository.borradosDeshechos.isEmpty())
+    }
+
+    @Test
     fun `discardPendingOperation CARD_DELETE deletes pending card`() = runTest {
         val operation = PendingSyncOperation(
             id = "op3",
@@ -179,7 +244,9 @@ class SyncPendingOperationsUseCaseTest {
     }
 
     @Test
-    fun `discardPendingOperation STACK_DELETE marks stack as synced`() = runTest {
+    fun `discardPendingOperation STACK_DELETE devuelve la lista`() = runTest {
+        // QA-A5-02: antes esto afirmaba `markStackAsSynced`, que deja `deletedAt` puesto y la lista
+        // escondida. Descartar un borrado tiene que devolver la lista, no sólo sacarla de la cola.
         val operation = PendingSyncOperation(
             id = "op6",
             type = PendingSyncOperationType.STACK_DELETE,
@@ -192,7 +259,8 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(99), stackRepository.syncedStackIds)
+        assertEquals(listOf(99), stackRepository.borradosDeListaDeshechos)
+        assertTrue(stackRepository.syncedStackIds.isEmpty())
     }
 
     @Test

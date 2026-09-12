@@ -204,6 +204,13 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
         store.boards[boardId]?.let { store.boards[boardId] = it.copy(syncStatus = status); store.touch() }
     }
 
+    override suspend fun undoLocalDelete(boardId: Int) {
+        store.boards[boardId]?.let {
+            store.boards[boardId] = it.copy(syncStatus = SyncStatus.SYNCED, deletedAt = 0)
+            store.touch()
+        }
+    }
+
     override suspend fun getAllBoardsSync(): List<BoardEntity> =
         store.boards.values.sortedByDescending { it.lastModified }
 
@@ -273,6 +280,13 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
 
     override suspend fun updateSyncStatus(stackId: Int, status: SyncStatus) {
         store.stacks[stackId]?.let { store.stacks[stackId] = it.copy(syncStatus = status); store.touch() }
+    }
+
+    override suspend fun undoLocalDelete(stackId: Int) {
+        store.stacks[stackId]?.let {
+            store.stacks[stackId] = it.copy(syncStatus = SyncStatus.SYNCED, deletedAt = 0)
+            store.touch()
+        }
     }
 
     override suspend fun getPendingCreateStacksCount(boardId: Int) = count(boardId, SyncStatus.PENDING_CREATE)

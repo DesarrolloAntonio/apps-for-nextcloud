@@ -58,6 +58,9 @@ interface BoardRepository {
     suspend fun getPendingDeleteBoards(): List<Board>
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
+
+    /** Deshace un borrado local pendiente: el tablero vuelve a estar (QA-A5-01). */
+    suspend fun undoPendingBoardDelete(boardId: Int)
     suspend fun deletePendingBoard(boardId: Int)
 
     // Pending count operations

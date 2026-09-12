@@ -125,7 +125,9 @@ class SyncPendingOperationsUseCase(
                     stackRepository.markStackAsSynced(operation.entityId)
                 }
                 PendingSyncOperationType.STACK_DELETE -> {
-                    stackRepository.markStackAsSynced(operation.entityId)
+                    // QA-A5-02: igual que con los tableros, descartar el borrado tiene que
+                    // devolver la lista; con «synced» a secas se quedaba escondida (`deletedAt`).
+                    stackRepository.undoPendingStackDelete(operation.entityId)
                 }
                 // DATA-22: los tableros, etiquetas y comentarios caían en un `else` vacío.
                 //
@@ -138,10 +140,16 @@ class SyncPendingOperationsUseCase(
                     // Creado sin red y ya no se quiere: se tira la fila local, nunca llegó al servidor.
                     boardRepository.deletePendingBoard(operation.entityId)
                 }
-                PendingSyncOperationType.BOARD_UPDATE,
-                PendingSyncOperationType.BOARD_DELETE -> {
+                PendingSyncOperationType.BOARD_UPDATE -> {
                     // La edición local se conserva, pero deja de estar en cola.
                     boardRepository.markBoardAsSynced(operation.entityId)
+                }
+                PendingSyncOperationType.BOARD_DELETE -> {
+                    // QA-A5-01: descartar el borrado tiene que **devolver el tablero**. Marcarlo
+                    // «synced» a secas dejaba `deletedAt` puesto: el tablero seguía escondido —todas
+                    // las consultas filtran `deletedAt = 0`— y el siguiente sync lo volvía a poner
+                    // en PENDING_DELETE, así que acababa borrado en el servidor de todos modos.
+                    boardRepository.undoPendingBoardDelete(operation.entityId)
                 }
                 PendingSyncOperationType.LABEL_CREATE -> {
                     boardRepository.deletePendingLabel(operation.entityId)

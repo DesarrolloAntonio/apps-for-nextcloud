@@ -474,6 +474,12 @@ class FakeMainBoardRepository : BoardRepository {
     override suspend fun markBoardAsSynced(boardId: Int) {
         syncedBoardIds.add(boardId)
     }
+
+    /** QA-A5-01: ids a los que se les deshizo el borrado. */
+    val borradosDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingBoardDelete(boardId: Int) {
+        borradosDeshechos += boardId
+    }
     
     override suspend fun deletePendingBoard(boardId: Int) {
         deletedBoardIds.add(boardId)
@@ -587,6 +593,12 @@ class FakeMainStackRepository : StackRepository {
     override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
 
     override suspend fun markStackAsSynced(stackId: Int) {}
+
+    /** QA-A5-02: listas a las que se les deshizo el borrado. */
+    val borradosDeListaDeshechos = mutableListOf<Int>()
+    override suspend fun undoPendingStackDelete(stackId: Int) {
+        borradosDeListaDeshechos += stackId
+    }
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
     override suspend fun clearStacksCache(boardId: Int) {}
