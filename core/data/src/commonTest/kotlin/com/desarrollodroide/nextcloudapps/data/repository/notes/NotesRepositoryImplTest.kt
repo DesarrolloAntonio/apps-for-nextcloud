@@ -650,4 +650,19 @@ internal class FakeNoteDao : NoteDao {
             )
         )
     }
+
+    override suspend fun markNoteReadonly(noteId: Int, accountId: String, remoteContent: String, remoteEtag: String) {
+        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
+        upsertNote(
+            note.copy(
+                readonly = true,
+                content = remoteContent,
+                etag = remoteEtag,
+                baseEtag = remoteEtag,
+                syncStatus = NotesSyncStatus.SYNCED,
+                conflictRemoteContent = null,
+                conflictRemoteEtag = null
+            )
+        )
+    }
 }

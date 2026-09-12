@@ -128,6 +128,14 @@ class NotesSyncManager(
                         logger.d { "412 en la nota ${note.id} pero el servidor tiene lo nuestro: no es conflicto" }
                         noteDao.markNoteAsSynced(note.id, id, remote.etag, remote.modified, note.localModified)
                         synced++
+                    } else if (remote != null && remote.readonly) {
+                        // QA-A2-04: una nota compartida sin permiso de escritura contesta 412
+                        // igual que un conflicto, y quedaba en CONFLICT: un conflicto fantasma cuyo
+                        // «Keep mine» no puede funcionar nunca. El servidor sí lo dice en
+                        // `readonly`; probar a escribir no vale (un PUT que no cambia nada devuelve
+                        // 200 aunque no haya permiso).
+                        logger.w { "La nota ${note.id} es de sólo lectura: el servidor la rechaza (403)" }
+                        noteDao.markNoteReadonly(note.id, id, remote.content, remote.etag)
                     } else {
                         logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
                         noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
@@ -196,7 +204,15 @@ class NotesSyncManager(
                 .filter { it.syncStatus != NotesSyncStatus.SYNCED }
                 .map { it.id }
                 .toSet()
-            val safe = server.filter { it.id !in protected }.map { it.toEntity(id) }
+            // QA-A2-04: el `readonly` del LISTADO miente —el servidor lo devuelve `false` incluso
+            // en una nota compartida sin permiso de escritura; sólo el detalle (`GET /notes/{id}`)
+            // lo dice bien (medido el 2026-09-12)—. Así que una vez que sabemos que una nota es de
+            // sólo lectura, el listado no puede desmarcarla: si lo hiciera, la app volvería a
+            // ofrecer editarla y a intentar guardar lo que el servidor rechaza.
+            val soloLectura = noteDao.getAllNotes(id).filter { it.readonly }.map { it.id }.toSet()
+            val safe = server.filter { it.id !in protected }
+                .map { it.toEntity(id) }
+                .map { if (it.id in soloLectura) it.copy(readonly = true) else it }
             if (safe.isNotEmpty()) {
                 noteDao.upsertNotes(safe)
             }
@@ -234,4 +250,6 @@ class NotesSyncManager(
 
     override fun observeConflictCount(account: NextcloudAccount): Flow<Int> =
         noteDao.observeConflictCount(accountId(account))
+
+
 }

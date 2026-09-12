@@ -120,4 +120,16 @@ interface NoteDao {
             "WHERE id = :noteId AND accountId = :accountId"
     )
     suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?)
+
+    /**
+     * La nota resulta ser de **sólo lectura** (compartida sin permiso de escritura): se deja con el
+     * contenido del servidor y `SYNCED`, para que no se reintente para siempre, y con la marca
+     * puesta para que la UI no vuelva a ofrecer editarla (QA-A2-04).
+     */
+    @Query(
+        "UPDATE notes SET readonly = 1, content = :remoteContent, etag = :remoteEtag, " +
+            "baseEtag = :remoteEtag, syncStatus = 'SYNCED', conflictRemoteContent = NULL, " +
+            "conflictRemoteEtag = NULL WHERE id = :noteId AND accountId = :accountId"
+    )
+    suspend fun markNoteReadonly(noteId: Int, accountId: String, remoteContent: String, remoteEtag: String)
 }
