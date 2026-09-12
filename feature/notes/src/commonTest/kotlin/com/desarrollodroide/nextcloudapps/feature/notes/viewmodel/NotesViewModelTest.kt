@@ -248,6 +248,43 @@ class NotesViewModelTest {
         assertEquals("work", state.editCategory)
     }
 
+    // ── QA-A2-01: una versión que llega del servidor con el editor abierto no se pisa ──
+
+    @Test
+    fun `abrir una nota y salir sin tocarla no la escribe, aunque llegue una version nueva`() = runTest {
+        // El pull trae v2 mientras la nota está abierta. Antes, «¿hay cambios?» comparaba el búfer
+        // (v1) con la fila de Room (ya v2) y al salir subía v1 encima: sin conflicto y sin avisar.
+        setupSession()
+        val v1 = testNote(id = 5, title = "QA", content = "v1", category = "QA_Cat")
+        notesRepo.notesFlow.value = listOf(v1)
+        val viewModel = createViewModel()
+        viewModel.startEditing(v1)
+
+        notesRepo.notesFlow.value = listOf(v1.copy(content = "v2 del servidor"))
+        viewModel.closeEditorSaving()
+
+        assertTrue(
+            notesRepo.updateNoteCalls.isEmpty(),
+            "no se tocó nada: salir no puede escribir (escribió: ${notesRepo.updateNoteCalls})"
+        )
+    }
+
+    @Test
+    fun `si el usuario SI escribe, salir guarda lo suyo`() = runTest {
+        // La pareja negativa: sin ella, «no escribe» pasaría igual con un editor que no guarda nunca.
+        setupSession()
+        val v1 = testNote(id = 5, title = "QA", content = "v1", category = "QA_Cat")
+        notesRepo.notesFlow.value = listOf(v1)
+        val viewModel = createViewModel()
+        viewModel.startEditing(v1)
+
+        viewModel.updateEditContent("lo que escribe el usuario")
+        viewModel.closeEditorSaving()
+
+        val call = notesRepo.updateNoteCalls.single()
+        assertEquals("lo que escribe el usuario", call.content)
+    }
+
     @Test
     fun `saveNote updates existing note with edited fields`() = runTest {
         setupSession()

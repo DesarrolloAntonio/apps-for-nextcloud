@@ -66,6 +66,17 @@ class NotesViewModel(
     private var pendingCountJob: Job? = null
     private var conflictsJob: Job? = null
 
+    /**
+     * Lo que el editor tenía AL ABRIRSE (título, contenido, categoría).
+     *
+     * QA-A2-01: «¿hay cambios?» se calculaba comparando el búfer con la fila **actual** de Room. Si
+     * mientras la nota está abierta entra un pull con una versión nueva del servidor, esa
+     * comparación convierte el texto viejo del búfer en un «cambio» y, al salir, la app **sube el
+     * texto viejo encima del nuevo** — sin conflicto y sin avisar, porque el `If-Match` viaja con
+     * el etag recién llegado. Comparando contra lo que se abrió, no tocar nada no escribe nada.
+     */
+    private var borradorAlAbrir: Triple<String, String, String>? = null
+
     /** Serializa la resolución de la sesión: [init] y un pull-to-refresh temprano pueden pedirla a
      *  la vez, y sin esto cada uno registraría su propio juego de observadores de Room. */
     private val accountMutex = Mutex()
@@ -392,13 +403,15 @@ class NotesViewModel(
      */
     private fun NotesUiState.hasUnsavedChanges(): Boolean {
         if (!isEditing) return false
-        val original = editingNoteId?.let { id -> allNotes.firstOrNull { it.id == id } }
-        return if (original == null) {
+        val origen = borradorAlAbrir
+        return if (origen == null) {
+            // Nota nueva: sólo hay algo que guardar si el usuario escribió.
             editTitle.isNotBlank() || editContent.isNotBlank()
         } else {
-            editTitle != original.title ||
-                editContent != original.content ||
-                editCategory != original.category
+            val (tituloOrigen, contenidoOrigen, categoriaOrigen) = origen
+            editTitle != tituloOrigen ||
+                editContent != contenidoOrigen ||
+                editCategory != categoriaOrigen
         }
     }
 
@@ -417,7 +430,11 @@ class NotesViewModel(
     private suspend fun commitDraftIfDirty() {
         val state = _uiState.value
         if (!state.hasUnsavedChanges()) return
-        persistDraft(state).onFailure { error ->
+        persistDraft(state).onSuccess {
+            // Lo guardado pasa a ser el punto de partida: si no se toca nada más, salir no vuelve
+            // a escribir.
+            borradorAlAbrir = Triple(state.editTitle, state.editContent, state.editCategory)
+        }.onFailure { error ->
             logger.w(error) { "No se pudo autoguardar el borrador al cambiar de nota" }
             _uiState.update {
                 it.copy(snackbarMessage = "Couldn't save your changes: ${error.message}")
@@ -436,6 +453,7 @@ class NotesViewModel(
                     return@withLock
                 }
                 commitDraftIfDirty()
+                borradorAlAbrir = Triple(note.title, note.content, note.category)
                 _uiState.update {
                     it.copy(
                         isEditing = true,
@@ -457,6 +475,7 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 commitDraftIfDirty()
+                borradorAlAbrir = null
                 _uiState.update {
                     it.copy(
                         isEditing = true,
@@ -558,6 +577,7 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 commitDraftIfDirty()
+                borradorAlAbrir = null
                 _uiState.update {
                     it.copy(
                         isEditing = false,
@@ -647,6 +667,7 @@ class NotesViewModel(
                 _uiState.update { it.copy(isLoading = true, isSavingNote = true) }
 
                 persistDraft(state).onSuccess { savedNote ->
+                    borradorAlAbrir = null
                     _uiState.update {
                         it.copy(
                             isEditing = false,
