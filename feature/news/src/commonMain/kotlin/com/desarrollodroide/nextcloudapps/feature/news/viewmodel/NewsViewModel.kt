@@ -514,7 +514,17 @@ class NewsViewModel(
     }
 
     private fun selectItem(item: NewsItem) {
+        // Se pinta ya con lo que trae la lista —el título y la vista previa son correctos— y se
+        // completa con el cuerpo entero en cuanto Room lo devuelve (QA-A13-04): las listas de toda
+        // la cuenta traen el cuerpo recortado para no cargar ~50 MB de texto que nadie lee.
         _uiState.update { it.copy(selectedItem = item) }
+        viewModelScope.launch {
+            val account = sessionUseCase.getCurrentSession() ?: return@launch
+            val completo = getNewsItemsUseCase.getFullItem(account, item.id) ?: return@launch
+            _uiState.update { estado ->
+                if (estado.selectedItem?.id == item.id) estado.copy(selectedItem = completo) else estado
+            }
+        }
         // Mark as read on open unless the user disabled it in News settings.
         // Read from the preference flow (not uiState.settings, which is only
         // refreshed when the settings sheet loads).

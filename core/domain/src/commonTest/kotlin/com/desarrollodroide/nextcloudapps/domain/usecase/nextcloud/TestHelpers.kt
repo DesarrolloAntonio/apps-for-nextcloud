@@ -237,6 +237,9 @@ class FakeBoardRepository : BoardRepository {
 // =============================================================================
 
 class FakeNewsRepository : NewsRepository {
+
+    /** QA-A13-04 */
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
     val clearLocalCacheCalls = mutableListOf<Unit>()
 
     override suspend fun clearLocalCache() { clearLocalCacheCalls.add(Unit) }
