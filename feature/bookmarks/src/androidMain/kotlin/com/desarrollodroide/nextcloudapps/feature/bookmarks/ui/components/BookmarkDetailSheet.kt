@@ -193,16 +193,7 @@ fun BookmarkDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         bookmark.tags.forEach { tag ->
-                            AssistChip(
-                                onClick = { },
-                                label = { Text(tag, fontSize = 12.sp) },
-                                modifier = Modifier.height(28.dp),
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                    labelColor = MaterialTheme.colorScheme.primary
-                                ),
-                                border = null
-                            )
+                            EtiquetaChip(tag)
                         }
                     }
                 }

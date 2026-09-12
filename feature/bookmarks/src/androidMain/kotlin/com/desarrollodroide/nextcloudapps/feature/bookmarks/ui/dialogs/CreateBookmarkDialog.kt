@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.EtiquetaChip
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -130,14 +131,7 @@ fun CreateBookmarkDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
-                            AssistChip(
-                                onClick = { },
-                                label = { Text(tag) },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                    labelColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
+                            EtiquetaChip(tag)
                         }
                     }
                 }

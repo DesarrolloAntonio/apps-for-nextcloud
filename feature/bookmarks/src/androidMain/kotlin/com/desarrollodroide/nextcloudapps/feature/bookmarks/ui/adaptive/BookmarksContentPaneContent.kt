@@ -160,6 +160,9 @@ fun BookmarksContentPaneContent(
         activeFilter == BookmarkFilter.ARCHIVED -> "Archived"
         activeFilter == BookmarkFilter.DUPLICATED -> "Duplicated"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "Broken Links"
+        // QA-A3-12: era el único filtro sin título, así que la barra decía «Bookmarks» y no había
+        // forma de saber que estabas en una vista filtrada.
+        activeFilter == BookmarkFilter.UNTAGGED -> "Untagged"
         activeFilter == BookmarkFilter.TRASH -> "Trash"
         selectedFolder != null -> selectedFolder.title
         else -> "Bookmarks"

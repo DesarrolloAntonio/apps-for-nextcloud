@@ -53,6 +53,8 @@ fun BookmarksDialogs(
     onDismissBulkFolderMove: () -> Unit = {},
     showBulkFolderDeleteConfirm: Boolean = false,
     onDismissBulkFolderDelete: () -> Unit = {},
+    /** QA-A3-10: la hoja de detalle pide confirmación por el mismo sitio que el menú ⋮. */
+    onRequestDelete: (Bookmark) -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
     val portapapeles = LocalClipboardManager.current
@@ -246,9 +248,12 @@ SelectionContainer {
                     viewModel.clickBookmark(bookmark)
                     onBookmarkClick(bookmark)
                 },
+                // QA-A3-10: «Delete Bookmark» borraba al primer toque, mientras que el mismo
+                // borrado desde el menú ⋮ y desde el lote sí preguntan. Ahora pasa por el mismo
+                // diálogo de confirmación.
                 onDelete = {
-                    viewModel.deleteBookmark(bookmark.id)
                     viewModel.selectBookmark(null)
+                    onRequestDelete(bookmark)
                 }
             )
         }

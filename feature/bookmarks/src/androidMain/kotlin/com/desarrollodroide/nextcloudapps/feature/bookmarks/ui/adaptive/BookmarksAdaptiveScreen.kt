@@ -345,6 +345,7 @@ fun BookmarksAdaptiveScreen(
         onDismissBulkTag = { showBulkTagDialog = false },
         showBulkFolderMoveDialog = showBulkFolderMoveDialog,
         onDismissBulkFolderMove = { showBulkFolderMoveDialog = false },
+        onRequestDelete = { bookmarkToDelete = it },
         showBulkFolderDeleteConfirm = showBulkFolderDeleteConfirm,
         onDismissBulkFolderDelete = { showBulkFolderDeleteConfirm = false },
         onBookmarkClick = onBookmarkClick
