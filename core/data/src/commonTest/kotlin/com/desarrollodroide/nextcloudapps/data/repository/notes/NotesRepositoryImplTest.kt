@@ -353,6 +353,36 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `borrar una nota de solo lectura no la esconde ni deja un pendiente zombi`() = runTest {
+        // QA-A2-06. El borrado es optimista: la fila pasa a PENDING_DELETE y la lista la esconde al
+        // instante. Sobre una nota compartida sin permiso de escritura el servidor contesta 403, así
+        // que la nota desaparecía de la app con un «Note deleted» mientras seguía viva en el
+        // servidor, y la fila se quedaba PENDING_DELETE para siempre inflando el badge de sync
+        // (medido en el emulador el 2026-09-12).
+        fakeDao.stored.add(entity(id = 9, accountId = accountAId).copy(readonly = true))
+
+        val result = repository.deleteNote(accountA, noteId = 9)
+
+        assertTrue(result.isFailure, "hay que decirlo, no encolarlo")
+        val fila = fakeDao.stored.single { it.id == 9 }
+        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus, "la fila no puede quedar en PENDING_DELETE")
+        assertTrue(fakeApi.deletedIds.isEmpty(), "ni siquiera se intenta contra el servidor")
+    }
+
+    @Test
+    fun `borrar una nota normal sigue escondiendola y encolando el borrado`() = runTest {
+        // La pareja negativa: sin esto, «no se esconde» pasaría igual con un código que dejase de
+        // borrar nada nunca.
+        fakeDao.stored.add(entity(id = 9, accountId = accountAId))
+
+        val result = repository.deleteNote(accountA, noteId = 9)
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeDao.stored.none { it.id == 9 }, "el servidor confirmó: la fila se va")
+        assertEquals(listOf(9), fakeApi.deletedIds)
+    }
+
+    @Test
     fun getCachedNotes_returnsOnlyThisAccountsNotes() = runTest {
         fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Mine"))
         fakeDao.stored.add(entity(id = 2, accountId = "bob@https://other.test.com", title = "Bob's"))
@@ -449,7 +479,7 @@ class NotesRepositoryImplTest {
 // =============================================================================
 
 internal data class GetNotesCall(val category: String?, val ifNoneMatch: String?)
-internal data class UpdateNoteCall(val id: Int, val ifMatch: String?)
+internal data class UpdateNoteCall(val id: Int, val ifMatch: String?, val content: String? = null)
 
 internal class FakeNotesApi : NotesApi {
 
@@ -465,6 +495,8 @@ internal class FakeNotesApi : NotesApi {
     var throwOnDelete: Exception? = null
 
     val getNotesCalls = mutableListOf<GetNotesCall>()
+    /** Títulos POSTeados, para poder afirmar que NO se creó nada. */
+    val createdTitles = mutableListOf<String>()
     val updateCalls = mutableListOf<UpdateNoteCall>()
     val deletedIds = mutableListOf<Int>()
 
@@ -492,6 +524,7 @@ internal class FakeNotesApi : NotesApi {
         favorite: Boolean
     ): NoteDTO {
         throwOnCreate?.let { throw it }
+        createdTitles.add(title)
         return NoteDTO(
             id = 100,
             title = title,
@@ -510,7 +543,7 @@ internal class FakeNotesApi : NotesApi {
         favorite: Boolean?,
         ifMatch: String?
     ): NoteDTO {
-        updateCalls.add(UpdateNoteCall(id, ifMatch))
+        updateCalls.add(UpdateNoteCall(id, ifMatch, content))
         throwOnUpdate?.let { throw it }
         return NoteDTO(
             id = id,

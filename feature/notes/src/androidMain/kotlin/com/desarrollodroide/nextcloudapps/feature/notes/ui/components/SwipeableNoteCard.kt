@@ -96,8 +96,12 @@ fun SwipeableNoteCard(
                             actionTriggered = false
                         },
                         onHorizontalDrag = { _, dragAmount ->
+                            // QA-A2-06: en una nota de sólo lectura no se arrastra hacia la
+                            // izquierda: enseñar la papelera para luego no borrar nada es peor que
+                            // no ofrecerla.
+                            val minimo = if (note.readonly) 0f else -swipeThreshold * 1.5f
                             offsetX = (offsetX + dragAmount)
-                                .coerceIn(-swipeThreshold * 1.5f, swipeThreshold * 1.5f)
+                                .coerceIn(minimo, swipeThreshold * 1.5f)
                         }
                     )
                 }

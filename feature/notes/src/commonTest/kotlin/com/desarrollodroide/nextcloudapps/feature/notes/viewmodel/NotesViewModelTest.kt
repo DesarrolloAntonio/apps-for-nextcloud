@@ -392,6 +392,46 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `volver a un valor anterior DESPUES de un autoguardado tambien se guarda`() = runTest {
+        // QA-A2-08. «¿Hay cambios?» se compara con lo que el editor abrió (QA-A2-01), pero tras un
+        // autoguardado ese origen ya no es lo que hay guardado. Quitar la categoría —se guarda— y
+        // devolverla dejaba el buffer igual que al abrir, así que parecía «sin cambios» y no se
+        // volvía a escribir: el editor enseñaba «QA_Cat» y el servidor se quedaba sin categoría
+        // (medido en el emulador el 2026-09-12).
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5, title = "T", content = "c", category = "QA_Cat"))
+
+        viewModel.updateEditCategory("")
+        advanceTimeBy(2_500)
+        runCurrent()
+        assertEquals("", notesRepo.updateNoteCalls.single().category)
+
+        viewModel.updateEditCategory("QA_Cat")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        assertEquals(2, notesRepo.updateNoteCalls.size, "devolver el valor original es un cambio: hay que guardarlo")
+        assertEquals("QA_Cat", notesRepo.updateNoteCalls.last().category)
+    }
+
+    @Test
+    fun `sin tocar nada el autoguardado no escribe`() = runTest {
+        // La pareja negativa: sin esto, «se guarda» pasaría igual con un código que escribiera en
+        // cada pausa, que es justo lo que QA-A2-01 arregló (pisar al servidor sin que nadie toque
+        // el teclado).
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5, title = "T", content = "c", category = "QA_Cat"))
+
+        viewModel.updateEditCategory("QA_Cat")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        assertTrue(notesRepo.updateNoteCalls.isEmpty(), "no hay nada que guardar")
+    }
+
+    @Test
     fun `typing again before the pause elapses does not write twice`() = runTest {
         setupSession()
         val viewModel = createViewModel()

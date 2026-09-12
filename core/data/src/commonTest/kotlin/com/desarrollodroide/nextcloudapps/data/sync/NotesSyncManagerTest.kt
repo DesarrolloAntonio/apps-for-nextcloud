@@ -119,6 +119,46 @@ class NotesSyncManagerTest {
         assertTrue(!fila.readonly)
     }
 
+    @Test
+    fun `una nota creada cuya respuesta se perdio se ADOPTA aunque el borrador haya cambiado`() = runTest {
+        // QA-A2-07. El POST llegó al servidor pero la respuesta no volvió, así que la fila se quedó
+        // con su id temporal. Mientras tanto el autoguardado siguió escribiendo, o sea que el
+        // contenido local YA no es el de la copia del servidor. Exigir que coincidiera el contenido
+        // hacía que no se reconociera y se creaba otra vez: el servidor renombraba la segunda a
+        // «QA_MD (2)» y el usuario acababa con la nota duplicada (medido el 2026-09-12).
+        dao.upsertNote(pendiente(id = -7, texto = "v2, ya con el cuerpo").copy(
+            title = "QA_MD",
+            syncStatus = NotesSyncStatus.PENDING_CREATE
+        ))
+        api.notesToReturn = listOf(dtoRemoto(id = 5110, texto = "", soloLectura = false).copy(title = "QA_MD"))
+
+        syncManager.pushPending(account)
+
+        assertTrue(api.createdTitles.isEmpty(), "no se puede volver a crear: ya está en el servidor")
+        assertNull(dao.stored.firstOrNull { it.id == -7 }, "la fila temporal se sustituye")
+        val fila = dao.stored.single { it.accountId == accountId }
+        assertEquals(5110, fila.id, "adopta el id que el servidor ya le había dado")
+        assertEquals("v2, ya con el cuerpo", fila.content, "y gana lo último que escribió el usuario")
+        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
+        assertEquals(listOf(5110), api.updateCalls.map { it.id }, "la copia vieja se actualiza")
+    }
+
+    @Test
+    fun `si el servidor no tiene ninguna nota con ese titulo, se crea de verdad`() = runTest {
+        // La pareja negativa: sin esto, «no se duplica» pasaría igual con un código que no crease
+        // nunca nada y perdiera en silencio todas las notas escritas sin red.
+        dao.upsertNote(pendiente(id = -7, texto = "nota nueva").copy(
+            title = "QA_Otra",
+            syncStatus = NotesSyncStatus.PENDING_CREATE
+        ))
+        api.notesToReturn = listOf(dtoRemoto(id = 5110, texto = "", soloLectura = false).copy(title = "QA_MD"))
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf("QA_Otra"), api.createdTitles)
+        assertEquals(NotesSyncStatus.SYNCED, dao.stored.single { it.accountId == accountId }.syncStatus)
+    }
+
     private fun dtoRemoto(id: Int, texto: String, soloLectura: Boolean) = NoteDTO(
         id = id,
         title = "Nota $id",

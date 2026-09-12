@@ -407,6 +407,14 @@ class NotesRepositoryImpl(
         }
         val existing = noteDao.getNoteById(noteId, id) ?: return Result.success(Unit)
 
+        // QA-A2-06: sin permiso de escritura el servidor contesta 403 al DELETE, y como el borrado
+        // es optimista la nota desaparecía de la lista con un «Note deleted» mientras seguía viva
+        // en el servidor, con la fila atascada en PENDING_DELETE **para siempre** (badge incluido).
+        // Igual que en `updateNote`: no se encola, se dice.
+        if (existing.readonly) {
+            return Result.failure(IllegalStateException("This note is read-only"))
+        }
+
         // Soft-delete: hidden from the list immediately, row survives until the server confirms.
         noteDao.upsertNote(
             existing.copy(

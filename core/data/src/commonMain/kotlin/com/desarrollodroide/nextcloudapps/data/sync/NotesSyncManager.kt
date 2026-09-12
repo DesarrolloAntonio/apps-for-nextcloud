@@ -79,18 +79,43 @@ class NotesSyncManager(
             val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
             creates.forEach { note ->
                 try {
+                    // QA-A2-07: la pareja NO puede exigir que el contenido coincida. El
+                    // autoguardado sube la nota cada dos segundos, así que entre el POST cuya
+                    // respuesta se perdió y el reintento el borrador YA ha cambiado: el gemelo no
+                    // casaba y se volvía a crear —con el servidor renombrando la copia a
+                    // «QA_MD (2)»— (medido en el emulador el 2026-09-12, contra el NAS).
+                    //
+                    // En Notes el título ES el nombre del fichero dentro de su categoría, y el
+                    // servidor renombra los choques, así que **no pueden existir dos notas con el
+                    // mismo título y categoría**: una que el servidor tiene y nosotros no conocemos,
+                    // con nuestro mismo título, es nuestra.
                     val twin = serverNotes.firstOrNull {
                         it.id !in localIds &&
                             it.title == note.title &&
-                            it.content == note.content &&
                             it.category == note.category
                     }
-                    val real = twin ?: notesApi.createNote(
-                        title = note.title,
-                        content = note.content,
-                        category = note.category,
-                        favorite = note.favorite
-                    ).toDomain()
+                    val real = when {
+                        // Adoptada y además vieja: lo que el servidor tiene es una foto anterior
+                        // del borrador, así que se le sube la actual en vez de descartarla.
+                        twin != null && (twin.content != note.content || twin.favorite != note.favorite) ->
+                            notesApi.updateNote(
+                                id = twin.id,
+                                title = note.title,
+                                content = note.content,
+                                category = note.category,
+                                favorite = note.favorite,
+                                ifMatch = twin.etag.takeIf { it.isNotBlank() }
+                            ).toDomain()
+
+                        twin != null -> twin
+
+                        else -> notesApi.createNote(
+                            title = note.title,
+                            content = note.content,
+                            category = note.category,
+                            favorite = note.favorite
+                        ).toDomain()
+                    }
                     noteDao.replacePendingNote(note.id, id, real.toEntity(id))
                     synced++
                 } catch (e: Exception) {

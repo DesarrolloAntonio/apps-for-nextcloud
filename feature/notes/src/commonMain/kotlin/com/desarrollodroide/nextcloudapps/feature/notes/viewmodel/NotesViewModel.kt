@@ -538,6 +538,13 @@ class NotesViewModel(
         if (!state.hasUnsavedChanges()) return
         persistDraft(state).fold(
             onSuccess = { savedNote ->
+                // QA-A2-08: lo guardado pasa a ser el punto de partida, igual que en
+                // `commitDraftIfDirty`. Sin esto el origen se quedaba en la foto de cuando se ABRIÓ
+                // la nota, así que volver a un valor anterior —quitar la categoría y devolverla,
+                // borrar una frase y reescribirla— parecía «sin cambios» y NO se guardaba: el
+                // editor enseñaba una cosa y el servidor tenía otra (medido en el emulador el
+                // 2026-09-12 con la categoría).
+                borradorAlAbrir = Triple(state.editTitle, state.editContent, state.editCategory)
                 if (state.editingNoteId == null) {
                     _uiState.update {
                         if (it.isEditing && it.editingNoteId == null) {
