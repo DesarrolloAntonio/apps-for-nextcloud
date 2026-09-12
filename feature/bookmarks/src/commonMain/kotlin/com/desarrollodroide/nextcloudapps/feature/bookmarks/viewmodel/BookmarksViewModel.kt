@@ -525,7 +525,7 @@ class BookmarksViewModel(
                     val stillPending = syncPendingBookmarksUseCase
                         .observePendingSyncCount(account).firstOrNull() ?: 0
                     if (stillPending > 0) {
-                        showSnackbar("$stillPending change(s) couldn't sync yet — will retry")
+                        showSnackbar("${countOf(stillPending, "change")} couldn't sync yet — will retry")
                     }
                 }
             } finally {

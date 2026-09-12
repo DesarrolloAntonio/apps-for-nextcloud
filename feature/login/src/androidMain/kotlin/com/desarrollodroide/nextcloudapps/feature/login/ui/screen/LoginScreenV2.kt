@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.screen
 
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,10 +75,22 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 
-// Nextcloud brand colors
-private val NextcloudBlue = Color(0xFF0082C9)
-private val NextcloudDarkBlue = Color(0xFF00639B)
-private val DarkNavy = Color(0xFF001F3F)
+
+// QA-A1-04: el login era la única pantalla que no siguió el rediseño — azul de Nextcloud fijo
+// mientras el resto de la app es terracota (y cambia con la paleta que elija el usuario). El
+// degradado se calcula ahora del tema, oscureciendo el color primario, así vale en claro y en
+// oscuro y con las nueve paletas.
+@Composable
+private fun loginBackgroundBrush(): Brush {
+    val base = MaterialTheme.colorScheme.primary
+    return Brush.linearGradient(
+        colors = listOf(
+            base,
+            lerp(base, Color.Black, 0.35f),
+            lerp(base, Color.Black, 0.72f),
+        )
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,15 +190,7 @@ internal fun LoginScreenV2(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        NextcloudBlue.copy(alpha = 0.8f),
-                        NextcloudDarkBlue,
-                        DarkNavy
-                    )
-                )
-            )
+            .background(loginBackgroundBrush())
     ) {
         // Floating clouds decoration
         FloatingCloudsDecoration()
@@ -425,11 +430,13 @@ private fun LoginCardV2(
 
     // Gate Connect on the inline validator's verdict. Letting the user tap
     // through while Checking races the validator; letting them tap through on
-    // Invalid just re-surfaces the same error message we already showed inline.
+    // an Invalid that retrying can't fix (not a Nextcloud, bad address) just
+    // re-surfaces the same error. A retryable one (no network, timeout, 5xx)
+    // stays tappable: Connect validates again (QA-A1-02).
     val inlineValidation = loginFormState.serverValidation
     val canConnect = loginFormState.serverUrl.isNotBlank() &&
             inlineValidation !is ServerValidationUiState.Checking &&
-            inlineValidation !is ServerValidationUiState.Invalid
+            !(inlineValidation is ServerValidationUiState.Invalid && !inlineValidation.retryable)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -520,7 +527,7 @@ private fun LoginCardV2(
                 enabled = canConnect && !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NextcloudBlue,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
                 ),
                 elevation = ButtonDefaults.buttonElevation(
@@ -746,7 +753,7 @@ private fun CredentialsBottomSheet(
                     onCheckedChange = onRememberSessionChange,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = NextcloudBlue
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -798,7 +805,7 @@ private fun CredentialsBottomSheet(
                 enabled = canSignIn && !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NextcloudBlue,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
                 ),
                 elevation = ButtonDefaults.buttonElevation(
@@ -875,7 +882,7 @@ private fun StyledTextFieldV2(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (effectiveError) MaterialTheme.colorScheme.error else NextcloudBlue
+                    tint = if (effectiveError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
             },
             trailingIcon = when {
@@ -932,7 +939,7 @@ private fun StyledTextFieldV2(
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = NextcloudBlue,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                 errorBorderColor = MaterialTheme.colorScheme.error,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),

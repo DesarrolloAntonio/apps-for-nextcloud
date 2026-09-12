@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.model.NextcloudLoginLink
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
+import com.desarrollodroide.nextcloudapps.feature.login.model.isRetryable
 import com.desarrollodroide.nextcloudapps.feature.login.model.parseNextcloudLoginLink
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -143,7 +144,10 @@ class LoginViewModel(
             is ServerValidationResult.Valid ->
                 ServerValidationUiState.Valid(version = result.versionString)
             else ->
-                ServerValidationUiState.Invalid(message = result.toUserMessage())
+                ServerValidationUiState.Invalid(
+                    message = result.toUserMessage(),
+                    retryable = result.isRetryable()
+                )
         }
         logger.d { "Inline validation result for $url -> $uiState" }
         _loginFormState.update { it.copy(serverValidation = uiState) }
@@ -416,9 +420,17 @@ class LoginViewModel(
         
         logger.d { "Performing manual login for user: $username (remember: $rememberSession)" }
         _uiState.update { LoginUiState.Loading }
-        
+
         viewModelScope.launch {
             try {
+                // QA-A1-03: `loginDirect` sólo sabe «es un servidor, sí o no», así que sin red
+                // decía «Not a valid Nextcloud server». La validación distingue red, timeout,
+                // certificado… y da el mismo mensaje que el campo de la URL.
+                val validation = loginUseCase.validateServer(serverUrl)
+                if (validation !is ServerValidationResult.Valid) {
+                    _uiState.update { LoginUiState.Error(validation.toUserMessage()) }
+                    return@launch
+                }
                 val result = loginUseCase.loginDirect(
                     serverUrl = serverUrl,
                     username = username,

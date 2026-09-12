@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.theme
 
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -304,6 +308,20 @@ fun AppTheme(
             getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: fallbackScheme
         // Priority 3: Default — la paleta terracota del diseño, sin pasar por HCT.
         else -> fallbackScheme
+    }
+
+    // QA-A1-15: `enableEdgeToEdge()` pinta los iconos de la barra de estado según el tema del
+    // SISTEMA, no el de la app. Con la app en oscuro y el sistema en claro salían iconos negros
+    // sobre fondo oscuro: la hora y la batería no se leían. Aquí se atan al tema de la app.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val ventana = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(ventana, view).apply {
+                isAppearanceLightStatusBars = !isDarkTheme
+                isAppearanceLightNavigationBars = !isDarkTheme
+            }
+        }
     }
 
     CompositionLocalProvider(LocalBackdropBlurEnabled provides useBlurEffects) {

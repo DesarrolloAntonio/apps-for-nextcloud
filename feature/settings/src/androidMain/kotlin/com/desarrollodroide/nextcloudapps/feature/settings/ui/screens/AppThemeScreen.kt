@@ -66,6 +66,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.BorderStroke
 
 /**
  * *App Theme*, del lienzo de Claude Design («Nextcloud apps Android», *06 — App Theme*).
@@ -321,15 +323,32 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                 }
             }
 
+            // Botones de MUESTRA: enseñan los tres estilos con la paleta elegida, no hacen nada.
+            // Eran `Button(onClick = {})`, o sea controles muertos —TalkBack los anunciaba como
+            // botones y al tocarlos no pasaba nada (QA-A1-11)—. Ahora son dibujo: sin acción y
+            // fuera del árbol de accesibilidad, que es lo que son.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp),
+                    .padding(top = 16.dp)
+                    .clearAndSetSemantics { },
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(onClick = {}, modifier = Modifier.weight(1f)) { Text("Filled") }
-                FilledTonalButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Tonal") }
-                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Text") }
+                Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.primary,
+                        disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+                    )) { Text("Filled") }
+                FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        disabledContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )) { Text("Tonal") }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        disabledContentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text("Text") }
             }
 
             Text(

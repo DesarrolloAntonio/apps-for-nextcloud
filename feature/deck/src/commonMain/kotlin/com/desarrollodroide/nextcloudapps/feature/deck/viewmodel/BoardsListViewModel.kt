@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 /**
  * Helper data class for type-safe combine operations with 4 elements
@@ -485,7 +486,7 @@ class BoardsListViewModel(
                             val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
                             if (leftover > 0) {
                                 _error.value =
-                                    "$leftover change(s) could not be synced. They are still queued."
+                                    "${countOf(leftover, "change")} could not be synced. They are still queued."
                             }
                             // Reload boards after sync
                             manageBoardUseCase.syncBoards(account)

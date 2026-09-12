@@ -7,6 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -133,6 +135,13 @@ fun SettingsRow(
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
     onClick: (() -> Unit)? = null,
+    /**
+     * Si la fila ES un interruptor, su estado. Entonces la fila entera se anuncia como *switch*
+     * con su nombre y su estado, y el `Switch` de [trailing] va con `onCheckedChange = null`.
+     * Antes eran dos objetivos para la misma acción y el interruptor, sin nombre, TalkBack lo leía
+     * como «switch, off» a secas (QA-A1-07).
+     */
+    toggled: Boolean? = null,
     danger: Boolean = false,
     showDivider: Boolean = true,
     trailing: @Composable (() -> Unit)? = null,
@@ -171,7 +180,15 @@ fun SettingsRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (onClick != null) {
+                    if (onClick != null && toggled != null) {
+                        Modifier.toggleable(
+                            value = toggled,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Switch,
+                            onValueChange = { onClick() },
+                        )
+                    } else if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interactionSource,
                             indication = null,
