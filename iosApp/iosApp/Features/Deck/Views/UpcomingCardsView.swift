@@ -554,7 +554,8 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
             laterCards: [],
             noDueDateCards: [],
             isLoading: true,
-            expandedSections: Set()
+            expandedSections: Set(),
+            actionError: nil
         )
         self.expandedSections = Set(UpcomingCategory.allCases)
         self.viewModel = KoinHelper.shared.getUpcomingCardsViewModel()

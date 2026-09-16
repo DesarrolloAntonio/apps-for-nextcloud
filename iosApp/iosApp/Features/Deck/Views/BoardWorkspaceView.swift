@@ -1918,6 +1918,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         self.uiState = BoardUiState(
             board: nil,
             stacks: [],
+            allStacks: [],
             isLoading: true,
             error: nil,
             showArchivedCards: false,
