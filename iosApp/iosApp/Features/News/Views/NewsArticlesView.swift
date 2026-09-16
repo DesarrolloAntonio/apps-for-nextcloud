@@ -109,12 +109,12 @@ struct NewsArticlesView: View {
     @State private var stickyStarredIds: Set<Int64> = []
 
     // Mark-as-read tracking via per-row geometry (iOS 18 .onGeometryChange).
-    // rowMaxYs maps item id → maxY in the List's named coord space.
-    // A row with maxY < 0 has scrolled OFF THE TOP of the visible region.
+    // rowMinYs maps item id → minY in the List's named coord space.
+    // A row with minY < 0 is cut by the top edge, so every row BEFORE it has scrolled off the top.
     // lastReadIndex is a monotonic high-water mark — only grows. Scroll UP never marks anything.
     @State private var markAsReadTimer: Timer? = nil
     @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
-    @State private var rowMaxYs: [Int64: CGFloat] = [:]
+    @State private var rowMinYs: [Int64: CGFloat] = [:]
     @State private var lastReadIndex: Int = -1  // -1 sentinel = nothing marked yet
     // Ignore transient geometry reports right after a feed/folder change.
     // Without this, the scrollTo-top animation + the deferred Kotlin→Swift item
@@ -397,7 +397,7 @@ struct NewsArticlesView: View {
             // Reset mark-as-read tracking on filter change
             markAsReadTimer?.invalidate()
             lastReadIndex = -1
-            rowMaxYs.removeAll()
+            rowMinYs.removeAll()
 
             // Capture sticky IDs when applying a filter
             switch selectedFilter {
@@ -605,10 +605,15 @@ struct NewsArticlesView: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         swipeButton(for: viewModel.settings.swipeLeftAction, article: article)
                     }
+                    // Se mide el `minY`, no el `maxY`: el `List` suelta la celda en cuanto su borde
+                    // inferior cruza el de arriba, así que el `maxY` de una fila nunca llega a
+                    // informar un valor negativo (medido: el último que llega es 0,67 o 2,0). Antes
+                    // de Mist funcionaba de rebote, porque el `listRowInsets` de 8 pt dejaba la fila
+                    // más baja que su celda; con el aire dentro de la fila eso se acabó.
                     .onGeometryChange(for: CGFloat.self) { geo in
-                        geo.frame(in: .named("articleListSpace")).maxY
-                    } action: { _, newMaxY in
-                        rowMaxYs[article.id] = newMaxY
+                        geo.frame(in: .named("articleListSpace")).minY
+                    } action: { _, newMinY in
+                        rowMinYs[article.id] = newMinY
                         updateMarkAsReadFromGeometry()
                     }
                     // Los `listRow*` tienen que ir **lo último**, DETRÁS de `.onGeometryChange`.
@@ -638,13 +643,13 @@ struct NewsArticlesView: View {
                 stickyStarredIds.removeAll()
                 markAsReadTimer?.invalidate()
                 lastReadIndex = -1
-                rowMaxYs.removeAll()
+                rowMinYs.removeAll()
                 await viewModel.refresh()
             }
             // IOS-8: cambiar el filtro o el orden reemplaza `displayedItems` ENTERO y anima un
             // scrollTo-top, pero `resetScrollState()` —lo único que abre la ventana de 0,6 s en la
             // que se ignora la geometría— solo se llamaba al cambiar de feed o de carpeta. Con
-            // `lastReadIndex` y `rowMaxYs` vivos sobre una lista nueva, el marcador de leídos se
+            // `lastReadIndex` y `rowMinYs` vivos sobre una lista nueva, el marcador de leídos se
             // disparaba sobre artículos que el usuario no había visto jamás: hasta 50 de golpe.
             // En el iPad es peor todavía, porque ahí alternar Unread↔Starred deja feed y folder
             // en `nil` y no había ningún reset posible.
@@ -719,7 +724,7 @@ struct NewsArticlesView: View {
     private func resetScrollState() {
         markAsReadTimer?.invalidate()
         lastReadIndex = -1
-        rowMaxYs.removeAll()
+        rowMinYs.removeAll()
         stickyUnreadIds.removeAll()
         stickyStarredIds.removeAll()
         // Settling window: ignore geometry reports while the new feed's items
@@ -729,23 +734,24 @@ struct NewsArticlesView: View {
     }
 
     /// Recompute the high-water mark from per-row geometry.
-    /// A row with maxY < 0 (in the List's coord space) has scrolled OFF THE TOP.
-    /// We pick the HIGHEST such index. Monotonic guard rejects scroll-UP.
+    /// The HIGHEST row with minY < 0 is the one cut by the top edge: it is still on screen, but
+    /// every row before it has scrolled OFF THE TOP. Monotonic guard rejects scroll-UP.
     private func updateMarkAsReadFromGeometry() {
+        var cutByTopEdge = -1
+        for (idx, item) in displayedItems.enumerated() {
+            guard let minY = rowMinYs[item.id] else { continue }
+            if minY < 0 && idx > cutByTopEdge {
+                cutByTopEdge = idx
+            }
+        }
+        let highestPast = cutByTopEdge - 1
+
         guard !isViewingDetail else { return }
         guard viewModel.settings.markReadOnScroll else { return }
         // Drop geometry reports during the post-feed-change settling window.
         // The scrollTo-top animation + deferred item propagation can produce
-        // transient maxY<0 readings that have nothing to do with user scroll.
+        // transient minY<0 readings that have nothing to do with user scroll.
         guard Date() >= ignoreGeometryUntil else { return }
-
-        var highestPast = -1
-        for (idx, item) in displayedItems.enumerated() {
-            guard let maxY = rowMaxYs[item.id] else { continue }
-            if maxY < 0 && idx > highestPast {
-                highestPast = idx
-            }
-        }
 
         guard highestPast > lastReadIndex else { return }
 
