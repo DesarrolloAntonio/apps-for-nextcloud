@@ -126,6 +126,7 @@ class NewsViewModelWrapper: ObservableObject {
             error: nil,
             searchQuery: "",
             currentFilter: .all,
+            articlesPaneVisible: false,
             totalUnreadCount: 0,
             totalStarredCount: 0,
             settings: defaultSettings,
