@@ -480,6 +480,35 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun updateCard_titleOnly_keepsTheDescriptionSomeoneElseSavedMeanwhile() = runTest {
+        // QA17-03-01: la web cambió la descripción; la app, con la copia vieja, cambia sólo el título.
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Original")
+            .copy(description = "vieja, la de la copia local")
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+            .copy(description = "escrita en la web hace un momento")
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Nuevo", stackId = 1)
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(title = Patch.Set("Nuevo")))
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals("Nuevo", sent.title)
+        assertEquals("escrita en la web hace un momento", sent.description)
+    }
+
+    @Test
+    fun updateCard_descriptionPatch_winsOverTheServerCopy() = runTest {
+        // La pareja: lo que el usuario sí ha cambiado es lo que se manda, aunque el servidor tenga otra cosa.
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Original")
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+            .copy(description = "la del servidor")
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(description = Patch.Set("la del usuario")))
+
+        assertEquals("la del usuario", assertNotNull(fakeDeckApi.lastUpdateCardArgs).description)
+    }
+
+    @Test
     fun updateCard_titleOnlyPatch_sendsCachedDuedateDoneColorOrderStartdate() = runTest {
         seedRichCard()
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "New", stackId = 1)
