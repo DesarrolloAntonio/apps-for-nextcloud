@@ -7,6 +7,10 @@ import io.ktor.http.HttpMethod
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpRequestRetry
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.plugin
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
@@ -151,6 +155,20 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
  */
 expect fun createPlatformHttpClient(json: Json): HttpClient
 
+/**
+ * Avisa a [session] de cada 401 (QA17-01-11). Va en `HttpSend` para ver **cada envío real** con
+ * sus cabeceras, sea cual sea la API que lo hizo; la sesión decide si el 401 era suyo.
+ */
+fun HttpClient.reportRejectedSessionTo(session: NextcloudNetworkSession): HttpClient = apply {
+    plugin(HttpSend).intercept { request ->
+        val call = execute(request)
+        if (call.response.status == HttpStatusCode.Unauthorized) {
+            session.reportUnauthorized(request.headers[HttpHeaders.Authorization])
+        }
+        call
+    }
+}
+
 val networkModule = module {
     single {
         Json {
@@ -164,7 +182,7 @@ val networkModule = module {
     }
 
     single(named(NEXTCLOUD_CLIENT)) {
-        createPlatformHttpClient(get())
+        createPlatformHttpClient(get()).reportRejectedSessionTo(get())
     }
     
     single {

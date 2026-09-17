@@ -80,6 +80,32 @@ class SessionUseCaseTest {
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
     }
 
+    // MARK: - signInAgain (QA17-01-11)
+
+    @Test
+    fun `signInAgain clears the session but keeps the local data`() = runTest {
+        // La pareja de `logout clears session and all caches`: tras una sesión rechazada lo normal
+        // es volver a entrar con la misma cuenta, y los cambios sin subir tienen que seguir ahí.
+        useCase.signInAgain()
+
+        assertEquals(1, authRepository.clearSessionCalls.size)
+        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+    }
+
+    @Test
+    fun `sessionRejected follows the network session`() = runTest {
+        val network = com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession().apply {
+            initializeSession("https://cloud.example.org", "qa", "app-pw")
+        }
+        val useCase = SessionUseCase(authRepository, boardRepository, newsRepository, networkSession = network)
+        assertFalse(useCase.sessionRejected.value)
+
+        network.reportUnauthorized(network.getAuthHeader())
+
+        assertTrue(useCase.sessionRejected.value)
+    }
+
     // MARK: - clearPersistedSession
 
     @Test

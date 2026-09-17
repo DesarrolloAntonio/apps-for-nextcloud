@@ -10,6 +10,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.common.utils.clearWebViewSession
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 class SessionUseCase(
@@ -21,7 +23,8 @@ class SessionUseCase(
     // (DomainModule) always provides both.
     private val notesRepository: NotesRepository? = null,
     private val bookmarksRepository: BookmarksRepository? = null,
-    private val stackRepository: StackRepository? = null
+    private val stackRepository: StackRepository? = null,
+    private val networkSession: NextcloudNetworkSession? = null
 ) {
     private val logger = Logger.withTag("SessionUseCase")
 
@@ -31,6 +34,30 @@ class SessionUseCase(
      * the ViewModel is a singleton).
      */
     val sessionState: StateFlow<NextcloudAccount?> = authRepository.sessionState
+
+    /**
+     * `true` cuando el servidor rechaza la sesión guardada (401 a una petición firmada con ella):
+     * hay que volver a entrar. Ver [NextcloudNetworkSession.rejected] y [signInAgain].
+     */
+    val sessionRejected: StateFlow<Boolean> = networkSession?.rejected ?: MutableStateFlow(false)
+
+    /**
+     * Salida de una sesión rechazada (QA17-01-11): tira **sólo la sesión** y deja las bases locales.
+     *
+     * No es [logout]: la app-password se revocó o caducó, pero lo más normal es que el usuario vuelva
+     * a entrar con la misma cuenta, y entonces sus cambios sin subir tienen que seguir ahí para
+     * subirse. Room guarda los datos por `usuario@servidor`, así que otra cuenta no los ve; se
+     * borran en el siguiente [logout].
+     */
+    suspend fun signInAgain() {
+        logger.d { "Signing in again after the server rejected the session; local data kept" }
+        try {
+            clearWebViewSession()
+        } catch (e: Exception) {
+            logger.e(e) { "signInAgain: no se pudieron limpiar las cookies del WebView; se sigue" }
+        }
+        authRepository.clearSession()
+    }
 
     suspend fun getCurrentSession(): NextcloudAccount? {
         return authRepository.getCurrentSession()
