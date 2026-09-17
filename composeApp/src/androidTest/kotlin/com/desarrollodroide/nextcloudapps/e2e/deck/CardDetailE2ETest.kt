@@ -175,6 +175,37 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     // ==================== READ-ONLY TESTS (filter_tests board) ====================
 
     /**
+     * QA17-03-05: cerrar la tarjeta con el **Atrás del sistema** y volver a abrir la misma.
+     *
+     * El Atrás lo resolvía el NavHost interno sin avisar a quien guarda la tarjeta abierta, así que
+     * el segundo intento ponía el mismo id y no se abría nada. `openCardDetail` falla con su propio
+     * mensaje si el detalle no aparece.
+     */
+    @Test
+    fun cardDetail_closedWithSystemBack_opensAgain() {
+        launchAppAuthenticated()
+        // Tablero con una sola tarjeta (la que crea el test): en «filter_tests» la columna de 11
+        // tarjetas no volvía arriba y el test no llegaba ni a la primera comprobación.
+        navigateToBoard(CARD_BOARD)
+        val cardName = generateCardName()
+        createCard(cardName)
+
+        try {
+            openCardDetail(cardName)
+            device.pressBack()
+            assertTrue(
+                "El Atrás del sistema debería volver al tablero",
+                device.wait(Until.gone(By.res("card_tab_details")), TIMEOUT)
+            )
+
+            openCardDetail(cardName)
+            closeCardDetail()
+        } finally {
+            deleteCard(cardName)
+        }
+    }
+
+    /**
      * Test 1: Open card detail from board view.
      * Tap on card → detail opens with title, back button, tabs.
      */

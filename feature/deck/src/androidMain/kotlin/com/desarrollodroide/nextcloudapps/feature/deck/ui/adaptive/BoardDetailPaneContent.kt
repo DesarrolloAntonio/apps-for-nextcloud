@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -88,6 +89,11 @@ fun BoardDetailPaneContent(
                 arguments = listOf(navArgument("cardId") { type = NavType.IntType })
             ) { backStackEntry ->
                 val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
+                // QA17-03-05: el Atrás del sistema lo resolvía el NavHost interno sin pasar por
+                // `onCloseCard`, así que `openCardId` se quedaba con esta tarjeta. Tocarla otra vez
+                // ponía el mismo valor, el efecto de arriba no volvía a correr y **no se abría nada**
+                // (medido en el emulador). Y ese id viejo se colaba al abrir otro tablero.
+                BackHandler { onCloseCard() }
                 CardDetailsPaneContent(
                     cardId = cardId,
                     viewModel = boardContentViewModel,
