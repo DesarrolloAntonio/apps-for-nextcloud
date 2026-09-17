@@ -37,10 +37,19 @@ object E2ETestConfig {
     ) {
         val isConfigured: Boolean get() = username.isNotBlank() && appPassword.isNotBlank()
 
-        /** `usuario@servidor` — la misma forma de id que usa la app. */
-        fun accountId(serverUrl: String): String = "$username@$serverUrl"
+        /**
+         * El mismo id que escribe un login real (`AuthRepositoryImpl`: hash de `servidor_usuario`).
+         * Antes era `usuario@servidor`, que ningún usuario tiene (qa-campaign R11). Room no lo usa —
+         * deriva su propia clave `usuario@servidor` —, pero la sesión debe ser la de un usuario real.
+         */
+        fun accountId(serverUrl: String): String = "${serverUrl}_$username".hashCode().toString()
 
-        /** JSON de `NextcloudAccount` para inyectar en el almacén seguro. */
+        /**
+         * JSON de `NextcloudAccount` para inyectar en el almacén seguro, campo a campo como el de un
+         * login real: `displayName` = usuario (así lo devuelve el servidor para las cuentas de test),
+         * `avatarUrl` con la misma forma, `isActive` sin escribir (un login real lo deja en `false`).
+         * Diferencia que queda: el login real guarda también `email`; ninguna pantalla lo pinta.
+         */
         fun toAccountJson(serverUrl: String): String = """
             {
                 "id": "${accountId(serverUrl)}",
@@ -48,7 +57,7 @@ object E2ETestConfig {
                 "username": "$username",
                 "displayName": "$username",
                 "appPassword": "$appPassword",
-                "isActive": true
+                "avatarUrl": "$serverUrl/index.php/avatar/$username/128"
             }
         """.trimIndent()
     }
