@@ -278,12 +278,25 @@ class CardRepositoryImpl(
         // omit is RESET server-side. So we send the cached card's complete current state, with
         // only the caller's patches applied. This is the single merge point — no call site can
         // forget a field.
-        val current = cardDao.getCardById(cardId)?.toDomain()
+        val cached = cardDao.getCardById(cardId)?.toDomain()
             ?: return Result.failure(
                 IllegalStateException("Cannot update card $cardId: it is not in the local cache")
             )
 
         return try {
+            // QA17-03-01: la base del merge es la tarjeta **tal como está en el servidor ahora**, no
+            // la copia local. Con la copia local, cambiar sólo el título reenviaba la descripción
+            // de hace un rato y borraba en silencio lo que otro dispositivo o la web habían escrito
+            // entretanto (medido: la descripción editada en la web volvió a la vieja). Si el GET
+            // falla, se sigue con la copia local: sin red, el PUT también fallará y se encola.
+            val current = try {
+                deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w(e) { "No se pudo leer la card $cardId antes de guardarla; se usa la copia local" }
+                cached
+            }
             val card = deckApi.updateCard(
                 boardId = boardId,
                 stackId = stackId,
