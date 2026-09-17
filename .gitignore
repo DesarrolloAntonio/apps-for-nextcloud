@@ -46,3 +46,5 @@ qa-shots/
 qa-baselines/
 __pycache__/
 .claude/settings.local.json
+qa.config.json
+qa.credentials.json
