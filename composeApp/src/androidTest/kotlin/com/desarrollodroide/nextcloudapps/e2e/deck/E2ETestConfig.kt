@@ -1,10 +1,13 @@
 package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Properties
 
 /**
  * Configuration for E2E tests.
- * Reads credentials from instrumentation arguments passed via build.gradle.kts
+ * Reads credentials from the `e2e_credentials.properties` asset that `generateE2eCredentials`
+ * (composeApp/build.gradle.kts) writes into the TEST APK from `e2e.properties`. An instrumentation
+ * argument with the same key (lowercase) still wins — that is how the LAN URL is overridden.
  *
  * ## Las tres cuentas
  *
@@ -87,8 +90,25 @@ object E2ETestConfig {
         hasSharingAccounts && accountC.isConfigured
     }
 
+    /**
+     * El argumento del runner si viene; si no, el asset generado (`e2e_username` → `E2E_USERNAME`).
+     * Las credenciales ya no viajan como argumentos: llegarían al device como `am instrument -e`,
+     * legibles en la línea de órdenes.
+     */
     private fun getArgument(key: String): String =
-        InstrumentationRegistry.getArguments().getString(key, "") ?: ""
+        InstrumentationRegistry.getArguments().getString(key)?.takeIf { it.isNotBlank() }
+            ?: generated.getProperty(key.uppercase(), "")
+
+    private const val CREDENTIALS_ASSET = "e2e_credentials.properties"
+
+    /** Vacío si el APK de test se construyó sin `e2e.properties`: entonces [isConfigured] es `false`. */
+    private val generated: Properties by lazy {
+        Properties().apply {
+            runCatching {
+                InstrumentationRegistry.getInstrumentation().context.assets.open(CREDENTIALS_ASSET).use { load(it) }
+            }
+        }
+    }
 
     /**
      * Generates the JSON representation of a NextcloudAccount for injection.

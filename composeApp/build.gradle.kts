@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
+import java.io.StringWriter
 import java.util.Properties
 
 plugins {
@@ -148,7 +150,7 @@ android {
         // E2E Test Runner
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Pass E2E credentials to instrumented tests.
+        // E2E credentials for instrumented tests.
         //
         // Tres cuentas, porque la app es de UNA sola sesión (`nextcloud_session_secure`) y los
         // tests de carpetas compartidas necesitan dueño y destinatario a la vez, cada uno en su
@@ -157,15 +159,12 @@ android {
         // La C es el control negativo: sin ella, «B ve la carpeta» pasaría igual con un bug que
         // se la enseñara a todo el mundo.
         //
-        // B y C son opcionales: si no están en e2e.properties llegan vacías y los tests que las
-        // necesitan se saltan (`E2ETestConfig.hasSharingAccounts`), en lugar de fallar.
-        testInstrumentationRunnerArguments["e2e_server_url"] = e2eProperties.getProperty("E2E_SERVER_URL", "")
-        testInstrumentationRunnerArguments["e2e_username"] = e2eProperties.getProperty("E2E_USERNAME", "")
-        testInstrumentationRunnerArguments["e2e_app_password"] = e2eProperties.getProperty("E2E_APP_PASSWORD", "")
-        testInstrumentationRunnerArguments["e2e_b_username"] = e2eProperties.getProperty("E2E_B_USERNAME", "")
-        testInstrumentationRunnerArguments["e2e_b_app_password"] = e2eProperties.getProperty("E2E_B_APP_PASSWORD", "")
-        testInstrumentationRunnerArguments["e2e_c_username"] = e2eProperties.getProperty("E2E_C_USERNAME", "")
-        testInstrumentationRunnerArguments["e2e_c_app_password"] = e2eProperties.getProperty("E2E_C_APP_PASSWORD", "")
+        // Ya NO van como `testInstrumentationRunnerArguments`: esos llegan al device como
+        // `am instrument -e`, legibles en la línea de órdenes. Van dentro del APK de test, en un
+        // asset que genera `generateE2eCredentials` (abajo) desde `e2e.properties`. Un argumento
+        // del runner sigue ganando (`-Pandroid.testInstrumentationRunnerArguments.e2e_server_url=`
+        // para la URL de LAN). B y C son opcionales: si faltan, los tests que las necesitan se
+        // saltan (`E2ETestConfig.hasSharingAccounts`), en lugar de fallar.
     }
 
     testOptions {
@@ -272,6 +271,41 @@ gradle.taskGraph.whenReady {
             |⚠️ ============================================================
             """.trimMargin()
         )
+    }
+}
+
+// E2E credentials → an asset of the TEST APK only (see defaultConfig). Only the `E2E_*` keys of the
+// gitignored e2e.properties, never the comments. The app APK never gets it.
+abstract class GenerateE2eCredentials : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val all = Properties()
+        source.files.filter { it.exists() }.forEach { f -> f.inputStream().use { all.load(it) } }
+        val e2e = Properties()
+        all.stringPropertyNames().filter { it.startsWith("E2E_") }.forEach { e2e.setProperty(it, all.getProperty(it)) }
+        val dir = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val text = StringWriter().also { e2e.store(it, null) }.toString()
+            .lines().filterNot { it.startsWith("#") }.joinToString("\n")
+        File(dir, "e2e_credentials.properties").writeText(text)
+    }
+}
+
+val generateE2eCredentials = tasks.register<GenerateE2eCredentials>("generateE2eCredentials") {
+    source.from(e2ePropertiesFile)
+    outputDir.set(layout.buildDirectory.dir("generated/e2eCredentials"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.androidTest?.sources?.assets
+            ?.addGeneratedSourceDirectory(generateE2eCredentials, GenerateE2eCredentials::outputDir)
     }
 }
 
