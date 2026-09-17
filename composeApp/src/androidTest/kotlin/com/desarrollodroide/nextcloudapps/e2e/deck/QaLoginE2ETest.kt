@@ -42,6 +42,17 @@ class QaLoginE2ETest {
         assertTrue("La sesión de B debería quedar inyectada", AuthHelper.hasActiveSession())
     }
 
+    /**
+     * La cuenta **A** con una app-password que el servidor no conoce: una sesión **revocada** sin
+     * tocar la de verdad, que usan todas las suites (QA17-01-11). Lo que la app tenga en Room se
+     * queda; al abrir un módulo el servidor contesta 401.
+     */
+    @Test
+    fun dejaLaSesionDeARevocada() {
+        AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountA.copy(appPassword = "QA_revocada_inventada"))
+        assertTrue("La sesión revocada debería quedar inyectada", AuthHelper.hasActiveSession())
+    }
+
     /** La cuenta **C**, el control negativo: no se le comparte nada. */
     @Test
     fun dejaLaSesionDeC() {
