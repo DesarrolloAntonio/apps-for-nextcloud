@@ -296,6 +296,11 @@ internal fun LoginScreenV2(
         ModalBottomSheet(
             onDismissRequest = onDismissWebView,
             sheetState = webViewSheetState,
+            // QA17-01-07: con los gestos de la hoja activos, el WebView no recibía los arrastres
+            // verticales: la página del login casi no se desplazaba (en horizontal «Log in» quedaba
+            // fuera) y arrastrar hacia abajo CERRABA la hoja y cancelaba el login. Se cierra con ✕
+            // o con Atrás, que siguen funcionando.
+            sheetGesturesEnabled = false,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             dragHandle = null
