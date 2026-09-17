@@ -148,6 +148,9 @@ class NewsViewModel(
                         } else {
                             autoSelectFirstUnreadFeed()
                             _uiState.update { it.copy(isLoading = false) }
+                            // QA17-02-06: si la primera sincronización se cortó, aquí se completa
+                            // (de fondo: hay datos en pantalla).
+                            viewModelScope.launch { syncNewsUseCase.fetchOlderItems(account) }
                         }
                     },
                     onFailure = { exception ->
@@ -304,6 +307,9 @@ class NewsViewModel(
                             }
                         )
                     } else {
+                        // QA17-02-06: completa una primera sincronización cortada; el spinner
+                        // del pull la cubre.
+                        syncNewsUseCase.fetchOlderItems(account)
                         _uiState.update { it.copy(isRefreshing = false) }
                     }
                 },
@@ -441,9 +447,15 @@ class NewsViewModel(
                 val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
                 val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
 
-                // Keep selectedItem in sync with latest data from Room
+                // Keep selectedItem in sync with latest data from Room.
+                //
+                // QA17-02-03: las listas de toda la cuenta (Starred, Unread, All, búsqueda) traen el
+                // cuerpo cortado a 500 caracteres. Si el artículo abierto ya tiene el cuerpo entero
+                // (`selectItem` lo completa), de la fila sólo se toma lo que cambia —leído, estrella—:
+                // antes la fila cortada lo pisaba y el artículo se quedaba en tres líneas.
                 val updatedSelectedItem = state.selectedItem?.let { selected ->
-                    items.find { it.id == selected.id } ?: selected
+                    val fila = items.find { it.id == selected.id } ?: return@let selected
+                    if ((fila.body?.length ?: 0) < (selected.body?.length ?: 0)) fila.copy(body = selected.body) else fila
                 }
 
                 _uiState.update {

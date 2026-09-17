@@ -137,6 +137,33 @@ class NewsRepositoryImpl(
         }
     }
 
+    override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
+        return try {
+            // Sin artículos no hay por dónde seguir: eso es una primera sincronización, y es suya.
+            var offset = newsItemDao.getMinItemId(account.id) ?: return Result.success(0)
+            val batchSize = 200
+            var total = 0
+            while (true) {
+                val items = newsApi.getItems(batchSize = batchSize, offset = offset, getRead = true).items
+                if (items.isNotEmpty()) {
+                    // Todo es más antiguo que lo guardado, así que nada de esto tiene cambios locales
+                    // pendientes que pisar.
+                    newsItemDao.upsertItems(items.map { it.toEntity(account.id) })
+                    total += items.size
+                    offset = items.minOf { it.id }
+                }
+                if (items.size < batchSize) break
+            }
+            if (total > 0) logger.d { "fetchOlderItems: completados $total artículos antiguos" }
+            Result.success(total)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "fetchOlderItems falló; se reintenta en el siguiente sync" }
+            Result.failure(e)
+        }
+    }
+
     override suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
         return try {
             logger.d { "Delta sync: fetching items updated since $lastModified" }

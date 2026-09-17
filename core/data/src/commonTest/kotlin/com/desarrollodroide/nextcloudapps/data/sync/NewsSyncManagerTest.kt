@@ -655,6 +655,7 @@ class FakeNewsItemDao : NewsItemDao {
         }
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = maxLastModified
+    override suspend fun getMinItemId(accountId: String): Long? = null
     override suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity> =
         pendingSyncItems.filter {
             it.readSyncStatus != NewsReadSyncStatus.SYNCED || it.starSyncStatus != NewsStarSyncStatus.SYNCED
