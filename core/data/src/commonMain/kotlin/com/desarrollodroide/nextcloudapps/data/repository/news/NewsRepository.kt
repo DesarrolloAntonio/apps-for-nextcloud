@@ -81,6 +81,18 @@ interface NewsRepository {
      */
     suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem?
 
+    /**
+     * Baja los artículos **más antiguos** que el más viejo que ya hay en Room, por páginas, hasta
+     * una página corta. Devuelve cuántos guardó.
+     *
+     * QA17-02-06: si la primera sincronización se cortaba a medias (sin red, app cerrada), los
+     * feeds ya estaban guardados, así que nunca se repetía, y el pull delta sólo trae lo modificado
+     * después del artículo más nuevo: la cuenta se quedaba para siempre con lo que llegó (400 de
+     * 4.653 artículos, medido). Con la bajada completa, la primera página ya viene vacía: una
+     * petición por sync.
+     */
+    suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> = Result.success(0)
+
     // Status operations
     suspend fun getVersion(account: NextcloudAccount): Result<String>
 

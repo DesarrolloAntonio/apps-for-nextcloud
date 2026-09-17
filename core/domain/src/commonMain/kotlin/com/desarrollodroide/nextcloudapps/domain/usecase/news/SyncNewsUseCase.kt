@@ -14,6 +14,10 @@ class SyncNewsUseCase(
         return newsRepository.performInitialSync(account, onProgress)
     }
 
+    /** Completa una primera sincronización que se cortó a medias (QA17-02-06). */
+    suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> =
+        newsRepository.fetchOlderItems(account)
+
     suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
         return newsRepository.syncItems(account, lastModified)
     }

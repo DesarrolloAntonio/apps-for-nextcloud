@@ -131,6 +131,10 @@ interface NewsItemDao {
     @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
     suspend fun getMaxLastModified(accountId: String): Long?
 
+    /** El artículo más antiguo guardado: desde ahí sigue [NewsRepository.fetchOlderItems] (QA17-02-06). */
+    @Query("SELECT MIN(id) FROM news_items WHERE accountId = :accountId")
+    suspend fun getMinItemId(accountId: String): Long?
+
     /** DATA-31: pendiente es tener algo por subir en **cualquiera** de los dos ejes. */
     @Query("""
         SELECT * FROM news_items

@@ -247,6 +247,47 @@ class NewsRepositoryImplTest {
         assertTrue(result.isFailure)
     }
 
+    // ==================== fetchOlderItems (QA17-02-06) ====================
+
+    @Test
+    fun fetchOlderItems_afterACutFirstSync_pagesOnFromTheOldestStoredItem() = runTest {
+        // La primera sincronización se cortó con el artículo 1000 como el más viejo guardado.
+        fakeItemDao.minItemId = 1000
+        fakeNewsApi.getItemsResponses = listOf(
+            NewsItemResponseDTO(items = (999L downTo 800L).map { createTestItemDTO(id = it) }),
+            NewsItemResponseDTO(items = (799L downTo 750L).map { createTestItemDTO(id = it) })
+        )
+
+        val result = repository.fetchOlderItems(testAccount)
+
+        assertEquals(250, result.getOrNull())
+        assertEquals(250, fakeItemDao.upsertedItems.size)
+        assertEquals(listOf(1000L, 800L), fakeNewsApi.getItemsOffsets)
+    }
+
+    @Test
+    fun fetchOlderItems_whenTheFirstSyncWasComplete_asksOnceAndSavesNothing() = runTest {
+        // La pareja: con la bajada completa, lo único que cuesta es una petición que viene vacía.
+        fakeItemDao.minItemId = 500
+        fakeNewsApi.getItemsResponses = listOf(NewsItemResponseDTO(items = emptyList()))
+
+        val result = repository.fetchOlderItems(testAccount)
+
+        assertEquals(0, result.getOrNull())
+        assertEquals(listOf(500L), fakeNewsApi.getItemsOffsets)
+        assertTrue(fakeItemDao.upsertedItems.isEmpty())
+    }
+
+    @Test
+    fun fetchOlderItems_withNothingStored_leavesItToTheInitialSync() = runTest {
+        fakeItemDao.minItemId = null
+
+        val result = repository.fetchOlderItems(testAccount)
+
+        assertEquals(0, result.getOrNull())
+        assertTrue(fakeNewsApi.getItemsOffsets.isEmpty())
+    }
+
     // ==================== getVersion ====================
 
     @Test
@@ -351,10 +392,13 @@ private class FakeNewsApi : NewsApi {
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {}
     override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {}
 
+    val getItemsOffsets = mutableListOf<Long>()
+
     override suspend fun getItems(
         batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean
     ): NewsItemResponseDTO {
         if (shouldFail) throw Exception("API failure")
+        getItemsOffsets.add(offset)
         val response = getItemsResponses.getOrElse(getItemsCallIndex) {
             NewsItemResponseDTO(items = emptyList())
         }
@@ -433,6 +477,8 @@ private class FakeNewsItemDao : NewsItemDao {
         syncedGuarded.add(itemIds to expected)
     }
     override suspend fun getMaxLastModified(accountId: String): Long? = null
+    var minItemId: Long? = null
+    override suspend fun getMinItemId(accountId: String): Long? = minItemId
     override suspend fun getPendingSyncItems(accountId: String) = emptyList<NewsItemEntity>()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
     override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)

@@ -169,6 +169,31 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun `the open article keeps its full body when a global list re-emits its cut row`() = runTest {
+        // QA17-02-03: desde Starred, Unread, All o una búsqueda las listas traen el cuerpo cortado
+        // a 500 caracteres. El artículo abierto se completaba con el cuerpo entero, pero la
+        // siguiente emisión de la lista lo pisaba con la fila cortada: 20.676 caracteres en Room y
+        // tres líneas en pantalla (medido en el emulador).
+        setupSession()
+        val completo = testNewsItem(id = 10, unread = false, starred = true, body = "x".repeat(2_000))
+        val cortado = completo.copy(body = "x".repeat(500))
+        newsRepo.fullItems[10] = completo
+        newsRepo.itemsFlow.value = listOf(cortado)
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.STARRED))
+        viewModel.onAction(NewsUiAction.SelectItem(cortado))
+        advanceUntilIdle()
+
+        newsRepo.itemsFlow.value = listOf(cortado.copy(starred = false)) // p. ej. quitar la estrella
+
+        advanceUntilIdle()
+        val abierto = viewModel.uiState.value.selectedItem
+        assertEquals(2_000, abierto?.body?.length)
+        // La pareja: lo que sí cambia en la lista (leído, estrella) tiene que seguir llegando.
+        assertFalse(abierto!!.starred)
+    }
+
+    @Test
     fun `selectItem marks unread item as read`() = runTest {
         setupSession()
         val viewModel = createViewModel()
@@ -688,6 +713,23 @@ class NewsViewModelTest {
 
         assertTrue(syncManager.fullSyncCalls.isNotEmpty())
         assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `refresh with articles already stored completes a first sync that was cut`() = runTest {
+        // QA17-02-06: con feeds guardados la primera sincronización no se repetía nunca, y si se
+        // había cortado la cuenta se quedaba con lo que llegó (400 de 4.653 artículos, medido).
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1))
+        newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        newsRepo.fetchOlderItemsCalls = 0
+
+        viewModel.onAction(NewsUiAction.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(1, newsRepo.fetchOlderItemsCalls)
     }
 
     @Test

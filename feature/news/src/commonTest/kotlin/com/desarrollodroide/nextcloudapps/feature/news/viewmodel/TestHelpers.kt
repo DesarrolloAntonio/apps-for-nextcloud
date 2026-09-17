@@ -192,8 +192,16 @@ class MinimalFakeBoardRepository : BoardRepository {
 
 class FakeNewsRepository : NewsRepository {
 
-    /** QA-A13-04 */
-    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
+    /** QA-A13-04. Lo que devuelve Room con el cuerpo entero, por id. */
+    val fullItems = mutableMapOf<Long, NewsItem>()
+    override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = fullItems[itemId]
+
+    /** QA17-02-06 */
+    var fetchOlderItemsCalls = 0
+    override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
+        fetchOlderItemsCalls++
+        return Result.success(0)
+    }
     // Observable flows (MutableStateFlows for dynamic test data)
     val foldersFlow = MutableStateFlow<List<NewsFolder>>(emptyList())
     val feedsFlow = MutableStateFlow<List<NewsFeed>>(emptyList())
