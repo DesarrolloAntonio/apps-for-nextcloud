@@ -2,9 +2,21 @@ package com.desarrollodroide.nextcloudapps.navigation
 
 import androidx.navigation.NavOptionsBuilder
 import androidx.lifecycle.Lifecycle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -184,4 +196,50 @@ fun NextcloudNavHost(
             navigator = notesNavigator
         )
     }
+
+    SessionEndedDialogHost(navController = navController, sessionUseCase = sessionUseCase)
+}
+
+/**
+ * QA17-01-11 — el servidor ya no acepta la sesión (app-password revocada o caducada).
+ *
+ * Antes cada módulo enseñaba «401 Unauthorized» con un «Reintentar» que volvía a fallar, y la única
+ * salida —Settings › Logout— no la mencionaba nadie. Ahora se dice qué pasa y se lleva al login sin
+ * borrar los datos locales ([SessionUseCase.signInAgain]). «Not now» lo aparca hasta la próxima
+ * sesión: se puede seguir leyendo lo que hay en el dispositivo.
+ */
+@Composable
+private fun SessionEndedDialogHost(navController: NavHostController, sessionUseCase: SessionUseCase) {
+    val rechazada by sessionUseCase.sessionRejected.collectAsState()
+    var aparcado by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(rechazada) { if (!rechazada) aparcado = false }
+
+    val entrada by navController.currentBackStackEntryAsState()
+    val enLogin = entrada?.destination?.hierarchy?.any { it.route == NavigationRoutes.Login.graph } == true
+    if (!rechazada || aparcado || enLogin) return
+
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { aparcado = true },
+        title = { Text("Your session has ended") },
+        text = {
+            Text(
+                "The server no longer accepts this device's sign-in: its app password was revoked " +
+                    "or has expired. Sign in again to keep syncing. Nothing on this device is deleted."
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    sessionUseCase.signInAgain()
+                    navController.navigate(NavigationRoutes.Login.graph) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }) { Text("Sign in again") }
+        },
+        dismissButton = {
+            TextButton(onClick = { aparcado = true }) { Text("Not now") }
+        }
+    )
 }
