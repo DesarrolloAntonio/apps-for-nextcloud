@@ -88,7 +88,7 @@ fun CreateBookmarkDialog(
                     isError = urlError,
                     supportingText = when {
                         urlError -> { { Text("Please enter a valid URL") } }
-                        url.isNotBlank() && !url.startsWith("http://") && !url.startsWith("https://") ->
+                        url.isNotBlank() && !Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(url.trim()) ->
                             { { Text("https:// will be added automatically") } }
                         else -> null
                     },
@@ -197,16 +197,13 @@ fun CreateBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val trimmed = url.trim()
-                    // Auto-prepend https:// when the user omits the scheme — avoids the
-                    // server rejecting "example.com" with a 400 that used to crash the
-                    // create flow silently.
-                    val normalized = when {
-                        trimmed.isBlank() -> ""
-                        trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
-                        else -> "https://$trimmed"
-                    }
-                    if (normalized.isBlank() || !isValidUrl(normalized)) {
+                    // QA17-05-03: el mismo criterio que al editar. El validador propio de aquí
+                    // aceptaba cualquier cosa con un punto: «qa example dos» salía como «https://qa
+                    // example dos», la app decía «Bookmark created» y el servidor lo rechazaba
+                    // («Invalid URL»), así que se quedaba pendiente para siempre. También
+                    // estropeaba otros esquemas («ftp://h.x» → «https://ftp://h.x»).
+                    val normalized = normalizarUrl(url)
+                    if (normalized == null) {
                         urlError = true
                     } else {
                         val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -229,10 +226,6 @@ fun CreateBookmarkDialog(
             }
         }
     )
-}
-
-private fun isValidUrl(url: String): Boolean {
-    return url.startsWith("http://") || url.startsWith("https://") || url.contains(".")
 }
 
 

@@ -157,6 +157,9 @@ fun EditBookmarkDialog(
 internal fun normalizarUrl(url: String): String? {
     val limpia = url.trim()
     if (limpia.isBlank()) return null
+    // QA17-05-03: una URL no lleva espacios. «qa example» salía como «https://qa example», el servidor
+    // respondía 400 y el cambio se quedaba pendiente para siempre.
+    if (limpia.any { it.isWhitespace() }) return null
     val conEsquema = when {
         limpia.startsWith("http://") || limpia.startsWith("https://") -> limpia
         // Un esquema distinto (ftp://, file://) se respeta: el caso de uso los acepta.

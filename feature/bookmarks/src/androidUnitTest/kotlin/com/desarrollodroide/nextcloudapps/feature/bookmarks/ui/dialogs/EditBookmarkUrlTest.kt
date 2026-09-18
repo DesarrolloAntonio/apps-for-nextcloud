@@ -35,4 +35,14 @@ class EditBookmarkUrlTest {
         assertNull(normalizarUrl("https://"))
         assertNull(normalizarUrl("https:///solo-ruta"))
     }
+
+    @Test
+    fun `una direccion con espacios dentro no vale`() {
+        // QA17-05-03: «qa example» pasaba como «https://qa example», el servidor lo rechazaba con 400
+        // y el cambio se quedaba pendiente para siempre («1 change couldn't sync yet — will retry»)
+        // con la app enseñando una URL que el servidor nunca tuvo (medido el 2026-09-18).
+        assertNull(normalizarUrl("qa example"))
+        assertNull(normalizarUrl("https://qa example.com"))
+        assertNull(normalizarUrl("example.com/a b"))
+    }
 }
