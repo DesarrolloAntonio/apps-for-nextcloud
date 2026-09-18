@@ -116,6 +116,35 @@ class BookmarksViewModelTest {
     // MARK: - Init behavior
 
     @Test
+    fun `saving the edit dialog sends only the fields the user changed`() = runTest {
+        // QA17-05-01: el diálogo devuelve todos sus campos. La descripción no se tocó, así que no
+        // puede viajar: en el servidor puede haber una más nueva escrita desde la web.
+        val viewModel = createViewModel()
+        val original = testBookmark(id = 7, title = "Viejo", description = "la de cuando se abrió")
+
+        viewModel.updateBookmark(
+            original, title = "Nuevo", description = "la de cuando se abrió", tags = original.tags, url = original.url
+        )
+
+        val request = bookmarksRepo.updateBookmarkCalls.last().third
+        assertEquals("Nuevo", request.title)
+        assertNull(request.description)
+        assertNull(request.url)
+        assertNull(request.tags)
+    }
+
+    @Test
+    fun `a field the user did change is sent`() = runTest {
+        // La pareja: lo que sí se cambió tiene que viajar.
+        val viewModel = createViewModel()
+        val original = testBookmark(id = 7, title = "T", description = "vieja")
+
+        viewModel.updateBookmark(original, title = "T", description = "nueva", tags = original.tags, url = original.url)
+
+        assertEquals("nueva", bookmarksRepo.updateBookmarkCalls.last().third.description)
+    }
+
+    @Test
     fun `init with valid session loads bookmarks`() = runTest {
         // Room is the SOT now: the list is derived from the Room observer, not the network fetch.
         bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = 2))
