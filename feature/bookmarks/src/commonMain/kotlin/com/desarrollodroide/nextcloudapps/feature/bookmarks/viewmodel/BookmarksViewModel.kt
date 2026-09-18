@@ -1340,13 +1340,18 @@ class BookmarksViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
+            // QA17-05-01: sólo viaja lo que el usuario cambió respecto a lo que el diálogo abrió.
+            // Antes se mandaba TODO, con los valores de cuando se abrió el diálogo, y lo que la web
+            // u otro dispositivo había escrito entretanto se perdía sin aviso (medido: cambiar el
+            // título borró la descripción escrita en el servidor). El PUT de Bookmarks admite campos
+            // sueltos: lo que no se manda, el servidor lo deja como está.
             manageBookmarksUseCase.updateBookmark(
                 account = account,
                 bookmarkId = bookmark.id,
-                url = url ?: bookmark.url,
-                title = title ?: bookmark.title,
-                description = description ?: bookmark.description,
-                tags = tags ?: bookmark.tags,
+                url = url?.takeIf { it != bookmark.url },
+                title = title?.takeIf { it != bookmark.title },
+                description = description?.takeIf { it != bookmark.description },
+                tags = tags?.takeIf { it != bookmark.tags },
                 folders = folders
             ).fold(
                 onSuccess = { updatedBookmark ->
