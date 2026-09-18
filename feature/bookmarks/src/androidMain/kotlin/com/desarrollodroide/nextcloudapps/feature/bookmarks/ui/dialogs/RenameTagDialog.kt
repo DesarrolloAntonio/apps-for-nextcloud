@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -16,8 +17,8 @@ fun RenameTagDialog(
     onDismiss: () -> Unit,
     onRename: (newTag: String) -> Unit
 ) {
-    var newTag by remember { mutableStateOf(currentTag) }
-    var tagError by remember { mutableStateOf(false) }
+    var newTag by rememberSaveable { mutableStateOf(currentTag) }
+    var tagError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el

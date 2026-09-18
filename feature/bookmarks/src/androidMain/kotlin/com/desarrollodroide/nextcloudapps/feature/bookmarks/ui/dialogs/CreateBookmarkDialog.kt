@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,14 +30,14 @@ fun CreateBookmarkDialog(
     onDismiss: () -> Unit,
     onCreate: (url: String, title: String, description: String, tags: List<String>, folderId: Int?) -> Unit
 ) {
-    var url by remember { mutableStateOf("") }
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var tagsText by remember { mutableStateOf("") }
-    var urlError by remember { mutableStateOf(false) }
+    var url by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var tagsText by rememberSaveable { mutableStateOf("") }
+    var urlError by rememberSaveable { mutableStateOf(false) }
     // Selected destination folder. null = root ("No folder"), matching the iOS "Save to" picker.
-    var selectedFolderId by remember { mutableStateOf(initialFolderId) }
-    var folderMenuExpanded by remember { mutableStateOf(false) }
+    var selectedFolderId by rememberSaveable { mutableStateOf(initialFolderId) }
+    var folderMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     // QA-A3-05: `folders` es un ÁRBOL —cada carpeta lleva sus `children`—, así que listar sólo el
     // primer nivel dejaba las subcarpetas fuera del desplegable. Y peor: al crear desde dentro de

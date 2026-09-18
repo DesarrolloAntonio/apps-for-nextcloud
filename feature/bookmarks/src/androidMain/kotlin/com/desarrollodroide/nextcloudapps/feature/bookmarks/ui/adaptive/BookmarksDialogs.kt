@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -391,7 +392,7 @@ private fun BulkTagDialog(
     onDismiss: () -> Unit,
     onApply: (List<String>) -> Unit
 ) {
-    var tagsText by remember { mutableStateOf("") }
+    var tagsText by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).

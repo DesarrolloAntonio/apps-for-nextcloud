@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -16,8 +17,8 @@ fun RenameFolderDialog(
     onDismiss: () -> Unit,
     onRename: (newTitle: String) -> Unit
 ) {
-    var title by remember { mutableStateOf(currentTitle) }
-    var titleError by remember { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf(currentTitle) }
+    var titleError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el

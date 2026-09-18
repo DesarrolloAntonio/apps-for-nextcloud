@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -21,14 +22,14 @@ fun EditBookmarkDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, url: String, description: String, tags: List<String>) -> Unit
 ) {
-    var title by remember { mutableStateOf(bookmark.title) }
-    var url by remember { mutableStateOf(bookmark.url) }
-    var description by remember { mutableStateOf(bookmark.description) }
-    var tagsText by remember { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    var title by rememberSaveable { mutableStateOf(bookmark.title) }
+    var url by rememberSaveable { mutableStateOf(bookmark.url) }
+    var description by rememberSaveable { mutableStateOf(bookmark.description) }
+    var tagsText by rememberSaveable { mutableStateOf(bookmark.tags.joinToString(", ")) }
     // QA-A3-06: aquí no se validaba nada. El caso de uso exige esquema (`^(https?|ftp|file)://`),
     // así que escribir «example.com» —que el diálogo de crear acepta y completa solo— cerraba el
     // diálogo, perdía lo escrito y sustituía la LISTA por un error a pantalla completa.
-    var urlError by remember { mutableStateOf(false) }
+    var urlError by rememberSaveable { mutableStateOf(false) }
     
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el

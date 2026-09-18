@@ -128,10 +128,22 @@ fun BookmarksAdaptiveScreen(
     // interruptor se guardan con `rememberSaveable`; los que llevan un `Bookmark` o una etiqueta
     // guardan su identificador, que es lo que se puede meter en un Bundle.
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    var editingBookmark by remember { mutableStateOf<Bookmark?>(null) }
-    var bookmarkToDelete by remember { mutableStateOf<Bookmark?>(null) }
-    var bookmarkToPermanentlyDelete by remember { mutableStateOf<Bookmark?>(null) }
-    var bookmarkToMove by remember { mutableStateOf<Bookmark?>(null) }
+    // QA17-05-02: los cuatro de abajo seguían en `remember` a pesar de este comentario, así que Edit,
+    // Move to trash, Delete permanently y Move se cerraban al girar. Guardan el id y el `Bookmark` se
+    // busca en la lista del ViewModel, que sobrevive al giro.
+    var editingBookmarkId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var bookmarkToDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var bookmarkToPermanentlyDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var bookmarkToMoveId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val porId: (Int?) -> Bookmark? = { id ->
+        id?.let { buscado ->
+            uiState.bookmarks.find { it.id == buscado } ?: uiState.selectedBookmark?.takeIf { it.id == buscado }
+        }
+    }
+    val editingBookmark = porId(editingBookmarkId)
+    val bookmarkToDelete = porId(bookmarkToDeleteId)
+    val bookmarkToPermanentlyDelete = porId(bookmarkToPermanentlyDeleteId)
+    val bookmarkToMove = porId(bookmarkToMoveId)
     var showBulkTagDialog by rememberSaveable { mutableStateOf(false) }
     var showBulkMoveDialog by rememberSaveable { mutableStateOf(false) }
     var showBulkDeleteConfirm by rememberSaveable { mutableStateOf(false) }
@@ -298,12 +310,12 @@ fun BookmarksAdaptiveScreen(
                                     viewModel = viewModel,
                                     clipboardManager = clipboardManager,
                                     context = context,
-                                    onEdit = { editingBookmark = it },
-                                    onDelete = { bookmarkToDelete = it },
-                                    onMove = { bookmarkToMove = it },
+                                    onEdit = { editingBookmarkId = it.id },
+                                    onDelete = { bookmarkToDeleteId = it.id },
+                                    onMove = { bookmarkToMoveId = it.id },
                                     onOpenUrl = onBookmarkClick,
                                     onShowDetail = { viewModel.selectBookmark(it) },
-                                    onDeletePermanently = { bookmarkToPermanentlyDelete = it }
+                                    onDeletePermanently = { bookmarkToPermanentlyDeleteId = it.id }
                                 )
                             },
                             onRestoreFolder = { viewModel.restoreTrashedFolder(it) },
@@ -330,11 +342,11 @@ fun BookmarksAdaptiveScreen(
         showCreateDialog = showCreateDialog,
         onDismissCreate = { showCreateDialog = false },
         editingBookmark = editingBookmark,
-        onDismissEdit = { editingBookmark = null },
+        onDismissEdit = { editingBookmarkId = null },
         bookmarkToDelete = bookmarkToDelete,
-        onDismissDelete = { bookmarkToDelete = null },
+        onDismissDelete = { bookmarkToDeleteId = null },
         bookmarkToMove = bookmarkToMove,
-        onDismissMove = { bookmarkToMove = null },
+        onDismissMove = { bookmarkToMoveId = null },
         tagToDelete = tagToDelete,
         onDismissTagDelete = { tagToDelete = null },
         showBulkDeleteConfirm = showBulkDeleteConfirm,
@@ -345,7 +357,7 @@ fun BookmarksAdaptiveScreen(
         onDismissBulkTag = { showBulkTagDialog = false },
         showBulkFolderMoveDialog = showBulkFolderMoveDialog,
         onDismissBulkFolderMove = { showBulkFolderMoveDialog = false },
-        onRequestDelete = { bookmarkToDelete = it },
+        onRequestDelete = { bookmarkToDeleteId = it.id },
         showBulkFolderDeleteConfirm = showBulkFolderDeleteConfirm,
         onDismissBulkFolderDelete = { showBulkFolderDeleteConfirm = false },
         onBookmarkClick = onBookmarkClick
@@ -354,7 +366,7 @@ fun BookmarksAdaptiveScreen(
     // Permanent-delete confirmation (irreversible — was deleting with no prompt, reported 2026-07-17).
     bookmarkToPermanentlyDelete?.let { bm ->
         AlertDialog(
-            onDismissRequest = { bookmarkToPermanentlyDelete = null },
+            onDismissRequest = { bookmarkToPermanentlyDeleteId = null },
             icon = {
                 Icon(
                     Icons.Default.DeleteForever,
@@ -370,14 +382,14 @@ fun BookmarksAdaptiveScreen(
                 TextButton(
                     onClick = {
                         viewModel.permanentlyDeleteBookmark(bm)
-                        bookmarkToPermanentlyDelete = null
+                        bookmarkToPermanentlyDeleteId = null
                     }
                 ) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { bookmarkToPermanentlyDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { bookmarkToPermanentlyDeleteId = null }) { Text("Cancel") }
             }
         )
     }

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -28,9 +29,9 @@ fun ShareFolderDialog(
     onTogglePublicLink: () -> Unit,
     onCopyPublicLink: (String) -> Unit
 ) {
-    var username by remember { mutableStateOf("") }
-    var newShareCanWrite by remember { mutableStateOf(false) }
-    var newShareCanShare by remember { mutableStateOf(false) }
+    var username by rememberSaveable { mutableStateOf("") }
+    var newShareCanWrite by rememberSaveable { mutableStateOf(false) }
+    var newShareCanShare by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el

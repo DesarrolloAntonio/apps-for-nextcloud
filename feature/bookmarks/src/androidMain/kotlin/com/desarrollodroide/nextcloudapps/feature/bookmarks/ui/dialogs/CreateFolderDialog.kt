@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -15,8 +16,8 @@ fun CreateFolderDialog(
     onDismiss: () -> Unit,
     onCreate: (title: String) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var titleError by remember { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var titleError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         // Un `Dialog` abre su propia raíz de composición, así que el

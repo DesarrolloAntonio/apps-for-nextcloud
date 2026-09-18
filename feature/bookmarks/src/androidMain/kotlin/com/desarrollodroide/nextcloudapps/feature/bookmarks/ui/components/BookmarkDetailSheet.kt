@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,11 +32,11 @@ fun BookmarkDetailSheet(
     onOpenUrl: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var isEditing by remember { mutableStateOf(false) }
-    var title by remember(bookmark.id) { mutableStateOf(bookmark.title) }
-    var description by remember(bookmark.id) { mutableStateOf(bookmark.description) }
-    var url by remember(bookmark.id) { mutableStateOf(bookmark.url) }
-    var tagsText by remember(bookmark.id) { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    var isEditing by rememberSaveable(bookmark.id) { mutableStateOf(false) }
+    var title by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.title) }
+    var description by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.description) }
+    var url by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.url) }
+    var tagsText by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.tags.joinToString(", ")) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
