@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.normalizarUrl
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.datetime.Instant
@@ -37,6 +38,7 @@ fun BookmarkDetailSheet(
     var description by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.description) }
     var url by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.url) }
     var tagsText by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    var urlError by rememberSaveable(bookmark.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -89,8 +91,17 @@ fun BookmarkDetailSheet(
 
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        url = it
+                        urlError = false
+                    },
                     label = { Text("URL") },
+                    isError = urlError,
+                    supportingText = if (urlError) {
+                        { Text("Enter a valid address, like example.com") }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -153,9 +164,17 @@ fun BookmarkDetailSheet(
                 // Save button
                 Button(
                     onClick = {
-                        val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                        onSave(title, description, tags, url)
-                        isEditing = false
+                        // QA17-05-03: el mismo criterio que el diálogo de editar (QA-A3-06). Sin él, lo
+                        // escrito llegaba tal cual al caso de uso, que lo rechazaba: la hoja salía del
+                        // modo edición perdiéndolo y la lista de detrás se cambiaba por un error.
+                        val normalizada = normalizarUrl(url)
+                        if (normalizada == null) {
+                            urlError = true
+                        } else {
+                            val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                            onSave(title, description, tags, normalizada)
+                            isEditing = false
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
