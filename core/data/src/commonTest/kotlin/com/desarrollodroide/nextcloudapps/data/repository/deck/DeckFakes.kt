@@ -936,7 +936,10 @@ class FakeDeckApi : DeckApi {
         return updateCardResult ?: throw RuntimeException("API error: updateCard")
     }
 
+    var deleteCardError: Throwable? = null
+
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) {
+        deleteCardError?.let { throw it }
         if (!deleteCardSuccess) throw RuntimeException("API error: deleteCard")
     }
 
