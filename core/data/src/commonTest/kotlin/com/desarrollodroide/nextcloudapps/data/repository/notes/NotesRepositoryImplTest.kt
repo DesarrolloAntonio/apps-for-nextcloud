@@ -381,6 +381,22 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `un 403 al borrar la nota la devuelve a la lista y lo cuenta`() = runTest {
+        // QA17-08-02 (`ABS-34`), medido en el device el 2026-09-20: la nota que otro comparte en sólo
+        // lectura desaparecía de la lista y se quedaba PENDING_DELETE para siempre, sin decir nada,
+        // mientras en el servidor seguía. La guarda de QA-A2-06 no salta porque la LISTA de la API
+        // dice `readonly=false` (quirk del servidor): hace falta la red de seguridad del 403.
+        fakeDao.stored.add(entity(id = 7, accountId = accountAId, etag = "e7"))
+        fakeApi.throwOnDelete = HttpException(403, "Forbidden")
+
+        val result = repository.deleteNote(accountA, noteId = 7)
+
+        assertTrue(result.isFailure, "el usuario tiene que enterarse de que no se ha borrado")
+        val stored = fakeDao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "y la nota vuelve a verse: sigue existiendo")
+    }
+
+    @Test
     fun deleteNote_offlineCreatedNote_hardDeletesLocally() = runTest {
         // A note created offline (negative id) never reached the server → just drop it.
         fakeDao.stored.add(

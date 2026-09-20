@@ -500,6 +500,14 @@ class NotesRepositoryImpl(
             if (e.statusCode == 404) {
                 noteDao.deleteNote(noteId, id) // already gone on the server
                 Result.success(Unit)
+            } else if (e.statusCode in 400..499 && e.statusCode != 408 && e.statusCode != 429) {
+                // QA17-08-02: la red de seguridad de la guarda de QA-A2-06, que no salta cuando la
+                // LISTA de la API dice `readonly=false` (quirk del servidor). Un rechazo no es «sin
+                // red»: la nota vuelve a la lista y se cuenta, en vez de esconderse y reintentar
+                // para siempre contra un servidor que siempre va a decir que no (medido).
+                logger.w(e) { "El servidor rechazó el borrado de la nota $noteId (${e.statusCode}); no se encola" }
+                noteDao.upsertNote(existing)
+                Result.failure(e)
             } else {
                 logger.w(e) { "Failed to delete note $noteId online (${e.statusCode}), kept PENDING_DELETE" }
                 Result.success(Unit)
