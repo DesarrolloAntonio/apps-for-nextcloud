@@ -7,6 +7,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import com.desarrollodroide.nextcloudapps.e2e.deck.BaseE2ETest
+import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,6 +37,12 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
         val ARTICULO = By.desc("Next article")
     }
 
+    @After
+    fun volverAVertical() {
+        device.setOrientationNatural()
+        device.unfreezeRotation()
+    }
+
     /** La lista se recompone mientras llega la sincronización: un nodo encontrado puede quedar viejo. */
     private fun pulsar(selector: BySelector) {
         try {
@@ -45,8 +52,11 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
         }
     }
 
-    @Test
-    fun atrasDelSistemaDesdeUnArticulo_vuelveALaLista() {
+    /** Abre el primer destacado: en la cuenta de pruebas todos están leídos, así que no escribe nada. */
+    private fun abrirArticuloDestacado() {
+        // En vertical el teléfono tiene un panel: es lo que suponen las comprobaciones de abajo. Se fuerza
+        // antes de arrancar, por si el device viene girado de otra prueba.
+        device.setOrientationNatural()
         launchAppAuthenticated()
         assertNotNull("No se ve la baldosa de News", device.wait(Until.findObject(By.text("News")), TIMEOUT))
         device.findObject(By.text("News"))?.click()
@@ -68,6 +78,11 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
             if (device.wait(Until.hasObject(ARTICULO), 4_000)) break
         }
         assertTrue("No se abrió el artículo", device.hasObject(ARTICULO))
+    }
+
+    @Test
+    fun atrasDelSistemaDesdeUnArticulo_vuelveALaLista() {
+        abrirArticuloDestacado()
 
         device.pressBack()
         // La lista sola no basta: el panel que se va sigue en el árbol mientras dura la animación
@@ -88,5 +103,46 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
             "El Atrás del sistema no volvió a la lista de artículos (fue a la barra lateral o fuera de News)",
             volvio
         )
+    }
+
+    /**
+     * QA17-06-02 — girar con un artículo abierto no lo sustituye.
+     *
+     * En vertical el teléfono tiene un panel y en horizontal dos (914 dp), así que girar cruza a modo
+     * expandido y disparaba la auto-selección del primer feed sin leer: se llevaba por delante el
+     * artículo abierto y el filtro «Starred» (medido el 2026-09-20 en tablet y en teléfono).
+     */
+    @Test
+    fun girarConUnArticuloAbierto_noLoSustituyeLaAutoSeleccion() {
+        abrirArticuloDestacado()
+
+        device.setOrientationLeft()
+        waitFor(3_000)
+        takeScreenshot("news_giro_con_articulo")
+
+        assertTrue(
+            "Al girar, la auto-selección se llevó por delante el artículo abierto",
+            device.wait(Until.hasObject(ARTICULO), 5_000)
+        )
+    }
+
+    /**
+     * La pareja de la de arriba: sin ella, un arreglo que no auto-seleccionara NUNCA pasaría igual y en
+     * horizontal se entraría a News con el panel derecho vacío.
+     */
+    @Test
+    fun enHorizontal_alEntrarSinNadaElegido_seAutoSeleccionaUnFeed() {
+        // Se gira con la app delante: con el lanzador en primer plano este emulador revierte el giro
+        // (medido — el test se quedaba en vertical y no probaba nada).
+        launchAppAuthenticated()
+        assertNotNull("No se ve la baldosa de News", device.wait(Until.findObject(By.text("News")), TIMEOUT))
+        device.setOrientationLeft()
+        waitFor(2_000)
+        device.findObject(By.text("News"))?.click()
+
+        // Sin tocar nada más: el panel derecho tiene que traer una lista de artículos.
+        val hayLista = device.wait(Until.hasObject(By.desc("Mark all as read")), SYNC_TIMEOUT)
+        takeScreenshot("news_autoseleccion_horizontal")
+        assertTrue("En horizontal no se auto-seleccionó ningún feed: el panel derecho se queda vacío", hayLista)
     }
 }
