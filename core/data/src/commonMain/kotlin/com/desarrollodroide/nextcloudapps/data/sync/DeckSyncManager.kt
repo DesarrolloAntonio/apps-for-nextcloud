@@ -450,24 +450,35 @@ class DeckSyncManager(
         cardRepository.getPendingUpdateCards().forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
+                // QA17-07-01: el PUT reemplaza la tarjeta entera, así que subir la fila local entera
+                // borraba lo que se hubiera cambiado desde la web mientras no había red (medido: se
+                // editó el título sin red y al drenar se perdió la descripción que había puesto otro).
+                // Se reenvía la copia del servidor y sólo se pisa lo que el usuario tocó aquí. Sin esa
+                // información —filas de una versión anterior— se sube la local, como antes.
+                val tocados = cardRepository.getPendingUpdateFields(card.id)
+                val servidor = if (tocados.isEmpty()) null else runCatching {
+                    deckApi.getCard(boardId, card.stackId, card.id).toDomain()
+                }.getOrNull()
+                fun <T> suyoOMio(campo: String, mio: T, suyo: T): T =
+                    if (servidor == null || campo in tocados) mio else suyo
                 deckApi.updateCard(
                     boardId = boardId,
                     stackId = card.stackId,
                     cardId = card.id,
-                    title = card.title,
-                    description = card.description,
+                    title = suyoOMio("title", card.title, servidor?.title ?: card.title),
+                    description = suyoOMio("description", card.description, servidor?.description ?: card.description),
                     type = card.type,
                     owner = card.owner,
-                    order = card.order,
-                    duedate = card.duedate,
-                    archived = card.archived,
-                    done = card.done,
+                    order = suyoOMio("order", card.order, servidor?.order ?: card.order),
+                    duedate = suyoOMio("duedate", card.duedate, servidor?.duedate),
+                    archived = suyoOMio("archived", card.archived, servidor?.archived ?: card.archived),
+                    done = suyoOMio("done", card.done, servidor?.done),
                     // DATA-4 / CARD-PUT-001: el PUT de Deck reemplaza la tarjeta entera. Sin estos
                     // dos campos, drenar una edición offline SUBÍA la tarjeta sin color y sin
                     // fecha de inicio, borrándoselos en el servidor a algo que el usuario no había
                     // tocado. Se envían desde la fila local, que es el estado que se está subiendo.
-                    color = card.color,
-                    startdate = card.startdate
+                    color = suyoOMio("color", card.color, servidor?.color),
+                    startdate = suyoOMio("startdate", card.startdate, servidor?.startdate)
                 )
                 cardRepository.markCardAsSynced(card.id)
                 synced++

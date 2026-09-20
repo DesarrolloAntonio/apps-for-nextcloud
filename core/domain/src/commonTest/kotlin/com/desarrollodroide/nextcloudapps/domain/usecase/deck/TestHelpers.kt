@@ -237,6 +237,7 @@ class FakeCardRepository : CardRepository {
     override suspend fun hasPendingOperations() = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
+    override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = emptySet()
     override suspend fun getPendingDeleteCards() = emptyList<Card>()
     override suspend fun getPendingCreateCardsCount() = 0
     override suspend fun getPendingUpdateCardsCount() = 0

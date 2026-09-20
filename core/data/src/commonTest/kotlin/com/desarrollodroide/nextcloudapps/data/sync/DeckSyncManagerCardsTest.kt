@@ -57,6 +57,45 @@ class DeckSyncManagerCardsTest {
     
     // ── DATA-20: adopción de gemelos ──
 
+    // ── QA17-07-01: drenar una edición offline no puede pisar lo que cambió el servidor ──
+
+    @Test
+    fun `drenar una edicion offline conserva lo que el servidor cambio mientras tanto`() = runTest {
+        // Medido el 2026-09-20: sin red se cambió el TÍTULO de una tarjeta; mientras, desde la web se
+        // cambió su DESCRIPCIÓN. Al volver la red, el drenaje subía la tarjeta local entera y la
+        // descripción de la web se perdía sin aviso. Es el mismo agujero que QA17-03-01 (P0), pero
+        // por la cola.
+        fakeCardRepository.boardIdByStackId[1] = 1
+        fakeCardRepository.pendingUpdateCards.add(
+            createTestCard(id = 500, stackId = 1, title = "QA_Card1_off", description = "descripción vieja")
+        )
+        fakeCardRepository.pendingFieldsByCard[500] = setOf("title")
+        fakeCardDeckApi.serverCardById[500] = serverCardDto(500, 1, "QA_Card1", "descripción de la web")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+
+        val enviada = fakeCardDeckApi.putEnviados.single { it.id == 500 }
+        assertEquals("QA_Card1_off", enviada.title, "el título editado sin red sí tiene que subir")
+        assertEquals("descripción de la web", enviada.description, "lo que no se tocó es del servidor")
+    }
+
+    @Test
+    fun `sin saber que campos se tocaron, se sube la tarjeta local`() = runTest {
+        // La pareja: las filas encoladas por una versión anterior no traen esa información, y quedarse
+        // sin subir nada sería peor que subir lo que hay.
+        fakeCardRepository.boardIdByStackId[1] = 1
+        fakeCardRepository.pendingUpdateCards.add(
+            createTestCard(id = 501, stackId = 1, title = "local", description = "local")
+        )
+        fakeCardDeckApi.serverCardById[501] = serverCardDto(501, 1, "servidor", "servidor")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+
+        val enviada = fakeCardDeckApi.putEnviados.single { it.id == 501 }
+        assertEquals("local", enviada.title)
+        assertEquals("local", enviada.description)
+    }
+
     /** Una tarjeta tal y como la devuelve el servidor dentro de su columna. */
     private fun serverCardDto(id: Int, stackId: Int, title: String, description: String) = CardDTO(
         id = id,
@@ -482,7 +521,7 @@ class FakeCardDeckApi : DeckApi {
     ): CardDTO {
         lastUpdatedArchived = archived
         lastUpdatedDone = done != null
-        
+
         val updatedCard = CardDTO(
             id = cardId,
             title = title ?: "Updated",
@@ -505,6 +544,7 @@ class FakeCardDeckApi : DeckApi {
             overdue = 0,
             etag = "etag"
         )
+        putEnviados += updatedCard
         updatedCards.add(cardId to updatedCard)
         return updatedCard
     }
@@ -539,7 +579,13 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
-    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO = throw NotImplementedError()
+    /** La tarjeta tal y como está HOY en el servidor, para el merge del drenaje. */
+    var serverCardById = mutableMapOf<Int, CardDTO>()
+    /** Lo que llegó en cada PUT, entero: es lo que mira el merge del drenaje. */
+    val putEnviados = mutableListOf<CardDTO>()
+
+    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO =
+        serverCardById[cardId] ?: throw NotImplementedError()
     override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
     override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
@@ -599,4 +645,6 @@ class FakeCardsCommentRepository : CommentRepository {
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
+
+
 }
