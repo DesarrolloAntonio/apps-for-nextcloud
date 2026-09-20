@@ -80,6 +80,16 @@ interface LabelDao {
     @Query("DELETE FROM labels WHERE id = :labelId")
     suspend fun deleteLabelById(labelId: Int)
 
+    /**
+     * QA17-07-04: lleva las relaciones de una card temporal a su id real.
+     *
+     * Las filas cuelgan de `cardId` con `onDelete = CASCADE`, así que borrar la card temporal al
+     * reconciliar se llevaba por delante las etiquetas puestas sin red. Es lo mismo que hace
+     * `CommentDao.reassignCardId` desde DATA-19.
+     */
+    @Query("UPDATE OR REPLACE card_label_cross_ref SET cardId = :newId WHERE cardId = :oldId")
+    suspend fun reassignCardId(oldId: Int, newId: Int)
+
     @Query("DELETE FROM card_label_cross_ref WHERE labelId = :labelId")
     suspend fun deleteCardLabelsByLabelId(labelId: Int)
 

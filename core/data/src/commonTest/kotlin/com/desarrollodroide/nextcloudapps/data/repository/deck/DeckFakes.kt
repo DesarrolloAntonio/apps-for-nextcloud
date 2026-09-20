@@ -463,6 +463,16 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
         store.touch()
     }
 
+    override suspend fun reassignCardId(oldId: Int, newId: Int) {
+        val movidas = store.cardLabels.filter { it.cardId == oldId }
+        store.cardLabels.removeAll { it.cardId == oldId }
+        movidas.forEach { vieja ->
+            store.cardLabels.removeAll { it.cardId == newId && it.labelId == vieja.labelId }
+            store.cardLabels.add(vieja.copy(cardId = newId))
+        }
+        store.touch()
+    }
+
     override suspend fun deleteCardLabelsByLabelId(labelId: Int) {
         store.cardLabels.removeAll { it.labelId == labelId }
         store.touch()
