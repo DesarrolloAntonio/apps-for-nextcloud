@@ -753,6 +753,10 @@ class CardRepositoryImpl(
         cardDao.insertCard(newCard.toEntity())
         if (newCard.id != oldId) {
             commentDao.reassignCardId(oldId, newCard.id)
+            // QA17-07-04: y las etiquetas, por lo mismo. Colgaban del `cardId` temporal y el CASCADE
+            // se las llevaba al borrarlo: la etiqueta puesta sin red desaparecía del móvil y no
+            // llegaba nunca al servidor (medido en el device).
+            labelDao.reassignCardId(oldId, newCard.id)
         }
         cardDao.deleteCardById(oldId)
 

@@ -390,6 +390,34 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun replacePendingCard_repointsOfflineLabelsToRealId() = runTest {
+        // QA17-07-04, medido en el device el 2026-09-20: tarjeta creada sin red y etiquetada sin red.
+        // Al subir la tarjeta, su fila temporal se borra y el `onDelete = CASCADE` se llevaba por
+        // delante las relaciones con las etiquetas: la etiqueta desaparecía del móvil y nunca llegaba
+        // al servidor. Los comentarios ya se re-apuntaban (DATA-19); las etiquetas, no.
+        fakeCardDao.cards[-7] = createTestCardEntity(id = -7, stackId = 1, title = "QA_CardOff")
+        fakeLabelDao.insertCardLabelCrossRef(
+            CardLabelCrossRef(cardId = -7, labelId = 1154, syncStatus = SyncStatus.PENDING_CREATE)
+        )
+
+        repository.replacePendingCard(
+            oldId = -7,
+            newCard = createTestCardEntity(id = 995, stackId = 1, title = "QA_CardOff").toDomain()
+        )
+
+        assertEquals(
+            expected = setOf(1154),
+            actual = fakeLabelDao.crossRefState[995].orEmpty(),
+            "la etiqueta puesta sin red tiene que seguir a la tarjeta"
+        )
+        assertEquals(
+            expected = emptySet(),
+            actual = fakeLabelDao.crossRefState[-7].orEmpty(),
+            "y no quedarse colgando del id temporal"
+        )
+    }
+
+    @Test
     fun replacePendingCard_repointsPendingCloneSourceToRealId() = runTest {
         // A clone queued against a source card that was itself created offline (negative id).
         fakePendingCloneOpDao.insert(
