@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -518,6 +519,14 @@ fun NewsAdaptiveScreen(
                     }
 
                     is NewsDetailPaneContent.ArticleDetail -> {
+                        // QA17-06-01: el Atrás del sistema hace lo mismo que la flecha. Sin esto lo
+                        // resolvía el `PopUntilScaffoldValueChange` del scaffold, y como la lista y el
+                        // artículo son los dos «detalle» se llevaba los dos: en el teléfono volvía a la
+                        // barra de feeds y en la tablet en horizontal sacaba de News. Deshabilitado
+                        // cuando no hay nada detrás, para no tragarse el Atrás.
+                        BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {
+                            scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
+                        }
                         val item = uiState.selectedItem ?: uiState.items.find { it.id == content.itemId }
                         val feed = item?.let { uiState.feeds.find { f -> f.id == it.feedId } }
 
@@ -568,6 +577,10 @@ fun NewsAdaptiveScreen(
                     }
 
                     is NewsDetailPaneContent.Settings -> {
+                        // QA17-06-01: ídem para los ajustes, que también tienen su flecha con PopLatest.
+                        BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {
+                            scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
+                        }
                         NewsSettingsPaneContent(
                             settings = settings,
                             onSettingsChange = { newSettings ->
