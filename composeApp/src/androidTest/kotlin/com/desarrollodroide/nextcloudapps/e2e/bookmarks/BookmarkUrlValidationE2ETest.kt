@@ -52,9 +52,9 @@ class BookmarkUrlValidationE2ETest : BaseE2ETest() {
         }
         // En una instalación recién hecha la lista se recompone varias veces mientras llega la
         // primera sincronización y el toque en el ⋮ puede caer en una fila que ya no está.
-        repeat(3) {
+        for (intento in 1..3) {
             device.findObject(By.res(ROW_MENU))?.click()
-            if (device.wait(Until.hasObject(By.res("bm_action_details")), 4_000)) return@repeat
+            if (device.wait(Until.hasObject(By.res("bm_action_details")), 4_000)) break
         }
         assertNotNull("No se abrió el menú del marcador", device.wait(Until.findObject(By.res("bm_action_details")), TIMEOUT))
         device.findObject(By.res("bm_action_details"))?.click()
