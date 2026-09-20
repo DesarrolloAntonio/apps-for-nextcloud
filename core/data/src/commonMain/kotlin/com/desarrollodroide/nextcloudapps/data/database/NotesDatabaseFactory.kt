@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -12,12 +15,23 @@ import kotlinx.coroutines.IO
  * escribir todavía. El primer cambio de esquema tendrá que traer la suya: sin destructivo general,
  * subir el número a secas hace que Room falle al arrancar.
  */
+/**
+ * 1 → 2: `notes.postAttempted` (QA17-07-03). Las filas que ya existan se quedan en `1`: lo encolado
+ * por una versión anterior sigue pudiendo adoptar su gemela, que es como se comportaba hasta ahora.
+ */
+val NOTES_MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `notes` ADD COLUMN `postAttempted` INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
 fun getNotesRoomDatabase(
     builder: RoomDatabase.Builder<NotesDatabase>
 ): NotesDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
+        .addMigrations(NOTES_MIGRATION_1_2)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

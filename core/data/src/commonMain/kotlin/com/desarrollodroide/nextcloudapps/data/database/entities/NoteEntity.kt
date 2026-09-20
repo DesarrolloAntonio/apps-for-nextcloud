@@ -40,5 +40,14 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
     val localModified: Long = 0,
     // When syncStatus == CONFLICT, the server's version stashed for the user to resolve.
     val conflictRemoteContent: String? = null,
-    val conflictRemoteEtag: String? = null
+    val conflictRemoteEtag: String? = null,
+    /**
+     * QA17-07-03: si el POST de esta nota llegó a salir hacia el servidor.
+     *
+     * Sólo entonces puede una nota del servidor con el mismo título ser ésta (QA-A2-07: el POST llegó
+     * y se perdió la respuesta). Si nunca salió —se escribió sin red— una nota igual de título es de
+     * otro, y adoptarla le sobreescribía el texto.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val postAttempted: Boolean = true
 )

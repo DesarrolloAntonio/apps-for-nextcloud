@@ -6,6 +6,8 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.network.api.NetworkError
+import com.desarrollodroide.nextcloudapps.network.api.NetworkErrorClassifier
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
@@ -251,6 +253,21 @@ class NotesRepositoryImpl(
             Result.success(real)
         } catch (e: Exception) {
             logger.w(e) { "Failed to create note online, keeping local optimistic note as pending" }
+            // QA17-07-03: si ni siquiera se llegó al servidor, esta nota NO puede estar allí, así que
+            // el drenaje no debe adoptar una con el mismo título: sería la de otro y le pisaría el
+            // texto (medido). Con un fallo después de salir —un timeout de respuesta, un 5xx— sí
+            // puede haber llegado, y entonces adoptar es lo correcto (QA-A2-07).
+            val nuncaSalio = when (NetworkErrorClassifier.classify(e)) {
+                is NetworkError.UnknownHost,
+                is NetworkError.ConnectionTimeout,
+                is NetworkError.TlsFailure -> true
+                is NetworkError.Unknown -> e.message.orEmpty().contains("connect", ignoreCase = true) ||
+                    e::class.simpleName.orEmpty().contains("Connect")
+                else -> false
+            }
+            if (nuncaSalio) {
+                noteDao.upsertNote(optimistic.copy(postAttempted = false))
+            }
             Result.success(optimistic.toDomain())
         }
     }

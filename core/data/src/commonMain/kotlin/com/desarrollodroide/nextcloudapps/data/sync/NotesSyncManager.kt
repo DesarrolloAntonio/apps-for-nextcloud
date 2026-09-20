@@ -89,7 +89,10 @@ class NotesSyncManager(
                     // servidor renombra los choques, así que **no pueden existir dos notas con el
                     // mismo título y categoría**: una que el servidor tiene y nosotros no conocemos,
                     // con nuestro mismo título, es nuestra.
-                    val twin = serverNotes.firstOrNull {
+                    // QA17-07-03: y sólo si el POST llegó a salir. Una nota escrita sin red no puede
+                    // estar ya en el servidor: la que tenga ese título es de otro, y adoptarla le
+                    // subía encima el texto del móvil —las dos acababan siendo una— (medido).
+                    val twin = if (!note.postAttempted) null else serverNotes.firstOrNull {
                         it.id !in localIds &&
                             it.title == note.title &&
                             it.category == note.category

@@ -11,7 +11,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 
 @Database(
     entities = [NoteEntity::class],
-    version = 1,
+    // 2: `NoteEntity.postAttempted` — si el POST llegó a salir (QA17-07-03), para no adoptar la nota
+    // de otro con el mismo título. Migración: `NOTES_MIGRATION_1_2`.
+    version = 2,
     exportSchema = true
 )
 @ConstructedBy(NotesDatabaseConstructor::class)
