@@ -167,6 +167,37 @@ class CardRepositoryImplTest {
         )
     }
 
+    @Test
+    fun `un 403 al borrar la tarjeta no la esconde ni la deja pendiente`() = runTest {
+        // QA17-08-01, medido en el device el 2026-09-20: en un tablero compartido de sólo lectura,
+        // «Delete card» escondía la tarjeta del móvil, la dejaba PENDING_DELETE para siempre y no
+        // decía nada; en el servidor seguía estando. El `catch` daba cualquier fallo por «sin red».
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "De otro")
+        fakeDeckApi.deleteCardError = HttpException(403, "Forbidden")
+
+        val result = repository.deleteCard(account = testAccount, boardId = 1, stackId = 1, cardId = 5)
+
+        assertTrue(result.isFailure, "el usuario tiene que enterarse de que no se ha borrado")
+        assertEquals(
+            expected = SyncStatus.SYNCED,
+            actual = fakeCardDao.cards[5]!!.syncStatus,
+            "y la tarjeta vuelve a verse: sigue existiendo"
+        )
+    }
+
+    @Test
+    fun `sin red, borrar la tarjeta la esconde y la deja en cola`() = runTest {
+        // La pareja: sin esto, «no se esconde» pasaría igual con un código que no borrara nunca nada
+        // sin conexión, que es justo lo que esta app promete.
+        fakeCardDao.cards[6] = createTestCardEntity(id = 6, stackId = 1, title = "Mía")
+        fakeDeckApi.deleteCardError = RuntimeException("no network")
+
+        val result = repository.deleteCard(account = testAccount, boardId = 1, stackId = 1, cardId = 6)
+
+        assertTrue(result.isSuccess)
+        assertEquals(expected = SyncStatus.PENDING_DELETE, actual = fakeCardDao.cards[6]!!.syncStatus)
+    }
+
     // ── QA-A13-05: las etiquetas de tarjeta se encolan sin red ──
 
     @Test

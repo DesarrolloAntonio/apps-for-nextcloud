@@ -426,6 +426,16 @@ class CardRepositoryImpl(
             logger.d { "✅ Card $cardId deleted on server and locally" }
             Result.success(Unit)
         } catch (e: Exception) {
+            // QA17-08-01: un rechazo del servidor NO es «estoy sin red». En un tablero compartido de
+            // sólo lectura el 403 dejaba la tarjeta escondida del móvil y PENDING_DELETE para
+            // siempre, sin decir nada, mientras en el servidor seguía ahí (medido en el device). Es
+            // la misma regla que DATA-5 en crear y actualizar: lo que el servidor rechaza no se
+            // encola, se deshace y se cuenta.
+            if (card != null && e.isServerRejection()) {
+                logger.w(e) { "El servidor rechazó el borrado de la card $cardId; no se encola" }
+                cardDao.updateCard(card)
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to delete card $cardId on server; staying PENDING_DELETE for SyncManager retry" }
             // Card is already hidden from UI thanks to the optimistic mark above.
             // SyncManager will retry the server delete later.
