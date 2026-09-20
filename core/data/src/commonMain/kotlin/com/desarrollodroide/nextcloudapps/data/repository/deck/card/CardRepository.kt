@@ -95,6 +95,15 @@ interface CardRepository {
     suspend fun hasPendingOperations(): Boolean
     suspend fun getPendingCreateCards(): List<Card>
     suspend fun getPendingUpdateCards(): List<Card>
+
+    /**
+     * Qué campos cambió el usuario mientras no había red, para esa tarjeta.
+     *
+     * QA17-07-01: el PUT de Deck reemplaza la tarjeta entera, así que al drenar hay que reenviar el
+     * resto tal y como esté AHORA en el servidor; si no, una edición encolada pisa lo que se hubiera
+     * cambiado desde otro sitio. Vacío = no se sabe (filas de una versión anterior): se sube la local.
+     */
+    suspend fun getPendingUpdateFields(cardId: Int): Set<String>
     suspend fun getPendingDeleteCards(): List<Card>
 
     // Pending count operations

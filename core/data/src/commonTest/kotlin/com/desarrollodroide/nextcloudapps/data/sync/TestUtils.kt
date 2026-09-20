@@ -355,12 +355,16 @@ open class BaseFakeCardRepository : CardRepository {
     val boardIdByStackId = mutableMapOf<Int, Int>()
     val replacedCards = mutableListOf<Pair<Int, Card>>()
     val syncedCardIds = mutableListOf<Int>()
+
+    /** QA17-07-01: qué campos tocó el usuario sin red, por tarjeta. */
+    val pendingFieldsByCard = mutableMapOf<Int, Set<String>>()
     val deletedCardIds = mutableListOf<Int>()
     
     override suspend fun hasPendingOperations(): Boolean =
         pendingCreateCards.isNotEmpty() || pendingUpdateCards.isNotEmpty() || pendingDeleteCards.isNotEmpty()
     override suspend fun getPendingCreateCards() = pendingCreateCards
     override suspend fun getPendingUpdateCards() = pendingUpdateCards
+    override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = pendingFieldsByCard[cardId].orEmpty()
     override suspend fun getPendingDeleteCards() = pendingDeleteCards
     override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
 

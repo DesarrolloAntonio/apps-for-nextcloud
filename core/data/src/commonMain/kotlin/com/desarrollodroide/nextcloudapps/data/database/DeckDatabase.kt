@@ -42,7 +42,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
     // 2: `CardEntity.referenceData` — el enlace que el servidor resuelve para las tarjetas cuyo
     // título es una URL. Ya tiene su migración de verdad: `DECK_MIGRATION_1_2` en
     // `DeckDatabaseFactory`, donde está también la política (cada bump, su `Migration`).
-    version = 3,
+    // 4: `CardEntity.pendingFields` — qué campos se editaron sin red (QA17-07-01), para no pisar
+    // al drenar lo que haya cambiado en el servidor. Migración: `DECK_MIGRATION_3_4`.
+    version = 4,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

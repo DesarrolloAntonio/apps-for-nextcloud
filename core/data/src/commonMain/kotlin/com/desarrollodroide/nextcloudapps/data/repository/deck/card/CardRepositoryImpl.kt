@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
+import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.orElse
@@ -357,7 +358,21 @@ class CardRepositoryImpl(
                 }
                 // Same merge semantics as the online path: apply the patches on top of the cached
                 // row, leave everything else untouched. `type` is never patched.
+                // QA17-07-01: y se apunta QUÉ se tocó. El PUT de Deck reemplaza la tarjeta entera,
+                // así que al drenar hay que reenviar lo demás tal y como esté en el servidor; si no,
+                // esta edición pisa lo que se haya cambiado desde otro sitio mientras no había red.
+                val camposTocados = buildSet {
+                    if (request.title is Patch.Set) add("title")
+                    if (request.description is Patch.Set) add("description")
+                    if (request.order is Patch.Set) add("order")
+                    if (request.duedate is Patch.Set) add("duedate")
+                    if (request.archived is Patch.Set) add("archived")
+                    if (request.done is Patch.Set) add("done")
+                    if (request.color is Patch.Set) add("color")
+                    if (request.startdate is Patch.Set) add("startdate")
+                } + existingCard.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
                 val updatedCard = existingCard.copy(
+                    pendingFields = camposTocados.joinToString(","),
                     title = request.title.orElse(existingCard.title),
                     description = request.description.orElse(existingCard.description),
                     order = request.order.orElse(existingCard.order),
@@ -697,6 +712,13 @@ class CardRepositoryImpl(
             .map { it.toDomain() }
     }
     
+    override suspend fun getPendingUpdateFields(cardId: Int): Set<String> =
+        cardDao.getCardById(cardId)?.pendingFields
+            ?.split(",")
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            .orEmpty()
+
     override suspend fun getPendingUpdateCards(): List<Card> {
         return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_UPDATE)
             .map { it.toDomain() }
@@ -750,7 +772,8 @@ class CardRepositoryImpl(
     override suspend fun markCardAsSynced(cardId: Int) {
         val card = cardDao.getCardById(cardId)
         if (card != null) {
-            cardDao.updateCard(card.copy(syncStatus = SyncStatus.SYNCED))
+            // QA17-07-01: ya subió, así que lo apuntado deja de valer.
+            cardDao.updateCard(card.copy(syncStatus = SyncStatus.SYNCED, pendingFields = null))
         }
     }
     

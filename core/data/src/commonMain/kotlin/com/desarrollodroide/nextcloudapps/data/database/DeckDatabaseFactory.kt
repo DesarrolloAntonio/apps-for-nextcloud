@@ -65,13 +65,23 @@ val DECK_MIGRATION_2_3: Migration = object : Migration(2, 3) {
     }
 }
 
+/**
+ * 3 → 4: `cards.pendingFields`, la lista de campos que el usuario editó sin red (QA17-07-01).
+ * Nullable a propósito: lo que ya estuviera encolado se sube como antes, entero.
+ */
+val DECK_MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `cards` ADD COLUMN `pendingFields` TEXT")
+    }
+}
+
 fun getRoomDatabase(
     builder: RoomDatabase.Builder<DeckDatabase>
 ): DeckDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(DECK_MIGRATION_1_2, DECK_MIGRATION_2_3)
+        .addMigrations(DECK_MIGRATION_1_2, DECK_MIGRATION_2_3, DECK_MIGRATION_3_4)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

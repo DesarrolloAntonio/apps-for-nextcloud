@@ -37,6 +37,13 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val lastModified: Long, // Unix timestamp - actual last modification time
     val createdAt: Long, // Unix timestamp in seconds
     val deletedAt: Int,
+    /**
+     * QA17-07-01: qué campos tocó el usuario sin red, separados por comas.
+     *
+     * El PUT de Deck reemplaza la tarjeta entera, así que al drenar hay que reenviar el resto como
+     * esté en el servidor. `null` = fila de antes de esta versión: se sube la local, como siempre.
+     */
+    val pendingFields: String? = null,
     val commentsUnread: Int,
     val commentsCount: Int,
     val attachmentCount: Int,
