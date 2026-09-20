@@ -149,7 +149,8 @@ fun NotesAdaptiveScreen(
             awaitingSaveResult = false
             // AND-755: el editor se empuja también en tablet, así que guardar siempre vuelve atrás
             // (antes en expanded se quedaba fijo en la tercera columna y no había de dónde volver).
-            navigator.navigateBack()
+            // QA17-06-03: `PopLatest`, por lo mismo que en `closeEditor`.
+            navigator.navigateBack(BackNavigationBehavior.PopLatest)
         }
     }
     // AND-2: el scaffold guarda su destino, el ViewModel no.
@@ -190,7 +191,15 @@ fun NotesAdaptiveScreen(
     // En tablet el panel de detalle arranca SIEMPRE en la lista de notas, nunca en un editor
     // (AND-755). Sin esto el detalle sale vacío hasta que tocas algo en la barra lateral.
     LaunchedEffect(isExpanded) {
-        if (!isExpanded) return@LaunchedEffect
+        if (!isExpanded) {
+            // QA17-06-03: al volver a un panel ese destino sobra —en estilo Compact el panel de
+            // detalle es el EDITOR—, y dejarlo puesto pintaba «Select a note» a pantalla completa
+            // encima de la lista (medido).
+            if (navigator.currentDestination?.contentKey is NotesDetailPaneContent.NotesList) {
+                navigator.navigateBack(BackNavigationBehavior.PopLatest)
+            }
+            return@LaunchedEffect
+        }
         if (navigator.currentDestination?.contentKey == null) {
             navigator.navigateTo(
                 ListDetailPaneScaffoldRole.Detail,
@@ -278,7 +287,10 @@ fun NotesAdaptiveScreen(
     val closeEditor: () -> Unit = {
         awaitingSaveResult = false
         viewModel.closeEditorSaving()
-        scope.launch { navigator.navigateBack() }
+        // QA17-06-03: `PopLatest`. El `navigateBack()` por defecto es `PopUntilScaffoldValueChange` y
+        // en dos paneles la lista y el editor valen lo mismo, así que no encontraba nada que sacar y
+        // vaciaba el historial, dejando el panel sin destino al volver a un panel.
+        scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
     }
 
     // The editor content. Siempre en el panel de detalle (AND-755).
