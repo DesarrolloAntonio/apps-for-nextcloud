@@ -248,9 +248,18 @@ fun NewsAdaptiveScreen(
     // horizontal el panel derecho ya no era el artículo, sino una lista— y, con un filtro global
     // puesto, elegía un feed y reseteaba el filtro. Es lo mismo que QA-A5-15 en Deck.
     var hasAutoSelected by rememberSaveable { mutableStateOf(false) }
+    // QA17-06-02: y tampoco si el usuario ya está viendo algo. En vertical el teléfono tiene un panel y
+    // en horizontal dos, así que girar cruza a expandido POR PRIMERA VEZ con `hasAutoSelected` aún en
+    // false: la auto-selección se llevaba por delante el artículo abierto y el filtro puesto (medido en
+    // tablet y en teléfono). El caso de un feed o carpeta elegidos ya lo paraba el ViewModel.
     LaunchedEffect(isExpanded, uiState.isLoading, uiState.feeds) {
         if (isExpanded && !hasAutoSelected && !uiState.isLoading && uiState.feeds.isNotEmpty()) {
             hasAutoSelected = true
+            // Se mira el destino del propio panel, no el estado del ViewModel: el ViewModel es un
+            // `single` de Koin y conserva lo último elegido aunque salgas a Home, así que con él se
+            // dejaba de auto-seleccionar al volver a entrar (medido). El destino, en cambio, sobrevive
+            // al giro y nace vacío al entrar de nuevo, que es justo lo que hay que distinguir.
+            if (navigator.currentDestination?.contentKey != null) return@LaunchedEffect
             val feed = viewModel.autoSelectFirstUnreadFeed()
             if (feed != null) {
                 // Expand the parent folder so the selected feed is visible
