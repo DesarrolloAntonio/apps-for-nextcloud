@@ -159,6 +159,29 @@ class NotesSyncManagerTest {
         assertEquals(NotesSyncStatus.SYNCED, dao.stored.single { it.accountId == accountId }.syncStatus)
     }
 
+    @Test
+    fun `una nota escrita sin red no adopta la nota que otro creo con el mismo titulo`() = runTest {
+        // QA17-07-03, medido el 2026-09-20: sin red se creó «QA_Gemela» y, mientras, alguien creó otra
+        // «QA_Gemela» desde la web. Al volver la red, la adopción por título se quedó con la del
+        // servidor y le subió encima el texto del móvil: el de la web se perdió y acabaron siendo una
+        // sola nota. Si el POST no llegó a salir, la del servidor no puede ser la nuestra.
+        dao.upsertNote(
+            pendiente(id = -8, texto = "texto del movil").copy(
+                title = "QA_Gemela",
+                syncStatus = NotesSyncStatus.PENDING_CREATE,
+                postAttempted = false
+            )
+        )
+        api.notesToReturn = listOf(
+            dtoRemoto(id = 5176, texto = "texto de la web", soloLectura = false).copy(title = "QA_Gemela")
+        )
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf("QA_Gemela"), api.createdTitles, "hay que crearla: el servidor renombra el choque")
+        assertTrue(api.updateCalls.isEmpty(), "y no se toca la nota del otro")
+    }
+
     private fun dtoRemoto(id: Int, texto: String, soloLectura: Boolean) = NoteDTO(
         id = id,
         title = "Nota $id",
@@ -180,6 +203,8 @@ class NotesSyncManagerTest {
         etag = "e$id",
         accountId = accountId,
         syncStatus = NotesSyncStatus.PENDING_UPDATE,
-        baseEtag = "e$id"
+        baseEtag = "e$id",
+        // QA17-07-03: por defecto, el POST sí llegó a salir; es el caso de QA-A2-07.
+        postAttempted = true
     )
 }
