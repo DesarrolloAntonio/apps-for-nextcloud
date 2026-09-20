@@ -472,7 +472,8 @@ fun bookmarkEntity(
     folders: String = "",
     tags: String = "",
     lastmodified: Long = 1000L,
-    syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED
+    syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
+    pendingFields: String? = null
 ) = BookmarkEntity(
     id = id,
     url = url,
@@ -483,7 +484,8 @@ fun bookmarkEntity(
     tags = tags,
     folders = folders,
     accountId = accountId,
-    syncStatus = syncStatus
+    syncStatus = syncStatus,
+    pendingFields = pendingFields
 )
 
 fun bookmarkDTO(

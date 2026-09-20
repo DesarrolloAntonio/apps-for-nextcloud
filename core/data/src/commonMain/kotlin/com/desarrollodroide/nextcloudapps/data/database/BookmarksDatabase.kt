@@ -19,7 +19,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEnti
         BookmarkFolderEntity::class,
         BookmarkTagEntity::class
     ],
-    version = 1,
+    // 2: `BookmarkEntity.pendingFields` — qué campos se editaron sin red (QA17-07-02), para que el
+    // drenaje no pise lo que se haya cambiado desde otro sitio. Migración: `BOOKMARKS_MIGRATION_1_2`.
+    version = 2,
     exportSchema = true
 )
 @ConstructedBy(BookmarksDatabaseConstructor::class)

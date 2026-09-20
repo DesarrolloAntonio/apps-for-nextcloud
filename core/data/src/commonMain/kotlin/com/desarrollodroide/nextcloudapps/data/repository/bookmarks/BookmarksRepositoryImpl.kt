@@ -274,7 +274,18 @@ class BookmarksRepositoryImpl(
         } else {
             BookmarksSyncStatus.PENDING_UPDATE
         }
+        // QA17-07-02: se apunta QUÉ cambió el usuario. El PUT de Bookmarks es parcial, así que al
+        // drenar se manda sólo eso; mandar la fila entera borraba en el servidor lo que se hubiera
+        // escrito desde la web mientras no había red (medido).
+        val camposTocados = buildSet {
+            if (request.url != null) add("url")
+            if (request.title != null) add("title")
+            if (request.description != null) add("description")
+            if (request.tags != null) add("tags")
+            if (request.folders != null) add("folders")
+        } + existing.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         val updated = existing.copy(
+            pendingFields = camposTocados.joinToString(","),
             url = request.url ?: existing.url,
             title = request.title ?: existing.title,
             description = request.description ?: existing.description,

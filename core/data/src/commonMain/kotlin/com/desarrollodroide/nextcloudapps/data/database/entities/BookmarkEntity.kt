@@ -35,5 +35,12 @@ data class BookmarkEntity @OptIn(ExperimentalTime::class) constructor(
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
     // Offline-first (F3). Defaults SYNCED so rows pulled from the server are clean.
     @ColumnInfo(defaultValue = "SYNCED")
-    val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED
+    val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
+    /**
+     * QA17-07-02: qué campos tocó el usuario sin red, separados por comas.
+     *
+     * El PUT de Bookmarks es parcial —lo que no se manda, el servidor lo conserva—, así que al drenar
+     * se manda sólo esto. `null` = fila de antes de esta versión: se manda entera, como siempre.
+     */
+    val pendingFields: String? = null
 )
