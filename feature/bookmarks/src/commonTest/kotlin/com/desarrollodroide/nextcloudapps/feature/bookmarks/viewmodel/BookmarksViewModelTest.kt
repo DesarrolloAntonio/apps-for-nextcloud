@@ -1102,4 +1102,60 @@ class BookmarksViewModelTest {
         assertEquals(12, viewModel.uiState.value.bookmarks.size)
         assertNull(viewModel.uiState.value.snackbarMessage)
     }
+
+    // MARK: - Selección múltiple al navegar (QA17-06-05)
+
+    @Test
+    fun `changing folder clears a bulk selection`() = runTest {
+        // Medido en tablet el 2026-09-20: con dos marcadores elegidos en una carpeta y luego abriendo
+        // otra, la barra seguía diciendo «2 selected» sobre una lista donde no se ven, y mover o
+        // borrar en lote habría actuado sobre los de la carpeta anterior.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.toggleBookmarkSelection(2)
+        assertEquals(setOf(1, 2), viewModel.uiState.value.selectedBookmarks)
+
+        viewModel.navigateToFolder(testFolder(id = 7, title = "Otra"))
+        advanceUntilIdle()
+
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "la selección es de la vista anterior")
+        assertFalse(viewModel.uiState.value.isBulkMode, "y la barra de selección tiene que irse con ella")
+    }
+
+    @Test
+    fun `changing filter, tag or going to root also clears it`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.selectFilter(BookmarkFilter.ARCHIVED)
+        advanceUntilIdle()
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al cambiar de filtro")
+
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.selectTag("kotlin")
+        advanceUntilIdle()
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al elegir una etiqueta")
+
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.navigateToRoot()
+        advanceUntilIdle()
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al volver a la raíz")
+    }
+
+    @Test
+    fun `selecting two in the same view keeps both`() = runTest {
+        // La pareja: sin esto, un arreglo que limpiara la selección en cada emisión pasaría igual y
+        // no se podría elegir nada.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.toggleBookmarkSelection(2)
+        advanceUntilIdle()
+
+        assertEquals(setOf(1, 2), viewModel.uiState.value.selectedBookmarks)
+        assertTrue(viewModel.uiState.value.isBulkMode)
+    }
 }

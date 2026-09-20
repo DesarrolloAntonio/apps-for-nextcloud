@@ -660,6 +660,11 @@ class BookmarksViewModel(
                 folderEntryFilter = entryFilter,
                 selectedTags = emptySet(),
                 searchQuery = "",
+                // QA17-06-05: la selección múltiple es de la carpeta que se deja atrás. Sin limpiarla,
+                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
+                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                selectedBookmarks = emptySet(),
+                isBulkMode = false,
                 // Clear previous folder's contents so the user isn't shown
                 // the wrong bookmarks/subfolders while the new fetch is in flight.
                 bookmarks = emptyList(),
@@ -727,7 +732,12 @@ class BookmarksViewModel(
                 selectedFolder = null,
                 folderStack = emptyList(),
                 folderEntryFilter = null,
-                activeFilter = BookmarkFilter.ALL
+                activeFilter = BookmarkFilter.ALL,
+                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
+                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
+                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                selectedBookmarks = emptySet(),
+                isBulkMode = false
             )
         }
         applyBookmarksFilter()
@@ -1744,6 +1754,11 @@ class BookmarksViewModel(
                 selectedTags = setOf(tag),
                 selectedFolder = null,
                 folderStack = emptyList(),
+                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
+                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
+                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                selectedBookmarks = emptySet(),
+                isBulkMode = false,
                 // Vuelta a ALL, igual que [navigateToFolder]. Sin esto, tocar una etiqueta estando
                 // en «Trash» o «Archived» dejaba el filtro puesto y la etiqueta se aplicaba ENCIMA:
                 // salían los borrados de esa etiqueta, y en iOS ni se veía qué pasaba porque los
@@ -1766,6 +1781,11 @@ class BookmarksViewModel(
                 folderEntryFilter = null,
                 selectedTags = emptySet(),
                 searchQuery = "",
+                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
+                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
+                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                selectedBookmarks = emptySet(),
+                isBulkMode = false,
                 // Clear lists to avoid showing the previous filter's items mid-transition.
                 bookmarks = emptyList(),
                 currentFolderChildren = emptyList()
