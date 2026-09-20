@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
@@ -97,6 +98,21 @@ class BookmarksOfflineFirstTest {
         assertTrue(row.id < 0, "temp id must be negative")
         assertTrue(row.id != -1, "temp id must never be -1 (the root-folder sentinel)")
         assertEquals(BookmarksSyncStatus.PENDING_CREATE, row.syncStatus)
+    }
+
+    @Test
+    fun `un rechazo del servidor al crear no deja el marcador pendiente para siempre`() = runTest {
+        // QA17-08-03 (`ABS-41`), medido en el device el 2026-09-20: dentro de una carpeta que otro
+        // comparte en SÓLO LECTURA, la app ofrece el botón de añadir, acepta el marcador y lo deja
+        // PENDING_CREATE en esa carpeta. El servidor contesta 400 «Could not add bookmark» y nunca lo
+        // va a aceptar, así que se reintenta para siempre y el usuario lo ve en la lista como si
+        // existiera. Es la misma regla que DATA-5 en Deck.
+        fakeApi.failWith = HttpException(400, "Could not add bookmark")
+
+        val result = repository.createBookmark(account, url = "https://x.com", title = "X")
+
+        assertTrue(result.isFailure, "el usuario tiene que enterarse de que no se ha creado")
+        assertTrue(dao.getAllBookmarks(accId).isEmpty(), "y el optimista se retira: nunca va a existir")
     }
 
     @Test

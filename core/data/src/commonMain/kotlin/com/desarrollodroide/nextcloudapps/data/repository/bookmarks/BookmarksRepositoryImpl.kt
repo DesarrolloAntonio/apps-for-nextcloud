@@ -225,9 +225,28 @@ class BookmarksRepositoryImpl(
             logger.d { "✅ Bookmark synced: $tempId → ${real.id}" }
             Result.success(real)
         } catch (e: Exception) {
+            // QA17-08-03: lo que el servidor RECHAZA no se encola. Dentro de una carpeta que otro
+            // comparte en sólo lectura el POST vuelve 400 «Could not add bookmark», y dejarlo
+            // pendiente ponía en la lista un marcador que no existe y que se reintenta para siempre
+            // (medido en el device). Es la misma regla que DATA-5 en Deck.
+            if (e.rechazoDelServidor()) {
+                logger.w(e) { "El servidor rechazó la creación del marcador; no se encola" }
+                bookmarkDao.deleteBookmark(tempId, id)
+                return Result.failure(e)
+            }
             logger.w(e) { "Failed to create bookmark online, keeping local optimistic as pending" }
             Result.success(optimistic.toDomain())
         }
+    }
+
+    /**
+     * Un 4xx es «el servidor dice que no», y reintentarlo no lo va a arreglar. 408 y 429 sí son
+     * temporales, así que ésos se siguen encolando.
+     */
+    private fun Throwable.rechazoDelServidor(): Boolean {
+        val http = this as? HttpException ?: return false
+        if (http.statusCode == 408 || http.statusCode == 429) return false
+        return http.statusCode in 400..499
     }
 
     override suspend fun getBookmark(

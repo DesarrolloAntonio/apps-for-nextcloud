@@ -303,7 +303,11 @@ class FakeBookmarksApi : BookmarksApi {
     /** Respuesta por página; si es null, todas las páginas devuelven [bookmarkResponse]. */
     var bookmarkPages: List<BookmarkResponseDTO>? = null
 
+    /** Para distinguir «sin red» de «el servidor dice que no» (QA17-08-03). */
+    var failWith: Throwable? = null
+
     private fun <T> checkFail(block: () -> T): T {
+        failWith?.let { throw it }
         if (shouldFail) throw RuntimeException("API failure")
         return block()
     }
