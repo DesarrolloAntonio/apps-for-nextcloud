@@ -106,6 +106,13 @@ fun DeckAdaptiveScreen(
     // dos paneles), y con él se perdía la tarjeta.
     var tarjetaAbierta by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    // QA17-06-04: y se cierra al cambiar de tablero. Con los dos paneles a la vista se cambia desde
+    // la barra lateral sin pasar por el atrás —que sí lo limpiaba (QA17-03-05)—, así que el id se
+    // quedaba puesto: al volver al tablero de antes se abría sola aquella tarjeta, y tocarla no hacía
+    // nada porque el id ya era ese (medido en tablet). `null` al principio para no cerrar la tarjeta
+    // que se restaura tras una recreación.
+    var tableroPrevio by rememberSaveable { mutableStateOf<Int?>(null) }
+
     // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
     // while still hidden and the search field grabs focus when the user
     // navigates into the pane. Re-clear on every pane change instead.
@@ -237,6 +244,13 @@ fun DeckAdaptiveScreen(
 
                         // Get or create the BoardContentViewModel for this board
                         val boardContentViewModel: BoardContentViewModel = koinInject()
+
+                        LaunchedEffect(content.boardId) {
+                            if (tableroPrevio != null && tableroPrevio != content.boardId) {
+                                tarjetaAbierta = null
+                            }
+                            tableroPrevio = content.boardId
+                        }
 
                         BoardDetailPaneContent(
                             boardId = content.boardId,
