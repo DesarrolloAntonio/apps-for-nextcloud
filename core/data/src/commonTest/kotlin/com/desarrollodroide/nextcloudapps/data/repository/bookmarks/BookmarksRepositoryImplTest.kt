@@ -338,8 +338,12 @@ class FakeBookmarksApi : BookmarksApi {
         bookmarkResponse
     }
 
+    /** Lo que llevaba cada PUT: es lo que mira el drenaje parcial (QA17-07-02). */
+    val updateRequests = mutableListOf<UpdateBookmarkRequestDTO>()
+
     override suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO = checkFail {
         calledMethods.add("updateBookmark")
+        updateRequests.add(request)
         bookmarkResponse
     }
 

@@ -248,17 +248,24 @@ class BookmarksSyncManager(
             }
         }
 
-        // UPDATE: blind push (last-write-wins local).
+        // UPDATE: sólo los campos que el usuario tocó sin red.
+        //
+        // QA17-07-02: antes se mandaba la fila entera («blind push, last-write-wins local») y, como el
+        // PUT de Bookmarks es parcial, eso **borraba** en el servidor lo que se hubiera escrito desde
+        // la web mientras tanto: editar el título sin red dejaba la descripción vacía (medido). Lo que
+        // se encoló con una versión anterior no trae `pendingFields` y se manda entero, como antes.
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bm ->
             try {
+                val tocados = bm.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
+                fun tocado(campo: String) = tocados == null || campo in tocados
                 bookmarksApi.updateBookmark(
                     bm.id,
                     UpdateBookmarkRequest(
-                        url = bm.url,
-                        title = bm.title,
-                        description = bm.description,
-                        tags = bm.tagList(),
-                        folders = bm.folderList()
+                        url = if (tocado("url")) bm.url else null,
+                        title = if (tocado("title")) bm.title else null,
+                        description = if (tocado("description")) bm.description else null,
+                        tags = if (tocado("tags")) bm.tagList() else null,
+                        folders = if (tocado("folders")) bm.folderList() else null
                     ).toDTO()
                 )
                 bookmarkDao.markBookmarkAsSynced(bm.id, id)

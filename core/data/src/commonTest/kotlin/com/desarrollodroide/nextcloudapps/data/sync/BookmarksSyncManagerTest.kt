@@ -114,6 +114,42 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
+    fun `drenar una edicion offline solo manda lo que el usuario cambio`() = runTest {
+        // QA17-07-02, medido el 2026-09-20: sin red se cambió el TÍTULO y, mientras, desde la web se
+        // escribió la DESCRIPCIÓN. Al drenar se mandaba la fila entera —incluida la descripción vacía
+        // de la copia local— y el PUT parcial de Bookmarks borraba lo de la web.
+        dao.stored.add(
+            bookmarkEntity(
+                id = 5,
+                accountId = accId,
+                title = "QA_One_off",
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE,
+                pendingFields = "title"
+            )
+        )
+
+        manager.pushPending(account)
+
+        val enviado = fakeApi.updateRequests.single()
+        assertEquals("QA_One_off", enviado.title, "el título editado sin red sí tiene que subir")
+        assertNull(enviado.description, "lo que no se tocó no se manda: el servidor lo conserva")
+    }
+
+    @Test
+    fun `sin saber que campos se tocaron, se manda la fila entera`() = runTest {
+        // La pareja: lo encolado por una versión anterior no trae esa información y hay que subirlo.
+        dao.stored.add(
+            bookmarkEntity(id = 6, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
+        )
+
+        manager.pushPending(account)
+
+        val enviado = fakeApi.updateRequests.single()
+        assertEquals("Local", enviado.title)
+        assertNotNull(enviado.description)
+    }
+
+    @Test
     fun push_delete_detachesFromEveryFolderThenRemovesLocal() = runTest {
         dao.stored.add(
             bookmarkEntity(id = 7, accountId = accId, folders = "1|2", syncStatus = BookmarksSyncStatus.PENDING_DELETE)

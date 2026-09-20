@@ -72,8 +72,15 @@ interface BookmarkDao {
         upsertBookmark(newBookmark)
     }
 
-    /** Mark a pushed bookmark SYNCED (blind push, plan §5 — bookmarks carry no If-Match etag). */
-    @Query("UPDATE bookmarks SET syncStatus = 'SYNCED' WHERE id = :bookmarkId AND accountId = :accountId")
+    /**
+     * Mark a pushed bookmark SYNCED (plan §5 — bookmarks carry no If-Match etag).
+     *
+     * QA17-07-02: `pendingFields` se limpia aquí; ya subió, así que lo apuntado deja de valer.
+     */
+    @Query(
+        "UPDATE bookmarks SET syncStatus = 'SYNCED', pendingFields = NULL " +
+            "WHERE id = :bookmarkId AND accountId = :accountId"
+    )
     suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String)
 
     /**
