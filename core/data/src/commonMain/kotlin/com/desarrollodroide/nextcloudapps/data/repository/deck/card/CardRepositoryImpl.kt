@@ -420,6 +420,16 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int
     ): Result<Unit> {
+        // QA17-07b-07: una tarjeta creada sin red que aún no ha subido no existe en el servidor. Se
+        // borra aquí y ya, como hacen Notes y Bookmarks. Antes se mandaba el DELETE con el id
+        // temporal, el servidor contestaba 403 y —desde QA17-08-01, que no encola los rechazos— la
+        // app decía «Failed to delete card: 403», la tarjeta se quedaba y el siguiente drenaje la
+        // subía (medido).
+        if (cardId < 0) {
+            cardDao.deleteCardById(cardId)
+            pendingCloneOpDao.deleteByTempCardId(cardId)
+            return Result.success(Unit)
+        }
         // Optimistic UI: mark as PENDING_DELETE locally FIRST so the card disappears
         // immediately from any view that reads via getVisibleCardsByStackId(...) (which
         // filters PENDING_DELETE). Room emits the change → ViewModels re-render instantly.
