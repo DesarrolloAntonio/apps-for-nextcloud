@@ -120,6 +120,61 @@ class NotesSyncManagerTest {
     }
 
     @Test
+    fun `una categoria cambiada sin red sube aunque otro la marcara favorita`() = runTest {
+        // QA17-07b-01. Sin red se cambió la categoría; mientras, alguien marcó la nota favorita desde
+        // la web, lo que le cambia el etag. Al drenar, el PUT se llevaba un 412, el contenido del
+        // servidor coincidía con el nuestro y eso bastaba para darla por subida: la categoría no se
+        // mandaba nunca y el siguiente refresco la devolvía a la vieja, sin aviso (medido en device).
+        dao.upsertNote(pendiente(id = 7, texto = "igual").copy(category = "QA_Off", pendingFields = "category"))
+        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "igual", soloLectura = false).copy(favorite = true))
+        api.etagVigente = "servidor-7"
+
+        syncManager.pushPending(account)
+
+        val servidor = api.notesToReturn.single()
+        assertEquals("QA_Off", servidor.category, "la categoría tiene que llegar al servidor")
+        assertEquals(true, servidor.favorite, "y lo que marcó el otro se queda")
+        val fila = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
+        assertEquals("QA_Off", fila.category)
+        assertEquals(true, fila.favorite)
+    }
+
+    @Test
+    fun `con los campos apuntados, un conflicto de contenido sigue parando en CONFLICT`() = runTest {
+        // La pareja: el reenvío es sólo para lo que no es el texto. Si lo que chocó es el contenido,
+        // no se reenvía nada —pisaría lo que escribió el otro— y lo decide el usuario.
+        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content"))
+        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que escribió el otro", soloLectura = false))
+        api.etagVigente = "servidor-7"
+
+        syncManager.pushPending(account)
+
+        assertEquals(1, api.updateCalls.size, "nada de reenviar encima del texto del otro")
+        assertEquals("lo que escribió el otro", api.notesToReturn.single().content)
+        val fila = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.CONFLICT, fila.syncStatus)
+        assertEquals("lo que escribí yo", fila.content)
+    }
+
+    @Test
+    fun `al drenar solo se mandan los campos tocados`() = runTest {
+        // Lo mismo que QA17-07-02 en Bookmarks: mandar la fila entera no pisa nada sólo gracias al
+        // If-Match; mandar lo tocado es lo que no depende de él.
+        dao.upsertNote(pendiente(id = 7, texto = "igual").copy(category = "QA_Off", pendingFields = "category"))
+        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "igual", soloLectura = false))
+        api.etagVigente = "e7"
+
+        syncManager.pushPending(account)
+
+        val put = api.updateCalls.single()
+        assertEquals("QA_Off", put.category)
+        assertNull(put.content)
+        assertNull(put.favorite)
+        assertNull(put.title)
+    }
+
+    @Test
     fun `una nota creada cuya respuesta se perdio se ADOPTA aunque el borrador haya cambiado`() = runTest {
         // QA-A2-07. El POST llegó al servidor pero la respuesta no volvió, así que la fila se quedó
         // con su id temporal. Mientras tanto el autoguardado siguió escribiendo, o sea que el

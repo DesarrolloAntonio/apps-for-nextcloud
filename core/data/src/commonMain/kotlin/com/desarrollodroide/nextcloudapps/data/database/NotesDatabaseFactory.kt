@@ -25,13 +25,23 @@ val NOTES_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
+/**
+ * 2 → 3: `notes.pendingFields` (QA17-07b-01), los campos que el usuario cambió y aún no han subido.
+ * Lo que ya estuviera encolado se queda con `NULL` y se sube y resuelve como antes.
+ */
+val NOTES_MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `notes` ADD COLUMN `pendingFields` TEXT")
+    }
+}
+
 fun getNotesRoomDatabase(
     builder: RoomDatabase.Builder<NotesDatabase>
 ): NotesDatabase {
     return builder
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(NOTES_MIGRATION_1_2)
+        .addMigrations(NOTES_MIGRATION_1_2, NOTES_MIGRATION_2_3)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
         .build()
 }

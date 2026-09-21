@@ -101,7 +101,7 @@ interface NoteDao {
      */
     @Query(
         "UPDATE notes SET syncStatus = 'SYNCED', etag = :etag, baseEtag = :etag, " +
-            "modified = :modified, localModified = 0, " +
+            "modified = :modified, localModified = 0, pendingFields = NULL, " +
             "conflictRemoteContent = NULL, conflictRemoteEtag = NULL " +
             "WHERE id = :noteId AND accountId = :accountId AND localModified <= :pushedLocalModified"
     )
@@ -112,6 +112,18 @@ interface NoteDao {
         modified: Long,
         pushedLocalModified: Long
     )
+
+    /**
+     * QA17-07b-01: tras reenviar lo nuestro encima del etag de otro, la fila se queda con lo que
+     * devuelve el servidor —que ya lleva lo suyo y lo nuestro—, salvo que haya otra edición detrás
+     * (la misma guarda que [markNoteAsSynced]: esa se sube en la siguiente pasada).
+     */
+    @Transaction
+    suspend fun adoptarTrasReenviar(accountId: String, servidor: NoteEntity, pushedLocalModified: Long) {
+        val fila = getNoteById(servidor.id, accountId) ?: return
+        if (fila.localModified > pushedLocalModified) return
+        upsertNote(servidor.copy(readonly = fila.readonly || servidor.readonly))
+    }
 
     /** Park a note in CONFLICT, stashing the server's version for the user to resolve. */
     @Query(
@@ -128,7 +140,7 @@ interface NoteDao {
      */
     @Query(
         "UPDATE notes SET readonly = 1, content = :remoteContent, etag = :remoteEtag, " +
-            "baseEtag = :remoteEtag, syncStatus = 'SYNCED', conflictRemoteContent = NULL, " +
+            "baseEtag = :remoteEtag, syncStatus = 'SYNCED', pendingFields = NULL, conflictRemoteContent = NULL, " +
             "conflictRemoteEtag = NULL WHERE id = :noteId AND accountId = :accountId"
     )
     suspend fun markNoteReadonly(noteId: Int, accountId: String, remoteContent: String, remoteEtag: String)

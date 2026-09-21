@@ -263,6 +263,80 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `un 412 porque otro la marco favorita no se traga el cambio de categoria`() = runTest {
+        // QA17-07b-01, camino en línea. El etag de la fila se quedó viejo porque alguien marcó la
+        // nota favorita desde la web. El PUT de la categoría se lleva un 412, el contenido del
+        // servidor es igual que el nuestro, y eso bastaba para dar la fila por subida: la categoría
+        // nunca llegaba y el siguiente refresco la devolvía a la vieja.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "viejo"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "fresco").copy(favorite = true))
+        fakeApi.etagVigente = "fresco"
+
+        val result = repository.updateNote(accountA, noteId = 5, category = "QA_Nueva")
+
+        assertTrue(result.isSuccess)
+        val servidor = fakeApi.notesToReturn.single()
+        assertEquals("QA_Nueva", servidor.category, "la categoría tiene que llegar al servidor")
+        assertEquals(true, servidor.favorite, "y lo que marcó el otro se queda")
+        val fila = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
+        assertEquals("QA_Nueva", fila.category)
+        assertEquals(true, fila.favorite, "la fila adopta lo que devolvió el servidor")
+    }
+
+    @Test
+    fun `un 412 de nuestra propia escritura no reenvia nada`() = runTest {
+        // La pareja de la anterior: si el servidor YA tiene lo que mandábamos (dos guardados
+        // solapados de la misma nota), no hay nada que reenviar. Sin esto, «reenviar» pasaría igual
+        // con un código que repitiese el PUT tras cualquier 412.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "viejo"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, category = "QA_Nueva", etag = "fresco"))
+        fakeApi.etagVigente = "fresco"
+
+        repository.updateNote(accountA, noteId = 5, category = "QA_Nueva")
+
+        assertEquals(1, fakeApi.updateCalls.size, "sólo el PUT que se llevó el 412")
+        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 5 }.syncStatus)
+    }
+
+    @Test
+    fun `una edicion encolada sin red sube con la siguiente aunque sea de otro campo`() = runTest {
+        // QA17-07b-02 (P0). Se escribió texto sin red y la cola no lo había subido aún. Al volver la
+        // red el usuario marcó la nota favorita: el PUT llevaba sólo `favorite`, salía bien y la fila
+        // se daba por subida, así que el siguiente refresco pisaba el texto con el del servidor.
+        fakeDao.stored.add(
+            entity(id = 5, accountId = accountAId, etag = "e5", syncStatus = NotesSyncStatus.PENDING_UPDATE)
+                .copy(content = "texto escrito sin red", pendingFields = "content")
+        )
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e5"))
+        fakeApi.etagVigente = "e5"
+
+        repository.updateNote(accountA, noteId = 5, favorite = true)
+
+        val servidor = fakeApi.notesToReturn.single()
+        assertEquals("texto escrito sin red", servidor.content, "el texto de antes tiene que subir")
+        assertEquals(true, servidor.favorite)
+        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 5 }.syncStatus)
+    }
+
+    @Test
+    fun `sin nada pendiente, marcar favorita manda solo la favorita`() = runTest {
+        // La pareja: el arreglo no puede convertir cada PUT en la fila entera, que es justo lo que
+        // pisaba lo que otro hubiera cambiado en la web (la familia de QA17-07-01/02).
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e5"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e5"))
+        fakeApi.etagVigente = "e5"
+
+        repository.updateNote(accountA, noteId = 5, favorite = true)
+
+        val put = fakeApi.updateCalls.single()
+        assertEquals(true, put.favorite)
+        assertNull(put.content, "el texto no se ha tocado: no se manda")
+        assertNull(put.category)
+        assertNull(put.title)
+    }
+
+    @Test
     fun `un 403 al guardar la nota NO se encola, la marca de solo lectura`() = runTest {
         // QA-A13-09, encontrado con la cuenta B como destinataria de un share de sólo lectura.
         // Antes esto caía en la rama de «no hemos podido llegar al servidor»: devolvía ÉXITO, el
@@ -600,7 +674,14 @@ class NotesRepositoryImplTest {
 // =============================================================================
 
 internal data class GetNotesCall(val category: String?, val ifNoneMatch: String?)
-internal data class UpdateNoteCall(val id: Int, val ifMatch: String?, val content: String? = null)
+internal data class UpdateNoteCall(
+    val id: Int,
+    val ifMatch: String?,
+    val content: String? = null,
+    val title: String? = null,
+    val category: String? = null,
+    val favorite: Boolean? = null
+)
 
 internal class FakeNotesApi : NotesApi {
 
@@ -614,6 +695,13 @@ internal class FakeNotesApi : NotesApi {
     var throwOnUpdate: Exception? = null
     var throwOnCreate: Exception? = null
     var throwOnDelete: Exception? = null
+
+    /**
+     * QA17-07b: con esto puesto el fake se porta como el servidor de Notes con los PUT: un `If-Match`
+     * distinto del etag vigente es un 412, y uno bueno aplica SÓLO los campos que llegan (el PUT de
+     * Notes es parcial) sobre la nota de [notesToReturn] y le cambia el etag.
+     */
+    var etagVigente: String? = null
 
     val getNotesCalls = mutableListOf<GetNotesCall>()
     /** Títulos POSTeados, para poder afirmar que NO se creó nada. */
@@ -664,8 +752,22 @@ internal class FakeNotesApi : NotesApi {
         favorite: Boolean?,
         ifMatch: String?
     ): NoteDTO {
-        updateCalls.add(UpdateNoteCall(id, ifMatch, content))
+        updateCalls.add(UpdateNoteCall(id, ifMatch, content, title, category, favorite))
         throwOnUpdate?.let { throw it }
+        etagVigente?.let { vigente ->
+            if (ifMatch != null && ifMatch != vigente) throw HttpException(412, "Precondition Failed")
+            val actual = notesToReturn.first { it.id == id }
+            val nueva = actual.copy(
+                title = title ?: actual.title,
+                content = content ?: actual.content,
+                category = category ?: actual.category,
+                favorite = favorite ?: actual.favorite,
+                etag = "$vigente+"
+            )
+            notesToReturn = notesToReturn.map { if (it.id == id) nueva else it }
+            etagVigente = nueva.etag
+            return nueva
+        }
         return NoteDTO(
             id = id,
             title = title ?: "Note $id",
@@ -788,6 +890,7 @@ internal class FakeNoteDao : NoteDao {
                 baseEtag = etag,
                 modified = modified,
                 localModified = 0,
+                pendingFields = null,
                 conflictRemoteContent = null,
                 conflictRemoteEtag = null
             )
@@ -814,6 +917,7 @@ internal class FakeNoteDao : NoteDao {
                 etag = remoteEtag,
                 baseEtag = remoteEtag,
                 syncStatus = NotesSyncStatus.SYNCED,
+                pendingFields = null,
                 conflictRemoteContent = null,
                 conflictRemoteEtag = null
             )
