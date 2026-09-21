@@ -202,6 +202,36 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `con red, renombrar una tarjeta que aun no ha subido la guarda para el CREATE`() = runTest {
+        // QA17-07b-08, medido en el device: creada sin red y renombrada con red antes de drenar. La
+        // llamada con el id temporal volvía con 403, DATA-5 lo tomaba por un rechazo y el cambio se
+        // tiraba con «Failed to update card: 403 Forbidden».
+        fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Vieja")
+            .copy(syncStatus = SyncStatus.PENDING_CREATE)
+        fakeDeckApi.rechazaIdsTemporales = true
+
+        val result = repository.updateCard(testAccount, 1, 1, -5, UpdateCardRequest(title = Patch.Set("Nueva")))
+
+        assertTrue(result.isSuccess, "no hay servidor que pueda rechazar una tarjeta que no tiene")
+        assertEquals("Nueva", fakeCardDao.cards[-5]!!.title)
+        assertEquals(SyncStatus.PENDING_CREATE, fakeCardDao.cards[-5]!!.syncStatus, "la sube el CREATE")
+    }
+
+    @Test
+    fun `con red, etiquetar una tarjeta que aun no ha subido la deja en cola`() = runTest {
+        // QA17-07b-08, lo mismo con las etiquetas. La pareja es `un 403 al poner la etiqueta NO la
+        // encola`: sobre una tarjeta que sí existe, el 403 sigue siendo un rechazo.
+        fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Sin subir")
+            .copy(syncStatus = SyncStatus.PENDING_CREATE)
+        fakeDeckApi.rechazaIdsTemporales = true
+
+        val result = repository.assignLabelToCard(testAccount, boardId = 1, stackId = 1, cardId = -5, labelId = 3)
+
+        assertTrue(result.isSuccess)
+        assertEquals(SyncStatus.PENDING_CREATE, fakeLabelDao.getCardLabelCrossRef(cardId = -5, labelId = 3)?.syncStatus)
+    }
+
+    @Test
     fun `sin red, borrar la tarjeta la esconde y la deja en cola`() = runTest {
         // La pareja: sin esto, «no se esconde» pasaría igual con un código que no borrara nunca nada
         // sin conexión, que es justo lo que esta app promete.
@@ -434,6 +464,32 @@ class CardRepositoryImplTest {
         assertEquals(expected = 5, actual = op.sourceCardId)
         assertEquals(expected = 2, actual = op.targetStackId)
         assertEquals(expected = "2026-07-01T00:00:00+00:00", actual = op.restoreDuedate)
+    }
+
+    @Test
+    fun `una asignacion hecha sin red a una tarjeta creada sin red la sigue al subir`() = runTest {
+        // QA17-07b-09, medido en el device: creada sin red, «Assign to me» sin red; al drenar, la
+        // tarjeta llegaba al servidor sin asignar. La fila de la asignación colgaba del id temporal con
+        // CASCADE, igual que las etiquetas antes de QA17-07-04.
+        fakeCardDao.cards[-7] = createTestCardEntity(id = -7, stackId = 1, title = "QA_CardOff")
+        fakeAssignedUserDao.insertAssignedUser(
+            AssignedUserEntity(
+                id = -70, cardId = -7, participantUid = "yo", participantDisplayName = "yo",
+                participantPrimaryKey = "yo", syncStatus = SyncStatus.PENDING_CREATE
+            )
+        )
+
+        repository.replacePendingCard(
+            oldId = -7,
+            newCard = createTestCardEntity(id = 995, stackId = 1, title = "QA_CardOff").toDomain()
+        )
+
+        assertEquals(
+            listOf("yo"),
+            fakeAssignedUserDao.getAssignedUsersForCard(995).map { it.participantUid },
+            "la asignación hecha sin red tiene que seguir a la tarjeta"
+        )
+        assertTrue(fakeAssignedUserDao.getAssignedUsersForCard(-7).isEmpty())
     }
 
     @Test

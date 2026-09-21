@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
+import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.AttachmentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
@@ -672,6 +673,13 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
 
     val insertedUsers = mutableListOf<AssignedUserEntity>()
 
+    override suspend fun reassignCardId(oldId: Int, newId: Int) {
+        store.assignedUsers.values.filter { it.cardId == oldId }.forEach { fila ->
+            store.assignedUsers.remove(key(fila.cardId, fila.participantUid))
+            store.assignedUsers[key(newId, fila.participantUid)] = fila.copy(cardId = newId)
+        }
+    }
+
     private fun key(cardId: Int, uid: String) = "$cardId|$uid"
 
     override suspend fun getAssignedUsersForCard(cardId: Int): List<AssignedUserEntity> =
@@ -896,7 +904,18 @@ class FakeDeckApi : DeckApi {
     var createCardError: Throwable? = null
     var reorderCardError: Throwable? = null
 
+    /**
+     * QA17-07b-08: como el servidor de verdad, una llamada con el id temporal de una tarjeta que aún
+     * no ha subido vuelve con 403.
+     */
+    var rechazaIdsTemporales = false
+
+    private fun siEsTemporal403(cardId: Int) {
+        if (rechazaIdsTemporales && cardId < 0) throw HttpException(403, "Forbidden")
+    }
+
     override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO {
+        siEsTemporal403(cardId)
         return getCardResult ?: throw RuntimeException("API error: getCard")
     }
 
@@ -932,6 +951,7 @@ class FakeDeckApi : DeckApi {
         color: String?,
         startdate: String?
     ): CardDTO {
+        siEsTemporal403(cardId)
         lastUpdateCardArgs = UpdateCardArgs(title, description, order, duedate, done, color, startdate, archived)
         return updateCardResult ?: throw RuntimeException("API error: updateCard")
     }
@@ -954,10 +974,12 @@ class FakeDeckApi : DeckApi {
     }
 
     override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO {
+        siEsTemporal403(cardId)
         return assignUserResult ?: throw RuntimeException("API error: assignUser")
     }
 
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
+        siEsTemporal403(cardId)
         assignLabelError?.let { throw it }
         if (!assignLabelSuccess) throw RuntimeException("API error: assignLabel")
     }

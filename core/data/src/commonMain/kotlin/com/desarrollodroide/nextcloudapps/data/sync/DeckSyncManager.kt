@@ -431,7 +431,26 @@ class DeckSyncManager(
                     order = card.order,
                     duedate = card.duedate
                 ).toDomain()
-                cardRepository.replacePendingCard(card.id, created)
+                // QA17-07b-09: el POST de Deck sólo lleva título, tipo, descripción, orden y fecha de
+                // vencimiento. Lo demás que se hizo sin red sobre la tarjeta —marcarla hecha,
+                // archivarla, color, fecha de inicio— se perdía al subirla (medido). Se queda en la
+                // fila y en cola, y la rama UPDATE de aquí abajo lo manda en este mismo drenaje.
+                val pendientes = buildSet {
+                    if (card.done != null && card.done != created.done) add("done")
+                    if (card.archived && !created.archived) add("archived")
+                    if (card.color != null && card.color != created.color) add("color")
+                    if (card.startdate != null && card.startdate != created.startdate) add("startdate")
+                }
+                cardRepository.replacePendingCard(
+                    card.id,
+                    if (pendientes.isEmpty()) created else created.copy(
+                        done = card.done ?: created.done,
+                        archived = card.archived || created.archived,
+                        color = card.color ?: created.color,
+                        startdate = card.startdate ?: created.startdate
+                    )
+                )
+                if (pendientes.isNotEmpty()) cardRepository.encolarCampos(created.id, pendientes)
                 synced++
             } catch (e: HttpException) {
                 // For CREATE operations, only delete if 404 (stack definitely doesn't exist)

@@ -47,6 +47,14 @@ interface AssignedUserDao {
     @Query("DELETE FROM assigned_users WHERE cardId = :cardId")
     suspend fun deleteAssignedUsersForCard(cardId: Int)
 
+    /**
+     * QA17-07b-09: re-apunta las asignaciones de una tarjeta creada sin red a su id real. Cuelgan
+     * de `cardId` con `onDelete = CASCADE`, así que borrar la temporal al reconciliar se llevaba la
+     * asignación hecha sin red. Lo mismo que `LabelDao.reassignCardId` (QA17-07-04).
+     */
+    @Query("UPDATE OR REPLACE assigned_users SET cardId = :newId WHERE cardId = :oldId")
+    suspend fun reassignCardId(oldId: Int, newId: Int)
+
     @Query(
         "DELETE FROM assigned_users " +
             "WHERE cardId = :cardId AND participantUid = :participantUid AND syncStatus = :syncStatus"

@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,6 +57,38 @@ class DeckSyncManagerCardsTest {
     }
     
     // ── DATA-20: adopción de gemelos ──
+
+    // ── QA17-07b-09: lo que el POST no lleva ──
+
+    @Test
+    fun `una tarjeta creada y marcada hecha sin red sube hecha`() = runTest {
+        // Medido en el device el 2026-09-21: creada sin red, marcada hecha sin red; al drenar, la
+        // tarjeta llegaba al servidor SIN hecha. El POST de Deck sólo lleva título, tipo,
+        // descripción, orden y vencimiento: lo demás se tiene que mandar con un PUT detrás.
+        fakeCardRepository.boardIdByStackId[1] = 1
+        fakeCardRepository.pendingCreateCards.add(
+            createTestCard(id = -9, stackId = 1, title = "Nueva", done = "2026-09-21T10:00:00+00:00")
+        )
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+
+        val creada = fakeCardDeckApi.createdCards.single()
+        val put = fakeCardDeckApi.putEnviados.singleOrNull { it.id == creada.id }
+        assertNotNull(put, "lo que el POST no lleva tiene que ir en un PUT detrás")
+        assertEquals("2026-09-21T10:00:00+00:00", put.done)
+    }
+
+    @Test
+    fun `una tarjeta creada sin red sin nada mas no hace un PUT de sobra`() = runTest {
+        // La pareja: sin nada que el POST no lleve, basta con el POST.
+        fakeCardRepository.boardIdByStackId[1] = 1
+        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -9, stackId = 1, title = "Nueva"))
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+
+        assertEquals(1, fakeCardDeckApi.createdCards.size)
+        assertTrue(fakeCardDeckApi.putEnviados.isEmpty(), "no hay nada más que mandar")
+    }
 
     // ── QA17-07-01: drenar una edición offline no puede pisar lo que cambió el servidor ──
 
