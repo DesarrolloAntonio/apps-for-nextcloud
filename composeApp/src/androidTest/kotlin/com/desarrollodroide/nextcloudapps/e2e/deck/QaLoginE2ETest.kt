@@ -53,6 +53,21 @@ class QaLoginE2ETest {
         assertTrue("La sesión revocada debería quedar inyectada", AuthHelper.hasActiveSession())
     }
 
+    /**
+     * Una cuenta **inventada** contra el servidor falso de la campaña (`fake_server.py` en el puerto
+     * 18099, alcanzado con `adb reverse`). Es para los caminos de error que no se deben provocar en
+     * el NAS —p. ej. una sesión que caduca con cosas en cola (N7)—: ni el usuario ni la contraseña
+     * existen en ningún sitio.
+     */
+    @Test
+    fun dejaLaSesionFalsa() {
+        AuthHelper.injectAuthenticatedSession(
+            E2ETestConfig.Account(username = "qa-falso", appPassword = "QA_falsa_inventada"),
+            serverUrl = "http://127.0.0.1:18099"
+        )
+        assertTrue("La sesión falsa debería quedar inyectada", AuthHelper.hasActiveSession())
+    }
+
     /** La cuenta **C**, el control negativo: no se le comparte nada. */
     @Test
     fun dejaLaSesionDeC() {

@@ -245,7 +245,8 @@ class BookmarksRepositoryImpl(
      */
     private fun Throwable.rechazoDelServidor(): Boolean {
         val http = this as? HttpException ?: return false
-        if (http.statusCode == 408 || http.statusCode == 429) return false
+        // 401 tampoco: es la sesión, no el marcador (QA17-07b-10, ver `isAuthorizationFailure`).
+        if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
         return http.statusCode in 400..499
     }
 

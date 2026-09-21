@@ -29,8 +29,11 @@ object AuthHelper {
      *   sesión**, así que inyectar B **sustituye** a A en ese device. Dos cuentas a la vez exige
      *   dos devices (ver `docs/testplans/README.md` §6).
      */
-    fun injectAuthenticatedSession(account: E2ETestConfig.Account = E2ETestConfig.accountA) {
-        require(E2ETestConfig.serverUrl.isNotBlank()) {
+    fun injectAuthenticatedSession(
+        account: E2ETestConfig.Account = E2ETestConfig.accountA,
+        serverUrl: String = E2ETestConfig.serverUrl
+    ) {
+        require(serverUrl.isNotBlank()) {
             "E2E_SERVER_URL not configured. Check e2e.properties file."
         }
         require(account.isConfigured) {
@@ -39,7 +42,7 @@ object AuthHelper {
         }
 
         val securePrefs = getSecurePreferences()
-        val accountJson = E2ETestConfig.generateAccountJson(account)
+        val accountJson = account.toAccountJson(serverUrl)
 
         securePrefs.edit()
             .putString(KEY_SESSION, accountJson)

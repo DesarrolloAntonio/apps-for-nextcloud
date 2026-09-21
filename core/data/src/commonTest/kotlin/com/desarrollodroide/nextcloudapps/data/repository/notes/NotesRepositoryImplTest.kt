@@ -337,6 +337,23 @@ class NotesRepositoryImplTest {
     }
 
     @Test
+    fun `un 401 al guardar NO marca la nota de solo lectura, la deja en cola`() = runTest {
+        // QA17-07b-10, medido contra el servidor falso: con la sesión revocada, guardar una nota
+        // propia la marcaba de SÓLO LECTURA —para siempre: el listado no puede desmarcarla— y tiraba
+        // lo escrito. Un 401 es la sesión, no la nota. La pareja es el test del 403 de abajo.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.throwOnUpdate = HttpException(401, "Unauthorized")
+
+        val result = repository.updateNote(accountA, noteId = 5, content = "lo que escribo")
+
+        assertTrue(result.isSuccess)
+        val fila = fakeDao.stored.single { it.id == 5 }
+        assertTrue(!fila.readonly, "la nota es del usuario: no puede quedar de sólo lectura")
+        assertEquals("lo que escribo", fila.content, "lo escrito se queda")
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, fila.syncStatus, "y sube al volver a entrar")
+    }
+
+    @Test
     fun `un 403 al guardar la nota NO se encola, la marca de solo lectura`() = runTest {
         // QA-A13-09, encontrado con la cuenta B como destinataria de un share de sólo lectura.
         // Antes esto caía en la rama de «no hemos podido llegar al servidor»: devolvía ÉXITO, el
@@ -452,6 +469,18 @@ class NotesRepositoryImplTest {
         assertTrue(result.isSuccess)
         val stored = fakeDao.stored.single { it.id == 7 }
         assertEquals(NotesSyncStatus.PENDING_DELETE, stored.syncStatus) // soft-delete, row survives
+    }
+
+    @Test
+    fun `un 401 al borrar la nota deja el borrado en cola`() = runTest {
+        // QA17-07b-10: con la sesión revocada, el borrado espera; no se deshace como un rechazo.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e"))
+        fakeApi.throwOnDelete = HttpException(401, "Unauthorized")
+
+        val result = repository.deleteNote(accountA, noteId = 5)
+
+        assertTrue(result.isSuccess)
+        assertEquals(NotesSyncStatus.PENDING_DELETE, fakeDao.stored.single { it.id == 5 }.syncStatus)
     }
 
     @Test

@@ -101,6 +101,19 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun `un 401 al crear deja el marcador en cola - es la sesion`() = runTest {
+        // QA17-07b-10: con la sesión revocada, el marcador desaparecía como si el servidor lo
+        // hubiera rechazado (y Bookmarks no lo cuenta: QA17-08-05). Espera en la cola. La pareja es
+        // el 400 de abajo.
+        fakeApi.failWith = HttpException(401, "Unauthorized")
+
+        val result = repository.createBookmark(account, url = "https://x.com", title = "X")
+
+        assertTrue(result.isSuccess)
+        assertEquals(BookmarksSyncStatus.PENDING_CREATE, dao.getAllBookmarks(accId).single().syncStatus)
+    }
+
+    @Test
     fun `un rechazo del servidor al crear no deja el marcador pendiente para siempre`() = runTest {
         // QA17-08-03 (`ABS-41`), medido en el device el 2026-09-20: dentro de una carpeta que otro
         // comparte en SÓLO LECTURA, la app ofrece el botón de añadir, acepta el marcador y lo deja
