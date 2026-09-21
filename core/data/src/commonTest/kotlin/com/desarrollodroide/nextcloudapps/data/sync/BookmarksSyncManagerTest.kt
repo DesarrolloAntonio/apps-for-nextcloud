@@ -24,7 +24,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [BookmarksSyncManager] drain behaviour (F3.1): CREATE dedups by url (adopt, don't duplicate),
+ * [BookmarksSyncManager] drain behaviour (F3.1): CREATE always POSTs (the server upserts by url),
  * UPDATE is a blind last-write-wins push, DELETE detaches from every parent folder, and the pull
  * never overwrites rows with unsynced local changes (anti-clobber, plan §5).
  */
@@ -61,24 +61,53 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun push_create_adoptsServerTwinByUrl_withoutPosting() = runTest {
+    fun `un marcador creado sin red se sube aunque la web ya tenga esa URL`() = runTest {
+        // QA17-07b-06 (P0, medido en el device). Sin red se creó un marcador con título,
+        // descripción y carpeta; mientras, alguien añadió la misma URL desde la web. El drenaje
+        // «adoptaba» el del servidor en vez de POSTear: lo escrito aquí no se subía nunca y el
+        // siguiente refresco lo borraba del móvil. El servidor no duplica por URL —un POST sobre una
+        // URL que ya tiene la actualiza (medido)—, así que se POSTea siempre.
+        dao.stored.add(
+            bookmarkEntity(
+                id = -100, accountId = accId, url = "https://x.com", title = "Mio",
+                description = "mia", folders = "149", syncStatus = BookmarksSyncStatus.PENDING_CREATE
+            )
+        )
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(bookmarkDTO(id = 50, url = "https://x.com", title = "Web")),
+            item = bookmarkDTO(id = 50, url = "https://x.com", title = "Mio")
+        )
+
+        manager.pushPending(account)
+
+        assertEquals(1, fakeApi.createRequests.size, "lo creado aquí tiene que POSTearse, no adoptarse")
+        val post = fakeApi.createRequests.single()
+        assertEquals("Mio", post.title, "lo creado aquí tiene que llegar al servidor")
+        assertEquals("mia", post.description)
+        assertEquals(listOf(149), post.folders)
+        assertNull(dao.getBookmarkById(-100, accId))
+        assertEquals("Mio", dao.getBookmarkById(50, accId)!!.title)
+    }
+
+    @Test
+    fun `un POST repetido cuya respuesta se perdio deja una sola fila`() = runTest {
+        // La pareja: lo que la adopción quería evitar era el duplicado. El servidor devuelve el mismo
+        // id (actualiza por URL) y aquí la fila temporal se reconcilia sobre la que trajo el pull:
+        // queda UNA.
         dao.stored.add(
             bookmarkEntity(id = -100, accountId = accId, url = "https://x.com", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
-        // The server already has a bookmark with the same url (a create that landed before a crash).
+        dao.stored.add(bookmarkEntity(id = 50, accountId = accId, url = "https://x.com"))
         fakeApi.bookmarkResponse = BookmarkResponseDTO(
             status = "success",
-            data = listOf(bookmarkDTO(id = 50, url = "https://x.com"))
+            item = bookmarkDTO(id = 50, url = "https://x.com")
         )
 
-        val result = manager.pushPending(account)
+        manager.pushPending(account)
 
-        assertTrue(result.isSuccess)
-        assertNull(dao.getBookmarkById(-100, accId)) // temp row reconciled away
-        val adopted = dao.getBookmarkById(50, accId)
-        assertNotNull(adopted)
-        assertEquals(BookmarksSyncStatus.SYNCED, adopted!!.syncStatus)
-        assertTrue("createBookmark" !in fakeApi.calledMethods) // adopted, never re-POSTed
+        assertEquals(1, dao.stored.count { it.accountId == accId && it.url == "https://x.com" })
+        assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(50, accId)!!.syncStatus)
     }
 
     @Test

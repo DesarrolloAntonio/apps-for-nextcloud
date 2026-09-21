@@ -210,23 +210,22 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        // CREATE: temp-id rows. Idempotency (plan §4/§5): adopt a server bookmark matching the
-        // natural key (url) that isn't already a local row, instead of blindly re-POSTing.
+        // CREATE: temp-id rows. Se POSTean siempre: el servidor de Bookmarks no duplica por URL —un
+        // POST con una URL que ya tiene ACTUALIZA ese marcador (título y descripción del POST,
+        // carpetas sumadas; medido contra el NAS el 2026-09-21)—, así que reintentar un POST cuya
+        // respuesta se perdió es idempotente.
+        //
+        // QA17-07b-06: antes se «adoptaba» el marcador del servidor con la misma URL en vez de
+        // POSTear. Si esa URL la había añadido otro desde la web mientras no había red, lo creado
+        // aquí —título, descripción, etiquetas, carpeta— no se subía nunca y el siguiente refresco
+        // lo borraba del móvil (medido).
         val creates = pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }
         if (creates.isNotEmpty()) {
-            val serverBookmarks = try {
-                todosLosMarcadoresDelServidor()
-            } catch (e: Exception) {
-                logger.w(e) { "Couldn't fetch server bookmarks for create-dedup; posting without adoption" }
-                emptyList<Bookmark>()
-            }
-            val localIds = bookmarkDao.getAllBookmarks(id).map { it.id }.toSet()
             creates.forEach { bm ->
                 // Defer if this bookmark still lives in an offline folder not yet on the server.
                 if (bm.folderList().any { it.isUnsyncedTempId() }) return@forEach
                 try {
-                    val twin = serverBookmarks.firstOrNull { it.id !in localIds && it.url == bm.url }
-                    val real = twin ?: bookmarksApi.createBookmark(
+                    val real = bookmarksApi.createBookmark(
                         CreateBookmarkRequest(
                             url = bm.url,
                             title = bm.title,

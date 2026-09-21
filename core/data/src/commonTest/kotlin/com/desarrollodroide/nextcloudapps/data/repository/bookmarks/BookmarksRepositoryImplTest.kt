@@ -332,8 +332,12 @@ class FakeBookmarksApi : BookmarksApi {
         bookmarkPages?.getOrNull(page) ?: bookmarkResponse
     }
 
+    /** Lo que llevaba cada POST de marcador (QA17-07b-06). */
+    val createRequests = mutableListOf<CreateBookmarkRequestDTO>()
+
     override suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO = checkFail {
         calledMethods.add("createBookmark")
+        createRequests.add(request)
         bookmarkResponse
     }
 
