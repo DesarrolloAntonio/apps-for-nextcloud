@@ -142,6 +142,42 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun `un titulo cambiado sin red sube con la siguiente edicion en linea`() = runTest {
+        // QA17-07b-03 (P0, medido en el device). Sin red se cambió el título; al volver la red, y
+        // antes de que drenara la cola, se editó la descripción. El PUT llevaba sólo la descripción,
+        // salía bien y la fila se daba por subida: el título no llegaba nunca y el siguiente refresco
+        // lo pisaba con el del servidor.
+        dao.stored.add(
+            bookmarkEntity(
+                id = 5, accountId = accId, title = "Titulo sin red",
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingFields = "title"
+            )
+        )
+
+        repository.updateBookmark(account, 5, UpdateBookmarkRequest(description = "en linea"))
+
+        val put = fakeApi.updateRequests.single()
+        assertEquals("Titulo sin red", put.title, "lo pendiente de antes tiene que subir")
+        assertEquals("en linea", put.description)
+        assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(5, accId)!!.syncStatus)
+    }
+
+    @Test
+    fun `sin nada pendiente, la edicion en linea manda solo lo editado`() = runTest {
+        // La pareja: mandar la fila entera pisaría lo que otro cambió en la web (QA17-07-02).
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, title = "Igual", description = "de la web"))
+
+        repository.updateBookmark(account, 5, UpdateBookmarkRequest(title = "Nuevo"))
+
+        val put = fakeApi.updateRequests.single()
+        assertEquals("Nuevo", put.title)
+        assertNull(put.description, "la descripción no se ha tocado: no se manda")
+        assertNull(put.url)
+        assertNull(put.tags)
+        assertNull(put.folders)
+    }
+
+    @Test
     fun updateBookmark_pendingCreateRow_staysPendingCreate_noOnlineCall() = runTest {
         dao.stored.add(
             bookmarkEntity(id = -500, accountId = accId, title = "Old", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
