@@ -3,6 +3,10 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.repository.notes.CamposNota
+import com.desarrollodroide.nextcloudapps.data.repository.notes.Desenlace412
+import com.desarrollodroide.nextcloudapps.data.repository.notes.desenlace412
+import com.desarrollodroide.nextcloudapps.data.repository.notes.subirTocados
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
@@ -129,44 +133,59 @@ class NotesSyncManager(
 
         // UPDATE: send If-Match: baseEtag so a change made elsewhere is a 412, not a clobber.
         pending.filter { it.syncStatus == NotesSyncStatus.PENDING_UPDATE }.forEach { note ->
+            // QA17-07b-01: sólo lo que tocó el usuario (todo, si la fila es de una versión anterior).
+            val tocados = CamposNota.leer(note.pendingFields)
             try {
-                val server = notesApi.updateNote(
-                    id = note.id,
-                    title = note.title,
-                    content = note.content,
-                    category = note.category,
-                    favorite = note.favorite,
+                val server = notesApi.subirTocados(
+                    note,
+                    tocados,
                     ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
                 ).toDomain()
                 noteDao.markNoteAsSynced(note.id, id, server.etag, server.modified, note.localModified)
                 synced++
             } catch (e: HttpException) {
                 if (e.statusCode == 412) {
-                    // Un 412 no es siempre un conflicto: el servidor invalida el `etag` en cada
-                    // PUT, así que dos guardados solapados de la MISMA nota hacen que el segundo
-                    // llegue con el etag que el primero acaba de tirar. Si el servidor ya tiene lo
-                    // que mandábamos, ganó nuestra propia escritura — refrescar el etag y callar.
-                    // Ver `NotesRepositoryImpl.stashConflict`.
+                    // Un 412 no es siempre un conflicto: el servidor invalida el `etag` con cada
+                    // cambio, sea nuestro (dos guardados solapados de la MISMA nota) o de otro en un
+                    // campo que no hemos tocado. Ver `desenlace412`.
                     val remote = try {
                         notesApi.getNote(note.id).toDomain()
                     } catch (_: Exception) {
                         null
                     }
-                    if (remote != null && remote.content == note.content) {
-                        logger.d { "412 en la nota ${note.id} pero el servidor tiene lo nuestro: no es conflicto" }
-                        noteDao.markNoteAsSynced(note.id, id, remote.etag, remote.modified, note.localModified)
-                        synced++
-                    } else if (remote != null && remote.readonly) {
-                        // QA-A2-04: una nota compartida sin permiso de escritura contesta 412
-                        // igual que un conflicto, y quedaba en CONFLICT: un conflicto fantasma cuyo
-                        // «Keep mine» no puede funcionar nunca. El servidor sí lo dice en
-                        // `readonly`; probar a escribir no vale (un PUT que no cambia nada devuelve
-                        // 200 aunque no haya permiso).
-                        logger.w { "La nota ${note.id} es de sólo lectura: el servidor la rechaza (403)" }
-                        noteDao.markNoteReadonly(note.id, id, remote.content, remote.etag)
-                    } else {
-                        logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
-                        noteDao.markNoteConflict(note.id, id, remote?.content, remote?.etag)
+                    when (val desenlace = desenlace412(note, remote, tocados)) {
+                        is Desenlace412.YaEstaba -> {
+                            logger.d { "412 en la nota ${note.id} pero el servidor tiene lo nuestro: no es conflicto" }
+                            noteDao.markNoteAsSynced(
+                                note.id, id, desenlace.remoto.etag, desenlace.remoto.modified, note.localModified
+                            )
+                            synced++
+                        }
+                        is Desenlace412.Reenviar -> try {
+                            val mezclada = notesApi.subirTocados(note, tocados, desenlace.remoto.etag).toDomain()
+                            noteDao.adoptarTrasReenviar(id, mezclada.toEntity(id), note.localModified)
+                            logger.d { "412 en la nota ${note.id} por otro campo: reenviado $tocados" }
+                            synced++
+                        } catch (reintento: Exception) {
+                            logger.w(reintento) { "No se pudo reenviar la nota ${note.id}; queda pendiente" }
+                        }
+                        is Desenlace412.SoloLectura -> {
+                            // QA-A2-04: una nota compartida sin permiso de escritura contesta 412
+                            // igual que un conflicto, y quedaba en CONFLICT: un conflicto fantasma
+                            // cuyo «Keep mine» no puede funcionar nunca. El servidor sí lo dice en
+                            // `readonly`; probar a escribir no vale (un PUT que no cambia nada
+                            // devuelve 200 aunque no haya permiso).
+                            logger.w { "La nota ${note.id} es de sólo lectura: el servidor la rechaza (403)" }
+                            noteDao.markNoteReadonly(
+                                note.id, id, desenlace.remoto.content, desenlace.remoto.etag
+                            )
+                        }
+                        is Desenlace412.Conflicto -> {
+                            logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
+                            noteDao.markNoteConflict(
+                                note.id, id, desenlace.remoto?.content, desenlace.remoto?.etag
+                            )
+                        }
                     }
                 } else if (e.statusCode == 404) {
                     // La nota ya no está en el servidor —alguien la borró desde otro sitio— pero

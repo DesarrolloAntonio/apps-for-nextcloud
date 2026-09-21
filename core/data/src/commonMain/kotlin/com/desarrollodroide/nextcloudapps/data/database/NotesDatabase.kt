@@ -13,7 +13,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
     entities = [NoteEntity::class],
     // 2: `NoteEntity.postAttempted` — si el POST llegó a salir (QA17-07-03), para no adoptar la nota
     // de otro con el mismo título. Migración: `NOTES_MIGRATION_1_2`.
-    version = 2,
+    // 3: `NoteEntity.pendingFields` — qué campos cambió el usuario (QA17-07b-01), para que un 412 por
+    // un cambio ajeno en OTRO campo no se tome como «el servidor ya tiene lo nuestro». `NOTES_MIGRATION_2_3`.
+    version = 3,
     exportSchema = true
 )
 @ConstructedBy(NotesDatabaseConstructor::class)

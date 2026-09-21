@@ -49,5 +49,13 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
      * otro, y adoptarla le sobreescribía el texto.
      */
     @ColumnInfo(defaultValue = "1")
-    val postAttempted: Boolean = true
+    val postAttempted: Boolean = true,
+    /**
+     * QA17-07b-01: los campos que el usuario ha cambiado y aún no han subido (`title`, `content`,
+     * `category`, `favorite`), separados por comas. Ver `CamposNota`.
+     *
+     * `null` es una fila encolada por una versión anterior, que no los apuntaba: se sube entera y se
+     * resuelve como entonces.
+     */
+    val pendingFields: String? = null
 )

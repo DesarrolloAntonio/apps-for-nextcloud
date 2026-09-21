@@ -301,6 +301,8 @@ class NotesRepositoryImpl(
         } else {
             NotesSyncStatus.PENDING_UPDATE
         }
+        // QA17-07b-01: se apunta QUÉ cambió el usuario, para saber leer un 412 (ver `CamposNota`).
+        val tocados = CamposNota.tocados(existing, title, content, category, favorite)
         val updated = existing.copy(
             title = title ?: existing.title,
             content = content ?: existing.content,
@@ -308,7 +310,8 @@ class NotesRepositoryImpl(
             favorite = favorite ?: existing.favorite,
             modified = now,
             localModified = now,
-            syncStatus = newStatus
+            syncStatus = newStatus,
+            pendingFields = tocados?.joinToString(",")
         )
         noteDao.upsertNote(updated)
 
@@ -318,15 +321,11 @@ class NotesRepositoryImpl(
         }
 
         return try {
+            // Todo lo pendiente, no sólo lo de ahora: si la fila traía una edición hecha sin red que
+            // la cola no había subido aún, mandar sólo el campo nuevo y dar la fila por subida
+            // perdía la otra (QA17-07b-02).
             val server = reintentandoSiEstaBloqueada {
-                notesApi.updateNote(
-                    id = noteId,
-                    title = title,
-                    content = content,
-                    category = category,
-                    favorite = favorite,
-                    ifMatch = existing.baseEtag.takeIf { it.isNotBlank() }
-                )
+                notesApi.subirTocados(updated, tocados, ifMatch = existing.baseEtag.takeIf { it.isNotBlank() })
             }.toDomain()
             noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, updated.localModified)
             Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: server)
@@ -335,7 +334,7 @@ class NotesRepositoryImpl(
                 // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
-                if (stashConflict(noteId, id, updated.content, updated.localModified)) {
+                if (stashConflict(id, updated, tocados)) {
                     // QA-A13-09: el servidor contesta **412** —no 403— a un PUT sobre una nota
                     // compartida en sólo lectura, y `stashConflict` acaba de revertir la fila. Pero
                     // esto seguía devolviendo ÉXITO: el editor se cerraba y el usuario leía «Note
@@ -343,7 +342,7 @@ class NotesRepositoryImpl(
                     // existía ni en local. Medido con la cuenta B como destinataria (A11).
                     Result.failure(notaDeSoloLectura())
                 } else {
-                    Result.success(updated.toDomain())
+                    Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: updated.toDomain())
                 }
             } else if (e.isAuthorizationFailure()) {
                 // QA-A13-09. Un 401/403 NO es estar sin red: el servidor ha dicho que no, y en una
@@ -429,34 +428,47 @@ class NotesRepositoryImpl(
     )
 
     private suspend fun stashConflict(
-        noteId: Int,
         accId: String,
-        contenidoEnviado: String?,
-        localModifiedEnviado: Long
+        local: NoteEntity,
+        tocados: Set<String>?
     ): Boolean {
+        val noteId = local.id
         val remote = try {
             notesApi.getNote(noteId).toDomain()
         } catch (e: Exception) {
             logger.w(e) { "Couldn't fetch remote for conflicted note $noteId" }
             null
         }
-        if (remote != null && contenidoEnviado != null && remote.content == contenidoEnviado) {
-            logger.d { "412 en la nota $noteId pero el servidor tiene lo nuestro: no es conflicto" }
-            noteDao.markNoteAsSynced(noteId, accId, remote.etag, remote.modified, localModifiedEnviado)
-            return false
+        when (val desenlace = desenlace412(local, remote, tocados)) {
+            is Desenlace412.YaEstaba -> {
+                logger.d { "412 en la nota $noteId pero el servidor tiene lo nuestro: no es conflicto" }
+                noteDao.markNoteAsSynced(
+                    noteId, accId, desenlace.remoto.etag, desenlace.remoto.modified, local.localModified
+                )
+            }
+            // QA17-07b-01: otro cambió un campo que no es el nuestro (marcarla favorita desde la
+            // web, por ejemplo). Lo nuestro se reenvía sobre su etag y lo suyo se queda. Si tampoco
+            // sale, la fila sigue PENDING_UPDATE y lo intenta la cola.
+            is Desenlace412.Reenviar -> try {
+                val mezclada = notesApi.subirTocados(local, tocados, desenlace.remoto.etag).toDomain()
+                noteDao.adoptarTrasReenviar(accId, mezclada.toEntity(accId), local.localModified)
+            } catch (e: Exception) {
+                logger.w(e) { "No se pudo reenviar la nota $noteId; queda pendiente" }
+            }
+            // QA-A2-04: una nota compartida SIN permiso de escritura responde 412 igual que un
+            // conflicto de verdad, y la app la dejaba en CONFLICT: un conflicto fantasma cuyo «Keep
+            // mine» no puede funcionar nunca. La respuesta la trae el propio servidor en `readonly`
+            // (tarda un poco en reflejarlo tras crear el recurso compartido: al minuto ya venía `true`).
+            // Ojo: un `PUT` que no cambia nada devuelve 200 aunque no haya permiso, así que probar a
+            // escribir NO sirve para distinguirlo (medido el 2026-09-12).
+            is Desenlace412.SoloLectura -> {
+                logger.w { "La nota $noteId es de sólo lectura: el servidor no deja escribirla" }
+                noteDao.markNoteReadonly(noteId, accId, desenlace.remoto.content, desenlace.remoto.etag)
+                return true
+            }
+            is Desenlace412.Conflicto ->
+                noteDao.markNoteConflict(noteId, accId, desenlace.remoto?.content, desenlace.remoto?.etag)
         }
-        // QA-A2-04: una nota compartida SIN permiso de escritura responde 412 igual que un
-        // conflicto de verdad, y la app la dejaba en CONFLICT: un conflicto fantasma cuyo «Keep
-        // mine» no puede funcionar nunca. La respuesta la trae el propio servidor en `readonly`
-        // (tarda un poco en reflejarlo tras crear el recurso compartido: al minuto ya venía `true`).
-        // Ojo: un `PUT` que no cambia nada devuelve 200 aunque no haya permiso, así que probar a
-        // escribir NO sirve para distinguirlo (medido el 2026-09-12).
-        if (remote != null && remote.readonly) {
-            logger.w { "La nota $noteId es de sólo lectura: el servidor no deja escribirla" }
-            noteDao.markNoteReadonly(noteId, accId, remote.content, remote.etag)
-            return true
-        }
-        noteDao.markNoteConflict(noteId, accId, remote?.content, remote?.etag)
         return false
     }
 
