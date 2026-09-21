@@ -78,6 +78,19 @@ class DeckSyncManagerCardLabelsTest {
     }
 
     @Test
+    fun `un 401 al subirla la deja en cola - es la sesion, no el tablero`() = runTest {
+        // QA17-07b-10. Con la app-password revocada, el drenaje tomaba el 401 por un rechazo del
+        // tablero y TIRABA la etiqueta puesta sin red, contra lo que promete el diálogo de sesión
+        // caducada («Nothing on this device is deleted»). La pareja es el 403 de arriba.
+        cardRepository.enCola += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+        api.errorAlAsignar = HttpException(401, "Unauthorized")
+
+        syncManager.syncPendingOperations(cuenta)
+
+        assertTrue(cardRepository.borradas.isEmpty(), "se queda en cola hasta que se vuelva a entrar")
+    }
+
+    @Test
     fun `pero un fallo de red la DEJA en cola`() = runTest {
         // La pareja negativa: si cualquier fallo la retirase, el usuario perdería la etiqueta justo
         // cuando el sync se ejecuta con la red todavía a medias.

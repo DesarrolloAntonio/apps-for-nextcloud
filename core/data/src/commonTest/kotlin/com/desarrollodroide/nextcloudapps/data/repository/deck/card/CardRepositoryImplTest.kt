@@ -232,6 +232,19 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `un 401 al borrar la tarjeta deja el borrado en cola`() = runTest {
+        // QA17-07b-10: con la sesión revocada, el borrado espera; no se deshace como el 403 de
+        // QA17-08-01, que es su pareja.
+        fakeCardDao.cards[6] = createTestCardEntity(id = 6, stackId = 1, title = "Mía")
+        fakeDeckApi.deleteCardError = HttpException(401, "Unauthorized")
+
+        val result = repository.deleteCard(account = testAccount, boardId = 1, stackId = 1, cardId = 6)
+
+        assertTrue(result.isSuccess)
+        assertEquals(expected = SyncStatus.PENDING_DELETE, actual = fakeCardDao.cards[6]!!.syncStatus)
+    }
+
+    @Test
     fun `sin red, borrar la tarjeta la esconde y la deja en cola`() = runTest {
         // La pareja: sin esto, «no se esconde» pasaría igual con un código que no borrara nunca nada
         // sin conexión, que es justo lo que esta app promete.

@@ -345,7 +345,7 @@ class NotesRepositoryImpl(
                     Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: updated.toDomain())
                 }
             } else if (e.isAuthorizationFailure()) {
-                // QA-A13-09. Un 401/403 NO es estar sin red: el servidor ha dicho que no, y en una
+                // QA-A13-09. Un 403 NO es estar sin red: el servidor ha dicho que no, y en una
                 // nota compartida en sólo lectura va a decir que no siempre. Antes caía en el
                 // `else` de abajo, o sea: se devolvía ÉXITO, el editor se cerraba, el usuario leía
                 // «Note updated» y la fila se quedaba PENDING_UPDATE reintentándose para siempre.
@@ -354,6 +354,7 @@ class NotesRepositoryImpl(
                 // (`GET /notes` da `readonly: false` en una nota que el servidor no deja escribir,
                 // medido contra el NAS). Aquí es donde se aprende: se revierte la fila a como
                 // estaba y se marca de sólo lectura, así que la pantalla deja de ofrecer Editar.
+                // Un 401 NO entra aquí (QA17-07b-10): es la sesión, y la edición espera en la cola.
                 logger.w(e) { "Server refused note $noteId (${e.statusCode}); it is read-only" }
                 noteDao.upsertNote(existing.copy(readonly = true))
                 Result.failure(e)
@@ -512,7 +513,7 @@ class NotesRepositoryImpl(
             if (e.statusCode == 404) {
                 noteDao.deleteNote(noteId, id) // already gone on the server
                 Result.success(Unit)
-            } else if (e.statusCode in 400..499 && e.statusCode != 408 && e.statusCode != 429) {
+            } else if (e.statusCode in 400..499 && e.statusCode !in setOf(401, 408, 429)) {
                 // QA17-08-02: la red de seguridad de la guarda de QA-A2-06, que no salta cuando la
                 // LISTA de la API dice `readonly=false` (quirk del servidor). Un rechazo no es «sin
                 // red»: la nota vuelve a la lista y se cuenta, en vez de esconderse y reintentar

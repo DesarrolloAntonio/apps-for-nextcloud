@@ -30,5 +30,12 @@ class ConflictException(
  * `PENDING_CREATE` para siempre, reintentando contra un servidor que siempre iba a decir que no, y
  * sin un solo aviso al usuario.
  */
+//
+// QA17-07b-10: SÓLO el 403. Un 401 no dice nada de esta escritura: dice que la sesión ya no vale
+// (app-password revocada o caducada), y eso lo cuenta el diálogo global de QA17-01-11, que promete
+// «Nothing on this device is deleted». Tomarlo por un rechazo hacía justo lo contrario: Notes marcaba
+// la nota de SÓLO LECTURA —para siempre: el listado no puede desmarcarla— y tiraba lo escrito, y el
+// drenaje de Deck tiraba las etiquetas puestas sin red (medido contra el servidor falso). Con un 401
+// la escritura espera en la cola, como sin red, y sube en cuanto se vuelve a entrar.
 fun Throwable.isAuthorizationFailure(): Boolean =
-    this is HttpException && (statusCode == 401 || statusCode == 403)
+    this is HttpException && statusCode == 403

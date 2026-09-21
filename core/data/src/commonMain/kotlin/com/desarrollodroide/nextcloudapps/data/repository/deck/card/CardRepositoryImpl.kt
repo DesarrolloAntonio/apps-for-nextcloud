@@ -1034,6 +1034,7 @@ class CardRepositoryImpl(
  */
 private fun Throwable.isServerRejection(): Boolean {
     val http = this as? HttpException ?: return false
-    if (http.statusCode == 408 || http.statusCode == 429) return false
+    // 401 tampoco: es la sesión, no la tarjeta (QA17-07b-10, ver `isAuthorizationFailure`).
+    if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
     return http.statusCode in 400..499
 }
