@@ -296,15 +296,23 @@ class BookmarksRepositoryImpl(
         // QA17-07-02: se apunta QUÉ cambió el usuario. El PUT de Bookmarks es parcial, así que al
         // drenar se manda sólo eso; mandar la fila entera borraba en el servidor lo que se hubiera
         // escrito desde la web mientras no había red (medido).
-        val camposTocados = buildSet {
-            if (request.url != null) add("url")
-            if (request.title != null) add("title")
-            if (request.description != null) add("description")
-            if (request.tags != null) add("tags")
-            if (request.folders != null) add("folders")
-        } + existing.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        // Una fila que ya estaba pendiente desde una versión anterior no sabe qué tocó: se sigue
+        // mandando entera (`null`) hasta que suba.
+        val camposTocados = if (
+            existing.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && existing.pendingFields == null
+        ) {
+            null
+        } else {
+            buildSet {
+                if (request.url != null) add("url")
+                if (request.title != null) add("title")
+                if (request.description != null) add("description")
+                if (request.tags != null) add("tags")
+                if (request.folders != null) add("folders")
+            } + existing.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        }
         val updated = existing.copy(
-            pendingFields = camposTocados.joinToString(","),
+            pendingFields = camposTocados?.joinToString(","),
             url = request.url ?: existing.url,
             title = request.title ?: existing.title,
             description = request.description ?: existing.description,
@@ -321,7 +329,8 @@ class BookmarksRepositoryImpl(
         }
 
         return try {
-            bookmarksApi.updateBookmark(bookmarkId, request.toDTO())
+            // QA17-07b-03: todo lo pendiente, no sólo lo de ahora (ver `peticionConLoPendiente`).
+            bookmarksApi.updateBookmark(bookmarkId, updated.peticionConLoPendiente().toDTO())
             bookmarkDao.markBookmarkAsSynced(bookmarkId, id)
             Result.success(bookmarkDao.getBookmarkById(bookmarkId, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {

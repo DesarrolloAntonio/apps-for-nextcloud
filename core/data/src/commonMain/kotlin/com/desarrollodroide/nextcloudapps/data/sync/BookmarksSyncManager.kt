@@ -12,7 +12,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
-import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.peticionConLoPendiente
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
@@ -256,18 +256,7 @@ class BookmarksSyncManager(
         // se encoló con una versión anterior no trae `pendingFields` y se manda entero, como antes.
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bm ->
             try {
-                val tocados = bm.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
-                fun tocado(campo: String) = tocados == null || campo in tocados
-                bookmarksApi.updateBookmark(
-                    bm.id,
-                    UpdateBookmarkRequest(
-                        url = if (tocado("url")) bm.url else null,
-                        title = if (tocado("title")) bm.title else null,
-                        description = if (tocado("description")) bm.description else null,
-                        tags = if (tocado("tags")) bm.tagList() else null,
-                        folders = if (tocado("folders")) bm.folderList() else null
-                    ).toDTO()
-                )
+                bookmarksApi.updateBookmark(bm.id, bm.peticionConLoPendiente().toDTO())
                 bookmarkDao.markBookmarkAsSynced(bm.id, id)
                 synced++
             } catch (e: Exception) {
