@@ -829,6 +829,37 @@ class CardRepositoryImplTest {
         assertTrue(fakeCardDao.updatedCards.any { it.id == 20 })
     }
 
+    @Test
+    fun `mover una tarjeta con un titulo cambiado sin red no se lo lleva por delante`() = runTest {
+        // QA17-07b-05 (P0, medido en el device). Sin red se cambió el título; al volver la red se
+        // movió la tarjeta de lista. El reorder sube sólo la posición y la fila se pisaba con la
+        // copia del servidor, SYNCED: el título escrito sin red desaparecía y no se subía nunca.
+        fakeCardDao.cards[20] = createTestCardEntity(id = 20, stackId = 1, title = "Titulo sin red", order = 0)
+            .copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = "title")
+        fakeDeckApi.reorderCardResult = listOf(createTestCardDTO(id = 20, title = "Original", stackId = 2, order = 0))
+
+        repository.reorderCard(testAccount, boardId = 1, stackId = 1, cardId = 20, order = 0, newStackId = 2)
+
+        val fila = assertNotNull(fakeCardDao.cards[20])
+        assertEquals("Titulo sin red", fila.title, "lo escrito sin red se queda")
+        assertEquals(2, fila.stackId, "y la posición es la que dice el servidor")
+        assertEquals(SyncStatus.PENDING_UPDATE, fila.syncStatus, "y sigue en cola para subir el título")
+        assertEquals("title", fila.pendingFields)
+    }
+
+    @Test
+    fun `mover una tarjeta sin nada pendiente la deja como dice el servidor`() = runTest {
+        // La pareja: sin edición pendiente, manda el servidor y la fila queda SYNCED.
+        fakeCardDao.cards[20] = createTestCardEntity(id = 20, stackId = 1, title = "Original", order = 0)
+        fakeDeckApi.reorderCardResult = listOf(createTestCardDTO(id = 20, title = "Del servidor", stackId = 2, order = 0))
+
+        repository.reorderCard(testAccount, boardId = 1, stackId = 1, cardId = 20, order = 0, newStackId = 2)
+
+        val fila = assertNotNull(fakeCardDao.cards[20])
+        assertEquals("Del servidor", fila.title)
+        assertEquals(SyncStatus.SYNCED, fila.syncStatus)
+    }
+
     // ── 10. getPendingCreateCards_returnsCorrectList ──
 
     @Test

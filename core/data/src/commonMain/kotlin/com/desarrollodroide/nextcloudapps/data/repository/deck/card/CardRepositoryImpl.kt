@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -528,6 +529,13 @@ class CardRepositoryImpl(
                     card.id != cardId
                 ) {
                     logger.d { "⏭️ Card ${card.id} pendiente de sync; no se pisa al reordenar" }
+                } else if (card.id == cardId && existingCard?.syncStatus == SyncStatus.PENDING_UPDATE) {
+                    // QA17-07b-05: la movida traía una edición hecha sin red que la cola aún no
+                    // había subido. El reorder sólo sube la posición, así que pisarla con la copia
+                    // del servidor tiraba esa edición (medido: mover la tarjeta al volver la red
+                    // devolvía el título viejo). Se queda con la posición del servidor y con lo
+                    // pendiente, y sigue en cola para que el drenaje lo suba.
+                    cardDao.updateCard(card.toEntity().conLoPendienteDe(existingCard))
                 } else {
                     cardDao.updateCard(card.toEntity())
                 }
@@ -553,6 +561,28 @@ class CardRepositoryImpl(
                 Result.failure(e)
             }
         }
+    }
+
+    /**
+     * QA17-07b-05: esta fila (recién llegada del servidor) con los campos que [local] tiene
+     * pendientes de subir, y todavía en cola. `pendingFields` nulo = fila de una versión anterior:
+     * se conserva todo lo local salvo la posición.
+     */
+    private fun CardEntity.conLoPendienteDe(local: CardEntity): CardEntity {
+        val pendientes = local.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
+        fun <T> campo(nombre: String, servidor: T, suyo: T): T =
+            if (pendientes == null || nombre in pendientes) suyo else servidor
+        return copy(
+            title = campo("title", title, local.title),
+            description = campo("description", description, local.description),
+            duedate = campo("duedate", duedate, local.duedate),
+            archived = campo("archived", archived, local.archived),
+            done = campo("done", done, local.done),
+            color = campo("color", color, local.color),
+            startdate = campo("startdate", startdate, local.startdate),
+            pendingFields = local.pendingFields,
+            syncStatus = SyncStatus.PENDING_UPDATE
+        )
     }
 
     @OptIn(ExperimentalTime::class)
