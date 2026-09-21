@@ -568,6 +568,46 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `un titulo cambiado sin red sube al marcar la tarjeta hecha en linea`() = runTest {
+        // QA17-07b-04 (P0, medido en el device). Sin red se cambió el título; al volver la red, antes
+        // de drenar, se marcó hecha. La base del merge era la copia del servidor y sólo se le ponía
+        // encima lo de ahora (`done`): se mandaba el título del servidor y se perdía el nuestro.
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Titulo sin red")
+            .copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = "title")
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Titulo sin red", stackId = 1)
+
+        repository.updateCard(
+            testAccount, 1, 1, 10, UpdateCardRequest(done = Patch.Set("2026-09-21T10:00:00+00:00"))
+        )
+
+        val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals("Titulo sin red", sent.title, "lo pendiente de antes tiene que subir")
+        assertEquals("2026-09-21T10:00:00+00:00", sent.done)
+    }
+
+    @Test
+    fun `con algo pendiente, lo que no se toco sigue viniendo del servidor`() = runTest {
+        // La pareja: poner lo pendiente encima no puede volver a mandar la copia local entera, que es
+        // lo que pisaba lo escrito en la web (QA17-03-01).
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Titulo sin red")
+            .copy(
+                description = "vieja, la de la copia local",
+                syncStatus = SyncStatus.PENDING_UPDATE,
+                pendingFields = "title"
+            )
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
+            .copy(description = "escrita en la web")
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Titulo sin red", stackId = 1)
+
+        repository.updateCard(
+            testAccount, 1, 1, 10, UpdateCardRequest(done = Patch.Set("2026-09-21T10:00:00+00:00"))
+        )
+
+        assertEquals("escrita en la web", assertNotNull(fakeDeckApi.lastUpdateCardArgs).description)
+    }
+
+    @Test
     fun updateCard_titleOnlyPatch_sendsCachedDuedateDoneColorOrderStartdate() = runTest {
         seedRichCard()
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "New", stackId = 1)

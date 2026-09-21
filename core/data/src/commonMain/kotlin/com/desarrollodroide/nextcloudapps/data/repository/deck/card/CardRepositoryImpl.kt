@@ -279,10 +279,22 @@ class CardRepositoryImpl(
         // omit is RESET server-side. So we send the cached card's complete current state, with
         // only the caller's patches applied. This is the single merge point — no call site can
         // forget a field.
-        val cached = cardDao.getCardById(cardId)?.toDomain()
+        val cachedEntity = cardDao.getCardById(cardId)
             ?: return Result.failure(
                 IllegalStateException("Cannot update card $cardId: it is not in the local cache")
             )
+        val cached = cachedEntity.toDomain()
+        // QA17-07b-04: lo que la cola aún no ha subido de esta tarjeta. Va ENCIMA de la copia del
+        // servidor; si no, marcarla hecha en cuanto volvía la red mandaba el título del servidor y
+        // se perdía el que se había cambiado sin red (medido). `null` = pendiente desde una versión
+        // anterior, que no apuntaba los campos: se manda la copia local, como antes.
+        val pendientes: Set<String>? = if (cachedEntity.syncStatus == SyncStatus.PENDING_UPDATE) {
+            cachedEntity.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
+        } else {
+            emptySet()
+        }
+        fun <T> pendienteOServidor(campo: String, servidor: T, local: T): T =
+            if (pendientes == null || campo in pendientes) local else servidor
 
         return try {
             // QA17-03-01: la base del merge es la tarjeta **tal como está en el servidor ahora**, no
@@ -302,8 +314,10 @@ class CardRepositoryImpl(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
-                title = request.title.orElse(current.title),
-                description = request.description.orElse(current.description),
+                title = request.title.orElse(pendienteOServidor("title", current.title, cached.title)),
+                description = request.description.orElse(
+                    pendienteOServidor("description", current.description, cached.description)
+                ),
                 type = current.type,
                 // DATA-26: el dueño es el de la CARD, no el de la sesión.
                 //
@@ -313,14 +327,20 @@ class CardRepositoryImpl(
                 // su autor. Y no se recupera: el original se ha perdido. Aquí solo se reenvía lo
                 // que ya había.
                 owner = current.owner,
-                order = request.order.orElse(current.order),
-                duedate = request.duedate.orElse(current.duedate),
-                done = request.done.orElse(current.done),
-                color = request.color.orElse(current.color),
-                startdate = request.startdate.orElse(current.startdate),
+                order = request.order.orElse(pendienteOServidor("order", current.order, cached.order)),
+                duedate = request.duedate.orElse(pendienteOServidor("duedate", current.duedate, cached.duedate)),
+                done = request.done.orElse(pendienteOServidor("done", current.done, cached.done)),
+                color = request.color.orElse(pendienteOServidor("color", current.color, cached.color)),
+                startdate = request.startdate.orElse(
+                    pendienteOServidor("startdate", current.startdate, cached.startdate)
+                ),
                 // Guarded server-side, so omitting it preserves it. Never auto-fill: sending
-                // archived=true for an already-archived card makes the server throw.
+                // archived=true for an already-archived card makes the server throw. Un archivado
+                // pendiente sí se manda, pero sólo si el servidor aún no lo tiene.
                 archived = request.archived.orNull()
+                    ?: cached.archived.takeIf {
+                        pendienteOServidor("archived", false, true) && it != current.archived
+                    }
             )
 
             // Update in database as synced
