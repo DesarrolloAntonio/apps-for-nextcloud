@@ -376,6 +376,13 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
         replacedCards.add(oldId to newCard)
     }
+
+    /** Como el real: la tarjeta reconciliada vuelve a la cola de UPDATE con esos campos. */
+    override suspend fun encolarCampos(cardId: Int, campos: Set<String>) {
+        val card = replacedCards.lastOrNull { it.second.id == cardId }?.second ?: return
+        pendingUpdateCards.add(card)
+        pendingFieldsByCard[cardId] = pendingFieldsByCard[cardId].orEmpty() + campos
+    }
     
     override suspend fun markCardAsSynced(cardId: Int) {
         syncedCardIds.add(cardId)

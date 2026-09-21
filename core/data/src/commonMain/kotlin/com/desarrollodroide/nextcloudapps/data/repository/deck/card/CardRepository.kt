@@ -184,4 +184,10 @@ interface CardRepository {
 
     /** La etiqueta ya no está: fuera la fila. */
     suspend fun deletePendingCardLabel(cardId: Int, labelId: Int) {}
+
+    /**
+     * QA17-07b-09: deja la tarjeta en cola con estos campos apuntados, para que la rama UPDATE del
+     * drenaje los suba. Lo usa el CREATE para lo que el POST de Deck no sabe llevar.
+     */
+    suspend fun encolarCampos(cardId: Int, campos: Set<String>) {}
 }

@@ -298,6 +298,7 @@ class CardRepositoryImpl(
             if (pendientes == null || campo in pendientes) local else servidor
 
         return try {
+            exigeQueEsteEnElServidor(cardId)
             // QA17-03-01: la base del merge es la tarjeta **tal como está en el servidor ahora**, no
             // la copia local. Con la copia local, cambiar sólo el título reenviaba la descripción
             // de hace un rato y borraba en silencio lo que otro dispositivo o la web habían escrito
@@ -519,6 +520,7 @@ class CardRepositoryImpl(
         }
 
         return try {
+            exigeQueEsteEnElServidor(cardId)
             val cards = deckApi.reorderCard(
                 boardId = boardId,
                 stackId = stackId,
@@ -604,6 +606,7 @@ class CardRepositoryImpl(
         userId: String
     ): Result<AssignedUser> {
         return try {
+            exigeQueEsteEnElServidor(cardId)
             val userDto = deckApi.assignUser(
                 boardId = boardId,
                 stackId = stackId,
@@ -659,6 +662,7 @@ class CardRepositoryImpl(
         userId: String
     ): Result<Unit> {
         return try {
+            exigeQueEsteEnElServidor(cardId)
             deckApi.unassignUser(
                 boardId = boardId,
                 stackId = stackId,
@@ -702,6 +706,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
+            exigeQueEsteEnElServidor(cardId)
             deckApi.assignLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -741,6 +746,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
+            exigeQueEsteEnElServidor(cardId)
             deckApi.removeLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -827,6 +833,8 @@ class CardRepositoryImpl(
             // se las llevaba al borrarlo: la etiqueta puesta sin red desaparecía del móvil y no
             // llegaba nunca al servidor (medido en el device).
             labelDao.reassignCardId(oldId, newCard.id)
+            // QA17-07b-09: y las asignaciones, por lo mismo.
+            assignedUserDao.reassignCardId(oldId, newCard.id)
         }
         cardDao.deleteCardById(oldId)
 
@@ -853,6 +861,25 @@ class CardRepositoryImpl(
     
     override suspend fun deletePendingCard(cardId: Int) {
         cardDao.deleteCardById(cardId)
+    }
+
+    override suspend fun encolarCampos(cardId: Int, campos: Set<String>) {
+        val card = cardDao.getCardById(cardId) ?: return
+        val todos = campos + card.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        cardDao.updateCard(card.copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = todos.joinToString(",")))
+    }
+
+    /**
+     * QA17-07b-08: una tarjeta con id temporal aún no existe en el servidor. Cualquier llamada con
+     * ese id vuelve con un 403, que desde DATA-5 se toma por un rechazo: renombrarla, moverla,
+     * etiquetarla o asignarla con red, antes de que drenase, se negaba con «403 Forbidden» y lo
+     * hecho se tiraba (medido). Esto hace que esas operaciones tomen su camino sin red —guardar
+     * aquí y encolar—, que es lo que son: el drenaje las sube detrás de la tarjeta.
+     */
+    private class TarjetaSinSubir(cardId: Int) : Exception("La tarjeta $cardId aún no está en el servidor")
+
+    private fun exigeQueEsteEnElServidor(cardId: Int) {
+        if (cardId < 0) throw TarjetaSinSubir(cardId)
     }
     
     override suspend fun getBoardIdForStack(stackId: Int): Int {
