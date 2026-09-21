@@ -186,6 +186,22 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `borrar una tarjeta creada sin red que aun no ha subido la borra aqui y ya`() = runTest {
+        // QA17-07b-07, medido en el device: creada sin red, borrada con red antes de drenar. El
+        // DELETE con el id temporal devolvía 403, la regla de QA17-08-01 lo tomaba por un rechazo
+        // y la tarjeta se quedaba —y el siguiente drenaje la subía—. La pareja es el test de arriba:
+        // un 403 sobre una tarjeta que SÍ existe en el servidor sigue sin borrarla.
+        fakeCardDao.cards[-77] = createTestCardEntity(id = -77, stackId = 1, title = "Sin subir")
+            .copy(syncStatus = SyncStatus.PENDING_CREATE)
+        fakeDeckApi.deleteCardError = HttpException(403, "Forbidden")
+
+        val result = repository.deleteCard(account = testAccount, boardId = 1, stackId = 1, cardId = -77)
+
+        assertTrue(result.isSuccess, "no hay nada que el servidor pueda rechazar")
+        assertNull(fakeCardDao.cards[-77], "y no queda nada que subir")
+    }
+
+    @Test
     fun `sin red, borrar la tarjeta la esconde y la deja en cola`() = runTest {
         // La pareja: sin esto, «no se esconde» pasaría igual con un código que no borrara nunca nada
         // sin conexión, que es justo lo que esta app promete.
