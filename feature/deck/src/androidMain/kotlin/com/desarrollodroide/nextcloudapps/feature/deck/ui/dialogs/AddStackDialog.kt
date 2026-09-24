@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -12,7 +13,7 @@ fun AddStackDialog(
     onDismiss: () -> Unit,
     onAdd: (String) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
     
     AlertDialog(
         // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).

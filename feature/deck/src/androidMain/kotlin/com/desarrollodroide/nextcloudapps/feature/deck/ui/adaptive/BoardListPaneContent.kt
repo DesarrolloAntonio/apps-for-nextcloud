@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -65,11 +66,11 @@ fun BoardListPaneContent(
     onErrorShown: () -> Unit
 ) {
     // Dialog states
-    var showCreateBoardDialog by remember { mutableStateOf(false) }
+    var showCreateBoardDialog by rememberSaveable { mutableStateOf(false) }
     var editingBoard by remember { mutableStateOf<Board?>(null) }
     var cloningBoard by remember { mutableStateOf<Board?>(null) }
     var boardToDelete by remember { mutableStateOf<Board?>(null) }
-    var showPendingSyncSheet by remember { mutableStateOf(false) }
+    var showPendingSyncSheet by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
