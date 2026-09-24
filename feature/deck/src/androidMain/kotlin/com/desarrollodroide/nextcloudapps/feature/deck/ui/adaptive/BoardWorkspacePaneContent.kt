@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -78,10 +79,13 @@ fun BoardWorkspacePaneContent(
     val networkSession: NextcloudNetworkSession = koinInject()
     val sessionInfo = remember { networkSession.getSessionInfo() }
 
-    var showAddStackDialog by remember { mutableStateOf(false) }
-    var selectedStack by remember { mutableStateOf<Stack?>(null) }
-    var showAddCardDialog by remember { mutableStateOf(false) }
-    var showFilterPanel by remember { mutableStateOf(false) }
+    // QA17-06b-01: girar cerraba el diálogo y se llevaba lo tecleado. Lo mismo que en Bookmarks
+    // (QA17-05-02): los interruptores y los **ids** se guardan con `rememberSaveable`; la tarjeta o
+    // la lista se resuelven del estado, que no es `Parcelable`.
+    var showAddStackDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedStackId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showAddCardDialog by rememberSaveable { mutableStateOf(false) }
+    var showFilterPanel by rememberSaveable { mutableStateOf(false) }
     // Buscador dentro del tablero: barra M3 nativa abajo, SIEMPRE visible, filtrando
     // en vivo — el mismo trato que en iOS, donde `.searchable` a pelo se coloca abajo
     // en el iPhone. La consulta vuelve al ViewModel (`updateBoardSearchQuery`), así que
@@ -98,19 +102,24 @@ fun BoardWorkspacePaneContent(
         onDispose { viewModel.clearBoardSearch() }
     }
 
-    var editingCard by remember { mutableStateOf<Card?>(null) }
-    var moveCopyCard by remember { mutableStateOf<Card?>(null) }
-    var renamingStack by remember { mutableStateOf<Stack?>(null) }
-    var deletingStack by remember { mutableStateOf<Stack?>(null) }
+    var editingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var moveCopyCardId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var renamingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var deletingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
     // Borrar una tarjeta desde el tablero llamaba a `deleteCard` **a pelo**, sin preguntar —
     // mientras la MISMA acción en «Upcoming cards» sí confirmaba (`UpcomingCardsPaneContent`).
     // La lista y el tablero también preguntan. Aquí faltaba.
-    var deletingCard by remember { mutableStateOf<Card?>(null) }
-    var showPendingSyncSheet by remember { mutableStateOf(false) }
+    var deletingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showPendingSyncSheet by rememberSaveable { mutableStateOf(false) }
     // El buscador ya no vive fijo abajo: lo abre la lupa de la barra de acciones. Si hay algo
     // escrito se queda a la vista pase lo que pase, o no habría forma de deshacer el filtro.
-    var showSearchField by remember { mutableStateOf(false) }
-    var showReorderStacksSheet by remember { mutableStateOf(false) }
+    var showSearchField by rememberSaveable { mutableStateOf(false) }
+    var showReorderStacksSheet by rememberSaveable { mutableStateOf(false) }
+
+    val listaPorId: (Int?) -> Stack? = { id -> id?.let { buscado -> uiState.stacks.find { it.id == buscado } } }
+    val tarjetaPorId: (Int?) -> Card? = { id ->
+        id?.let { buscada -> uiState.stacks.firstNotNullOfOrNull { pila -> pila.cards.find { it.id == buscada } } }
+    }
 
     // Card menu actions implementation
     val cardMenuActions = remember(boardId) {
@@ -120,7 +129,7 @@ fun BoardWorkspacePaneContent(
             }
 
             override fun onEditTitle(card: Card) {
-                editingCard = card
+                editingCardId = card.id
             }
 
             override fun onAssignToMe(card: Card) {
@@ -137,7 +146,7 @@ fun BoardWorkspacePaneContent(
             }
 
             override fun onMoveCopyCard(card: Card) {
-                moveCopyCard = card
+                moveCopyCardId = card.id
             }
 
             override fun onArchiveCard(card: Card) {
@@ -149,7 +158,7 @@ fun BoardWorkspacePaneContent(
             }
 
             override fun onDeleteCard(card: Card) {
-                deletingCard = card
+                deletingCardId = card.id
             }
         }
     }
@@ -484,7 +493,7 @@ fun BoardWorkspacePaneContent(
                         onCardClick(card.id)
                     },
                     onAddCard = { stack ->
-                        selectedStack = stack
+                        selectedStackId = stack.id
                         showAddCardDialog = true
                     },
                     onAddStack = {
@@ -497,13 +506,13 @@ fun BoardWorkspacePaneContent(
                         viewModel.reorderStacks(reorderedStacks)
                     },
                     onRenameStack = { stack ->
-                        renamingStack = stack
+                        renamingStackId = stack.id
                     },
                     onArchiveAllCards = { stack ->
                         viewModel.archiveAllCardsInStack(stack.id)
                     },
                     onDeleteStack = { stack ->
-                        deletingStack = stack
+                        deletingStackId = stack.id
                     },
                     cardMenuActions = cardMenuActions,
                     onLoadStackImages = { stackId ->
@@ -572,36 +581,36 @@ fun BoardWorkspacePaneContent(
         )
     }
 
-    selectedStack?.takeIf { showAddCardDialog }?.let { stack ->
+    listaPorId(selectedStackId)?.takeIf { showAddCardDialog }?.let { stack ->
         AddCardDialog(
             stackTitle = stack.title,
             onDismiss = {
                 showAddCardDialog = false
-                selectedStack = null
+                selectedStackId = null
             },
             onAdd = { title, description ->
                 viewModel.createCard(stack.id, title, description)
                 showAddCardDialog = false
-                selectedStack = null
+                selectedStackId = null
             }
         )
     }
 
-    editingCard?.let { card ->
+    tarjetaPorId(editingCardId)?.let { card ->
         EditCardTitleDialog(
             currentTitle = card.title,
             onDismiss = {
-                editingCard = null
+                editingCardId = null
             },
             onConfirm = { newTitle ->
                 viewModel.updateCardTitle(card, newTitle)
-                editingCard = null
+                editingCardId = null
             }
         )
     }
 
     // Move/Copy card dialog
-    moveCopyCard?.let { card ->
+    tarjetaPorId(moveCopyCardId)?.let { card ->
         val availableBoards by viewModel.getAvailableBoards()
             .collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -610,7 +619,7 @@ fun BoardWorkspacePaneContent(
             currentBoardId = boardId,
             availableBoards = availableBoards,
             onDismiss = {
-                moveCopyCard = null
+                moveCopyCardId = null
             },
             onMoveCard = { targetBoardId, targetStackId ->
                 viewModel.moveCardToBoard(
@@ -620,7 +629,7 @@ fun BoardWorkspacePaneContent(
                     targetBoardId = targetBoardId,
                     targetStackId = targetStackId
                 )
-                moveCopyCard = null
+                moveCopyCardId = null
             },
             onCopyCard = { targetBoardId, targetStackId ->
                 viewModel.copyCardToBoard(
@@ -628,7 +637,7 @@ fun BoardWorkspacePaneContent(
                     targetBoardId = targetBoardId,
                     targetStackId = targetStackId
                 )
-                moveCopyCard = null
+                moveCopyCardId = null
             },
             onLoadBoardStacks = { selectedBoardId ->
                 viewModel.getStacksForBoard(selectedBoardId)
@@ -637,51 +646,51 @@ fun BoardWorkspacePaneContent(
     }
 
     // Rename stack dialog
-    renamingStack?.let { stack ->
+    listaPorId(renamingStackId)?.let { stack ->
         RenameStackDialog(
             currentTitle = stack.title,
             onDismiss = {
-                renamingStack = null
+                renamingStackId = null
             },
             onConfirm = { newTitle ->
                 viewModel.renameStack(stack.id, newTitle)
-                renamingStack = null
+                renamingStackId = null
             }
         )
     }
 
     // Delete stack confirmation dialog
-    deletingStack?.let { stack ->
+    listaPorId(deletingStackId)?.let { stack ->
         DeleteStackConfirmationDialog(
             stackTitle = stack.title,
             onDismiss = {
-                deletingStack = null
+                deletingStackId = null
             },
             onConfirm = {
                 viewModel.deleteStack(stack.id)
-                deletingStack = null
+                deletingStackId = null
             }
         )
     }
 
     // Delete card confirmation dialog — mismo texto que en «Upcoming cards».
-    deletingCard?.let { card ->
+    tarjetaPorId(deletingCardId)?.let { card ->
         AlertDialog(
-            onDismissRequest = { deletingCard = null },
+            onDismissRequest = { deletingCardId = null },
             title = { Text("Delete card") },
             text = { Text("Delete \"${card.title}\"? This can't be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.deleteCard(card.id, card.stackId)
-                        deletingCard = null
+                        deletingCardId = null
                     }
                 ) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCard = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingCardId = null }) { Text("Cancel") }
             }
         )
     }
