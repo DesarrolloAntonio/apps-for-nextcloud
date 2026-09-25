@@ -154,11 +154,9 @@ fun HomeScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            // QA-A6-01: en tablet las 6 baldosas caben en una fila y la pantalla se quedaba con la
-            // mitad de abajo vacía, con todo apelotonado arriba. Con la alineación centrada el
-            // hueco sobrante se reparte y el bloque queda en medio; donde el contenido llena o se
-            // desborda —el teléfono— se comporta exactamente igual que antes.
-            verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
+            // Alineado arriba, también en tablet: centrarlo (QA-A6-01) bajaba la cabecera —icono y
+            // ajustes— a media pantalla. El hueco de abajo en tablet se acepta.
+            verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 HomeHeader(onSettingsClick = onSettingsClick)
