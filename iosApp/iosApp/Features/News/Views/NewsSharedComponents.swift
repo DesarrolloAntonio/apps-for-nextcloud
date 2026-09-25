@@ -226,7 +226,7 @@ struct NewsQuickFiltersSection<Content: View>: View {
                      showsTopSeparator: showsTopSeparator,
                      action: action) {
             if count > 0 {
-                MistCount(value: count > 999 ? 999 : count, tint: accentColor)
+                MistCount(value: count, tint: accentColor)
             }
             MistDisclosure()
         }
