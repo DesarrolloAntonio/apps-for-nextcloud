@@ -167,6 +167,17 @@
 #  They are instantiated by reflection inside `Room.databaseBuilder(...)`
 #  via the `@ConstructedBy` expect/actual pattern used by the KMP version.
 
+# QA17-09-02 (P0, medido en el Pixel 6a con el release firmado): la app se caía con
+# `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad ... libsqliteJni.so` en cuanto tocaba la
+# base de datos. El driver nativo de androidx.sqlite registra sus métodos contra los nombres de
+# SUS clases Java, y R8 las estaba renombrando (`androidx.sqlite.driver.* -> r3.*` en el mapping),
+# así que `JNI_OnLoad` no encontraba nada que registrar. El debug —sin R8— iba bien en el mismo
+# teléfono, que es lo que lo señala.
+-keep class androidx.sqlite.driver.bundled.** { *; }
+-keepclasseswithmembernames class androidx.sqlite.** {
+    native <methods>;
+}
+
 -keep class androidx.room.** { *; }
 -keep @androidx.room.* class * { *; }
 -keep class **_Impl { *; }
