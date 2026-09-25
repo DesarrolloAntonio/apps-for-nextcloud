@@ -17,6 +17,7 @@ import ComposeApp
 struct BookmarksSidebarContent: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Binding var tagSearchQuery: String
     /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
@@ -184,7 +185,11 @@ struct BookmarksSidebarContent: View {
             subtitle: "everything you've saved",
             systemImage: "bookmark.fill",
             tint: accent,
-            isSelected: viewModel.activeFilter == .all && viewModel.selectedFolder == nil
+            // Sólo en el iPad, donde la lista está al lado y el filo blanco dice cuál se ve. En el
+            // iPhone «All» es el estado de reposo, así que el hero llevaba el filo SIEMPRE y no
+            // se parecía al de Upcoming cards de Deck (visto por el usuario 2026-09-25).
+            isSelected: isPadLayout(horizontalSizeClass)
+                && viewModel.activeFilter == .all && viewModel.selectedFolder == nil
         ) {
             viewModel.navigateToRoot()
             viewModel.selectFilter(.all)

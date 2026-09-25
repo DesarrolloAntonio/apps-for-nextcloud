@@ -47,6 +47,11 @@ class NewsViewModelWrapper: ObservableObject {
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     var isSyncing: Bool { uiState.isSyncing }
     var initialSyncProgress: Int? { uiState.initialSyncProgress?.intValue }
+    /// Aviso grande de sincronización sobre la lista de feeds (ver `NewsSyncBanner`): en la descarga
+    /// completa de artículos, o en la carga inicial cuando los feeds ya se pintan.
+    var showsSyncBanner: Bool {
+        initialSyncProgress != nil || (isLoading && !uiState.feeds.isEmpty)
+    }
 
     var filteredFeeds: [NewsFeed] {
         let query = uiState.searchQuery.lowercased()
