@@ -116,5 +116,4 @@ struct DeckSplitView: View {
 
 #Preview("iPad") {
     DeckSplitView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
 }

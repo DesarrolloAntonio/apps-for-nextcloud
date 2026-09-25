@@ -28,5 +28,4 @@ struct NewsRootView: View {
 
 #Preview("iPad") {
     NewsRootView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
 }

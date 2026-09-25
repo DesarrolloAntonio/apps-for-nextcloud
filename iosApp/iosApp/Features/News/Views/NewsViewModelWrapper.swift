@@ -79,7 +79,7 @@ class NewsViewModelWrapper: ObservableObject {
             // Access Kotlin map directly to avoid conversion issues
             let kotlinMap = uiState.searchResultCountByFeed
             let key = KotlinLong(value: feed.id)
-            if let count = kotlinMap[key] as? KotlinInt {
+            if let count = kotlinMap[key] {
                 return count.intValue
             }
             return 0

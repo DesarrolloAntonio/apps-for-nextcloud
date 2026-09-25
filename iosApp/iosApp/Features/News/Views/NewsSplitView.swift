@@ -383,13 +383,10 @@ struct NewsSplitView: View {
 
 #Preview("iPad") {
     NewsSplitView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
         .environmentObject(ThemeManager())
 }
 
-#Preview("iPad Landscape") {
+#Preview("iPad Landscape", traits: .landscapeLeft) {
     NewsSplitView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
-        .previewInterfaceOrientation(.landscapeLeft)
         .environmentObject(ThemeManager())
 }

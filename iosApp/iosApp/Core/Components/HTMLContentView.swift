@@ -155,7 +155,7 @@ struct NativeHTMLText: View {
 
         return await Task.detached {
             // Preprocess: add line breaks before headers to simulate margins
-            var processedHTML = styledHTML
+            let processedHTML = styledHTML
                 .replacingOccurrences(of: "<h1", with: "<br><br><h1")
                 .replacingOccurrences(of: "<h2", with: "<br><br><h2")
                 .replacingOccurrences(of: "<h3", with: "<br><h3")
