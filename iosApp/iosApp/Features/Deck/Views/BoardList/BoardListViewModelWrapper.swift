@@ -80,7 +80,7 @@ class BoardListViewModelWrapper: ObservableObject {
         let syncCountWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncCount()
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
             Task { @MainActor in
-                self?.pendingSyncCount = Int(count)
+                self?.pendingSyncCount = count.intValue
             }
         }
 

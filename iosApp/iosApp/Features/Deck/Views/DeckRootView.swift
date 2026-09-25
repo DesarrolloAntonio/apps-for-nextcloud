@@ -22,16 +22,12 @@ struct DeckRootView: View {
 
 #Preview("iPhone") {
     DeckRootView()
-        .previewDevice("iPhone 15")
 }
 
 #Preview("iPad") {
     DeckRootView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
 }
 
-#Preview("iPad Landscape") {
+#Preview("iPad Landscape", traits: .landscapeLeft) {
     DeckRootView()
-        .previewDevice("iPad Pro (12.9-inch) (6th generation)")
-        .previewInterfaceOrientation(.landscapeLeft)
 }

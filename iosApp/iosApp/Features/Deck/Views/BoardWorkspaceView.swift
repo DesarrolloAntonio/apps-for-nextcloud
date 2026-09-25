@@ -1898,7 +1898,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     var hasActiveFilters: Bool { uiState.hasActiveFilters }
     /// Buscador dentro del tablero (filtra columnas y tarjetas).
     var boardSearchQuery: String { uiState.boardSearchQuery }
-    var filterByTags: Set<ComposeApp.Label> { (uiState.filterByTags as? Set<ComposeApp.Label>) ?? Set() }
+    var filterByTags: Set<ComposeApp.Label> { uiState.filterByTags }
     var filterByStatus: CardFilterStatusOption {
         switch uiState.filterByStatus {
         case .all: return .all
@@ -1964,7 +1964,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         let syncCountWrapper = KoinIOSHelperKt.koinHelper.observeBoardContentPendingSyncCount()
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
             Task { @MainActor in
-                self?.pendingSyncCount = Int(count)
+                self?.pendingSyncCount = count.intValue
             }
         }
 

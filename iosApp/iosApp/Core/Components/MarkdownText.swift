@@ -294,24 +294,24 @@ struct MarkdownText: View {
             if let range = remaining.range(of: "~~") {
                 let prefix = String(remaining[..<range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + parseBasicInline(prefix)
+                    result = Text("\(result)\(parseBasicInline(prefix))")
                 }
 
                 let afterOpen = String(remaining[range.upperBound...])
                 if let closeRange = afterOpen.range(of: "~~") {
                     let strikeText = String(afterOpen[..<closeRange.lowerBound])
-                    result = result + parseBasicInline(strikeText).strikethrough()
+                    result = Text("\(result)\(parseBasicInline(strikeText).strikethrough())")
                     remaining = String(afterOpen[closeRange.upperBound...])
                     foundMatch = true
                 } else {
-                    result = result + Text("~~")
+                    result = Text("\(result)\(Text("~~"))")
                     remaining = afterOpen
                     foundMatch = true
                 }
             }
 
             if !foundMatch {
-                result = result + parseBasicInline(remaining)
+                result = Text("\(result)\(parseBasicInline(remaining))")
                 break
             }
         }
@@ -330,17 +330,17 @@ struct MarkdownText: View {
             if let match = remaining.firstMatch(of: /\*\*(.+?)\*\*/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + parseInlineCode(prefix)
+                    result = Text("\(result)\(parseInlineCode(prefix))")
                 }
-                result = result + Text(String(match.1)).bold()
+                result = Text("\(result)\(Text(String(match.1)).bold())")
                 remaining = String(remaining[match.range.upperBound...])
                 foundMatch = true
             } else if let match = remaining.firstMatch(of: /__(.+?)__/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + parseInlineCode(prefix)
+                    result = Text("\(result)\(parseInlineCode(prefix))")
                 }
-                result = result + Text(String(match.1)).bold()
+                result = Text("\(result)\(Text(String(match.1)).bold())")
                 remaining = String(remaining[match.range.upperBound...])
                 foundMatch = true
             }
@@ -348,9 +348,9 @@ struct MarkdownText: View {
             else if let match = remaining.firstMatch(of: /`([^`]+)`/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + Text(prefix)
+                    result = Text("\(result)\(Text(prefix))")
                 }
-                result = result + Text(String(match.1))
+                result = Text("\(result)\(Text(String(match.1)))")
                     .font(.system(.body, design: .monospaced))
                     .foregroundColor(.secondary)
                 remaining = String(remaining[match.range.upperBound...])
@@ -360,14 +360,14 @@ struct MarkdownText: View {
             else if let match = remaining.firstMatch(of: /\[([^\]]+)\]\(([^)]+)\)/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + Text(prefix)
+                    result = Text("\(result)\(Text(prefix))")
                 }
                 let linkText = String(match.1)
                 let urlString = String(match.2)
                 if let url = URL(string: urlString) {
-                    result = result + Text(.init("[\(linkText)](\(url.absoluteString))"))
+                    result = Text("\(result)\(Text(.init("[\(linkText)](\(url.absoluteString))")))")
                 } else {
-                    result = result + Text(linkText).foregroundColor(.blue)
+                    result = Text("\(result)\(Text(linkText).foregroundColor(.blue))")
                 }
                 remaining = String(remaining[match.range.upperBound...])
                 foundMatch = true
@@ -376,9 +376,9 @@ struct MarkdownText: View {
             else if let match = remaining.firstMatch(of: /\*([^*]+)\*/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + Text(prefix)
+                    result = Text("\(result)\(Text(prefix))")
                 }
-                result = result + Text(String(match.1)).italic()
+                result = Text("\(result)\(Text(String(match.1)).italic())")
                 remaining = String(remaining[match.range.upperBound...])
                 foundMatch = true
             }
@@ -386,15 +386,15 @@ struct MarkdownText: View {
             else if let match = remaining.firstMatch(of: /_([^_]+)_/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + Text(prefix)
+                    result = Text("\(result)\(Text(prefix))")
                 }
-                result = result + Text(String(match.1)).italic()
+                result = Text("\(result)\(Text(String(match.1)).italic())")
                 remaining = String(remaining[match.range.upperBound...])
                 foundMatch = true
             }
 
             if !foundMatch {
-                result = result + Text(remaining)
+                result = Text("\(result)\(Text(remaining))")
                 break
             }
         }
@@ -410,14 +410,14 @@ struct MarkdownText: View {
             if let match = remaining.firstMatch(of: /`([^`]+)`/) {
                 let prefix = String(remaining[..<match.range.lowerBound])
                 if !prefix.isEmpty {
-                    result = result + Text(prefix)
+                    result = Text("\(result)\(Text(prefix))")
                 }
-                result = result + Text(String(match.1))
+                result = Text("\(result)\(Text(String(match.1)))")
                     .font(.system(.body, design: .monospaced))
                     .foregroundColor(.secondary)
                 remaining = String(remaining[match.range.upperBound...])
             } else {
-                result = result + Text(remaining)
+                result = Text("\(result)\(Text(remaining))")
                 break
             }
         }

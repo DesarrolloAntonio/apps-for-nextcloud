@@ -180,7 +180,7 @@ struct NewsArticlesView: View {
                 let aFolderName = nameMap[$0.folderId?.int64Value ?? 0] ?? ""
                 let bFolderName = nameMap[$1.folderId?.int64Value ?? 0] ?? ""
                 if aFolderName != bFolderName { return aFolderName < bFolderName }
-                return ($0.title ?? "").localizedCaseInsensitiveCompare($1.title ?? "") == .orderedAscending
+                return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
             }
     }
 
@@ -781,7 +781,10 @@ struct NewsArticlesView: View {
                 stickyUnreadIds.formUnion(itemsToMark)
             }
 
-            viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
+            // El `Timer` se programó desde la vista, así que dispara en el run loop principal.
+            MainActor.assumeIsolated {
+                viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
+            }
         }
     }
 
