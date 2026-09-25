@@ -148,6 +148,10 @@ struct NewsSplitView: View {
                         }
                         .padding(.top, 40)
                     } else {
+                        if viewModel.showsSyncBanner {
+                            NewsSyncBanner(progress: viewModel.initialSyncProgress)
+                                .padding(.bottom, 20)
+                        }
                         quickFiltersSection
                             .padding(.bottom, 26)
                         feedsSection
@@ -296,7 +300,8 @@ struct NewsSplitView: View {
 
     @ViewBuilder
     private var syncingIndicator: some View {
-        if viewModel.isLoading || viewModel.isRefreshing {
+        // Con el aviso grande a la vista, éste sobra.
+        if (viewModel.isLoading || viewModel.isRefreshing) && !viewModel.showsSyncBanner {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini)
                 Text("Syncing…")

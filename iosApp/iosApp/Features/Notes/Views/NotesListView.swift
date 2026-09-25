@@ -21,24 +21,21 @@ struct NotesListView: View {
     @State private var showConflicts: Bool = false
 
     var body: some View {
-        ZStack {
-            // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
-            // negro y las filas se perdían dentro.
-            MistBackground()
-
-            VStack(spacing: 0) {
-                if showChips && !viewModel.categories.isEmpty {
-                    categoryChips
-                        .padding(.top, 12)
-                }
-
-                NotesListPane(
-                    viewModel: viewModel,
-                    showsSelection: false,
-                    onCreateNote: { startNew() }
-                )
+        // Los chips van dentro del scroll de la lista (`header`), no encima: así scrollea toda la
+        // pantalla y el título grande sube a la barra, como en Bookmarks.
+        NotesListPane(
+            viewModel: viewModel,
+            showsSelection: false,
+            onCreateNote: { startNew() }
+        ) {
+            if showChips && !viewModel.categories.isEmpty {
+                categoryChips
+                    .padding(.top, 12)
             }
         }
+        // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
+        // negro y las filas se perdían dentro.
+        .background { MistBackground() }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.large)
         .toolbar { toolbarContent }

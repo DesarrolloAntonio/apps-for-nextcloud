@@ -4,12 +4,15 @@ import ComposeApp
 /// Shared notes list (loading / empty / grid-or-list), used by both the iPhone
 /// `NotesListView` and the iPad `NotesSplitView` middle column. This is the part
 /// that used to be duplicated in both files.
-struct NotesListPane: View {
+struct NotesListPane<Header: View>: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     /// iPad highlights the selected note; iPhone pushes instead, so no highlight.
     var showsSelection: Bool = false
     /// Invoked by the empty-state "create note" action.
     var onCreateNote: () -> Void
+    /// Lo que va encima de las notas (los chips de categoría del iPhone). Va DENTRO del scroll, como
+    /// en Bookmarks: fuera, sólo scrolleaban las notas y el título grande no subía a la barra.
+    @ViewBuilder var header: () -> Header
 
     /// IOS-5: borrar desde la fila no pedía confirmación. El propio editor sí confirma
     /// (`NoteEditorView`) y Android confirma en las dos entradas; aquí un roce en el último ítem
@@ -64,6 +67,7 @@ struct NotesListPane: View {
     private var content: some View {
         if viewModel.isLoading && viewModel.allNotes.isEmpty {
             VStack {
+                header()
                 Spacer()
                 AppLoadingView(message: AppStrings.loadingNotes)
                 Spacer()
@@ -82,6 +86,7 @@ struct NotesListPane: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack {
+                    header()
                     Spacer(minLength: 0)
                     if viewModel.searchQuery.isEmpty {
                         AppEmptyStateView.noNotes { onCreateNote() }
@@ -104,6 +109,7 @@ struct NotesListPane: View {
 
     private var list: some View {
         ScrollView {
+            header()
             if viewModel.isGridView {
                 LazyVGrid(columns: [
                     GridItem(.flexible(), spacing: 12),
@@ -158,6 +164,14 @@ struct NotesListPane: View {
         .safeAreaPadding(.bottom, 92)
         .refreshable {
             await viewModel.refresh()
+        }
+    }
+}
+
+extension NotesListPane where Header == EmptyView {
+    init(viewModel: NotesViewModelWrapper, showsSelection: Bool = false, onCreateNote: @escaping () -> Void) {
+        self.init(viewModel: viewModel, showsSelection: showsSelection, onCreateNote: onCreateNote) {
+            EmptyView()
         }
     }
 }

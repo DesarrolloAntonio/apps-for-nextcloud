@@ -76,15 +76,60 @@ struct NewsLoadingView: View {
     var body: some View {
         VStack(spacing: 16) {
             ProgressView()
-                .scaleEffect(1.2)
+                .controlSize(.large)
             if let progress = initialSyncProgress {
-                Text("Syncing articles… \(progress)")
+                Text("Syncing articles…")
+                    .font(.headline)
+                Text("\(progress) articles downloaded")
+                    .font(.subheadline)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             } else {
-                Text("Loading feeds...")
+                Text("Loading feeds…")
+                    .font(.headline)
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - Sync Banner
+
+/// Aviso grande de «descargando artículos» encima de la lista de feeds. Los feeds llegan en un
+/// segundo y los artículos tardan bastante más; el «Syncing…» de 11 pt al lado de la etiqueta del
+/// grupo no se veía, y la lista parecía cargada y vacía. Sólo se enseña en la sincronización
+/// completa (`initialSyncProgress != nil`) o en la carga inicial; un refresco normal sigue con el
+/// indicador pequeño.
+struct NewsSyncBanner: View {
+    let progress: Int?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appAccent) private var accent
+
+    var body: some View {
+        let s = MistScheme.current(colorScheme)
+        HStack(spacing: 14) {
+            ProgressView()
+                .controlSize(.large)
+                .tint(accent)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Syncing articles…")
+                    .font(.headline)
+                    .foregroundStyle(s.label)
+                Text(progress.map { "\($0) articles downloaded" } ?? "Downloading feeds and articles")
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(s.secondary)
+                    .contentTransition(.numericText())
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 18)
+        .padding(.horizontal, 20)
+        .mistCard()
+        .padding(.horizontal, MistScheme.pad)
+        .accessibilityElement(children: .combine)
+        .animation(.default, value: progress)
     }
 }
 

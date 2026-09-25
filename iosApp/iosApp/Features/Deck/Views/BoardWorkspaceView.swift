@@ -41,7 +41,11 @@ struct BoardWorkspaceView: View {
             // Background
             backgroundGradient
 
-            if viewModel.isLoading && viewModel.stacks.isEmpty {
+            // AND-745, lado iOS: `isLoading` ya es `!stacksReady` y basta. Con el `&& stacks.isEmpty`
+            // de antes no salía nunca tras un login: las columnas llegan del sync de tableros antes
+            // que sus tarjetas, así que había columnas vacías sin indicador hasta que bajaba todo.
+            // Volver a un tablero ya cargado sigue siendo instantáneo (`stacksReady` ya es true).
+            if viewModel.isLoading {
                 loadingView
             } else if viewModel.stacks.isEmpty {
                 emptyStateView
