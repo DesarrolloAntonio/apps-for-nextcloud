@@ -560,7 +560,8 @@ struct MistCount: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         let t = tint ?? accent
-        Text("\(value)")
+        // La cifra real, sin tope en «999+» (decisión del usuario, 2026-09-25).
+        Text(value.formatted())
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(t.mistInk(dark: s.isDark))
             .padding(.horizontal, 8)

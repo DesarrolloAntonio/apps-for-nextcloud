@@ -56,7 +56,7 @@ struct FeedRowView: View {
             if badgeCount > 0 {
                 // Cifra lisa, como el lienzo. Buscando, en el acento: es lo único que distingue
                 // «resultados de búsqueda» de «sin leer», que antes hacía el color de la píldora.
-                Text(badgeCount > 999 ? "999+" : "\(badgeCount)")
+                Text(badgeCount.formatted())
                     .font(.system(size: 13, weight: isSearching ? .semibold : .regular))
                     .foregroundStyle(isSearching ? accentColor.mistInk(dark: s.isDark) : s.secondary)
                     .fixedSize()

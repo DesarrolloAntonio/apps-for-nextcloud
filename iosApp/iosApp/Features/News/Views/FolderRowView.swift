@@ -155,7 +155,7 @@ struct FolderRowView: View {
             Spacer(minLength: 6)
 
             if displayCount > 0 {
-                Text(displayCount > 999 ? "999+" : "\(displayCount)")
+                Text(displayCount.formatted())
                     .font(.system(size: 13, weight: isSearching ? .semibold : .regular))
                     .foregroundStyle(isSearching ? accentColor.mistInk(dark: s.isDark) : s.secondary)
                     .fixedSize()
