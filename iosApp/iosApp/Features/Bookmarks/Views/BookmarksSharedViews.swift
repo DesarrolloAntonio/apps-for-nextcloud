@@ -96,7 +96,7 @@ struct BookmarksSidebarContent: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background { MistBackground() }
+        .background { MistBackground(spansSplitView: true) }
         .navigationTitle("Bookmarks")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")
@@ -415,7 +415,7 @@ struct BookmarksBookmarkListContent: View {
 
     var body: some View {
         ZStack {
-            MistBackground()
+            MistBackground(spansSplitView: true)
 
             VStack(spacing: 0) {
                 if usesLargeTitle {

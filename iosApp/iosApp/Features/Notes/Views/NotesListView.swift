@@ -35,7 +35,7 @@ struct NotesListView: View {
         }
         // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
         // negro y las filas se perdían dentro.
-        .background { MistBackground() }
+        .background { MistBackground(spansSplitView: true) }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.large)
         .toolbar { toolbarContent }

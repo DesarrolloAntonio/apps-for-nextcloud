@@ -51,6 +51,8 @@ struct NewsSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        .mistSharedCanvas(tint: nil)
         .onChange(of: viewModel.selectedFeed?.id) { _, _ in
             // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state
             syncSelectionFromViewModel()
@@ -161,7 +163,7 @@ struct NewsSplitView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .background { MistBackground() }
+            .background { MistBackground(spansSplitView: true) }
             .refreshable {
                 await viewModel.refresh()
             }
@@ -337,11 +339,21 @@ struct NewsSplitView: View {
                 )
             }
         } else {
-            ContentUnavailableView(
-                "Select a Feed",
-                systemImage: "newspaper",
-                description: Text("Choose a feed or folder from the sidebar to view articles")
-            )
+            // Sin fondo propio, el panel se quedaba en el blanco del sistema mientras se bajaban
+            // los feeds, y sin ninguna señal de que estaba cargando (reportado 2026-09-29).
+            Group {
+                if viewModel.isLoading || viewModel.initialSyncProgress != nil {
+                    NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
+                } else {
+                    ContentUnavailableView(
+                        "Select a Feed",
+                        systemImage: "newspaper",
+                        description: Text("Choose a feed or folder from the sidebar to view articles")
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MistBackground(spansSplitView: true) }
         }
     }
 

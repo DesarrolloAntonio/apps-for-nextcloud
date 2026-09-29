@@ -40,7 +40,7 @@ struct NoteEditorView: View {
                 emptyState
             }
         }
-        .background { MistBackground() }
+        .background { MistBackground(spansSplitView: true) }
         .navigationTitle(viewModel.isEditing ? (isNew ? "New note" : "Edit") : viewModel.selectedNote?.title ?? "Note")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }

@@ -48,6 +48,8 @@ struct BookmarksSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
+        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        .mistSharedCanvas(tint: nil)
         // Compact-width back-to-sidebar never told the ViewModel — `selectedFolder` stayed
         // set, silently scoping search/refresh/move to the old folder (bug 2026-07-16).
         // On regular width the detail stays visible, so the selection is legitimately kept.

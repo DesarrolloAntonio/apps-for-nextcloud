@@ -53,6 +53,8 @@ struct NotesSplitView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        .mistSharedCanvas(tint: nil)
         .errorAlert(error: $viewModel.error)
         .sheet(isPresented: $showConflicts) {
             NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
@@ -138,11 +140,9 @@ struct NotesSplitView: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        // El mismo degradado teñido que usa News en su barra lateral. Antes los dos paneles
-        // llevaban `AppBackgroundGradient()` y quedaban idénticos: no se distinguía dónde acababa
-        // uno y empezaba el otro.
+        // Su trozo del fondo común del split view (ver `mistSharedCanvas`).
         .background(
-            MistBackground()
+            MistBackground(spansSplitView: true)
         )
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.large)

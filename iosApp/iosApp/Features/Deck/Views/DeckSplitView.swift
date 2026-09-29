@@ -86,11 +86,20 @@ struct DeckSplitView: View {
             }
             .id("\(board.id)-\(workspaceRefreshId)") // Force recreation when board changes or refresh requested
         } else {
-            ContentUnavailableView(
-                "Select a Board",
-                systemImage: "rectangle.stack",
-                description: Text("Choose a board from the sidebar to view its cards")
-            )
+            // Mismo fondo que el resto: sin él, el panel se quedaba en el blanco del sistema.
+            Group {
+                if viewModel.isLoading {
+                    AppLoadingView(message: AppStrings.loadingBoards)
+                } else {
+                    ContentUnavailableView(
+                        "Select a Board",
+                        systemImage: "rectangle.stack",
+                        description: Text("Choose a board from the sidebar to view its cards")
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MistBackground(spansSplitView: true) }
         }
     }
 

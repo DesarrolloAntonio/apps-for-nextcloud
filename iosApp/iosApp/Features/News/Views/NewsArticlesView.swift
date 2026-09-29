@@ -281,6 +281,10 @@ struct NewsArticlesView: View {
                 articleListContent
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // El fondo va aquí y no en la lista: puesto sólo en la lista, «Loading articles…» y el
+        // vacío salían sobre el blanco del sistema (reportado 2026-09-29).
+        .background { MistBackground(spansSplitView: true) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Left-aligned title with unread count
@@ -632,7 +636,6 @@ struct NewsArticlesView: View {
             .listStyle(.plain)
             .listSectionSeparator(.hidden, edges: .all)
             .scrollContentBackground(.hidden)
-            .background { MistBackground() }
             .environment(\.defaultMinListRowHeight, 0)
             .coordinateSpace(name: "articleListSpace")
             .onAppear {
