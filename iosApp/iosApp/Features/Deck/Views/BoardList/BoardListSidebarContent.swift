@@ -6,6 +6,7 @@ struct BoardListSidebarContent: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mistCanvas) private var mistCanvas
     @ObservedObject var viewModel: BoardListViewModelWrapper
     @Binding var searchText: String
     @Binding var showArchived: Bool
@@ -25,7 +26,24 @@ struct BoardListSidebarContent: View {
     var body: some View {
         listContent
             .scrollIndicators(.hidden)
-            .background { MistBackground() }
+            // iPad: la columna lateral recorta la sombra de las tarjetas en el separador y dejaba
+            // una franja oscura con corte recto. Se funde en el margen de la derecha, que es sólo
+            // sombra: las tarjetas acaban justo donde empieza el degradado.
+            .mask {
+                // Ojo: la columna lateral es `compact` también en el iPad; lo que dice «estás en el
+                // split view» es el lienzo compartido.
+                if mistCanvas != nil {
+                    HStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: MistScheme.pad)
+                    }
+                    .ignoresSafeArea()
+                } else {
+                    Color.black.ignoresSafeArea()
+                }
+            }
+            .background { MistBackground(spansSplitView: true) }
             .refreshable {
                 await viewModel.refresh(selectedBoardId: selectedBoard?.id)
                 // Also notify the workspace to refresh if there's a selected board

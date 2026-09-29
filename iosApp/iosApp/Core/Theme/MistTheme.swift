@@ -197,49 +197,115 @@ struct MistBackground: View {
     /// (`BoardTintedBackgroundGradient`). No es un token: los tokens siguen siendo los del lienzo.
     var tint: Color? = nil
 
+    /// Pinta su trozo de **un único fondo** que abarca todo el `NavigationSplitView`, en vez de uno
+    /// propio. Sin esto, en el iPad cada panel pintaba sus manchas a su tamaño y se veía un corte
+    /// seco en el separador (reportado 2026-09-25). Sólo tiene efecto si hay un `\.mistCanvas`
+    /// puesto (ver `mistSharedCanvas(tint:)`); en el iPhone no lo hay y se comporta como siempre.
+    var spansSplitView: Bool = false
+
+    @Environment(\.mistCanvas) private var canvas
+
     /// La mancha que cede su color al `tint`: la violeta, la segunda en orden de pintado.
     private static let tintedWashIndex = 1
 
     var body: some View {
-        let s = MistScheme.current(colorScheme)
         GeometryReader { geo in
-            ZStack {
-                s.canvas
-                ForEach(s.washes.indices, id: \.self) { i in
-                    let w = s.washes[i]
-                    let color = washColor(w, index: i)
-                    EllipticalGradient(
-                        stops: [
-                            .init(color: color, location: 0),
-                            .init(color: color.opacity(0), location: w.fade)
-                        ],
-                        center: .center,
-                        endRadiusFraction: 0.5
-                    )
-                    .frame(width: geo.size.width * w.radius.width * 2,
-                           height: geo.size.height * w.radius.height * 2)
-                    .position(x: geo.size.width * w.center.x,
-                              y: geo.size.height * w.center.y)
-                }
-                if !s.isDark {
-                    // El velo blanco de arriba: sin él las manchas llegan crudas hasta la barra.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.30), location: 0),
-                            .init(color: .white.opacity(0), location: 0.40)
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                }
+            if spansSplitView, let canvas, canvas.frame.width > 0 {
+                // El fondo entero, desplazado para que a este panel le toque su parte.
+                let mine = geo.frame(in: .global)
+                layers(size: canvas.frame.size, tint: canvas.tint)
+                    .frame(width: canvas.frame.width, height: canvas.frame.height)
+                    .offset(x: canvas.frame.minX - mine.minX, y: canvas.frame.minY - mine.minY)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .clipped()
+            } else {
+                layers(size: geo.size, tint: tint)
             }
         }
         .ignoresSafeArea()
     }
 
-    private func washColor(_ wash: MistWash, index: Int) -> Color {
+    private func layers(size: CGSize, tint: Color?) -> some View {
+        let s = MistScheme.current(colorScheme)
+        return ZStack {
+            s.canvas
+            ForEach(s.washes.indices, id: \.self) { i in
+                let w = s.washes[i]
+                let color = washColor(w, index: i, tint: tint)
+                EllipticalGradient(
+                    stops: [
+                        .init(color: color, location: 0),
+                        .init(color: color.opacity(0), location: w.fade)
+                    ],
+                    center: .center,
+                    endRadiusFraction: 0.5
+                )
+                .frame(width: size.width * w.radius.width * 2,
+                       height: size.height * w.radius.height * 2)
+                .position(x: size.width * w.center.x,
+                          y: size.height * w.center.y)
+            }
+            if !s.isDark {
+                // El velo blanco de arriba: sin él las manchas llegan crudas hasta la barra.
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.30), location: 0),
+                        .init(color: .white.opacity(0), location: 0.40)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+        }
+    }
+
+    private func washColor(_ wash: MistWash, index: Int, tint: Color?) -> Color {
         guard let tint, index == Self.tintedWashIndex else { return wash.color }
         // La opacidad va dentro del color del token; se saca para dársela al tinte.
         return tint.opacity(Double(UIColor(wash.color).cgColor.alpha))
+    }
+}
+
+/// El lienzo común de un `NavigationSplitView`: su marco en coordenadas globales y el tinte que
+/// manda en todos los paneles. Ver `MistBackground.spansSplitView`.
+struct MistCanvas: Equatable {
+    var frame: CGRect
+    var tint: Color?
+}
+
+private struct MistCanvasKey: EnvironmentKey {
+    static let defaultValue: MistCanvas? = nil
+}
+
+extension EnvironmentValues {
+    var mistCanvas: MistCanvas? {
+        get { self[MistCanvasKey.self] }
+        set { self[MistCanvasKey.self] = newValue }
+    }
+}
+
+private struct MistSharedCanvas: ViewModifier {
+    let tint: Color?
+    @State private var frame: CGRect = .zero
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.mistCanvas, MistCanvas(frame: frame, tint: tint))
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { frame = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { _, new in frame = new }
+                }
+                .ignoresSafeArea()
+            }
+    }
+}
+
+extension View {
+    /// Un solo fondo Mist para todos los paneles de este contenedor (los que lo pidan con
+    /// `MistBackground(spansSplitView: true)`), teñido con `tint`.
+    func mistSharedCanvas(tint: Color?) -> some View {
+        modifier(MistSharedCanvas(tint: tint))
     }
 }
 
