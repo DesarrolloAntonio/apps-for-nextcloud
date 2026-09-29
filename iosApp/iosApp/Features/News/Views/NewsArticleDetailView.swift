@@ -146,7 +146,7 @@ struct NewsArticleDetailView: View {
             }
             .padding(.top, featuredImageURL == nil ? 16 : 0)
         }
-        .background { MistBackground() }
+        .background { MistBackground(spansSplitView: true) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .bottomBar) {

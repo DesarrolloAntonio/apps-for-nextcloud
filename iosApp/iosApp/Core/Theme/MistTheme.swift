@@ -272,6 +272,13 @@ struct MistCanvas: Equatable {
     var tint: Color?
 }
 
+/// `false` dentro de un split view (lo pone `mistSharedCanvas`): las sombras de las tarjetas caen
+/// sólo hacia abajo, sin desbordar por los lados. Cada columna recorta lo que pasa del separador, y
+/// la sombra lateral acumulada de las tarjetas dejaba ahí una franja más oscura con corte recto.
+private struct MistShadowSideSpillKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 private struct MistCanvasKey: EnvironmentKey {
     static let defaultValue: MistCanvas? = nil
 }
@@ -280,6 +287,11 @@ extension EnvironmentValues {
     var mistCanvas: MistCanvas? {
         get { self[MistCanvasKey.self] }
         set { self[MistCanvasKey.self] = newValue }
+    }
+
+    var mistShadowSideSpill: Bool {
+        get { self[MistShadowSideSpillKey.self] }
+        set { self[MistShadowSideSpillKey.self] = newValue }
     }
 }
 
@@ -290,6 +302,9 @@ private struct MistSharedCanvas: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.mistCanvas, MistCanvas(frame: frame, tint: tint))
+            // Cada columna recorta lo que pasa del separador: una sombra lateral que llegue hasta
+            // ahí se corta en recto. Así las tarjetas sólo proyectan sombra hacia abajo.
+            .environment(\.mistShadowSideSpill, false)
             .background {
                 GeometryReader { geo in
                     Color.clear
@@ -313,6 +328,7 @@ extension View {
 
 private struct MistCardSurface: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.mistShadowSideSpill) private var sideSpill
     let radius: CGFloat
 
     func body(content: Content) -> some View {
@@ -332,7 +348,7 @@ private struct MistCardSurface: ViewModifier {
                 )
             }
             .clipShape(shape)
-            .mistShadows(s.shadows)
+            .mistShadows(s.shadows, shape: shape, sideSpill: sideSpill)
     }
 }
 
@@ -340,6 +356,41 @@ private struct MistCardSurface: ViewModifier {
 extension View {
     func mistCard(radius: CGFloat = MistScheme.tileRadius) -> some View {
         modifier(MistCardSurface(radius: radius))
+    }
+
+    /// Con `sideSpill` a `false` la sombra se pinta en una capa aparte, recortada al ancho de la
+    /// tarjeta: cae hacia abajo igual, pero no se sale por los lados. Ver `mistShadowSideSpill`.
+    @ViewBuilder
+    fileprivate func mistShadows<S: Shape>(_ shadows: [MistShadow], shape: S, sideSpill: Bool) -> some View {
+        if sideSpill {
+            mistShadows(shadows)
+        } else {
+            background {
+                ZStack {
+                    ForEach(shadows.indices, id: \.self) { i in
+                        shape.fill(.black)
+                            .shadow(color: shadows[i].color, radius: shadows[i].radius, y: shadows[i].y)
+                    }
+                    // Quita la forma y deja sólo la sombra: la tarjeta es translúcida y se vería.
+                    shape.fill(.black).blendMode(.destinationOut)
+                }
+                .compositingGroup()
+                // Se funde en los 8 pt de cada lado: cortada en seco al ancho de la tarjeta, la
+                // sombra dejaba una arista vertical. 8 pt no llegan al separador (el margen es 16).
+                .mask {
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 16)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 16)
+                    }
+                    .padding(.horizontal, -8)
+                    .padding(.vertical, -80)
+                }
+                .allowsHitTesting(false)
+            }
+        }
     }
 
     @ViewBuilder
@@ -437,6 +488,7 @@ extension Color {
 /// El fondo de las tarjetas destacadas: degradado del color propio de la sección, filo blanco
 /// arriba y una mancha suave de luz arriba a la derecha. Es el `heroBg` del lienzo, generalizado.
 struct MistHeroSurface: View {
+    @Environment(\.mistShadowSideSpill) private var sideSpill
     let tint: Color
     var radius: CGFloat = MistScheme.cardRadius
 
@@ -468,7 +520,8 @@ struct MistHeroSurface: View {
             }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(0.30), lineWidth: 0.5) }
-            .shadow(color: Color(hex: "462D8C").opacity(0.30), radius: 19, y: 16)
+            .mistShadows([MistShadow(color: Color(hex: "462D8C").opacity(0.30), radius: 19, y: 16)],
+                         shape: shape, sideSpill: sideSpill)
     }
 }
 
