@@ -34,6 +34,10 @@ import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Policy
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.ui.platform.LocalUriHandler
+import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -184,6 +188,7 @@ fun SettingsContent(
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -357,7 +362,7 @@ fun SettingsContent(
                         subtitle = appVersion,
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
-                        showDivider = false,
+                        showDivider = AppLinks.hasPrivacyPolicy || AppLinks.hasHelp,
                         trailing = if (appVersion.contains("DEBUG", ignoreCase = true)) {
                             {
                                 Text(
@@ -375,6 +380,28 @@ fun SettingsContent(
                             null
                         }
                     )
+                    // ABS-01: Ajustes no enlazaba la política de privacidad ni la ayuda, que Play
+                    // pide accesibles desde la app. Las mismas URL que el login (`AppLinks`).
+                    if (AppLinks.hasPrivacyPolicy) {
+                        SettingsRow(
+                            icon = Icons.Default.Policy,
+                            title = "Privacy Policy",
+                            restShape = ExpressiveShape.Flower,
+                            pressShape = ExpressiveShape.Squircle,
+                            onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
+                            showDivider = AppLinks.hasHelp
+                        )
+                    }
+                    if (AppLinks.hasHelp) {
+                        SettingsRow(
+                            icon = Icons.AutoMirrored.Filled.HelpOutline,
+                            title = "Help",
+                            restShape = ExpressiveShape.Flower,
+                            pressShape = ExpressiveShape.Squircle,
+                            onClick = { uriHandler.openUri(AppLinks.HELP) },
+                            showDivider = false
+                        )
+                    }
                 }
             }
 

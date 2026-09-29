@@ -84,6 +84,8 @@ kotlin {
         }
 
         commonMain.dependencies {
+            // Para fijar el nivel mínimo de log al arrancar (ver `NextcloudApplication` / `doInitKoin`).
+            implementation(libs.kermit)
             // Feature modules (api for iOS export)
             api(projects.feature.login)
             implementation(projects.feature.home)
