@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps
 
 import android.app.Application
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import com.desarrollodroide.nextcloudapps.data.database.initDatabase
 import com.desarrollodroide.nextcloudapps.data.security.initSecureSettings
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
@@ -15,6 +17,11 @@ class NextcloudApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // En release, sólo errores. Kermit no tenía nivel mínimo y los `logger.d` llegaban al
+        // logcat del build publicado con el usuario y el servidor (`AuthRepositoryImpl`) y títulos
+        // de tarjetas. Va lo primero: todo lo que se inicializa detrás ya registra.
+        Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Verbose else Severity.Error)
 
         // Initialize Room database with application context
         initDatabase(this)

@@ -12,6 +12,7 @@ struct SettingsFullView: View {
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
     @State private var showLogoutAlert = false
     @State private var isLoggingOut = false
     @AppStorage("selectedAccentColor") private var selectedAccentColor: String = "0082c9"
@@ -156,10 +157,30 @@ struct SettingsFullView: View {
                     subtitle: "Version \(appVersion)",
                     systemImage: "info.circle.fill",
                     accent: .gold,
-                    isLast: true) {
+                    isLast: !AppLinks.shared.hasPrivacyPolicy && !AppLinks.shared.hasHelp) {
                 #if DEBUG
                 MistChip("DEBUG", accent: .gold)
                 #endif
+            }
+            // ABS-01: Ajustes no enlazaba la política de privacidad ni la ayuda. Las mismas URL
+            // que el login (`AppLinks`, en core/model).
+            if AppLinks.shared.hasPrivacyPolicy, let url = URL(string: AppLinks.shared.PRIVACY_POLICY) {
+                MistRow(title: "Privacy Policy",
+                        systemImage: "hand.raised.fill",
+                        accent: .gold,
+                        isLast: !AppLinks.shared.hasHelp,
+                        action: { openURL(url) }) {
+                    MistDisclosure()
+                }
+            }
+            if AppLinks.shared.hasHelp, let url = URL(string: AppLinks.shared.HELP) {
+                MistRow(title: "Help",
+                        systemImage: "questionmark.circle.fill",
+                        accent: .gold,
+                        isLast: true,
+                        action: { openURL(url) }) {
+                    MistDisclosure()
+                }
             }
         }
     }
