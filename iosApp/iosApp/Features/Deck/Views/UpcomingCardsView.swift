@@ -13,7 +13,7 @@ struct UpcomingCardsView: View {
 
     var body: some View {
         ZStack {
-            MistBackground()
+            MistBackground(spansSplitView: true)
 
             if viewModel.isLoading {
                 loadingView

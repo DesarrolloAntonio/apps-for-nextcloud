@@ -183,7 +183,7 @@ struct BoardWorkspaceView: View {
     private var backgroundGradient: some View {
         // El color del tablero toma el sitio de la mancha violeta: recupera el tinte por tablero
         // que había antes de Mist (`BoardTintedBackgroundGradient`).
-        MistBackground(tint: Color(hex: board.color))
+        MistBackground(tint: Color(hex: board.color), spansSplitView: true)
     }
 
     // MARK: - Stacks Content
@@ -206,6 +206,7 @@ struct BoardWorkspaceView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
+        .scrollEdgeEffectHidden(true, for: .top)
     }
 
     /// Creates a stack column view with shared configuration
@@ -461,6 +462,10 @@ struct StackColumnView: View {
                             }
 
                             cardItemView(for: card)
+                                // Sin esto la vista previa al levantar la tarjeta es un rectángulo
+                                // con esquinas vivas (reportado 2026-09-25).
+                                .contentShape(.dragPreview,
+                                              RoundedRectangle(cornerRadius: 22, style: .continuous))
                                 .draggable(TransferableCard(from: card))
                                 .padding(.vertical, 7)
                                 .background(
@@ -482,11 +487,15 @@ struct StackColumnView: View {
                         dropIndicator
                     }
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 4)
+                // Margen para la sombra de las tarjetas (radio 10, y 6): con 4 pt el scroll la
+                // recortaba y cada tarjeta llevaba un halo de esquinas rectas, a la derecha y bajo
+                // la última (reportado 2026-09-25). El negativo de fuera devuelve el ancho.
+                .padding(.horizontal, 14)
+                .padding(.top, 4)
+                .padding(.bottom, 16)
             }
             .coordinateSpace(name: "stackScroll")
-            .padding(.horizontal, -4)
+            .padding(.horizontal, -14)
 
             // Add card button
             addCardButton
