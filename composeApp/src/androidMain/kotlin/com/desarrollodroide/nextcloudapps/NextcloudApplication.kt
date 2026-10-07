@@ -8,6 +8,16 @@ import com.desarrollodroide.nextcloudapps.data.security.initSecureSettings
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.di.appModule
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatformActions
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
+import com.desarrollodroide.nextcloudapps.sync.PendingSyncScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -37,5 +47,26 @@ class NextcloudApplication : Application() {
             androidContext(applicationContext)
             modules(appModule)
         }
+
+        // Al irse la app a segundo plano con cambios sin subir, se deja programada la subida: así
+        // llegan al servidor en cuanto haya red aunque no se vuelva a abrir. Si no queda nada, no
+        // se programa nada.
+        //
+        // Y al volver a primer plano se sube todo lo pendiente, sin esperar a abrir cada sección:
+        // lo mismo que hace iOS (PendingSyncCoordinator), con la misma función compartida.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                appScope.launch { runCatching { get<SyncAllPendingChangesUseCase>()() } }
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                appScope.launch {
+                    val pending = runCatching { get<SyncAllPendingChangesUseCase>().pendingCount() }.getOrDefault(0)
+                    if (pending > 0) PendingSyncScheduler.schedule(this@NextcloudApplication)
+                }
+            }
+        })
     }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

@@ -1,0 +1,95 @@
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.share
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessage
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
+
+/**
+ * La hoja que sale encima de la app desde la que se comparte (Chrome, por ejemplo): título
+ * editable, la dirección y la carpeta donde se guarda. Guardar cierra; no abre la app.
+ */
+@Composable
+fun ShareBookmarkSheet(
+    state: ShareBookmarkState,
+    onTitleChange: (String) -> Unit,
+    onFolderSelected: (Int) -> Unit,
+    onSave: () -> Unit,
+    onOpenApp: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ShareSheet(title = "Save to Bookmarks", icon = Icons.Default.Bookmark, onDismiss = onDismiss) {
+        when (state) {
+            ShareBookmarkState.Loading, is ShareBookmarkState.Saved -> ShareLoading()
+            ShareBookmarkState.NotSignedIn -> ShareMessage(
+                text = "Sign in to NextcloudApps first to save bookmarks.",
+                action = "Open app",
+                onAction = onOpenApp,
+                onDismiss = onDismiss
+            )
+            ShareBookmarkState.NoLink -> ShareMessage(
+                text = "There's no link in what you shared.",
+                onDismiss = onDismiss
+            )
+            is ShareBookmarkState.Ready -> {
+                OutlinedTextField(
+                    value = state.title,
+                    onValueChange = onTitleChange,
+                    label = { Text("Title") },
+                    placeholder = { Text(state.url, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = state.url,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+                )
+
+                ShareSectionLabel("Folder")
+                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    item(key = ROOT_FOLDER_ID) {
+                        SharePickerRow(
+                            title = "No folder",
+                            icon = Icons.Default.FolderOff,
+                            selected = state.selectedFolderId == ROOT_FOLDER_ID,
+                            onClick = { onFolderSelected(ROOT_FOLDER_ID) }
+                        )
+                    }
+                    items(state.folders, key = { it.id }) { folder ->
+                        SharePickerRow(
+                            title = folder.title,
+                            icon = Icons.Default.Folder,
+                            depth = folder.depth,
+                            selected = state.selectedFolderId == folder.id,
+                            onClick = { onFolderSelected(folder.id) }
+                        )
+                    }
+                }
+
+                ShareActions(error = state.error, isSaving = state.isSaving, onSave = onSave, onDismiss = onDismiss)
+            }
+        }
+    }
+}

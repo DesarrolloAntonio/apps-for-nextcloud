@@ -7,6 +7,7 @@ struct NextcloudAppsApp: App {
     @StateObject private var authManager = AuthManager()
     /// ThemeManager for app-wide theming
     @StateObject private var themeManager = ThemeManager()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // Reset Deck preferences for E2E tests (before Koin initialization)
@@ -17,6 +18,10 @@ struct NextcloudAppsApp: App {
 
         // Initialize Koin when app starts
         MainViewControllerKt.doInitKoin()
+
+        // Subida de lo que quedó sin red en segundo plano. Apple exige registrarla antes de acabar
+        // el arranque; ver PendingSyncCoordinator.
+        PendingSyncCoordinator.register()
     }
 
     /// Resets Deck view preferences when launched with --reset-deck-prefs argument.
@@ -47,6 +52,15 @@ struct NextcloudAppsApp: App {
                 // `appAccent` va sin tocar: lo usan los rellenos, donde el color exacto sí importa.
                 .tint(themeManager.accentColor.mistControlTint)
                 .environment(\.appAccent, themeManager.accentColor)
+        }
+        // Lo que quedó sin red sube al volver a primer plano, sin abrir cada sección; al irse a
+        // segundo plano con algo pendiente se le pide a iOS que lo intente con red.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: PendingSyncCoordinator.syncNow()
+            case .background: PendingSyncCoordinator.scheduleIfPending()
+            default: break
+            }
         }
     }
 }

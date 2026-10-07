@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.di
 
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
@@ -126,6 +127,18 @@ class KoinIOSHelper : KoinComponent {
     fun getAuthRepository(): AuthRepository = get()
 
     fun getSessionUseCase(): SessionUseCase = get()
+
+    /**
+     * Sube lo que quedó sin red en los cuatro módulos (ver `SyncAllPendingChangesUseCase`). Lo
+     * llama `PendingSyncCoordinator` al volver la app a primer plano y desde la tarea de segundo
+     * plano. Devuelve cuántos cambios subió.
+     */
+    @Throws(Exception::class)
+    suspend fun syncAllPendingChanges(): Int = get<SyncAllPendingChangesUseCase>()().synced
+
+    /** Cuántos cambios quedan sin subir, para no programar la tarea de segundo plano en vano. */
+    @Throws(Exception::class)
+    suspend fun pendingChangesCount(): Int = get<SyncAllPendingChangesUseCase>().pendingCount()
 
     // MARK: - Network Session (for authenticated image loading)
 

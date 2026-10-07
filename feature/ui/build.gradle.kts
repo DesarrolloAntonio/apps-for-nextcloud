@@ -27,5 +27,10 @@ kotlin {
             api(libs.haze)
             api(libs.haze.materials)
         }
+        // El reparto de lo compartido desde otra app (`SharedText`) vive en androidMain: su test
+        // no cabe en commonTest.
+        androidUnitTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
     }
 }
