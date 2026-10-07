@@ -127,8 +127,10 @@ struct MistScheme {
         secondary: Color(hex: "EEE8FA").opacity(0.70),
         tertiary: Color(hex: "EEE8FA").opacity(0.32),
         separator: .white.opacity(0.08),
-        fieldBg: .white.opacity(0.07),
-        cardTint: .white.opacity(0.07),
+        // El material ya sale gris claro sobre el lienzo casi negro: tintar con más blanco lo convertía en
+        // losas grises. Se oscurece con el propio lienzo para que el cristal quede apenas sobre el fondo.
+        fieldBg: .white.opacity(0.04),
+        cardTint: Color(hex: "0C0A14").opacity(0.40),
         cardShine: .white.opacity(0.18),
         cardRim: .white.opacity(0.11),
         shadows: [
