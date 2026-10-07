@@ -25,7 +25,10 @@ struct BoardListSidebarContent: View {
     var body: some View {
         listContent
             .scrollIndicators(.hidden)
-            .background { MistBackground(spansSplitView: true) }
+            // iPad (señal: el padre pasa `onDismiss`, ver `showsDisclosure`): sin fondo propio. La barra
+            // lateral del sistema es de cristal y el tablero pasa por debajo al hacer scroll en
+            // horizontal; un fondo opaco aquí lo tapaba y cortaba las columnas en seco contra la barra.
+            .background { if onDismiss == nil { MistBackground(spansSplitView: true) } }
             .refreshable {
                 await viewModel.refresh(selectedBoardId: selectedBoard?.id)
                 // Also notify the workspace to refresh if there's a selected board

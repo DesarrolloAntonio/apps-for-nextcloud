@@ -163,7 +163,7 @@ struct NewsSplitView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            .background { MistBackground(spansSplitView: true) }
+            // Sin fondo propio (como Deck). La barra lateral del sistema es de cristal y lo de detrás pasa por debajo; un fondo opaco aquí la tapaba.
             .refreshable {
                 await viewModel.refresh()
             }
