@@ -96,7 +96,8 @@ struct BookmarksSidebarContent: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background { MistBackground(spansSplitView: true) }
+        // iPad: sin fondo propio (como Deck). La barra lateral del sistema es de cristal y lo de detrás pasa por debajo; un fondo opaco aquí la tapaba.
+        .background { if !usesTintedSidebarBackground { MistBackground(spansSplitView: true) } }
         .navigationTitle("Bookmarks")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $viewModel.searchQuery, prompt: "Search")
