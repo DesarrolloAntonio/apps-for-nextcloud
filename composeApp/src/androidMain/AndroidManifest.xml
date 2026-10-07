@@ -49,6 +49,60 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Las tres entradas de la hoja de compartir («Save to Bookmarks», «Save to Notes»,
+            «Add to Deck»): salen encima de la app de la que vienes (transparentes) y no dejan rastro
+            en recientes ni arrastran la tarea principal (`taskAffinity` vacía). Ver
+            ShareToBookmarksActivity.
+        -->
+        <activity
+            android:name=".share.ShareToBookmarksActivity"
+            android:exported="true"
+            android:label="Save to Bookmarks"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@style/Theme.NextcloudApps.Share"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".share.ShareToNotesActivity"
+            android:exported="true"
+            android:label="Save to Notes"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@style/Theme.NextcloudApps.Share"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".share.ShareToDeckActivity"
+            android:exported="true"
+            android:label="Add to Deck"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@style/Theme.NextcloudApps.Share"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

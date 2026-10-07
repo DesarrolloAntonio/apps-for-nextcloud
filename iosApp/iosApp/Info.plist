@@ -2,14 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.desarrollodroide.nextcloudapps.pendingSync</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<!--
-		Sin esta clave, la app se cierra sola (no falla: CRASHEA) en cuanto se pide la cámara.
-		Sólo se usa para leer el QR de login; el texto es lo que ve el usuario en el diálogo.
-	-->
 	<key>NSCameraUsageDescription</key>
 	<string>To sign in by scanning the QR code from your Nextcloud server's app password screen.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
