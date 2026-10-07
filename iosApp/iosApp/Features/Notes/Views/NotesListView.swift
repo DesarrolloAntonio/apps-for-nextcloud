@@ -17,6 +17,8 @@ struct NotesListView: View {
     /// El iPad ya pinta el ⚠️ de conflictos en la barra lateral, y esta lista vive en el panel de
     /// al lado: sin esto salían **dos** avisos idénticos a la vez (visto por el usuario 2026-08-21).
     var showConflictsButton: Bool = true
+    /// ¿Título grande? Sí en el iPhone; no en el panel de detalle del iPad, igual que Bookmarks.
+    var usesLargeTitle: Bool = true
     @State private var pushEditor: Bool = false
     @State private var showConflicts: Bool = false
 
@@ -37,7 +39,7 @@ struct NotesListView: View {
         // negro y las filas se perdían dentro.
         .background { MistBackground(spansSplitView: true) }
         .navigationTitle(navigationTitle)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
         .toolbar { toolbarContent }
         .searchable(text: $viewModel.searchQuery, prompt: "Search notes")
         .onChange(of: viewModel.searchQuery) { _, newValue in

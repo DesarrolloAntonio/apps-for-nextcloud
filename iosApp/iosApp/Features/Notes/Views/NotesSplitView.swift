@@ -48,7 +48,8 @@ struct NotesSplitView: View {
                     showChips: false,
                     rootTitle: "All notes",
                     // El ⚠️ ya está en la barra lateral; aquí sería el segundo.
-                    showConflictsButton: false
+                    showConflictsButton: false,
+                    usesLargeTitle: false
                 )
             }
         }
@@ -63,40 +64,40 @@ struct NotesSplitView: View {
 
     // MARK: - Sidebar
 
+    /// Misma estructura que la barra de Bookmarks —hero, «Quick access», grupos de cristal— en vez
+    /// de una `List(.sidebar)`: la lista nativa metía el doble de margen y pintaba la cabecera y las
+    /// filas a su manera, y Notes era la única barra lateral que no se parecía a las otras tres.
     private var sidebarContent: some View {
-        List {
-            // Hero filter cards (matches News/Deck pattern)
-            Section {
-                AppHeroFilterCard(
-                    title: "All notes",
-                    subtitle: "Everything you've written",
-                    icon: "note.text",
+        ScrollView {
+            VStack(spacing: 0) {
+                MistHeroCard(
+                    kicker: "All notes",
+                    count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
+                    subtitle: "everything you've written",
+                    systemImage: "note.text",
                     tint: accent,
-                    count: isInitialLoad ? nil : viewModel.allNotesCount,
-                    isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil,
-                    showChevron: false
+                    isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil
                 ) {
                     viewModel.selectCategory(nil)
                 }
+                .padding(.horizontal, MistScheme.pad)
+                .padding(.top, 8)
+                .padding(.bottom, 26)
 
-                AppHeroFilterCard(
+                MistGroupLabel("Quick access")
+                MistQuickCard(
                     title: "Favorites",
-                    subtitle: "Your starred notes",
-                    icon: "star.fill",
+                    systemImage: "star.fill",
                     tint: .orange,
-                    count: isInitialLoad ? nil : viewModel.favoritesCount,
-                    isSelected: viewModel.showFavoritesOnly,
-                    showChevron: false
+                    count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
+                    isSelected: viewModel.showFavoritesOnly
                 ) {
                     viewModel.toggleFavoritesFilter()
                 }
-            }
-            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+                .padding(.horizontal, MistScheme.pad)
+                .padding(.bottom, 26)
 
-            if isInitialLoad {
-                Section {
+                if isInitialLoad {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text(AppStrings.loadingNotes)
@@ -105,47 +106,46 @@ struct NotesSplitView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 12)
+                    .padding(.bottom, 14)
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            }
 
-            // El guard mira TAMBIÉN las notas sueltas: sin categorías pero con notas sin
-            // clasificar la sección desaparecía entera y esas notas sólo se alcanzaban por
-            // «All notes» (el mismo fallo que Android arregló en su día).
-            if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
-                Section {
-                    ForEach(viewModel.categories, id: \.self) { category in
-                        NotesSidebarCategoryRow(
-                            category: category,
-                            isSelected: viewModel.selectedCategory == category,
-                            count: viewModel.countForCategory(category),
-                            onSelect: { viewModel.selectCategory(category) }
-                        )
+                // El guard mira TAMBIÉN las notas sueltas: sin categorías pero con notas sin
+                // clasificar la sección desaparecía entera y esas notas sólo se alcanzaban por
+                // «All notes» (el mismo fallo que Android arregló en su día).
+                if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
+                    MistGroupLabel("Categories")
+                    MistGroup {
+                        ForEach(Array(viewModel.categories.enumerated()), id: \.element) { index, category in
+                            NotesSidebarCategoryRow(
+                                category: category,
+                                isSelected: viewModel.selectedCategory == category,
+                                count: viewModel.countForCategory(category),
+                                showsTopSeparator: index > 0,
+                                onSelect: { viewModel.selectCategory(category) }
+                            )
+                        }
+                        if viewModel.uncategorizedCount > 0 {
+                            NotesSidebarCategoryRow(
+                                category: "Uncategorized",
+                                // "" es el centinela de «sin categoría»; nil sería «todas».
+                                isSelected: viewModel.selectedCategory == "",
+                                count: viewModel.uncategorizedCount,
+                                icon: "tag.slash.fill",
+                                showsTopSeparator: !viewModel.categories.isEmpty,
+                                onSelect: { viewModel.selectCategory("") }
+                            )
+                        }
                     }
-                    if viewModel.uncategorizedCount > 0 {
-                        NotesSidebarCategoryRow(
-                            category: "Uncategorized",
-                            // "" es el centinela de «sin categoría»; nil sería «todas».
-                            isSelected: viewModel.selectedCategory == "",
-                            count: viewModel.uncategorizedCount,
-                            icon: "tag.slash.fill",
-                            onSelect: { viewModel.selectCategory("") }
-                        )
-                    }
-                } header: {
-                    Text("Categories")
                 }
             }
+            .padding(.bottom, 40)
         }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        // Su trozo del fondo común del split view (ver `mistSharedCanvas`).
-        .background(
-            MistBackground(spansSplitView: true)
-        )
+        .scrollIndicators(.hidden)
+        // Sin fondo propio (como Deck). La barra lateral del sistema es de cristal y lo de detrás
+        // pasa por debajo; un fondo opaco aquí la tapaba.
         .navigationTitle("Notes")
-        .navigationBarTitleDisplayMode(.large)
+        // En la barra, como «Boards», «Bookmarks» y «News»: el título grande era sólo de Notes.
+        .navigationBarTitleDisplayMode(.inline)
         // Aquí NO va `.searchable`. En el iPad las dos columnas se ven a la vez y `NotesListView`
         // —que es la del iPhone, reutilizada como panel derecho desde IOS-64/65— ya trae la suya
         // atada a `$viewModel.searchQuery`. Al estar las dos sobre el mismo estado salían dos
