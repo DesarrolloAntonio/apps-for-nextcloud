@@ -17,85 +17,80 @@ struct NoteListRow: View {
     /// El color de acento de Ajustes, como en Bookmarks.
     @EnvironmentObject private var themeManager: ThemeManager
 
+    /// La separa de la fila de arriba dentro del grupo. Va ARRIBA, como en `BookmarkListRow`, para
+    /// que la primera fila no deje una línea pegada al borde redondeado.
+    var showsTopSeparator: Bool = true
+
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Button(action: onTap) {
-            HStack(alignment: .top, spacing: 12) {
-                // Icono a la izquierda, igual que el favicon de Bookmarks: da un ancla visual fija
-                // y alinea el arranque del texto de todas las filas. `text.badge.star` para las
-                // favoritas, para que se distingan de un vistazo aunque la estrella de la derecha
-                // sea la que se toca.
+        let s = MistScheme.current(colorScheme)
+        let tint = note.favorite ? Color.yellow : themeManager.accentColor
+        return Button(action: onTap) {
+            // Misma anatomía que la fila de Bookmarks: lámina de 40 a la izquierda, título de 15
+            // seminegrita, línea de metadatos y el ⋯ con su diana de 44. Antes cada nota era una
+            // tarjeta suelta con aire alrededor; ahora van todas en UN grupo con hairlines.
+            HStack(alignment: .top, spacing: 16) {
+                // `text.badge.star` para las favoritas: se distinguen de un vistazo aunque la
+                // estrella que se toca sea la de la derecha.
                 Image(systemName: note.favorite ? "text.badge.star" : "note.text")
-                    .font(.title2)
-                    .foregroundStyle(note.favorite ? Color.yellow : themeManager.accentColor)
-                    .frame(width: 48, height: 48)
-                    .background((note.favorite ? Color.yellow : themeManager.accentColor).opacity(0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 40, height: 40)
+                    .background {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(tint.opacity(s.isDark ? 0.22 : 0.14))
+                    }
 
-                VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(note.title.isEmpty ? "Untitled" : note.title)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(s.label)
                         .lineLimit(1)
-                        .foregroundStyle(.primary)
 
-                    Spacer()
-
-                    Button(action: onToggleFavorite) {
-                        Image(systemName: note.favorite ? "star.fill" : "star")
-                            .font(.subheadline)
-                            .foregroundStyle(note.favorite ? .yellow : .secondary)
+                    let preview = NoteContentUtils.preview(of: note.content)
+                    if !preview.isEmpty {
+                        Text(preview)
+                            .font(.system(size: 13))
+                            .foregroundStyle(s.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .padding(.top, 3)
                     }
-                    .buttonStyle(.plain)
 
-                    noteMenu
-                }
-
-                let preview = NoteContentUtils.preview(of: note.content)
-                if !preview.isEmpty {
-                    Text(preview)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
+                        .padding(.top, 6)
                 }
 
-                HStack(spacing: 8) {
-                    if !note.category.isEmpty {
-                        Text(note.category)
-                            .font(.caption2)
-                            .fontWeight(.medium)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                Capsule().fill(themeManager.accentColor.opacity(0.12))
-                            )
-                            .foregroundStyle(themeManager.accentColor)
-                    }
-                    Spacer()
-                    Text(NoteContentUtils.formatTimestamp(note.modified))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+
+                Button(action: onToggleFavorite) {
+                    Image(systemName: note.favorite ? "star.fill" : "star")
+                        .font(.system(size: 15))
+                        .foregroundStyle(note.favorite ? Color.yellow : s.tertiary)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
                 }
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(note.favorite ? "Remove favorite" : "Add favorite")
+
+                noteMenu
             }
-            // Mismo lenguaje que Bookmarks: tarjeta con material y una sombra suave, para que cada
-            // nota sea un objeto con bordes propios. El material se adapta solo a claro y oscuro,
-            // que es lo que fallaba con `systemBackground` —negro puro sobre casi negro—.
-            //
-            // La marca de SELECCIÓN sustituye al material en vez de superponerse: en el iPad es lo
-            // único que dice qué nota estás viendo en el otro panel, y tiene que ganar.
-            .padding(.vertical, 15)
-            .padding(.horizontal, 16)
-            // Cristal de Mist. La marca de selección sigue sustituyendo al material, no
-            // superponiéndose: en el iPad es lo único que dice qué nota estás viendo.
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(accent.opacity(0.16))
-                }
-            }
-            .modifier(NoteCardSurface(isSelected: isSelected, radius: 26))
+            .padding(.vertical, 13)
+            .padding(.leading, 18)
+            .padding(.trailing, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // En el iPad es lo único que dice qué nota estás viendo en el otro panel.
+            .background { if isSelected { Rectangle().fill(accent.opacity(0.16)) } }
             .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if showsTopSeparator {
+                    Rectangle()
+                        .fill(s.separator)
+                        .frame(height: 0.5)
+                        .padding(.leading, 74)
+                }
+            }
         }
         .buttonStyle(.plain)
     }
@@ -132,8 +127,10 @@ struct NoteListRow: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .foregroundStyle(.secondary)
-                .frame(width: 20, height: 20)
+                .foregroundStyle(MistScheme.current(colorScheme).tertiary)
+                // Diana de 44, como en Bookmarks: con 20 había que acertar con la punta del dedo.
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
     }
 }

@@ -134,26 +134,28 @@ struct NotesListPane<Header: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else {
-                // Tarjetas separadas por aire: el borde de cada una ya dice dónde acaba, así que
-                // aquí no hace falta línea.
-                LazyVStack(spacing: 12) {
-                    ForEach(viewModel.notes, id: \.id) { note in
-                        NoteListRow(
-                            note: note,
-                            isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
-                            onTap: { viewModel.selectNote(note) },
-                            onToggleFavorite: { viewModel.toggleFavorite(note) },
-                            onEdit: { viewModel.startEditing(note) },
-                            onDelete: { noteToDelete = note },
-                            onChangeCategory: {
-                                viewModel.selectNote(note)
-                                viewModel.startEditing(note)
-                                viewModel.showCategoryDialog(true)
-                            }
-                        )
+                // UN grupo de cristal con todas las notas dentro, separadas por hairlines: lo mismo
+                // que la lista de Bookmarks. Antes cada nota era una tarjeta suelta con aire alrededor.
+                MistGroup {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
+                            NoteListRow(
+                                note: note,
+                                isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
+                                onTap: { viewModel.selectNote(note) },
+                                onToggleFavorite: { viewModel.toggleFavorite(note) },
+                                onEdit: { viewModel.startEditing(note) },
+                                onDelete: { noteToDelete = note },
+                                onChangeCategory: {
+                                    viewModel.selectNote(note)
+                                    viewModel.startEditing(note)
+                                    viewModel.showCategoryDialog(true)
+                                },
+                                showsTopSeparator: index > 0
+                            )
+                        }
                     }
                 }
-                .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
         }
