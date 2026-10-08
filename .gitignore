@@ -48,3 +48,6 @@ __pycache__/
 .claude/settings.local.json
 qa.config.json
 qa.credentials.json
+
+# Capturas de las pasadas de QA: evidencia local, no se versionan
+docs/qa/**/*-shots/
