@@ -207,7 +207,12 @@ class BookmarksViewModelWrapper: ObservableObject {
     func refresh() async {
         viewModel.refreshBookmarks()
         // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas.
-        await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
+        // `refreshBookmarks()` levanta `isRefreshing`, no `isLoading`: mirando sólo `isLoading` no
+        // había nada que esperar y el indicador se iba al soltar (iPhone, red lenta, 2026-10-07).
+        await awaitLoadingFinished { [weak self] in
+            guard let self else { return false }
+            return self.uiState.isRefreshing || self.isLoading
+        }
     }
 
     func updateSearchQuery(_ query: String) {

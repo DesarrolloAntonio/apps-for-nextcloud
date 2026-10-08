@@ -189,7 +189,11 @@ struct BookmarksSidebarContent: View {
             // Sólo en el iPad, donde la lista está al lado y el filo blanco dice cuál se ve. En el
             // iPhone «All» es el estado de reposo, así que el hero llevaba el filo SIEMPRE y no
             // se parecía al de Upcoming cards de Deck (visto por el usuario 2026-09-25).
-            isSelected: isPadLayout(horizontalSizeClass)
+            // Señal de iPad: `usesTintedSidebarBackground` (lo pasa `BookmarksSplitView`), NO
+            // `isPadLayout(horizontalSizeClass)`: la columna lateral del `NavigationSplitView` recibe
+            // clase de tamaño `.compact` también en el iPad, así que el filo no salía nunca
+            // (medido en el iPad A16, 2026-10-07).
+            isSelected: usesTintedSidebarBackground
                 && viewModel.activeFilter == .all && viewModel.selectedFolder == nil
         ) {
             viewModel.navigateToRoot()

@@ -134,6 +134,9 @@ struct NewsFeedsView: View {
         .scrollIndicators(.hidden)
         .background { MistBackground() }
         .navigationTitle("News")
+        // Título grande, como «Boards», «Bookmarks» y «Notes» en el iPhone. Sin esto heredaba el
+        // `.inline` de Home y News era la única de las cuatro con el título pequeño centrado.
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 // Sync pending changes button

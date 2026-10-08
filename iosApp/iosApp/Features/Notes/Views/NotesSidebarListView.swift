@@ -28,33 +28,40 @@ struct NotesSidebarListView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
-                    // Quick access: el lienzo lo quiere como DOS FILAS compactas en un grupo de
-                    // cristal, no como las tarjetas de degradado de `AppHeroFilterCard` —ésas son
-                    // de otras pantallas y aquí se comían media pantalla para decir dos cifras—.
-                    MistGroupLabel("Quick access")
-                    MistGroup {
-                        NotesSidebarCategoryRow(
-                            category: "All notes",
-                            isSelected: false,
-                            count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
-                            icon: "note.text",
-                            showsTopSeparator: false,
-                            onSelect: {
-                                viewModel.selectCategory(nil)
-                                pushList = true
-                            }
-                        )
-                        NotesSidebarCategoryRow(
-                            category: "Favorites",
-                            isSelected: false,
-                            count: isInitialLoad ? 0 : Int(viewModel.favoritesCount),
-                            icon: "star.fill",
-                            onSelect: {
-                                viewModel.toggleFavoritesFilter()
-                                pushList = true
-                            }
-                        )
+                    // Misma cabecera que la barra lateral del iPad (dba6cada) y que la raíz de
+                    // Bookmarks en el iPhone: hero «All notes» y «Quick access» con Favorites. Antes
+                    // eran dos filas sueltas y era la única de las raíces del iPhone sin hero.
+                    // Sin filo de seleccionado: en el iPhone el hero es la entrada, no un estado
+                    // (la misma regla que Bookmarks).
+                    MistHeroCard(
+                        kicker: "All notes",
+                        count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
+                        subtitle: "everything you've written",
+                        systemImage: "note.text",
+                        tint: accent,
+                        isSelected: false
+                    ) {
+                        viewModel.selectCategory(nil)
+                        pushList = true
                     }
+                    .padding(.horizontal, MistScheme.pad)
+                    .padding(.bottom, 26)
+
+                    MistGroupLabel("Quick access")
+                    MistQuickCard(
+                        title: "Favorites",
+                        systemImage: "star.fill",
+                        tint: .orange,
+                        count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
+                        isSelected: false
+                    ) {
+                        // `toggle`: si ya estaba puesto (volviendo de la lista de favoritas), lo
+                        // quitaría. Se fuerza a «puesto» limpiando antes.
+                        if viewModel.showFavoritesOnly { viewModel.selectCategory(nil) }
+                        viewModel.toggleFavoritesFilter()
+                        pushList = true
+                    }
+                    .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
 
                     // El usuario entra, el servidor tarda unos segundos, y hasta ahora esta
