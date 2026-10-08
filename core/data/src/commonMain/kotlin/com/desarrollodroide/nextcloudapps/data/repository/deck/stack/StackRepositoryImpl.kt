@@ -356,11 +356,16 @@ class StackRepositoryImpl(
             logger.e(e) { "Failed to create stack online, creating offline" }
             try {
                 val currentTime = Clock.System.now().epochSeconds
+                // Detrás de la última del tablero. El caso de uso manda 999 por defecto, y con dos
+                // columnas creadas sin red seguidas empataban y la segunda salía DELANTE de la
+                // primera (medido 2026-10-08). El servidor asigna su propio orden al subirlas.
+                val lastOrder = stackDao.getStacksByBoardId(boardId).maxOfOrNull { it.order }
+                val localOrder = if (lastOrder != null && lastOrder >= order) lastOrder + 1 else order
                 val localStack = Stack(
                     id = TempIds.next(),
                     boardId = boardId,
                     title = title,
-                    order = order,
+                    order = localOrder,
                     etag = null,
                     lastModified = currentTime,
                     deletedAt = 0,

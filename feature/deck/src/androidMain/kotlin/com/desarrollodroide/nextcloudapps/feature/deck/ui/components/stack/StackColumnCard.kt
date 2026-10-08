@@ -269,7 +269,9 @@ private fun StackHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = "Stack options",
+                    // Con el nombre de la lista: TalkBack decía «Stack options» en todas igual, y
+                    // los tests no podían distinguir el ⋯ de una columna del de la vecina.
+                    contentDescription = "Stack options: ${stack.title}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
