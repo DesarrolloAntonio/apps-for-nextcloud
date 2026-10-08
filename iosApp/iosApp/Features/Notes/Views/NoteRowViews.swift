@@ -178,9 +178,13 @@ struct NoteGridCard: View {
 
                 HStack {
                     if !note.category.isEmpty {
+                        // Una sola línea: en la columna estrecha del iPhone «QA_IOS_Cat» partía en
+                        // dos con guion dentro de la cápsula.
                         Text(note.category)
                             .font(.caption2)
                             .fontWeight(.medium)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(
@@ -192,6 +196,8 @@ struct NoteGridCard: View {
                     Text(NoteContentUtils.formatTimestamp(note.modified))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
             .padding(15)

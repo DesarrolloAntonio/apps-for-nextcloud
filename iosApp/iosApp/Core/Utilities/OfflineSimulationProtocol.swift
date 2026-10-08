@@ -49,6 +49,49 @@ final class OfflineBlockingProtocol: URLProtocol {
     }
 }
 
+// MARK: - Slow Network URLProtocol
+
+/// Red lenta simulada (`--simulate-slow-network`): retrasa cada petición `delay` segundos y luego la
+/// hace de verdad. Es el sustituto de Network Link Conditioner —que es un ajuste del sistema— para
+/// comprobar que los indicadores de carga aguantan hasta que llegan los datos (IOS-19).
+final class SlowNetworkProtocol: URLProtocol {
+    static var delay: TimeInterval = 4
+
+    /// Sesión interna sin este protocolo: la petición real no vuelve a pasar por aquí.
+    private static let passthrough = URLSession(configuration: .default)
+    private var innerTask: URLSessionDataTask?
+    private var cancelled = false
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        OfflineSimulation.isSlow && !OfflineSimulation.shouldAllowRequest(url: request.url)
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let request = self.request
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay) { [weak self] in
+            guard let self, !self.cancelled else { return }
+            debugLog("🐢 [SlowNetworkProtocol] +\(Self.delay)s: \(request.url?.absoluteString ?? "?")")
+            self.innerTask = Self.passthrough.dataTask(with: request) { data, response, error in
+                if let response { self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed) }
+                if let data { self.client?.urlProtocol(self, didLoad: data) }
+                if let error {
+                    self.client?.urlProtocol(self, didFailWithError: error)
+                } else {
+                    self.client?.urlProtocolDidFinishLoading(self)
+                }
+            }
+            self.innerTask?.resume()
+        }
+    }
+
+    override func stopLoading() {
+        cancelled = true
+        innerTask?.cancel()
+    }
+}
+
 // MARK: - Offline Simulation Manager
 
 /// Manages offline simulation for E2E testing.
@@ -73,6 +116,10 @@ enum OfflineSimulation {
 
     /// Launch argument for explicit online mode.
     static let onlineArgument = "--simulate-online"
+
+    /// Red lenta: cada petición tarda `SlowNetworkProtocol.delay` s más. Ver `SlowNetworkProtocol`.
+    static var isSlow = false
+    static let slowArgument = "--simulate-slow-network"
 
     /// URL paths that should NOT be blocked even in offline mode.
     /// These are needed for the app to recognize saved session on startup.
@@ -100,6 +147,10 @@ enum OfflineSimulation {
             isOffline = true
             configureKtorSession()
             debugLog("⚠️ [OfflineSimulation] OFFLINE mode — network requests will be blocked")
+        } else if args.contains(slowArgument) {
+            isSlow = true
+            configureKtorSession(protocolClass: SlowNetworkProtocol.self)
+            debugLog("🐢 [OfflineSimulation] SLOW mode — +\(SlowNetworkProtocol.delay)s per request")
         } else if args.contains(onlineArgument) {
             isOffline = false
             clearKtorSession()
@@ -108,10 +159,10 @@ enum OfflineSimulation {
     }
 
     /// Configures Ktor to use a URLSession with our blocking URLProtocol.
-    private static func configureKtorSession() {
+    private static func configureKtorSession(protocolClass: AnyClass = OfflineBlockingProtocol.self) {
         // Create URLSessionConfiguration with our blocking protocol
         let config = URLSessionConfiguration.default
-        config.protocolClasses = [OfflineBlockingProtocol.self] + (config.protocolClasses ?? [])
+        config.protocolClasses = [protocolClass] + (config.protocolClasses ?? [])
 
         // Create the delegate that Ktor requires (via bridge)
         // KtorNSURLSessionDelegate is an NSObject that implements URLSessionDelegate

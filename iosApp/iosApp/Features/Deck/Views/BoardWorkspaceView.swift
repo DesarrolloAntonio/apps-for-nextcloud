@@ -24,6 +24,8 @@ struct BoardWorkspaceView: View {
     /// El buscador se enseña sólo cuando se pide desde el menú. Ver `searchField`.
     /// Sólo para ignorar el eco del buscador al salir de la pantalla. Ver el `set:` del binding.
     @State private var isOnScreen = true
+    /// Texto del buscador. Vive aquí y no en el ViewModel: ver el `.searchable`.
+    @State private var searchText = ""
 
     /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
     private let iPadColumns = [
@@ -79,25 +81,43 @@ struct BoardWorkspaceView: View {
         // Sin nada de eso, la barra sale donde iOS diga —abajo en iPhone 26, en la barra de
         // navegación en iPad— y se comporta igual que en cualquier app del sistema. Ocupa su sitio
         // siempre, y ese es el precio acordado a cambio de que sea predecible.
-        .searchable(
-            text: Binding(
-                get: { viewModel.boardSearchQuery },
-                set: { newValue in
-                    // Al salir de la pantalla el buscador reescribe su último texto por el binding.
-                    // Sin este guard, ese eco llega después del `clearBoardSearch()` de abajo y el
-                    // filtro viaja al siguiente tablero (el ViewModel es único).
-                    guard isOnScreen else { return }
-                    viewModel.updateBoardSearchQuery(newValue)
-                }
-            ),
-            prompt: "Search cards and lists"
-        )
+        // El campo escribe en un `@State` local y de ahí se manda al ViewModel. Antes el `get` leía
+        // `viewModel.boardSearchQuery`, que vuelve de Kotlin con retraso: tecleando deprisa, cada
+        // letra nueva se pisaba con el valor viejo y se perdían caracteres («kauri» se quedaba en
+        // «kau», medido en el iPhone el 2026-10-07).
+        .searchable(text: $searchText, prompt: "Search cards and lists")
+        .onChange(of: searchText) { _, newValue in
+            // Al salir de la pantalla el buscador reescribe su último texto. Sin este guard, ese eco
+            // llega después del `clearBoardSearch()` de abajo y el filtro viaja al siguiente
+            // tablero (el ViewModel es único).
+            guard isOnScreen else { return }
+            viewModel.updateBoardSearchQuery(newValue)
+        }
+        // Si el ViewModel lo vacía por su cuenta (p. ej. «Clear all» del panel de filtros), el campo
+        // también. Sólo cuando el ViewModel ya iba al día con el campo (`old == searchText`): si no,
+        // es el eco atrasado de algo que el usuario acaba de borrar y reescribir.
+        .onChange(of: viewModel.boardSearchQuery) { old, query in
+            if isOnScreen && query.isEmpty && !searchText.isEmpty && old == searchText {
+                searchText = ""
+            }
+        }
         // Se busca en títulos que casi siempre van en minúscula; sin esto sale «Stack2».
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .onDisappear {
             isOnScreen = false
             viewModel.clearBoardSearch()
+        }
+        // `onDisappear` salta también al abrir una tarjeta (el detalle se apila encima), y sin
+        // esto `isOnScreen` se quedaba en `false` para siempre: al volver, el buscador seguía
+        // escribiendo pero el guard tiraba cada letra y no filtraba nada (iPhone, 2026-10-07). Al
+        // volver se reabre el paso y se repone lo que se estaba buscando; si lo que se hizo fue
+        // salir del tablero, el `@State` muere con la vista y no hay nada que reponer.
+        .onAppear {
+            isOnScreen = true
+            if !searchText.isEmpty {
+                viewModel.updateBoardSearchQuery(searchText)
+            }
         }
         .toolbar {
             toolbarContent
@@ -231,6 +251,7 @@ struct BoardWorkspaceView: View {
                 handleStackAction(action, stack: stack)
             },
             canManage: board.permissions.manage,
+            onRefresh: { await viewModel.refresh() },
             onLoadImages: {
                 viewModel.loadImagesForStack(stackId: stack.id)
             },
@@ -431,6 +452,11 @@ struct StackColumnView: View {
     let onStackAction: (StackMenuAction) -> Void
     /// `manage` del tablero: renombrar y borrar columnas lo exigen. Ver `fabButton`.
     var canManage: Bool = true
+    /// Tirar hacia abajo en cualquier columna recarga el tablero entero. El tablero scrollea en
+    /// horizontal, así que el gesto va en el scroll vertical de cada columna (decisión del usuario,
+    /// 2026-10-07: en el iPhone no había forma de traer un cambio hecho en la web sin abrir una
+    /// tarjeta). El iPad usa la misma columna, así que lo tiene igual.
+    var onRefresh: (() async -> Void)? = nil
     let onLoadImages: () -> Void
     /// Callback when a card is dropped (from same or different stack)
     var onMoveCard: ((TransferableCard, Int32, Int32) -> Void)?
@@ -495,6 +521,7 @@ struct StackColumnView: View {
                 .padding(.bottom, 16)
             }
             .coordinateSpace(name: "stackScroll")
+            .refreshable { await onRefresh?() }
             .padding(.horizontal, -14)
 
             // Add card button
@@ -1887,6 +1914,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
     private var syncItemsCancellable: Cancellable?
+    private var refreshingCancellable: Cancellable?
 
     // Session info for authenticated image loading
     // These are computed properties to always get fresh values after login
@@ -1974,6 +2002,12 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         syncCountCancellable = syncCountWrapper.watch { [weak self] count in
             Task { @MainActor in
                 self?.pendingSyncCount = count.intValue
+            }
+        }
+
+        refreshingCancellable = FlowWrapper<KotlinBoolean>(flow: viewModel.isRefreshing).watch { [weak self] value in
+            Task { @MainActor in
+                self?.isRefreshingNow = value.boolValue
             }
         }
 
@@ -2174,9 +2208,22 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.syncCurrentBoard()
     }
 
+    /// Pull-to-refresh de las columnas: `refresh()` del ViewModel (fuerza la red, trae también las
+    /// archivadas si se ven y el título del tablero) y espera a su `isRefreshing` real, así el
+    /// indicador no se va hasta que llegan los datos (ver `AwaitLoading.swift`).
+    func refresh() async {
+        viewModel.refresh()
+        await awaitLoadingFinished { [weak self] in self?.isRefreshingNow ?? false }
+    }
+
+    /// Espejo de `BoardContentViewModel.isRefreshing`. Sin SKIE el `.value` de un `StateFlow` no
+    /// llega a Swift, así que se observa con el mismo `FlowWrapper` que usa `KoinIOSHelper`.
+    private var isRefreshingNow = false
+
     deinit {
         uiStateCancellable?.cancel()
         syncCountCancellable?.cancel()
         syncItemsCancellable?.cancel()
+        refreshingCancellable?.cancel()
     }
 }

@@ -129,6 +129,9 @@ struct NewsArticlesView: View {
     /// MOMENTO — o sea, sin el artículo que se acababa de leer— y por eso desaparecía de la lista.
     @State private var seededFilter: ArticleFilterOption?
 
+    /// El chip se siembra desde el ViewModel una sola vez por vista (ver el `onAppear`).
+    @State private var chipSeededFromViewModel = false
+
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
 
@@ -440,7 +443,16 @@ struct NewsArticlesView: View {
             // consulta pasa a `observeUnreadItems`— pero la barra decía «All». Y como «All» ya
             // salía seleccionado, tocarlo no emitía cambio: **no había forma de volver a ver
             // todos los artículos** desde esta pantalla. Comprobado en el simulador.
-            syncFilterChipFromViewModel()
+            //
+            // Sólo la PRIMERA vez. `onAppear` salta también al volver del detalle, y el chip filtra
+            // en local (el ViewModel sigue en «All» con un feed elegido): resembrarlo ahí devolvía
+            // el chip a «All» y la lista cambiaba bajo el dedo — volvías con «Unread» y aparecías
+            // en otra posición, con los leídos mezclados (iPad A16, 2026-10-07). Los cambios de
+            // verdad del ViewModel los sigue el `onChange(of: currentFilter)` de la lista.
+            if !chipSeededFromViewModel {
+                chipSeededFromViewModel = true
+                syncFilterChipFromViewModel()
+            }
 
             // Only select if not already selected — this fires on every appear,
             // including when returning from a pushed article detail. Calling selectFeed

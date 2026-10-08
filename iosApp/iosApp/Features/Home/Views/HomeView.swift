@@ -131,8 +131,27 @@ struct HomeView: View {
     private var coverBinding: Binding<NextcloudApp?> {
         Binding(
             get: { isPadLayout(horizontalSizeClass) ? selectedApp : nil },
-            set: { selectedApp = $0 }
+            // Al estrechar la ventana del iPad (Split View, ventana a 1/3) el cover se cierra
+            // porque el `get` pasa a `nil`, y SwiftUI escribía ese `nil` aquí: la sección abierta
+            // se perdía y volvías a la Home (iPad A16, 2026-10-07). Ese `nil` no es un «atrás» del
+            // usuario —el cover sólo se cierra con su botón, que pone `selectedApp` a mano—, así
+            // que se ignora y la sección sigue abierta, ahora apilada. La clase de tamaño se mira
+            // en la ventana, no en `horizontalSizeClass`: este cierre lo captura con el valor de
+            // antes del cambio (todavía `.regular`).
+            set: { newValue in
+                if newValue == nil && Self.keyWindowIsCompact() { return }
+                selectedApp = newValue
+            }
         )
+    }
+
+    /// Clase de tamaño horizontal de la ventana en este instante (UIKit, no el entorno capturado).
+    private static func keyWindowIsCompact() -> Bool {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+        return window?.traitCollection.horizontalSizeClass == .compact
     }
 
     // MARK: - Welcome Section

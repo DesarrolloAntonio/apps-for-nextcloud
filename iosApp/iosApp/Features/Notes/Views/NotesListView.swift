@@ -48,7 +48,19 @@ struct NotesListView: View {
         .navigationDestination(isPresented: $pushEditor) {
             NoteEditorView(viewModel: viewModel)
         }
-        .onChange(of: viewModel.selectedNote?.id) { _, newId in
+        .onChange(of: viewModel.selectedNote?.id) { oldId, newId in
+            // iPad: elegir una categoría, «Favorites» o «All notes» en la barra lateral con una
+            // nota abierta. El ViewModel suelta `selectedNote` pero deja `isEditing`, así que el
+            // editor se quedaba encima con el texto de la nota y el título «New note» (iPad A16,
+            // 2026-10-07). Cambiar de filtro es volver a la lista: se desapila el editor y el
+            // `onChange(of: pushEditor)` de abajo guarda y limpia. Vale también para el visor
+            // (sin editar), que se quedaba en blanco. En una nota nueva `selectedNote` ya era
+            // `nil`, así que no entra.
+            if oldId != nil && newId == nil && pushEditor
+                && (!viewModel.isEditing || viewModel.editingNoteId != nil) {
+                pushEditor = false
+                return
+            }
             // When a note gets selected (or editing starts) push the editor onto the stack
             if newId != nil || viewModel.isEditing {
                 pushEditor = true
