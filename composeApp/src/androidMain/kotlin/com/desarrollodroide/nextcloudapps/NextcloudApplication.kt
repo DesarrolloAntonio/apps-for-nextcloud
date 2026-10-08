@@ -11,11 +11,17 @@ import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatf
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.sync.PendingSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
@@ -46,6 +52,23 @@ class NextcloudApplication : Application() {
             androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.NONE)
             androidContext(applicationContext)
             modules(appModule)
+        }
+
+        // En cuanto queda algo pendiente se deja programada la subida, también con la app abierta:
+        // la tarea espera a que haya red y sube sola. Antes sólo se programaba al pasar a segundo
+        // plano, así que un cambio hecho sin red con la app delante se quedaba esperando a «Sync»
+        // aunque volviera la red (emulador, 2026-10-08). KEEP: si ya hay una esperando, no se crea
+        // otra; sólo reacciona al pasar de «nada pendiente» a «algo pendiente».
+        appScope.launch {
+            get<AuthRepository>().sessionState
+                .flatMapLatest { account ->
+                    if (account == null) flowOf(0) else get<ObservePendingOfflineChangesUseCase>()(account)
+                }
+                .map { it > 0 }
+                .distinctUntilChanged()
+                .collect { hasPending ->
+                    if (hasPending) PendingSyncScheduler.schedule(this@NextcloudApplication)
+                }
         }
 
         // Al irse la app a segundo plano con cambios sin subir, se deja programada la subida: así
