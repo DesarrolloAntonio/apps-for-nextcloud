@@ -274,8 +274,10 @@ fun BoardWorkspacePaneContent(
                             modifier = Modifier.padding(end = 4.dp)
                         )
 
-                        // Pending sync button (conditional)
-                        if (pendingSyncCount > 0) {
+                        // Pending sync button (conditional). Con los dos paneles a la vista (sin «atrás»)
+                        // ya lo pinta la lista de tableros, con lo pendiente de toda la cuenta: aquí
+                        // salía el segundo igual (tablet, 2026-10-08).
+                        if (pendingSyncCount > 0 && onBackClick != null) {
                             BadgedBox(
                                 badge = {
                                     Badge(
@@ -371,7 +373,9 @@ fun BoardWorkspacePaneContent(
                             onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
                             onToggleCompactMode = { viewModel.toggleCompactMode() },
                             onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
-                            onReorderStacks = { showReorderStacksSheet = true },
+                            onReorderStacks = if (board?.permissions?.manage == true) {
+                                { showReorderStacksSheet = true }
+                            } else null,
                             onRefresh = { viewModel.refresh() } // AND-754
                         )
                         }
@@ -462,7 +466,9 @@ fun BoardWorkspacePaneContent(
                                     onToggleArchivedCards = { viewModel.toggleShowArchivedCards() },
                                     onToggleCompactMode = { viewModel.toggleCompactMode() },
                                     onToggleCardCoverImages = { viewModel.toggleShowCardCoverImages() },
-                                    onReorderStacks = { showReorderStacksSheet = true },
+                                    onReorderStacks = if (board?.permissions?.manage == true) {
+                                { showReorderStacksSheet = true }
+                            } else null,
                                     onRefresh = { viewModel.refresh() },
                                     plain = true
                                 )

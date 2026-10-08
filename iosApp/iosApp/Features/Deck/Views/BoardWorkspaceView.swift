@@ -380,12 +380,15 @@ struct BoardWorkspaceView: View {
                     }
                     .accessibilityIdentifier("toggle_compact_mode")
 
-                    Divider()
+                    // Mover columnas pide `manage`: sin él el servidor da 403 (igual que en Android).
+                    if board.permissions.manage {
+                        Divider()
 
-                    Button {
-                        showReorderStacksSheet = true
-                    } label: {
-                        Label("Reorder Stacks", systemImage: "arrow.up.arrow.down")
+                        Button {
+                            showReorderStacksSheet = true
+                        } label: {
+                            Label("Reorder Stacks", systemImage: "arrow.up.arrow.down")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")

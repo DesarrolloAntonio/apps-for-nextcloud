@@ -132,6 +132,14 @@ fun BoardTabsContent(
         }
     }
 
+    // Arrastrar columnas por la cabecera sólo con `manage` (sin él el servidor da 403) y sólo si
+    // caben al menos dos a la vez. En el teléfono cada columna ocupa la pantalla: arrastrarla hacia
+    // la derecha disparaba el autoscroll y acababa al final del tablero (Pixel 6a, 2026-10-08). Ahí
+    // se reordena con ⋮ → «Reorder lists», como en el iPhone.
+    val canDragColumns = canManage && with(density) {
+        containerWidthPx.toDp() >= actualColumnWidth * 2
+    }
+
     // LazyRow state
     val lazyRowState = rememberLazyListState()
 
@@ -291,6 +299,7 @@ fun BoardTabsContent(
                     onCardClick = onCardClick,
                     onAddCard = { onAddCard(stack) },
                     canManage = canManage,
+                    canDragColumn = canDragColumns,
                     onRenameStack = { onRenameStack(stack) },
                     onArchiveAllCards = { onArchiveAllCards(stack) },
                     onDeleteStack = { onDeleteStack(stack) },

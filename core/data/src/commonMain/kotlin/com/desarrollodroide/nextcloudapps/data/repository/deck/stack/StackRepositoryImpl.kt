@@ -158,6 +158,22 @@ class StackRepositoryImpl(
         }
     }
     
+    override suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {
+        // En una transacción: Room avisa a los observadores una vez, con el orden ya entero.
+        database.useWriterConnection { transactor ->
+            transactor.immediateTransaction { applyLocalOrderInTransaction(boardId, orderedStackIds) }
+        }
+    }
+
+    /** El cuerpo de [applyLocalOrder], fuera de la transacción para poder testearlo. */
+    internal suspend fun applyLocalOrderInTransaction(boardId: Int, orderedStackIds: List<Int>) {
+        val position = orderedStackIds.withIndex().associate { (index, id) -> id to index }
+        stackDao.getStacksByBoardId(boardId).forEach { stack ->
+            val newOrder = position[stack.id] ?: return@forEach
+            if (stack.order != newOrder) stackDao.updateStack(stack.copy(order = newOrder))
+        }
+    }
+
     private suspend fun mergeAndSaveStacks(
         remoteStacks: List<Stack>,
         boardId: Int

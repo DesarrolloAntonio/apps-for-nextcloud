@@ -270,6 +270,14 @@ class FakeStackRepository : StackRepository {
         return updateStackResult
     }
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = deleteStackResult
+    /** Orden escrito en local de una vez, antes de subir nada: (boardId, ids en orden). */
+    val applyLocalOrderCalls = mutableListOf<Pair<Int, List<Int>>>()
+    /** Cuántos `updateStack` había ya cuando se escribió el orden local. */
+    var updateCallsWhenLocalOrderApplied = -1
+    override suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {
+        applyLocalOrderCalls += boardId to orderedStackIds
+        updateCallsWhenLocalOrderApplied = updateStackCalls.size
+    }
 
     override suspend fun hasPendingOperations(boardId: Int) = false
     override suspend fun getPendingCreateStacks(boardId: Int) = emptyList<Stack>()

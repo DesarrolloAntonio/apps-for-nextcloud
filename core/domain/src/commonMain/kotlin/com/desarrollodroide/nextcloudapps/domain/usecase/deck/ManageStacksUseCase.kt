@@ -7,6 +7,10 @@ import com.desarrollodroide.nextcloudapps.model.deck.*
 class ManageStacksUseCase(
     private val stackRepository: StackRepository
 ) {
+    /** Ver `StackRepository.applyLocalOrder`. */
+    suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) =
+        stackRepository.applyLocalOrder(boardId, orderedStackIds)
+
     suspend fun getStacks(
         account: NextcloudAccount,
         boardId: Int

@@ -116,7 +116,7 @@ class BoardContentViewModelTest {
                 )
             ),
             testStack(
-                id = 11, title = "Facturas", boardId = 1,
+                id = 11, title = "Facturas", boardId = 1, order = 1,
                 cards = listOf(
                     testCard(id = 3, title = "Revisar algo", description = "incluye el pan de molde", stackId = 11)
                 )
@@ -158,6 +158,55 @@ class BoardContentViewModelTest {
                 listOf<Pair<Int, Int?>>(11 to 0, 10 to 1),
                 stackRepo.updateStackCalls.toList(),
                 "cada columna con su posición nueva"
+            )
+        }
+    }
+
+    @Test
+    fun `reordenar columnas escribe el orden entero en local antes de subirlo`() = runTest {
+        // Tablet, 2026-10-08: al soltar una columna volvía un instante a su sitio y luego saltaba
+        // al bueno. Cada PUT guardaba su respuesta por separado y la pantalla pasaba por órdenes
+        // intermedios. El orden nuevo tiene que estar en local, entero, antes del primer PUT.
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            val alReves = viewModel.uiState.value.allStacks.reversed()
+
+            viewModel.reorderStacks(alReves)
+
+            assertEquals(listOf(1 to alReves.map { it.id }), stackRepo.applyLocalOrderCalls.toList())
+            assertEquals(0, stackRepo.updateCallsWhenLocalOrderApplied, "el orden local va ANTES de los PUT")
+        }
+    }
+
+    @Test
+    fun `reordenar deja todas las columnas numeradas 0 a n-1 aunque el servidor tuviera empates`() = runTest {
+        // Tableros reales con `order` repetidos o con huecos (0, 0, 999): sólo se subían las
+        // columnas que cambiaban de posición y las demás se quedaban con su número viejo, que
+        // podía empatar con el de la que acababa de llegar. Se sube toda la que no coincida.
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 1, title = "Tablero")
+        stackRepo.stacksFlow.value = listOf(
+            testStack(id = 10, title = "A", boardId = 1, order = 0),
+            testStack(id = 11, title = "B", boardId = 1, order = 0),
+            testStack(id = 12, title = "C", boardId = 1, order = 999)
+        )
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            val stacks = viewModel.uiState.value.allStacks
+            val nuevo = listOf(stacks.first { it.id == 11 }, stacks.first { it.id == 10 }, stacks.first { it.id == 12 })
+
+            viewModel.reorderStacks(nuevo)
+
+            assertEquals(
+                setOf<Pair<Int, Int?>>(10 to 1, 12 to 2),
+                stackRepo.updateStackCalls.toSet(),
+                "B ya tenía 0; A pasa a 1 y C, que estaba en 999, a 2"
             )
         }
     }
