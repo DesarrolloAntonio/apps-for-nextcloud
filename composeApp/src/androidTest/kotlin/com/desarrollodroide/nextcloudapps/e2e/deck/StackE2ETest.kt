@@ -38,13 +38,6 @@ class StackE2ETest : BaseE2ETest() {
         waitFor(3000)
     }
 
-    /**
-     * Checks if a board with the given name exists in the board list.
-     */
-    private fun boardExists(boardName: String): Boolean {
-        waitFor(500)
-        return device.findObject(By.textContains(boardName)) != null
-    }
 
     /**
      * Creates a new board from the board list screen.
@@ -105,7 +98,7 @@ class StackE2ETest : BaseE2ETest() {
      * Must be called from the board list screen (after navigateToDeck).
      */
     private fun ensureTestBoardAndOpen() {
-        if (!boardExists(TEST_BOARD_NAME)) {
+        if (!seededBoardExists(TEST_BOARD_NAME)) {
             takeScreenshot("test_board_not_found_creating")
             createBoard(TEST_BOARD_NAME)
         }
@@ -186,7 +179,7 @@ class StackE2ETest : BaseE2ETest() {
         val stackBounds = stackTitle.visibleBounds
 
         // Find "Stack options" button near the stack title
-        val allMenuButtons = device.findObjects(By.desc("Stack options"))
+        val allMenuButtons = device.findObjects(By.descStartsWith("Stack options"))
         val menuButton = allMenuButtons.firstOrNull { menuBtn ->
             val menuBounds = menuBtn.visibleBounds
             // Menu button should be on the same row (within 80px vertically)
@@ -508,7 +501,7 @@ class StackE2ETest : BaseE2ETest() {
         // ===== CREATE STACK A =====
         clickAddStackButton()
         enterStackName(stackNameA)
-        device.pressBack() // Hide keyboard
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
@@ -517,7 +510,7 @@ class StackE2ETest : BaseE2ETest() {
         // ===== CREATE STACK B =====
         clickAddStackButton()
         enterStackName(stackNameB)
-        device.pressBack() // Hide keyboard
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
@@ -607,7 +600,7 @@ class StackE2ETest : BaseE2ETest() {
         // Create a stack to test deletion on
         clickAddStackButton()
         enterStackName(stackName)
-        device.pressBack()
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
@@ -804,14 +797,14 @@ class StackE2ETest : BaseE2ETest() {
         // ===== CREATE STACK A THEN B =====
         clickAddStackButton()
         enterStackName(stackNameA)
-        device.pressBack()
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
 
         clickAddStackButton()
         enterStackName(stackNameB)
-        device.pressBack()
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
@@ -908,14 +901,14 @@ class StackE2ETest : BaseE2ETest() {
         // ===== CREATE STACK A THEN B =====
         clickAddStackButton()
         enterStackName(stackNameA)
-        device.pressBack()
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)
 
         clickAddStackButton()
         enterStackName(stackNameB)
-        device.pressBack()
+        hideKeyboardIfShown()
         waitFor(500)
         clickAdd()
         waitFor(3000)

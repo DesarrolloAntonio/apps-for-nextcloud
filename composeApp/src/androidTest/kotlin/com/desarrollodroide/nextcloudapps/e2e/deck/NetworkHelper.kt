@@ -61,7 +61,26 @@ object NetworkHelper {
     fun goOffline() {
         disableWifi()
         disableMobileData()
-        Thread.sleep(500)
+        awaitNoConnectivity()
+    }
+
+    /**
+     * Espera a que el sistema dé de verdad la red por perdida. Con sólo medio segundo, el primer test
+     * de una pasada a veces seguía en línea: la columna «creada sin red» llegaba al servidor en el
+     * acto (medido 2026-10-08 en el registro de actividad de Deck) y el test probaba otra cosa.
+     */
+    fun awaitNoConnectivity(timeoutMs: Long = 15_000) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                Thread.sleep(500)
+                return
+            }
+            Thread.sleep(500)
+        }
     }
 
     /**
