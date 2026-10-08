@@ -66,13 +66,19 @@ fun ActivityTabContent(
      * su propio scroll, así que cada una tiene que pintarla.
      */
     header: @Composable () -> Unit = {},
+    /**
+     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
+     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     */
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
     activities: List<Activity>,
     isLoading: Boolean
 ) {
     // Una sola lista con la cabecera de primero. Los estados —cargando, sin actividad— van
     // dentro y no en un `return` temprano: saliendo antes, la pantalla se quedaba sin cabecera,
     // sin pestañas y sin flecha de volver.
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
         item { header() }
 
         when {

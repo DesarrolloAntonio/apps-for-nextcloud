@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +45,12 @@ fun CommentsTabContent(
      * su propio scroll, así que cada una tiene que pintarla.
      */
     header: @Composable () -> Unit = {},
+    /**
+     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
+     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     */
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
     comments: List<Comment>,
     isLoading: Boolean,
     /** Quién soy, para saber qué burbujas van a la derecha. Sin él, todas van a la izquierda. */
@@ -83,6 +91,7 @@ fun CommentsTabContent(
     // rama con comentarios: una tarjeta sin ninguno se quedaba sin cabecera ni pestañas.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { header() }
@@ -225,7 +234,18 @@ fun CommentsTabContent(
                                     // «E2E test comment 1788884070694».
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("card_comment_input"),
+                                        .testTag("card_comment_input")
+                                        // El campo no tenía nombre para accesibilidad (UiAutomator
+                                        // lo marca NAF y TalkBack dice sólo «cuadro de edición»):
+                                        // el texto de ayuda de al lado no llegaba al árbol
+                                        // (autopass 2026-10-07).
+                                        .semantics {
+                                            contentDescription = if (replyingTo != null) {
+                                                "Write a reply"
+                                            } else {
+                                                "Write a comment"
+                                            }
+                                        },
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                                         color = MaterialTheme.colorScheme.onSurface
                                     ),

@@ -169,6 +169,20 @@ fun BoardWorkspacePaneContent(
     // Show error message when it changes
     LaunchedEffect(uiState.error) {
         uiState.error?.let { errorMessage ->
+            // COMMON-9: un tablero nunca descargado y sin red no es un tablero vacío; se dice y se
+            // ofrece reintentar (autopass 2026-10-07).
+            if (errorMessage == BoardContentViewModel.BOARD_NOT_DOWNLOADED) {
+                val result = snackbarHostState.showSnackbar(
+                    message = errorMessage,
+                    actionLabel = "Retry",
+                    duration = SnackbarDuration.Indefinite
+                )
+                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                    viewModel.clearError()
+                    viewModel.refresh()
+                }
+                return@let
+            }
             snackbarHostState.showSnackbar(
                 message = errorMessage,
                 duration = SnackbarDuration.Long

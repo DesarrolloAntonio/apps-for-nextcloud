@@ -42,6 +42,12 @@ fun AttachmentsTabContent(
      * su propio scroll, así que cada una tiene que pintarla.
      */
     header: @Composable () -> Unit = {},
+    /**
+     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
+     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     */
+    listState: androidx.compose.foundation.lazy.LazyListState =
+        androidx.compose.foundation.lazy.rememberLazyListState(),
     attachments: List<Attachment>,
     isLoading: Boolean,
     serverUrl: String,
@@ -66,6 +72,7 @@ fun AttachmentsTabContent(
     // flecha de volver.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { header() }

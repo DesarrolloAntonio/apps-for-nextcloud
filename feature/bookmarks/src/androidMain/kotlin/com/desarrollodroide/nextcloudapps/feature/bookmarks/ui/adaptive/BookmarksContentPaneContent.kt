@@ -720,6 +720,18 @@ fun BookmarksContentPaneContent(
                                 // visible instead of hidden below the fold.
                                 LaunchedEffect(scrollToTopEvent) {
                                     if (scrollToTopEvent > 0) {
+                                        val antes = listState.layoutInfo.totalItemsCount
+                                        listState.animateScrollToItem(0)
+                                        // El evento llega antes de que Room emita la fila nueva, y al
+                                        // insertarse arriba la lista conserva el primer elemento que
+                                        // tenía: el marcador nuevo quedaba por encima, tapado por la
+                                        // cabecera (autopass 2026-10-07, visto en BookmarksTrashE2ETest).
+                                        // Se espera a que cambie el número de filas y se vuelve arriba.
+                                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                                            while (listState.layoutInfo.totalItemsCount == antes) {
+                                                kotlinx.coroutines.delay(50)
+                                            }
+                                        }
                                         listState.animateScrollToItem(0)
                                     }
                                 }

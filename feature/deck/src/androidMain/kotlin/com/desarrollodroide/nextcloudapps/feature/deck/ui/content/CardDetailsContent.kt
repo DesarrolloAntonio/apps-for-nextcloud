@@ -134,6 +134,13 @@ fun CardDetailsContent(
     hero: @Composable () -> Unit = {}
 ) {
     var selectedTabIndex by remember { mutableStateOf(initialTabIndex) }
+    // Un scroll por pestaña, vivo mientras la tarjeta esté abierta: al cambiar de pestaña y volver,
+    // cada una sigue donde estaba (antes Comments volvía arriba del todo; autopass 2026-10-07).
+    // Atados a la tarjeta: en la tablet se cambia de tarjeta sin salir de esta pantalla.
+    val detailsScroll = remember(card.id) { androidx.compose.foundation.ScrollState(0) }
+    val filesList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
+    val commentsList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
+    val activityList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     var localDescription by remember(description) { mutableStateOf(description) }
 
     // Todo lo que va por encima del contenido de la pestaña. Se lo lleva la pestaña dentro de su
@@ -188,6 +195,7 @@ fun CardDetailsContent(
     when (selectedTabIndex) {
             0 -> DetailsTabContent(
                 header = header,
+                scrollState = detailsScroll,
                 card = card,
                 availableLabels = availableLabels,
                 availableUsers = availableUsers,
@@ -208,6 +216,7 @@ fun CardDetailsContent(
             )
             1 -> AttachmentsTabContent(
                 header = header,
+                listState = filesList,
                 attachments = attachments,
                 isLoading = isLoadingAttachments,
                 serverUrl = serverUrl,
@@ -223,6 +232,7 @@ fun CardDetailsContent(
             )
             2 -> CommentsTabContent(
                 header = header,
+                listState = commentsList,
                 comments = comments,
                 isLoading = isLoadingComments,
                 currentUserId = currentUserId,
@@ -231,6 +241,7 @@ fun CardDetailsContent(
             )
             3 -> ActivityTabContent(
                 header = header,
+                listState = activityList,
                 activities = activities,
                 isLoading = isLoadingActivity
             )

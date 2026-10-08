@@ -299,15 +299,40 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         navigateToBoard(FILTER_BOARD)
         swipeToNextStack()
 
-        // `assumeNotNull` en vez de fallar: sin la tarjeta no hay nada que comprobar, y un rojo
-        // permanente por una fixture que no está en caché enseña a ignorar el rojo.
-        val archivada: UiObject2? = findScrolling(By.text("Archived Simple"), maxScrolls = 5)
-        assumeNotNull(
-            "«Archived Simple» no está en la caché —las archivadas se piden aparte—: " +
-                "este test necesita servidor.",
-            archivada
-        )
+        // Las archivadas sólo se piden con «Show archived cards» encendido (autopass 2026-10-07:
+        // antes el test nunca lo encendía y se saltaba siempre). Se enciende aquí y se apaga al
+        // final, porque la preferencia es global y cambiaría lo que ven los demás tests.
+        var encendidoAqui = false
+        var archivada: UiObject2? = findScrolling(By.text("Archived Simple"), maxScrolls = 2)
+        if (archivada == null) {
+            device.wait(Until.findObject(By.desc("View options")), TIMEOUT)?.click()
+            device.wait(Until.findObject(By.text("Show archived cards")), TIMEOUT)?.click()
+            encendidoAqui = true
+            waitFor(1500)
+            if (device.hasObject(By.text("Show archived cards"))) device.pressBack()
+            archivada = device.wait(Until.findObject(By.text("Archived Simple")), 20_000)
+                ?: findScrolling(By.text("Archived Simple"), maxScrolls = 5)
+        }
 
+        try {
+            // `assumeNotNull` en vez de fallar: sin la tarjeta no hay nada que comprobar.
+            assumeNotNull(
+                "«Archived Simple» no está ni con «Show archived cards»: este test necesita servidor.",
+                archivada
+            )
+            comprobarArchivadaSinLapicesNiChips()
+        } finally {
+            if (encendidoAqui) {
+                // Se está en el tablero (`comprobar…` cierra el detalle): se vuelve a apagar.
+                device.wait(Until.findObject(By.desc("View options")), TIMEOUT)?.click()
+                device.wait(Until.findObject(By.text("Show archived cards")), TIMEOUT)?.click()
+                waitFor(800)
+                if (device.hasObject(By.text("Show archived cards"))) device.pressBack()
+            }
+        }
+    }
+
+    private fun comprobarArchivadaSinLapicesNiChips() {
         openCardDetail("Archived Simple")
 
         assertNull(

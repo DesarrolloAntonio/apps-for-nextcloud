@@ -188,6 +188,28 @@ fun NotesAdaptiveScreen(
         }
     }
 
+    // Autopass 2026-10-07: si el ViewModel cierra el editor porque la nota se borró en el servidor,
+    // el scaffold seguía en el destino NoteDetail (panel vacío). Se vuelve a la lista. El borrado
+    // propio ya navega en `onConfirm`, así que para entonces el destino ya no es NoteDetail.
+    // Sólo en la transición editando → no editando (la restauración de AND-2 ya vuelve ella sola
+    // cuando la nota no existe, y no queremos dos «atrás»), y nunca tras un guardado (lo lleva
+    // `awaitingSaveResult`).
+    var editabaAntes by remember { mutableStateOf(uiState.isEditing) }
+    LaunchedEffect(uiState.isEditing, uiState.allNotes) {
+        val acabaDeCerrarse = editabaAntes && !uiState.isEditing
+        editabaAntes = uiState.isEditing
+        if (!acabaDeCerrarse || awaitingSaveResult) return@LaunchedEffect
+        // Y sólo cuando lo ha cerrado ESTO: el borrado propio ya navega en `onConfirm`.
+        if (uiState.snackbarMessage != NotesViewModel.NOTE_DELETED_ON_SERVER) return@LaunchedEffect
+        val abierta = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
+            ?: return@LaunchedEffect
+        if (abierta.noteId > 0 && uiState.allNotes.isNotEmpty() &&
+            uiState.allNotes.none { it.id == abierta.noteId }
+        ) {
+            navigator.navigateBack(BackNavigationBehavior.PopLatest)
+        }
+    }
+
     // En tablet el panel de detalle arranca SIEMPRE en la lista de notas, nunca en un editor
     // (AND-755). Sin esto el detalle sale vacío hasta que tocas algo en la barra lateral.
     LaunchedEffect(isExpanded) {
