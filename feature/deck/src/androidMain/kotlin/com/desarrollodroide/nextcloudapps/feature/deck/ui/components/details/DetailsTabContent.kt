@@ -14,6 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -70,30 +73,35 @@ private fun AssigneesValue(assignedUsers: List<AssignedUser>) {
     val names = assignedUsers.map { it.participant.displayname ?: it.participant.uid }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        assignedUsers.take(3).forEachIndexed { index, assigned ->
-            val name = names[index]
-            Box(
-                modifier = Modifier
-                    .offset(x = (-8 * index).dp)
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(2.dp)
-                    .clip(CircleShape)
-                    .background(generateUserColor(assigned.participant.uid)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = name.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+        // El solape va en el espaciado y no en un `offset` por avatar: antes el texto compensaba el
+        // desplazamiento con un padding de `10 - 8·(n-1)` dp, que con TRES asignados es -6 y Compose
+        // lanza «Padding must be non-negative» — la app se cerraba al abrir la tarjeta, y como el
+        // destino se restaura, al relanzarla también (autopass 2026-10-07).
+        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+            assignedUsers.take(3).forEachIndexed { index, assigned ->
+                val name = names[index]
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(generateUserColor(assigned.participant.uid)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = name.take(1).uppercase(),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
         Text(
             text = names.joinToString(", "),
-            modifier = Modifier.padding(start = (10 - 8 * (assignedUsers.size.coerceAtMost(3) - 1)).dp),
+            modifier = Modifier.padding(start = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
@@ -115,6 +123,11 @@ fun DetailsTabContent(
      * su propio scroll, así que cada una tiene que pintarla.
      */
     header: @Composable () -> Unit = {},
+    /**
+     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
+     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     */
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     card: Card,
     availableLabels: List<Label>,
     availableUsers: List<Owner>,
@@ -138,7 +151,7 @@ fun DetailsTabContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
     ) {
         header()
 
@@ -507,6 +520,12 @@ private fun DescriptionSection(
                     onValueChange = { editingDescription = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Tag y nombre propios: el texto de ayuda del `decorationBox` no llega al
+                        // árbol de accesibilidad, y un test que caía en «el primer EditText»
+                        // escribía la descripción en el TÍTULO (quedaban tarjetas
+                        // «DETAIL_…E2Edesc…» en `card_tests`; autopass 2026-10-07).
+                        .testTag("card_description_input")
+                        .semantics { contentDescription = "Description" }
                         .heightIn(min = 150.dp)
                         .background(
                             MaterialTheme.colorScheme.surfaceContainerHigh,

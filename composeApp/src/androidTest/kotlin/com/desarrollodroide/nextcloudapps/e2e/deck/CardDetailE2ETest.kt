@@ -85,7 +85,14 @@ class CardDetailE2ETest : CardDetailE2EBase() {
                 device.waitForIdle(800)
                 return@repeat
             }
-            boton.click()
+            // El `UiObject2` caduca si la columna se recompone entre buscarlo y tocarlo
+            // (`StaleObjectException`, medido en el autopass 2026-10-07): se vuelve a buscar.
+            try {
+                boton.click()
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                device.waitForIdle(500)
+                return@repeat
+            }
             if (device.wait(Until.hasObject(By.textContains("Add Card to")), 3_000)) {
                 waitFor(500)
                 return
@@ -261,7 +268,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         selectTab("Comments")
         val noComments = device.wait(Until.findObject(By.text("No comments yet")), TIMEOUT)
         assertNotNull("'No comments yet' should be visible", noComments)
-        val commentInput = device.findObject(By.textContains("Write a comment"))
+        val commentInput = device.findObject(By.res("card_comment_input"))
         assertNotNull("Comment input should be visible", commentInput)
 
         // Activity tab — verify activity section
@@ -456,13 +463,12 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             // Find the description text field and enter text
             // BasicTextField in Compose doesn't respond to UIAutomator's .text setter,
             // so we click the field to focus it and then paste from clipboard.
+            // Por tag: el «primer EditText» de la pantalla es el TÍTULO de la tarjeta (cabecera), y
+            // así acababa la descripción escrita en el título (autopass 2026-10-07).
             val descField = device.wait(
-                Until.findObject(By.textContains("Add a description")),
+                Until.findObject(By.res("card_description_input")),
                 TIMEOUT
-            ) ?: device.wait(
-                Until.findObject(By.clazz("android.widget.EditText")),
-                TIMEOUT
-            ) ?: throw AssertionError("Could not find description text field")
+            ) ?: throw AssertionError("Could not find description text field (card_description_input)")
             descField.click()
             waitFor(500)
             typeTextViaShell(testDescription)
@@ -577,7 +583,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         assertNotNull("'No comments yet' should be visible", noComments)
 
         // Verify comment input field is present
-        val commentInput = device.findObject(By.textContains("Write a comment"))
+        val commentInput = device.findObject(By.res("card_comment_input"))
         assertNotNull("Comment input placeholder should be visible", commentInput)
 
         // Verify send button exists
@@ -644,33 +650,48 @@ class CardDetailE2ETest : CardDetailE2EBase() {
                 waitForTextContains(commentText)
             )
 
-            // Verify "No comments yet" is gone
-            val noCommentsAfter = device.findObject(By.text("No comments yet"))
+            // Verify "No comments yet" is gone. Con plazo: el texto del comentario lo encuentra
+            // `waitForTextContains` ya en el CAMPO, antes de que el envío vuelva del servidor, y en
+            // ese instante el estado vacío sigue ahí (rojo del autopass 2026-10-07; a mano, al
+            // llegar la respuesta desaparece).
             assertTrue(
                 "'No comments yet' should be hidden after adding a comment",
-                noCommentsAfter == null
+                device.wait(Until.gone(By.text("No comments yet")), 20_000)
             )
 
+            // ¡Ojo! «Delete» es también la descripción de la tecla de borrar de Gboard, y el
+            // teclado sigue abierto tras enviar: `By.desc("Delete")` tocaba la TECLA y el diálogo
+            // no salía nunca (medido con grabación de pantalla, autopass 2026-10-07). Se acota al
+            // paquete de la app.
+            val borrarDelComentario = By.desc("Delete").pkg(
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.packageName
+            )
             // Delete the comment. Con plazo largo: la fila del comentario acaba de llegar del
             // servidor y sus acciones tardan un poco más en estar en el árbol que su texto.
             val limite = System.currentTimeMillis() + 20_000
-            var deleteButton = device.findObject(By.desc("Delete"))
+            var deleteButton = device.findObject(borrarDelComentario)
             while (deleteButton == null && System.currentTimeMillis() < limite) {
                 device.waitForIdle(500)
-                deleteButton = device.findObject(By.desc("Delete"))
+                deleteButton = device.findObject(borrarDelComentario)
             }
             if (deleteButton == null) {
                 takeScreenshot("comment_delete_not_found")
                 throw AssertionError("Could not find Delete button on comment")
             }
-            deleteButton.click()
-            waitFor(1000)
-
-            // Wait for confirmation dialog to appear (title: "Delete comment")
-            val dialogTitle = device.wait(
-                Until.findObject(By.text("Delete comment")),
-                TIMEOUT
-            )
+            // Wait for confirmation dialog to appear (title: "Delete comment"). Se reintenta: la
+            // fila del comentario se vuelve a pintar cuando llega la respuesta del servidor (la
+            // optimista se sustituye por la real) y un toque en ese momento cae en la fila vieja
+            // — a mano el diálogo sale siempre (autopass 2026-10-07).
+            var dialogTitle: androidx.test.uiautomator.UiObject2? = null
+            repeat(3) {
+                if (dialogTitle != null) return@repeat
+                try {
+                    (device.findObject(borrarDelComentario) ?: deleteButton).click()
+                } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                    // se busca de nuevo en la siguiente vuelta
+                }
+                dialogTitle = device.wait(Until.findObject(By.text("Delete comment")), 5_000)
+            }
             assertNotNull("Delete confirmation dialog should appear", dialogTitle)
 
             // Click the "Delete" confirmation button in the dialog

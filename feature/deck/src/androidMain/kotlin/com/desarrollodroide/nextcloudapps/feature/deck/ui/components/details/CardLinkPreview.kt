@@ -57,7 +57,10 @@ fun CardLinkPreview(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(PreviewHeight)
+            // La altura fija es para la miniatura. Sin ella, la tarjeta se ajusta al texto: con
+            // `height` a secas un enlace sin og:image dejaba un hueco vacío debajo del dominio
+            // (CARD-11, autopass 2026-10-07).
+            .then(if (reference.imageUrl != null) Modifier.height(PreviewHeight) else Modifier)
             // `openUrl` (core/common) y no `uriHandler.openUri`: la URL sale de una tarjeta que
             // puede haber escrito cualquiera, y allí está la allowlist http/https (O5-P0-3).
             .clickable { openUrl(reference.link) },
