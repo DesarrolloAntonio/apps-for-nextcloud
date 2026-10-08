@@ -79,6 +79,8 @@ fun StackColumnCard(
      * Las tarjetas NO dependen de esto: para ellas basta con `edit`.
      */
     canManage: Boolean = true,
+    /** Se puede arrastrar por la cabecera para reordenar. Ver `canDragColumns` en `BoardTabsContent`. */
+    canDragColumn: Boolean = canManage,
     onRenameStack: () -> Unit,
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit,
@@ -144,6 +146,7 @@ fun StackColumnCard(
                 kanbanState = kanbanState,
                 isDragDropEnabled = isDragDropEnabled && !isOverlay,
                 canManage = canManage,
+                canDragColumn = canDragColumn,
                 onRenameStack = onRenameStack,
                 onArchiveAllCards = onArchiveAllCards,
                 onDeleteStack = onDeleteStack
@@ -207,14 +210,16 @@ private fun StackHeader(
     kanbanState: KanbanReorderState<Card>?,
     isDragDropEnabled: Boolean,
     canManage: Boolean,
+    canDragColumn: Boolean,
     onRenameStack: () -> Unit,
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    // Header modifier — register with kanban state for column drag detection
-    val headerModifier = if (kanbanState != null && isDragDropEnabled) {
+    // Header modifier — register with kanban state for column drag detection, sólo cuando se
+    // puede arrastrar (ver `canDragColumns` en `BoardTabsContent`: `manage` y dos columnas a la vista).
+    val headerModifier = if (kanbanState != null && isDragDropEnabled && canDragColumn) {
         Modifier
             .fillMaxWidth()
             .kanbanColumnHeader(

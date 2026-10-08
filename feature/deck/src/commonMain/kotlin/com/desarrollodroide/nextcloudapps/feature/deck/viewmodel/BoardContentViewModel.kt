@@ -1238,11 +1238,16 @@ class BoardContentViewModel(
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
-                    // Build a map of stack ID -> old position (index in sorted list)
-                    val sortedCurrent = currentStacks.sortedBy { it.order }
-                    val oldPositionById = sortedCurrent.mapIndexed { index, stack ->
-                        stack.id to index
-                    }.toMap()
+                    // El orden entero va a local de una vez ANTES de subir nada. Si no, cada PUT
+                    // guardaba su respuesta por separado y la pantalla pasaba por órdenes
+                    // intermedios: la columna volvía un instante a su sitio y luego saltaba
+                    // (tablet, 2026-10-08).
+                    manageStacksUseCase.applyLocalOrder(boardId, reorderedStacks.map { it.id })
+
+                    // Se sube toda columna cuyo `order` no sea ya su posición, no sólo las que se
+                    // han movido: los tableros reales traen empates y huecos (0, 0, 999), y una
+                    // columna quieta con su número viejo podía empatar con la que llegaba.
+                    val currentOrderById = currentStacks.associate { it.id to it.order }
 
                     // COMMON-20: igual que arriba. Reordenar columnas y que alguna no suba deja
                     // el tablero en un orden que NO es el que el usuario acaba de dejar, y sin el
@@ -1250,8 +1255,7 @@ class BoardContentViewModel(
                     var failed = 0
                     var lastError: String? = null
                     reorderedStacks.forEachIndexed { newOrder, stack ->
-                        val oldOrder = oldPositionById[stack.id] ?: -1
-                        if (oldOrder != newOrder) {
+                        if (currentOrderById[stack.id] != newOrder) {
                             manageStacksUseCase.updateStack(
                                 account = account,
                                 boardId = boardId,

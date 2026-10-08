@@ -26,7 +26,8 @@ fun BoardDisplayOptionsMenu(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    onReorderStacks: () -> Unit = {},
+    /** Null = sin la opción: mover columnas pide `manage` y sin él el servidor da 403. */
+    onReorderStacks: (() -> Unit)? = null,
     /** AND-754: recargar el tablero contra el servidor. Null = sin acción de refresco. */
     onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -73,9 +74,11 @@ fun BoardDisplayOptionsMenu(
                 onToggleArchivedCards = onToggleArchivedCards,
                 onToggleCompactMode = onToggleCompactMode,
                 onToggleCardCoverImages = onToggleCardCoverImages,
-                onReorderStacks = {
-                    expanded = false
-                    onReorderStacks()
+                onReorderStacks = onReorderStacks?.let {
+                    {
+                        expanded = false
+                        it()
+                    }
                 },
                 onRefresh = onRefresh?.let {
                     {
@@ -96,7 +99,8 @@ private fun ColumnScope.ViewMenuContent(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    onReorderStacks: () -> Unit = {},
+    /** Null = sin la opción: mover columnas pide `manage` y sin él el servidor da 403. */
+    onReorderStacks: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null
 ) {
     // Show archived cards
@@ -159,12 +163,14 @@ private fun ColumnScope.ViewMenuContent(
     AppDropdownMenuDivider()
 
     // Reorder lists
-    ViewMenuItem(
-        text = "Reorder lists",
-        icon = Icons.Outlined.SwapVert,
-        accent = AppMenuAccent.Purple,
-        onClick = onReorderStacks
-    )
+    if (onReorderStacks != null) {
+        ViewMenuItem(
+            text = "Reorder lists",
+            icon = Icons.Outlined.SwapVert,
+            accent = AppMenuAccent.Purple,
+            onClick = onReorderStacks
+        )
+    }
 
     // AND-754: recargar contra el servidor. Aquí y no como pull-to-refresh porque el gesto
     // vertical ya lo tienen las columnas del kanban y el drag & drop de tarjetas.

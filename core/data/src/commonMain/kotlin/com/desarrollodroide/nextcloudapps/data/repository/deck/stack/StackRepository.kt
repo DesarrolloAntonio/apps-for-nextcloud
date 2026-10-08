@@ -68,6 +68,13 @@ interface StackRepository {
     fun observeAllPendingUpdateStacks(): Flow<List<Stack>>
     fun observeAllPendingDeleteStacks(): Flow<List<Stack>>
 
+    /**
+     * Escribe en local, de una vez, el orden que acaba de dejar el usuario (posición = índice).
+     * Se llama antes de subir el reordenado: si no, cada respuesta del servidor llegaba por
+     * separado y la pantalla pasaba por órdenes intermedios (la columna «volvía» y luego saltaba).
+     */
+    suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {}
+
     suspend fun markStackAsSynced(stackId: Int)
 
     /** Como `BoardRepository.discardPendingBoardUpdate`, para una lista. */

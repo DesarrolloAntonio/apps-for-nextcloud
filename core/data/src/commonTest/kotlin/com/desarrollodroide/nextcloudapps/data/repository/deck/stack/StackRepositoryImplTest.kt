@@ -215,4 +215,19 @@ class StackRepositoryImplTest {
         assertTrue(b.order > a.order, "B se creó después: va detrás (A=${a.order}, B=${b.order})")
         assertTrue(enPantalla == listOf("A", "B"), "el orden de la pantalla es el de creación: $enPantalla")
     }
+
+    @Test
+    fun `el orden local se escribe entero con la posicion de cada columna`() = runTest {
+        api.createStackError = RuntimeException("Connection refused")
+        val a = repository.createStack(stackTestAccount, boardId = 1, title = "A", order = 0).getOrThrow()
+        val b = repository.createStack(stackTestAccount, boardId = 1, title = "B", order = 0).getOrThrow()
+        val c = repository.createStack(stackTestAccount, boardId = 1, title = "C", order = 0).getOrThrow()
+
+        repository.applyLocalOrderInTransaction(boardId = 1, orderedStackIds = listOf(c.id, a.id, b.id))
+
+        assertTrue(
+            db.stackDao().getStacksByBoardId(1).map { it.title } == listOf("C", "A", "B"),
+            "la pantalla tiene que ver ya el orden nuevo"
+        )
+    }
 }
