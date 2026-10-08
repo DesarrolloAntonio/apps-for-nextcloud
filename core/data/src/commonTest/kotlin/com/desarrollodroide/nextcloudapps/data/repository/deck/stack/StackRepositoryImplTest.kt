@@ -200,4 +200,19 @@ class StackRepositoryImplTest {
             "tenía que quedarse pendiente para subirla luego"
         )
     }
+
+    @Test
+    fun `sin red dos columnas seguidas quedan en el orden en que se crearon`() = runTest {
+        // Medido 2026-10-08: las dos salían con `order = 999` (el valor por defecto del caso de
+        // uso) y el empate ponía la SEGUNDA delante. La columna recién creada aparecía antes que
+        // la anterior, y el E2E «Stack B should exist locally» la buscaba donde no estaba.
+        api.createStackError = RuntimeException("Connection refused")
+
+        val a = repository.createStack(stackTestAccount, boardId = 1, title = "A", order = 999).getOrThrow()
+        val b = repository.createStack(stackTestAccount, boardId = 1, title = "B", order = 999).getOrThrow()
+
+        val enPantalla = db.stackDao().getStacksByBoardId(1).map { it.title }
+        assertTrue(b.order > a.order, "B se creó después: va detrás (A=${a.order}, B=${b.order})")
+        assertTrue(enPantalla == listOf("A", "B"), "el orden de la pantalla es el de creación: $enPantalla")
+    }
 }
