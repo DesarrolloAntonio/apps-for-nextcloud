@@ -115,6 +115,17 @@ abstract class BaseE2ETest {
      * Es el fallo más caro que teníamos: **41 de los 51** de la pasada completa del 2026-08-20
      * eran esto, repartidos por seis clases.
      */
+    /**
+     * ¿Existe ya el tablero sembrado? Con los datos recién borrados la lista llega del primer sync
+     * unos segundos después de entrar en Deck, y mirar a los 500 ms decía «no» siempre: cada test
+     * creaba otro `stack_tests` y el servidor acumuló decenas (2026-10-08). Espera a que aparezca
+     * y sólo después lo busca bajando por la lista.
+     */
+    protected fun seededBoardExists(boardName: String, timeoutMs: Long = 20_000L): Boolean {
+        if (device.wait(Until.hasObject(By.textContains(boardName)), timeoutMs)) return true
+        return findBoardScrolling(boardName) != null
+    }
+
     protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? =
         findScrolling(By.textContains(boardName), maxScrolls)
 
@@ -173,6 +184,22 @@ abstract class BaseE2ETest {
      * Takes a screenshot for debugging purposes.
      * Screenshots are saved to /sdcard/Pictures/e2e_tests/
      */
+    /**
+     * Cierra el teclado SÓLO si está a la vista. Los diálogos de crear lista o tablero se abren sin
+     * teclado y el texto se escribe con `setText`, que no lo saca; un `pressBack()` «para esconder
+     * el teclado» cerraba entonces el diálogo y la lista no llegaba a crearse. Era la causa de
+     * «Stack B should exist locally» y de casi todos los rojos del antiguo `StackOfflineE2ETest`
+     * (medido 2026-10-08: `mInputShown=false` con el diálogo abierto).
+     */
+    protected fun hideKeyboardIfShown() {
+        val out = InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("dumpsys input_method")
+            .let { pfd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() } }
+        if (out.contains("mInputShown=true")) {
+            device.pressBack()
+        }
+    }
+
     protected fun takeScreenshot(name: String) {
         val file = File("/sdcard/Pictures/e2e_tests/${name}_${System.currentTimeMillis()}.png")
         file.parentFile?.mkdirs()
