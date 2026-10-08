@@ -373,10 +373,11 @@ class BoardContentViewModel(
                             _apiLoadComplete.value = true
                         }
                         .onFailure { error ->
-                            // Only show error if we don't have local data
-                            if (_board.value == null) {
-                                _error.value = error.message
-                            }
+                            // COMMON-9 (autopass 2026-10-07): `LoadBoardUseCase` sólo falla cuando
+                            // no hay NADA del tablero en local. Antes se callaba si el tablero
+                            // estaba en la lista (siempre lo está: por eso se ha podido abrir) y se
+                            // veían sus listas vacías como si no tuviera tarjetas.
+                            _error.value = if (_board.value == null) error.message else BOARD_NOT_DOWNLOADED
                             logger.e(error) { "Error loading board from API" }
                             _apiLoadComplete.value = true // Mark as complete even on failure
                         }
@@ -428,7 +429,9 @@ class BoardContentViewModel(
                 loadBoardUseCase(boardId, forceRefresh = true)
                     .onFailure { error ->
                         logger.e(error) { "Refresh failed for board $boardId" }
-                        _error.value = error.message
+                        // Mismo criterio que en loadBoard: el caso de uso sólo falla sin nada local.
+                        _error.value = null
+                        _error.value = BOARD_NOT_DOWNLOADED
                     }
                 if (showArchivedCards.value) {
                     loadBoardUseCase.fetchArchivedCards(boardId)
@@ -1641,6 +1644,14 @@ class BoardContentViewModel(
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
         return manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId, type)
+    }
+
+    companion object {
+        /**
+         * El tablero está en la lista pero nunca se han descargado sus tarjetas, y no hay red
+         * (COMMON-9). La pantalla lo enseña con «Retry».
+         */
+        const val BOARD_NOT_DOWNLOADED = "This board hasn't been downloaded yet. Connect and try again."
     }
 }
 

@@ -235,6 +235,23 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun `borrar un marcador de una carpeta ajena de solo lectura NO se da por hecho`() = runTest {
+        // Autopass 2026-10-07, medido en el NAS: A borra un marcador de una carpeta que B le comparte
+        // en sólo lectura; el servidor contesta 400 «Not found» al quitarlo de la carpeta. El fallo
+        // se leía como «sin red»: el marcador desaparecía, salía «1 bookmark deleted» y quedaba
+        // PENDING_DELETE para siempre (el drenaje lo reintentaría sin fin).
+        dao.stored.add(bookmarkEntity(id = 790, accountId = accId, folders = "167"))
+        fakeApi.failWith = HttpException(400, "Not found")
+
+        val result = repository.deleteBookmark(account, 790)
+
+        assertTrue(result.isFailure, "un rechazo del servidor no es un borrado")
+        assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
+        val visible = repository.observeBookmarks(account).first()
+        assertTrue(visible.any { it.id == 790 }, "el marcador tiene que volver a la lista")
+    }
+
+    @Test
     fun deleteBookmark_offlineCreatedTempId_dropsLocallyWithoutApi() = runTest {
         dao.stored.add(
             bookmarkEntity(id = -900, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE)

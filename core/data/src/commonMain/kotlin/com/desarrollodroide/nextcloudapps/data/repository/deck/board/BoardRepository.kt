@@ -59,6 +59,18 @@ interface BoardRepository {
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
 
+    /**
+     * Descarta una edición pendiente: sale de la cola y el siguiente refresco trae la del servidor.
+     *
+     * No basta con [markBoardAsSynced]: la edición sin red dejó `lastModified` = ahora, y la mezcla
+     * de dos filas SYNCED se queda con la más reciente, o sea con la local descartada; y la lista
+     * daba 304 de todos modos (autopass 2026-10-07). La implementación real pone `lastModified` a 0.
+     */
+    suspend fun discardPendingBoardUpdate(boardId: Int) {
+        markBoardAsSynced(boardId)
+        clearBoardsCache()
+    }
+
     /** Deshace un borrado local pendiente: el tablero vuelve a estar (QA-A5-01). */
     suspend fun undoPendingBoardDelete(boardId: Int)
     suspend fun deletePendingBoard(boardId: Int)

@@ -62,7 +62,14 @@ internal sealed interface Desenlace412 {
     data class SoloLectura(val remoto: Note) : Desenlace412
 
     /** El contenido chocó de verdad: lo decide el usuario. */
-    data class Conflicto(val remoto: Note?) : Desenlace412
+    data class Conflicto(val remoto: Note) : Desenlace412
+
+    /**
+     * No se pudo leer la versión del servidor (la red se cortó justo después del 412). No hay nada
+     * que comparar: aparcarlo como conflicto enseñaba un conflicto contra un lado VACÍO. Se queda
+     * pendiente y el siguiente intento lo decide con datos (autopass 2026-10-07).
+     */
+    data object SinLeer : Desenlace412
 }
 
 /**
@@ -72,7 +79,7 @@ internal sealed interface Desenlace412 {
  * Una fila sin campos apuntados ([tocados] `null`) se juzga como antes: por el contenido.
  */
 internal fun desenlace412(local: NoteEntity, remoto: Note?, tocados: Set<String>?): Desenlace412 {
-    if (remoto == null) return Desenlace412.Conflicto(null)
+    if (remoto == null) return Desenlace412.SinLeer
     val campos = tocados ?: setOf(CamposNota.CONTENIDO)
     fun igual(campo: String) = when (campo) {
         CamposNota.TITULO -> remoto.title == local.title

@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.deck.userAssignmentOperationId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -190,6 +191,9 @@ class SyncPendingOperationsUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf(7), boardRepository.marcadosSynced)
         assertTrue(boardRepository.borradosDeshechos.isEmpty())
+        // Autopass 2026-10-07: sin invalidar el ETag, el siguiente refresco daba 304 y el título
+        // descartado se quedaba en el móvil para siempre (y viajaba en el siguiente PUT del tablero).
+        assertTrue(boardRepository.clearBoardsCacheCalled, "hay que volver a leer el tablero del servidor")
     }
 
     @Test
@@ -228,6 +232,7 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `discardPendingOperation STACK_UPDATE marks stack as synced`() = runTest {
+        cardRepository.boardIdByStackId[99] = 10
         val operation = PendingSyncOperation(
             id = "op5",
             type = PendingSyncOperationType.STACK_UPDATE,
@@ -241,6 +246,8 @@ class SyncPendingOperationsUseCaseTest {
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(99), stackRepository.syncedStackIds)
+        // Igual que con el tablero: sin invalidar el ETag del tablero, el nombre descartado se queda.
+        assertEquals(10, stackRepository.clearStacksCacheBoardId)
     }
 
     @Test
@@ -313,5 +320,33 @@ class SyncPendingOperationsUseCaseTest {
         // No cards or stacks should be affected
         assertTrue(cardRepository.deletedPendingCardIds.isEmpty())
         assertTrue(stackRepository.deletedPendingStackIds.isEmpty())
+    }
+
+    // ── El contador del tablero (autopass 2026-10-07, pasada iOS) ──
+
+    @Test
+    fun `el contador del tablero cuenta una asignacion y una etiqueta sin red`() = runTest {
+        // Tras «Assign to me» sin red la lista de tableros decía 1 y el tablero 0: sólo contaba
+        // listas y tarjetas, no asignaciones, etiquetas ni comentarios.
+        cardRepository.allCards = listOf(testCard(id = 7, stackId = 10), testCard(id = 8, stackId = 99))
+        cardRepository.pendingAssignUsers = listOf(
+            com.desarrollodroide.nextcloudapps.model.deck.AssignedUser(
+                id = -1, cardId = 7,
+                participant = com.desarrollodroide.nextcloudapps.model.deck.Owner("yo", "yo", "yo")
+            )
+        )
+        cardRepository.pendingLabelAssignments = listOf(
+            com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel(
+                cardId = 7, labelId = 3, cardTitle = "t", labelTitle = "l"
+            ),
+            // La tarjeta 8 es de otro tablero: no cuenta aquí.
+            com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel(
+                cardId = 8, labelId = 3, cardTitle = "t", labelTitle = "l"
+            )
+        )
+
+        val count = useCase.observePendingSyncCountForBoard(boardId = 1, stackIds = setOf(10)).first()
+
+        assertEquals(2, count)
     }
 }

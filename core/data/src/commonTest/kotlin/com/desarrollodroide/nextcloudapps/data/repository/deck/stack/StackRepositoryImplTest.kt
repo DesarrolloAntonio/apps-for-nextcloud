@@ -72,6 +72,35 @@ class StackRepositoryImplTest {
         overdue = 0
     )
 
+    // ── COMMON-9: un tablero cuyas tarjetas nunca se descargaron no se enseña como vacío ──
+
+    @Test
+    fun `sin red un tablero nunca descargado da error aunque sus listas vengan de la lista de tableros`() = runTest {
+        // Autopass 2026-10-07, medido: las listas llegan con `GET /boards?details=true` (sin
+        // tarjetas). Abrir sin red un tablero que nunca se había abierto enseñaba sus listas
+        // VACÍAS («No cards yet») en vez de un error con «Retry»: el servidor tenía una tarjeta.
+        db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
+        db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
+        api.getStacksError = RuntimeException("Unable to resolve host")
+
+        val result = repository.getStacks(stackTestAccount, boardId = 1)
+
+        assertTrue(result.isFailure, "no hay nada descargado de este tablero: es un error, no un tablero vacío")
+    }
+
+    @Test
+    fun `sin red un tablero ya descargado sigue saliendo de la cache`() = runTest {
+        // La pareja: con sus tarjetas en Room (se abrió alguna vez con red), sin red se enseña.
+        db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
+        db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
+        db.store.cards[100] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard(100, stackId = 10)
+        api.getStacksError = RuntimeException("Unable to resolve host")
+
+        val result = repository.getStacks(stackTestAccount, boardId = 1)
+
+        assertTrue(result.isSuccess, "offline-first: lo descargado se enseña: ${result.exceptionOrNull()}")
+    }
+
     @Test
     fun `DATA-23 una card movida de stack en el servidor conserva sus comentarios`() = runTest {
         db.store.boards[1] = deckBoard(1)

@@ -212,6 +212,13 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
         }
     }
 
+    override suspend fun discardLocalUpdate(boardId: Int) {
+        store.boards[boardId]?.let {
+            store.boards[boardId] = it.copy(syncStatus = SyncStatus.SYNCED, lastModified = 0)
+            store.touch()
+        }
+    }
+
     override suspend fun getAllBoardsSync(): List<BoardEntity> =
         store.boards.values.sortedByDescending { it.lastModified }
 
@@ -286,6 +293,13 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
     override suspend fun undoLocalDelete(stackId: Int) {
         store.stacks[stackId]?.let {
             store.stacks[stackId] = it.copy(syncStatus = SyncStatus.SYNCED, deletedAt = 0)
+            store.touch()
+        }
+    }
+
+    override suspend fun discardLocalUpdate(stackId: Int) {
+        store.stacks[stackId]?.let {
+            store.stacks[stackId] = it.copy(syncStatus = SyncStatus.SYNCED, lastModified = 0)
             store.touch()
         }
     }
@@ -374,7 +388,15 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
     private fun visible() = store.cards.values
         .filter { it.syncStatus != SyncStatus.PENDING_DELETE && it.deletedAt == 0 }
 
-    override fun observeVisibleCards(): Flow<List<CardEntity>> = store.observe { visible() }
+    /**
+     * Room sólo reemite una consulta cuando cambia una tabla que LEE. El store falso reemite con
+     * cualquier escritura, así que un test que necesite la invalidación por tabla pone aquí un flujo
+     * que sólo cambia cuando cambia `cards`.
+     */
+    var visibleCardsFlowOverride: Flow<List<CardEntity>>? = null
+
+    override fun observeVisibleCards(): Flow<List<CardEntity>> =
+        visibleCardsFlowOverride ?: store.observe { visible() }
 
     override suspend fun getVisibleCards(): List<CardEntity> = visible()
 
@@ -701,6 +723,9 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
         store.assignedUsers.values.filter { it.cardId == cardId && it.syncStatus != excludeStatus }
     }
 
+    override fun observeVisibleAssignedUsers(excludeStatus: SyncStatus): Flow<List<AssignedUserEntity>> =
+        store.observe { store.assignedUsers.values.filter { it.syncStatus != excludeStatus } }
+
     override suspend fun insertAssignedUser(assignedUser: AssignedUserEntity) {
         insertedUsers.add(assignedUser)
         store.assignedUsers[key(assignedUser.cardId, assignedUser.participantUid)] = assignedUser
@@ -985,7 +1010,12 @@ class FakeDeckApi : DeckApi {
     }
 
     // Unused methods
-    override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse = throw NotImplementedError()
+    var boardsResponse: BoardsResponse? = null
+    val boardsIfNoneMatch = mutableListOf<String?>()
+    override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse {
+        boardsIfNoneMatch += ifNoneMatch
+        return boardsResponse ?: throw NotImplementedError()
+    }
     override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
     /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-07). */
@@ -1004,8 +1034,12 @@ class FakeDeckApi : DeckApi {
     /** Respuesta de `GET /boards/{id}/stacks`: la usan los tests de `StackRepositoryImpl`. */
     var getStacksResult: StacksResponse? = null
 
-    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse =
-        getStacksResult ?: throw NotImplementedError()
+    /** Si está puesto, `getStacks` lanza esto (p. ej. sin red). */
+    var getStacksError: Throwable? = null
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
+        getStacksError?.let { throw it }
+        return getStacksResult ?: throw NotImplementedError()
+    }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
     override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
     /** Si está puesto, `createStack` lanza esto en vez de responder. Para los tests de 403. */

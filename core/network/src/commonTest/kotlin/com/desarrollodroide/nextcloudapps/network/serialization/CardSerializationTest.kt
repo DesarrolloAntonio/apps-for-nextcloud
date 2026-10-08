@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.serialization
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import kotlinx.serialization.json.Json
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.toRequestJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -558,5 +559,31 @@ class CardSerializationTest {
         assertEquals(2, card.order)
         assertEquals("antonio", card.owner.uid)                     // bare-string owner
         assertEquals("antonio", card.owner.primaryKey)
+    }
+
+    @Test
+    fun `el PUT de una tarjeta sin color manda color null explicito`() {
+        // Autopass 2026-10-07, medido contra Deck en Nextcloud 35: en el PUT de una tarjeta, omitir
+        // `startdate`/`duedate`/`done` los BORRA, pero omitir `color` lo DEJA COMO ESTABA. Con
+        // `explicitNulls = false` (el Json de la app) un color null no viajaba, y quitar el color
+        // de una tarjeta no llegaba nunca al servidor. Sólo un `"color": null` explícito lo quita.
+        val appJson = Json { explicitNulls = false; encodeDefaults = true }
+        val body = com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO(
+            title = "t", type = "plain", color = null
+        ).toRequestJson(appJson)
+
+        assertTrue("color" in body, "sin la clave, el servidor conserva el color viejo")
+        assertEquals(kotlinx.serialization.json.JsonNull, body["color"])
+    }
+
+    @Test
+    fun `el PUT de una tarjeta con color lo manda tal cual`() {
+        val appJson = Json { explicitNulls = false; encodeDefaults = true }
+        val body = com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO(
+            title = "t", type = "plain", color = "31CC7C"
+        ).toRequestJson(appJson)
+
+        assertEquals("\"31CC7C\"", body["color"].toString())
+        assertTrue("startdate" !in body, "lo demás sigue igual que con el Json de la app")
     }
 }

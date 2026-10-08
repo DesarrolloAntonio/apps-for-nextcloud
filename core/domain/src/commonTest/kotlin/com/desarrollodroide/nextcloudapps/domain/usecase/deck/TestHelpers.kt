@@ -255,8 +255,11 @@ class FakeCardRepository : CardRepository {
     override suspend fun getAllCards() = allCards
     override suspend fun getPendingAssignUsers() = emptyList<AssignedUser>()
     override suspend fun getPendingUnassignUsers() = emptyList<AssignedUser>()
-    override fun observePendingAssignUsers() = flowOf(emptyList<AssignedUser>())
+    var pendingAssignUsers: List<AssignedUser> = emptyList()
+    var pendingLabelAssignments: List<com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel> = emptyList()
+    override fun observePendingAssignUsers() = flowOf(pendingAssignUsers)
     override fun observePendingUnassignUsers() = flowOf(emptyList<AssignedUser>())
+    override fun observePendingLabelAssignments() = flowOf(pendingLabelAssignments)
     val syncedAssignedUsers = mutableListOf<Pair<Int, String>>()
     val discardedPendingAssigns = mutableListOf<Pair<Int, String>>()
     override suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String) {

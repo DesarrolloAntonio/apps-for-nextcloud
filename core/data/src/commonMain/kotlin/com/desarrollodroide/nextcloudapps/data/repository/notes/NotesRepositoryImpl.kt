@@ -468,7 +468,10 @@ class NotesRepositoryImpl(
                 return true
             }
             is Desenlace412.Conflicto ->
-                noteDao.markNoteConflict(noteId, accId, desenlace.remoto?.content, desenlace.remoto?.etag)
+                noteDao.markNoteConflict(noteId, accId, desenlace.remoto.content, desenlace.remoto.etag)
+            // La fila ya está PENDING_UPDATE: la cola lo reintenta y entonces se decide con datos.
+            Desenlace412.SinLeer ->
+                logger.w { "412 en la nota $noteId sin poder leer el servidor; queda pendiente" }
         }
         return false
     }

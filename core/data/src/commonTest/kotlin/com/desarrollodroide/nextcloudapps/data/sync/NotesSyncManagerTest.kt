@@ -120,6 +120,25 @@ class NotesSyncManagerTest {
     }
 
     @Test
+    fun `un 412 sin poder leer la version del servidor no se presenta como conflicto`() = runTest {
+        // Autopass 2026-10-07 (TESTING_PENDING, Notes: «412 + red cortada no deja "Se…" en
+        // conflictos»): si el GET de la nota falla justo después del 412, se aparcaba en CONFLICT
+        // con el lado del servidor VACÍO — la bandeja enseñaba un conflicto contra nada, y «Keep
+        // theirs» habría dejado la nota en blanco. Sin la versión remota no hay nada que decidir:
+        // se queda pendiente y el siguiente drenaje lo resuelve con datos.
+        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
+        api.notesToReturn = emptyList()                       // el GET de la nota falla
+        api.throwOnUpdate = HttpException(412, "Precondition Failed")
+
+        syncManager.pushPending(account)
+
+        val fila = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, fila.syncStatus)
+        assertNull(fila.conflictRemoteContent)
+        assertEquals("lo que escribí yo", fila.content)
+    }
+
+    @Test
     fun `una categoria cambiada sin red sube aunque otro la marcara favorita`() = runTest {
         // QA17-07b-01. Sin red se cambió la categoría; mientras, alguien marcó la nota favorita desde
         // la web, lo que le cambia el etag. Al drenar, el PUT se llevaba un 412, el contenido del

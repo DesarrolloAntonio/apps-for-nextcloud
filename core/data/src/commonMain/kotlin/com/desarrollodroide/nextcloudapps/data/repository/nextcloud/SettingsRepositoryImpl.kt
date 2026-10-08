@@ -112,6 +112,15 @@ class SettingsRepositoryImpl(
         }
     }
 
+    override fun getCollapsedUpcomingSections(): Set<String> =
+        settings.getStringOrNull(KEY_UPCOMING_COLLAPSED)
+            ?.split(",")?.filter { it.isNotBlank() }?.toSet()
+            ?: emptySet()
+
+    override suspend fun setCollapsedUpcomingSections(sections: Set<String>) {
+        settings.putString(KEY_UPCOMING_COLLAPSED, sections.sorted().joinToString(","))
+    }
+
     override fun getNotesListStyle(): StateFlow<NotesListStyle> = _notesListStyle
 
     override suspend fun setNotesListStyle(style: NotesListStyle) {
@@ -152,5 +161,6 @@ class SettingsRepositoryImpl(
         private const val KEY_COMPACT_VIEW = "compact_view"
         private const val KEY_SEED_COLOR = "seed_color"
         private const val KEY_NOTES_LIST_STYLE = "notes_list_style"
+        private const val KEY_UPCOMING_COLLAPSED = "upcoming_collapsed_sections"
     }
 }

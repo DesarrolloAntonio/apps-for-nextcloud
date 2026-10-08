@@ -251,6 +251,65 @@ class BoardRepositoryImplTest {
         assertEquals(0, fila.deletedAt, "el tablero sigue a la vista")
     }
 
+    // ── DATA-22 (autopass 2026-10-07): descartar una edición devuelve la del servidor ──────────
+
+    @Test
+    fun `descartar un renombrado sin red deja ganar al servidor en el siguiente refresco`() = runTest {
+        // Renombrado sin red: la fila local queda con la hora de la edición, más nueva que la del
+        // servidor. Antes, descartar sólo la marcaba SYNCED y la mezcla «SYNCED contra SYNCED» se
+        // quedaba con la más reciente: el título descartado no se iba nunca del móvil.
+        db.store.boards[7] = deckBoard(7, title = "Descartado", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
+
+        repository.discardPendingBoardUpdate(7)
+        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "Del servidor", lastModified = 2_000L)))
+
+        val fila = db.store.boards.getValue(7)
+        assertEquals("Del servidor", fila.title)
+        assertEquals(SyncStatus.SYNCED, fila.syncStatus)
+    }
+
+    @Test
+    fun `marcar SYNCED tras subir de verdad no pisa el titulo local con uno mas viejo`() = runTest {
+        // La pareja negativa: la regla «SYNCED más nuevo gana» sigue valiendo para lo que no se
+        // descarta (una fila recién subida con la hora local, frente a un snapshot anterior).
+        db.store.boards[7] = deckBoard(7, title = "Subido", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
+
+        repository.markBoardAsSynced(7)
+        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "Viejo", lastModified = 2_000L)))
+
+        assertEquals("Subido", db.store.boards.getValue(7).title)
+    }
+
+    // ── El ETag de la lista sólo se guarda cuando lo descargado ya está en Room ──────────────────
+
+    @Test
+    fun `si la descarga no llega a guardarse el siguiente refresco no manda el ETag`() = runTest {
+        // Autopass 2026-10-07, medido: la descarga de la lista dio 200 y guardó su ETag, pero el
+        // sync se canceló (girar la pantalla) antes de `mergeAndSaveBoards`. Todos los refrescos
+        // siguientes daban 304 «using cached data» y el tablero renombrado en la web no llegaba nunca.
+        api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
+            boards = emptyList(), etag = "E1"
+        )
+
+        repository.fetchBoardsFromServer(cuenta)       // … y aquí se cancela: no hay merge
+        repository.fetchBoardsFromServer(cuenta)
+
+        assertEquals(listOf<String?>(null, null), api.boardsIfNoneMatch)
+    }
+
+    @Test
+    fun `con la descarga guardada el siguiente refresco si manda el ETag`() = runTest {
+        api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
+            boards = emptyList(), etag = "E1"
+        )
+
+        val tableros = repository.fetchBoardsFromServer(cuenta).getOrThrow()
+        repository.mergeAndSaveBoards(tableros)
+        repository.fetchBoardsFromServer(cuenta)
+
+        assertEquals(listOf(null, "E1"), api.boardsIfNoneMatch)
+    }
+
     private val cuenta = NextcloudAccount(
         id = "test@https://cloud.test.com",
         serverUrl = "https://cloud.test.com",

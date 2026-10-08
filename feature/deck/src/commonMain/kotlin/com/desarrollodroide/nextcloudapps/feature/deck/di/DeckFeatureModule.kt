@@ -43,7 +43,8 @@ val deckFeatureModule = module {
             getUpcomingCardsUseCase = get(),
             sessionUseCase = get(),
             manageCardsUseCase = get(),
-            observeBoardsUseCase = get()
+            observeBoardsUseCase = get(),
+            settingsRepository = get()
         )
     }
 }

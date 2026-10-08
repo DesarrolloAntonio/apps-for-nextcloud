@@ -61,6 +61,27 @@ class CardReferenceTest {
     }
 
     @Test
+    fun `una tarjeta que enlaza a otra tarjeta de Deck enseña su titulo y no la URL`() {
+        // Autopass 2026-10-07, medido contra el NAS (Nextcloud 35): para `deck-card` el servidor
+        // NO rellena `openGraphObject.name` con el título: pone la propia URL. El título está en
+        // `richObject.card.title`. Se veía la URL pelada (TESTING_PENDING, CARD-10).
+        val ref = cardReferenceOf(
+            """
+            {"richObjectType":"deck-card",
+             "richObject":{"id":"279/1053","card":{"id":1053,"title":"QA_K1","stackId":426},
+                           "board":{"id":279,"title":"QA_AP_DeckRen"},"stack":{"id":426,"title":"QA_S1"}},
+             "openGraphObject":{"id":"https://nube/index.php/apps/deck/board/279/card/1053",
+                                "name":"https://nube/index.php/apps/deck/board/279/card/1053",
+                                "description":null,"thumb":null,
+                                "link":"https://nube/index.php/apps/deck/board/279/card/1053"}}
+            """.trimIndent()
+        )!!
+
+        assertEquals("QA_K1", ref.title)
+        assertEquals("https://nube/index.php/apps/deck/board/279/card/1053", ref.link)
+    }
+
+    @Test
     fun `sin openGraphObject se cae a richObject`() {
         // El plan B: es lo que se leía hasta ahora, no puede dejar de funcionar.
         assertEquals(

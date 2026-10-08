@@ -183,9 +183,11 @@ class NotesSyncManager(
                         is Desenlace412.Conflicto -> {
                             logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
                             noteDao.markNoteConflict(
-                                note.id, id, desenlace.remoto?.content, desenlace.remoto?.etag
+                                note.id, id, desenlace.remoto.content, desenlace.remoto.etag
                             )
                         }
+                        Desenlace412.SinLeer ->
+                            logger.w { "412 en la nota ${note.id} sin poder leer el servidor; queda pendiente" }
                     }
                 } else if (e.statusCode == 404) {
                     // La nota ya no está en el servidor —alguien la borró desde otro sitio— pero

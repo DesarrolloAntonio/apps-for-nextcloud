@@ -73,6 +73,10 @@ class BoardRepositoryImpl(
 
     private fun getBoardsEtag(): String? = settings.getStringOrNull(KEY_BOARDS_ETAG)
 
+    /** El ETag de la última descarga de la lista, pendiente de que esa descarga llegue a Room. */
+    private var etagPorGuardar: String? = null
+    private var hayEtagPorGuardar = false
+
     private fun saveBoardsEtag(etag: String?) {
         if (etag.isNullOrBlank()) {
             settings.remove(KEY_BOARDS_ETAG)
@@ -147,7 +151,12 @@ class BoardRepositoryImpl(
                 details = true,
                 ifNoneMatch = getBoardsEtag()
             )
-            saveBoardsEtag(response.etag)
+            // El ETag NO se guarda aquí: sólo cuando `mergeAndSaveBoards` ha metido esto en Room.
+            // Guardado antes, un sync cancelado entre medias (girar la pantalla, salir) dejaba el
+            // ETag nuevo con los datos viejos, y cada refresco siguiente daba 304 «using cached
+            // data» para siempre (autopass 2026-10-07, medido con un tablero renombrado en la web).
+            etagPorGuardar = response.etag
+            hayEtagPorGuardar = true
             val remoteBoardDomains = response.boards.map { it.toDomain() }
 
             Result.success(remoteBoardDomains)
@@ -259,6 +268,9 @@ class BoardRepositoryImpl(
                 }
             }
             
+            if (hayEtagPorGuardar) saveBoardsEtag(etagPorGuardar)
+            etagPorGuardar = null
+            hayEtagPorGuardar = false
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e("Failed to merge and save boards", e)
@@ -778,6 +790,11 @@ class BoardRepositoryImpl(
     
     override suspend fun markBoardAsSynced(boardId: Int) {
         boardDao.updateSyncStatus(boardId, SyncStatus.SYNCED)
+    }
+
+    override suspend fun discardPendingBoardUpdate(boardId: Int) {
+        boardDao.discardLocalUpdate(boardId)
+        clearBoardsCache()
     }
 
     override suspend fun undoPendingBoardDelete(boardId: Int) {

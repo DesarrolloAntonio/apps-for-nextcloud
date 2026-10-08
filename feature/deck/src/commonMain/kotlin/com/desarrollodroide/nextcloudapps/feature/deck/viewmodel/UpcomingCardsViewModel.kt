@@ -46,12 +46,19 @@ class UpcomingCardsViewModel(
     private val getUpcomingCardsUseCase: GetUpcomingCardsUseCase,
     private val sessionUseCase: SessionUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
-    private val observeBoardsUseCase: ObserveBoardsUseCase
+    private val observeBoardsUseCase: ObserveBoardsUseCase,
+    /** Dónde se recuerda qué secciones están plegadas. Null = sólo en memoria (tests antiguos). */
+    private val settingsRepository: com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository? = null
 ) : ViewModel() {
 
     private val logger = Logger.withTag("UpcomingCardsViewModel")
 
-    private val _expandedSections = MutableStateFlow(DateUtils.UpcomingCategory.entries.toSet())
+    // Autopass 2026-10-07: el plegado se recuerda (salir y volver, matar el proceso).
+    private val _expandedSections = MutableStateFlow(
+        settingsRepository?.getCollapsedUpcomingSections().orEmpty().let { plegadas ->
+            DateUtils.UpcomingCategory.entries.filter { it.name !in plegadas }.toSet()
+        }
+    )
     private val _isLoading = MutableStateFlow(true)
     /** QA-A5-05: aviso de la última acción del ⋮ que falló. */
     private val _actionError = MutableStateFlow<String?>(null)
@@ -138,6 +145,11 @@ class UpcomingCardsViewModel(
             _expandedSections.value - category
         } else {
             _expandedSections.value + category
+        }
+        settingsRepository?.let { repo ->
+            val plegadas = DateUtils.UpcomingCategory.entries
+                .filter { it !in _expandedSections.value }.map { it.name }.toSet()
+            viewModelScope.launch { repo.setCollapsedUpcomingSections(plegadas) }
         }
     }
 

@@ -99,6 +99,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     }
 
     var getBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
+    var getBookmarksGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     /** If set, getBookmarks returns the page at the requested index (for pagination tests). */
     var getBookmarksPages: List<List<Bookmark>>? = null
     var createBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
@@ -140,6 +141,7 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     val getBookmarksCalls = mutableListOf<String>() // track sortBy param
     val createBookmarkCalls = mutableListOf<String>() // track url
+    val createBookmarkFolders = mutableListOf<List<Int>>()
     val deleteBookmarkCalls = mutableListOf<Int>()
     val clickBookmarkCalls = mutableListOf<String>()
     val updateBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateBookmarkRequest>>()
@@ -168,6 +170,8 @@ class FakeBookmarksRepository : BookmarksRepository {
         untagged: Boolean?, duplicated: Boolean?, rootOnly: Boolean
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(sortBy)
+        // Una red lenta: la petición no vuelve hasta que el test lo diga.
+        getBookmarksGate?.await()
         // COMMON-27: el servidor nunca devuelve más de `limit`. Respetarlo es lo que permite
         // probar el sondeo de «hay más» (se piden limit+1 y se mira si vienen limit+1).
         lastRequestedLimit = limit
@@ -186,6 +190,7 @@ class FakeBookmarksRepository : BookmarksRepository {
         description: String?, tags: List<String>, folders: List<Int>
     ): Result<Bookmark> {
         createBookmarkCalls.add(url)
+        createBookmarkFolders.add(folders)
         return createBookmarkResult
     }
 
@@ -254,7 +259,8 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun createFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun deleteFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success(Unit)
-    override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>) = Result.success("hash")
+    var folderHash = "hash"
+    override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>) = Result.success(folderHash)
 
     private var persistedRootHash: String? = null
 

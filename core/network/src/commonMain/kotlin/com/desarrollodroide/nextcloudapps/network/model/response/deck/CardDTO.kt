@@ -67,6 +67,21 @@ data class UpdateCardRequestDTO(
     val startdate: String? = null // ISO-8601 format
 )
 
+/**
+ * El cuerpo JSON del PUT de una tarjeta, con `color` **siempre** presente.
+ *
+ * Medido contra Deck en Nextcloud 35 (autopass 2026-10-07): el PUT es un reemplazo total para
+ * `startdate`, `duedate` y `done` (omitirlos los borra, ver CARD-PUT-001), pero **no para
+ * `color`**: omitido, el servidor conserva el que había. Como el `Json` de la app usa
+ * `explicitNulls = false`, un color null no viajaba y quitar el color nunca llegaba al servidor.
+ */
+fun UpdateCardRequestDTO.toRequestJson(json: kotlinx.serialization.json.Json): kotlinx.serialization.json.JsonObject {
+    val base = json.encodeToJsonElement(UpdateCardRequestDTO.serializer(), this) as kotlinx.serialization.json.JsonObject
+    return kotlinx.serialization.json.JsonObject(
+        base + ("color" to (color?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull))
+    )
+}
+
 @Serializable
 data class ReorderCardRequestDTO(
     val order: Int,

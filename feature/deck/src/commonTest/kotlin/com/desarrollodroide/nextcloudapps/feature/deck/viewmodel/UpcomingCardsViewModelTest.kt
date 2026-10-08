@@ -166,6 +166,34 @@ class UpcomingCardsViewModelTest {
     // MARK: - toggleSection
 
     @Test
+    fun `una seccion plegada sigue plegada al volver a Upcoming`() = runTest {
+        // Autopass 2026-10-07: el plegado vivía sólo en el ViewModel; salir y volver o matar el
+        // proceso (el VM se crea de nuevo) desplegaba OVERDUE otra vez.
+        val ajustes = object : com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository by
+            NoSettings() {
+            var guardadas: Set<String> = emptySet()
+            override fun getCollapsedUpcomingSections() = guardadas
+            override suspend fun setCollapsedUpcomingSections(sections: Set<String>) { guardadas = sections }
+        }
+        val authRepo = FakeAuthRepository()
+        val boardRepo = FakeBoardRepository()
+        fun nuevo() = UpcomingCardsViewModel(
+            getUpcomingCardsUseCase = useCase,
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            manageCardsUseCase = ManageCardsUseCase(cardRepo),
+            observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, FakeStackRepository()),
+            settingsRepository = ajustes
+        )
+        nuevo().toggleSection(DateUtils.UpcomingCategory.OVERDUE)
+
+        val otraVez = nuevo()
+        val scope = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher())
+        val job = scope.launch { otraVez.uiState.collect {} }
+        assertFalse(otraVez.uiState.value.expandedSections.contains(DateUtils.UpcomingCategory.OVERDUE))
+        job.cancel()
+    }
+
+    @Test
     fun `toggleSection removes section from expanded set`() = runTest {
         runWithSubscription {
             viewModel.toggleSection(DateUtils.UpcomingCategory.OVERDUE)
@@ -227,4 +255,21 @@ class UpcomingCardsViewModelTest {
             assertFalse(viewModel.uiState.value.isLoading)
         }
     }
+}
+
+/** Un SettingsRepository que no hace nada: sólo para delegar en él lo que el test no mira. */
+private class NoSettings : com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository {
+    private val f = kotlinx.coroutines.flow.MutableStateFlow(false)
+    override fun getThemeMode() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.common.constants.ThemeMode.AUTO)
+    override suspend fun setThemeMode(themeMode: com.desarrollodroide.nextcloudapps.common.constants.ThemeMode) {}
+    override fun getUseDynamicColors() = f
+    override suspend fun setUseDynamicColors(useDynamicColors: Boolean) {}
+    override fun getUseBlurEffects() = f
+    override suspend fun setUseBlurEffects(useBlurEffects: Boolean) {}
+    override fun getCompactView() = f
+    override suspend fun setCompactView(compactView: Boolean) {}
+    override fun getSeedColor() = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    override suspend fun setSeedColor(seedColor: Int?) {}
+    override fun getNotesListStyle() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle.COMPACT)
+    override suspend fun setNotesListStyle(style: com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle) {}
 }

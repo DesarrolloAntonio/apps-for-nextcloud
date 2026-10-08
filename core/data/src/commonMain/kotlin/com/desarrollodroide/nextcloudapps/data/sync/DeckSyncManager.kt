@@ -42,7 +42,11 @@ class DeckSyncManager(
         var synced = 0
 
         return runCatching {
-            val currentServerBoards = serverBoards ?: deckApi.getBoards(details = false)
+            // `details = true`: la adopción de gemelos de DATA-20 (stacks) mira `board.stacks`, y sin
+            // detalles el servidor los manda vacíos. Con `false`, «Sync All» y la subida en segundo
+            // plano —que drenan sin snapshot— duplicaban la columna cuyo POST ya había llegado
+            // (medido en el emulador, autopass 2026-10-07).
+            val currentServerBoards = serverBoards ?: deckApi.getBoards(details = true)
                 .boards
                 .map { it.toDomain() }
                 .toMutableList()
