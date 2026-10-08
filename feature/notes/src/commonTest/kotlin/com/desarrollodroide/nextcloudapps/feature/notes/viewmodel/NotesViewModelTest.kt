@@ -18,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -89,6 +90,41 @@ class NotesViewModelTest {
 
         assertEquals(4, viewModel.uiState.value.allNotes.size)
         assertEquals(listOf("home", "work"), viewModel.uiState.value.categories)
+    }
+
+    @Test
+    fun `una nota abierta que se borra en el servidor cierra el editor`() = runTest {
+        // Autopass 2026-10-07 (AND-2, medido): nota abierta, app muerta, nota borrada por la API,
+        // volver: el editor se restauraba con la nota todavía en Room y, cuando la sincronización la
+        // quitaba, se quedaba abierto sobre una nota que ya no existía.
+        setupSession()
+        val nota = testNote(id = 6010, title = "QA_AP_Nine_N1")
+        notesRepo.notesFlow.value = listOf(nota, testNote(id = 2))
+        val viewModel = createViewModel()
+        viewModel.startEditing(nota)
+        assertTrue(viewModel.uiState.value.isEditing)
+
+        notesRepo.notesFlow.value = listOf(testNote(id = 2))      // el pull la quita de Room
+
+        assertFalse(viewModel.uiState.value.isEditing, "el editor sigue abierto sobre una nota borrada")
+        assertNull(viewModel.uiState.value.editingNoteId)
+        assertNotNull(viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `si se estaba escribiendo en ella el editor NO se cierra`() = runTest {
+        // La pareja: con cambios sin guardar, cerrar tiraría lo escrito.
+        setupSession()
+        val nota = testNote(id = 6010, title = "QA_AP_Nine_N1")
+        notesRepo.notesFlow.value = listOf(nota, testNote(id = 2))
+        val viewModel = createViewModel()
+        viewModel.startEditing(nota)
+        viewModel.updateEditContent("algo nuevo")
+
+        notesRepo.notesFlow.value = listOf(testNote(id = 2))
+
+        assertTrue(viewModel.uiState.value.isEditing)
+        assertEquals("algo nuevo", viewModel.uiState.value.editContent)
     }
 
     @Test

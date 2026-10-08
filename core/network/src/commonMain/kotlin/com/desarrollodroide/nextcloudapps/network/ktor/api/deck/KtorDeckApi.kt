@@ -32,6 +32,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCar
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateAclRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.toRequestJson
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateStackRequestDTO
 import kotlinx.serialization.json.Json
@@ -645,10 +646,11 @@ internal class KtorDeckApi(
         )
         
         logger.d { "📤 Request body: $requestBody" }
-        
+
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            setBody(requestBody)
+            // Con `color` explícito aunque sea null: ver `toRequestJson` (autopass 2026-10-07).
+            setBody(requestBody.toRequestJson(json))
         }
         
         if (!response.status.isSuccess()) {

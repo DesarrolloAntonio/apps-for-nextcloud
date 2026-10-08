@@ -124,6 +124,29 @@ class DeckSyncManagerStacksTest {
     }
 
     @Test
+    fun `DATA-20 sin snapshot del llamador tambien se adopta el gemelo`() = runTest {
+        // «Sync All» del tablero, el botón de la lista de tableros y la subida en segundo plano
+        // drenan SIN snapshot: el gestor pide el listado él mismo. Si lo pide sin `details=true`
+        // los tableros llegan sin stacks y la adopción no ve el gemelo (medido en el emulador,
+        // autopass 2026-10-07: la columna «QA_Lost» quedó dos veces en el servidor).
+        val yaEnElServidor = StackDTO(
+            id = 42, title = "Hecho", boardId = 1, lastModified = 1000, order = 0
+        )
+        fakeStackDeckApi.serverBoards.add(createTestBoardDTO(id = 1).copy(stacks = listOf(yaEnElServidor)))
+        fakeStackRepository.pendingCreateStacksByBoard[1] =
+            mutableListOf(createTestStack(id = -1, boardId = 1, title = "Hecho"))
+
+        val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertTrue(result.isSuccess)
+        assertTrue(
+            fakeStackDeckApi.createdStacks.isEmpty(),
+            "el servidor ya tenía la columna: reintentar el POST la duplica"
+        )
+        assertEquals(expected = 42, actual = fakeStackRepository.replacedStacks.single().second.id)
+    }
+
+    @Test
     fun `DATA-20 no se adopta una columna que ya existe en el movil`() = runTest {
         // La pareja negativa: si el "gemelo" ya es una fila local, adoptarlo fusionaría dos
         // columnas distintas que dan la casualidad de llamarse igual.
@@ -315,8 +338,12 @@ class FakeStackDeckApi : DeckApi {
     val deletedStackIds = mutableListOf<Int>()
     var failOnStackTitle: String? = null
     
+    // Como el servidor: sin `details=true` el listado de tableros no trae sus stacks.
     override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse =
-        BoardsResponse(boards = serverBoards, etag = null)
+        BoardsResponse(
+            boards = if (details) serverBoards else serverBoards.map { it.copy(stacks = emptyList()) },
+            etag = null
+        )
     
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO {
         if (failOnStackTitle == title) throw Exception("Failed to create stack: $title")

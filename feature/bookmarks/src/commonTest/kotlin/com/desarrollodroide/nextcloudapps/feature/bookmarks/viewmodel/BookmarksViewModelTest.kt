@@ -235,6 +235,26 @@ class BookmarksViewModelTest {
     }
 
     @Test
+    fun `crear un marcador dentro de una carpeta creada sin red lo guarda en esa carpeta`() = runTest {
+        // Autopass 2026-10-07: las carpetas creadas sin red llevan id temporal NEGATIVO, y
+        // `folderIdOverride < 0` se leía como «raíz»: el marcador acababa fuera de la carpeta.
+        val viewModel = createViewModel()
+
+        viewModel.createBookmark("https://new.com", "Nuevo", folderIdOverride = -1_388_430_905)
+
+        assertEquals(listOf(listOf(-1_388_430_905)), bookmarksRepo.createBookmarkFolders)
+    }
+
+    @Test
+    fun `crear un marcador con -1 sigue yendo a la raiz`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.createBookmark("https://new.com", "Nuevo", folderIdOverride = -1)
+
+        assertEquals(listOf(emptyList()), bookmarksRepo.createBookmarkFolders)
+    }
+
+    @Test
     fun `createBookmark with failure shows snackbar instead of banner error`() = runTest {
         // The Trash refactor changed failure reporting for `createBookmark`
         // from a full-screen error banner (`uiState.error`) to a snackbar
@@ -713,6 +733,32 @@ class BookmarksViewModelTest {
         )
         // Y se refresca de todas formas, para reflejar lo que quedó de verdad en la papelera.
         assertTrue(bookmarksRepo.getBookmarksCalls.size > loadsBefore)
+    }
+
+    @Test
+    fun `sin red el aviso de emptyTrash no lo pisa el de la recarga`() = runTest {
+        // Autopass 2026-10-07, medido en el emulador en modo avión: «Empty trash» fallaba y el
+        // usuario veía «Couldn't sync — showing saved bookmarks», porque la recarga que se lanza
+        // tras el fallo termina DESPUÉS (la red tarda) y su snackbar sustituía al del vaciado.
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark()))
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark())   // lo que hay en Room
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        bookmarksRepo.emptyTrashResult = Result.failure(RuntimeException("offline"))
+        bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
+        bookmarksRepo.folderHash = "otro"            // que la recarga vaya de verdad a la red
+        val red = kotlinx.coroutines.CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = red
+
+        viewModel.emptyTrash()
+        red.complete(Unit)                            // la recarga contesta tarde
+        advanceUntilIdle()
+
+        assertTrue(
+            viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
+            "el aviso del vaciado se perdió: ${viewModel.uiState.value.snackbarMessage}"
+        )
     }
 
     // ========================================================================

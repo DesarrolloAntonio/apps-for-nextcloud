@@ -1302,7 +1302,10 @@ class BookmarksViewModel(
         val folders: List<Int> = when {
             folderIdOverride == null ->
                 _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
-            folderIdOverride < 0 -> emptyList()          // explicit root ("No folder")
+            // Sólo -1 es la raíz («No folder»). Cualquier otro negativo es una carpeta creada sin
+            // red (id temporal): antes `< 0` la tomaba por raíz y el marcador acababa fuera de la
+            // carpeta (autopass 2026-10-07).
+            folderIdOverride == ROOT_FOLDER_ID -> emptyList()
             else -> listOf(folderIdOverride)
         }
 
@@ -1656,6 +1659,9 @@ class BookmarksViewModel(
             loadFolders()
 
             if (error != null) {
+                // Que termine antes la recarga: sin red falla también y su «Couldn't sync —
+                // showing saved bookmarks» llegaba DESPUÉS y tapaba este aviso (autopass 2026-10-07).
+                loadBookmarksJob?.join()
                 showSnackbar("Failed to empty trash: ${error.message}")
                 return@launch
             }
@@ -1999,6 +2005,9 @@ class BookmarksViewModel(
          * tope — pero cuando se alcanza, se dice.
          */
         private const val SERVER_FILTER_LIMIT = 100
+
+        /** La carpeta raíz de Bookmarks («No folder»). Los ids temporales son otros negativos. */
+        private const val ROOT_FOLDER_ID = -1
 
         /**
          * How long [scheduleTrashRefresh] waits before reloading after a trash

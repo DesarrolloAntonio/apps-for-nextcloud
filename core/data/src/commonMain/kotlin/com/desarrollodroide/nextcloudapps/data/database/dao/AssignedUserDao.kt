@@ -23,6 +23,12 @@ interface AssignedUserDao {
         excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
     ): List<AssignedUserEntity>
 
+    /** Todos los asignados visibles: lo que tiene que observar una lista de tarjetas de varios tableros. */
+    @Query("SELECT * FROM assigned_users WHERE syncStatus != :excludeStatus")
+    fun observeVisibleAssignedUsers(
+        excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
+    ): Flow<List<AssignedUserEntity>>
+
     @Query("SELECT * FROM assigned_users WHERE cardId = :cardId AND syncStatus != :excludeStatus")
     fun observeVisibleAssignedUsersForCard(
         cardId: Int,

@@ -70,6 +70,9 @@ interface StackRepository {
 
     suspend fun markStackAsSynced(stackId: Int)
 
+    /** Como `BoardRepository.discardPendingBoardUpdate`, para una lista. */
+    suspend fun discardPendingStackUpdate(stackId: Int) = markStackAsSynced(stackId)
+
     /** Deshace un borrado local pendiente: la lista vuelve a estar (QA-A5-02). */
     suspend fun undoPendingStackDelete(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)

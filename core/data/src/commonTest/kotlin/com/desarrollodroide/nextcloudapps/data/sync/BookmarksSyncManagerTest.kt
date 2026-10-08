@@ -192,6 +192,19 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
+    fun `un borrado que el servidor rechaza sale de la cola y el marcador vuelve`() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = 790, accountId = accId, folders = "167", syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+        )
+        fakeApi.failWith = com.desarrollodroide.nextcloudapps.network.ktor.HttpException(400, "Not found")
+
+        manager.pushPending(account)
+
+        assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
+        assertTrue(manager.lastPushErrors.isNotEmpty(), "el rechazo tiene que llegar al usuario")
+    }
+
+    @Test
     fun pull_skipsRowsWithUnsyncedLocalChanges() = runTest {
         dao.stored.add(
             bookmarkEntity(id = 5, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)

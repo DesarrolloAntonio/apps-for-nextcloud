@@ -57,7 +57,14 @@ fun cardReferenceOf(referenceData: String?): CardReference? {
 
         // Sin enlace no hay referencia que pintar; sin nombre no mejora nada sobre la URL.
         val link = field("link") ?: return null
-        val title = field("name") ?: return null
+        // Autopass 2026-10-07 (Nextcloud 35): para una tarjeta de Deck `openGraphObject.name` es
+        // la propia URL; el título de verdad va en `richObject.card.title` (lo que pinta la web).
+        val tituloDeTarjeta = if ((root["richObjectType"] as? JsonPrimitive)?.contentOrNullSafe() == "deck-card") {
+            (rich?.get("card") as? JsonObject).stringOrNull("title")
+        } else {
+            null
+        }
+        val title = tituloDeTarjeta ?: field("name") ?: return null
 
         CardReference(
             title = title,

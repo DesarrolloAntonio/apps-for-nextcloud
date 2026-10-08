@@ -83,6 +83,13 @@ interface BoardDao {
      */
     @Query("UPDATE boards SET syncStatus = 'SYNCED', deletedAt = 0 WHERE id = :boardId")
     suspend fun undoLocalDelete(boardId: Int)
+
+    /**
+     * Descarta una edición local: fuera de la cola y `lastModified` = 0, para que en la siguiente
+     * mezcla gane la versión del servidor (con la hora de la edición, la local parecía más nueva).
+     */
+    @Query("UPDATE boards SET syncStatus = 'SYNCED', lastModified = 0 WHERE id = :boardId")
+    suspend fun discardLocalUpdate(boardId: Int)
     
     @Query("SELECT * FROM boards ORDER BY lastModified DESC")
     suspend fun getAllBoardsSync(): List<BoardEntity>

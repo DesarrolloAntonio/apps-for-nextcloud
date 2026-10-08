@@ -278,6 +278,13 @@ class BookmarksSyncManager(
                 bookmarkDao.deleteBookmark(bm.id, id)
                 synced++
             } catch (e: Exception) {
+                val http = e as? HttpException
+                if (http != null && http.statusCode in 400..499 && http.statusCode !in setOf(401, 408, 429)) {
+                    // Rechazo determinista (p. ej. carpeta ajena de sólo lectura → 400): reintentarlo
+                    // no lo arregla. Sale de la cola y el marcador vuelve (autopass 2026-10-07).
+                    bookmarkDao.upsertBookmark(bm.copy(syncStatus = BookmarksSyncStatus.SYNCED))
+                    _lastPushErrors += "Couldn't delete \"${bm.title}\": the server refused it (${http.statusCode})"
+                }
                 logger.e(e) { "Failed to push deleted bookmark ${bm.id}" }
             }
         }

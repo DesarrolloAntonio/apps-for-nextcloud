@@ -227,7 +227,13 @@ class CardRepositoryImpl(
             assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
         }
         var finalCard = serverClone
-        if (op.restoreDuedate != null) {
+        // DATA-4 (autopass 2026-10-07, medido contra el NAS): el clon de Deck tampoco copia `color`
+        // ni `startdate`. Se leen de la tarjeta de origen en Room —sigue ahí también cuando esto lo
+        // drena la cola— y se reponen en el mismo PUT que la fecha de vencimiento.
+        val origen = cardDao.getCardById(op.sourceCardId)
+        val color = serverClone.color ?: origen?.color
+        val startdate = serverClone.startdate ?: origen?.startdate
+        if (op.restoreDuedate != null || color != serverClone.color || startdate != serverClone.startdate) {
             // The clone dropped the due date — set it on the real card. Pass title/type/description
             // so this partial update doesn't blank what the clone already wrote, and keep the
             // clone's owner so we don't blank it either.
@@ -240,24 +246,30 @@ class CardRepositoryImpl(
                 type = serverClone.type,
                 owner = serverClone.owner,
                 order = null,
-                duedate = op.restoreDuedate,
+                duedate = op.restoreDuedate ?: serverClone.duedate,
                 archived = null,
                 done = null,
                 // DATA-4 / CARD-PUT-001: el PUT de Deck es un REEMPLAZO TOTAL, así que todo campo
                 // omitido se RESETEA en el servidor. Este call site esquiva el merge point de
                 // updateCard() y ya se acordaba de title/description/type/owner, pero no de color
                 // ni startdate: restaurar la fecha del clon borraba su color y su fecha de inicio.
-                color = serverClone.color,
-                startdate = serverClone.startdate
+                color = color,
+                startdate = startdate
             )
             // Reflect the due date locally WITHOUT re-deriving the label relations. The clone
             // response carried the resolved labels (replacePendingCard saved them above), but the
             // updateCard response is a bare card with no labels — feeding it back through
             // saveCardLabelRelations would wipe the copied card's labels from the local cache
             // (the server keeps them, so they only reappeared after a full board re-pull).
-            finalCard = serverClone.copy(duedate = op.restoreDuedate)
+            val duedate = op.restoreDuedate ?: serverClone.duedate
+            finalCard = serverClone.copy(duedate = duedate, color = color, startdate = startdate)
             cardDao.getCardById(serverClone.id)?.let { entity ->
-                cardDao.updateCard(entity.copy(duedate = op.restoreDuedate, syncStatus = SyncStatus.SYNCED))
+                cardDao.updateCard(
+                    entity.copy(
+                        duedate = duedate, color = color, startdate = startdate,
+                        syncStatus = SyncStatus.SYNCED
+                    )
+                )
             }
         }
         pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
@@ -941,8 +953,19 @@ class CardRepositoryImpl(
      * igual que hace el tablero.
      */
     override fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
-        return cardDao.observeVisibleCards()
-            .map { cards -> cards.map { it.toDomain().conAsignados() } }
+        // Combinado con `assigned_users`: Room sólo reemite una consulta cuando cambia una tabla que
+        // lee, y la de tarjetas no lee los asignados. Antes se leían de una vez por emisión y tras
+        // «Assign to me» la lista de Upcoming seguía ofreciendo «Assign to me» (autopass 2026-10-07).
+        return kotlinx.coroutines.flow.combine(
+            cardDao.observeVisibleCards(),
+            assignedUserDao.observeVisibleAssignedUsers()
+        ) { cards, asignados ->
+            val porTarjeta = asignados.groupBy { it.cardId }
+            cards.map { entity ->
+                val card = entity.toDomain()
+                card.copy(assignedUsers = porTarjeta[card.id].orEmpty().map { it.toDomain() })
+            }
+        }
     }
 
     override suspend fun getVisibleCards(): List<Card> {

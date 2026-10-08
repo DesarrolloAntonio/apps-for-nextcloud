@@ -65,11 +65,13 @@ class StackRepositoryImpl(
             )
             saveStacksEtag(boardId, response.etag)
             saveStacksToDatabase(response.stacks, boardId)
+            marcarDescargado(boardId)
 
             val savedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
             Result.success(savedStacks)
         } catch (e: NotModifiedException) {
             logger.d { "Stacks for board $boardId already up to date" }
+            marcarDescargado(boardId)
             val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
             Result.success(cachedStacks)
         } catch (e: Exception) {
@@ -77,7 +79,14 @@ class StackRepositoryImpl(
 
             try {
                 val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
-                if (cachedStacks.isNotEmpty()) {
+                // COMMON-9 (autopass 2026-10-07): las LISTAS llegan con la lista de tableros
+                // (`details=true`), sin tarjetas. Que haya listas en Room no quiere decir que el
+                // tablero se haya descargado: abrir sin red uno que nunca se abrió enseñaba sus
+                // listas vacías («No cards yet») en vez del error con «Retry». Sólo vale la caché
+                // si este tablero se descargó alguna vez, o si ya tiene tarjetas en Room.
+                val descargado = settings.hasKey(claveDescargado(boardId)) ||
+                    hasLocalCards(boardId)
+                if (cachedStacks.isNotEmpty() && descargado) {
                     Result.success(cachedStacks)
                 } else {
                     Result.failure(Exception("No cached stacks available"))
@@ -659,6 +668,10 @@ class StackRepositoryImpl(
         stackDao.updateSyncStatus(stackId, SyncStatus.SYNCED)
     }
 
+    override suspend fun discardPendingStackUpdate(stackId: Int) {
+        stackDao.discardLocalUpdate(stackId)
+    }
+
     override suspend fun undoPendingStackDelete(stackId: Int) {
         stackDao.undoLocalDelete(stackId)
     }
@@ -695,12 +708,20 @@ class StackRepositoryImpl(
         saveStacksEtag(boardId, null)
     }
 
+    private fun claveDescargado(boardId: Int) = "deck_stacks_loaded_$boardId"
+
+    private fun marcarDescargado(boardId: Int) {
+        settings[claveDescargado(boardId)] = true
+    }
+
     override suspend fun clearAllStacksEtags() {
         // Se barre por prefijo porque hay una clave por tablero y, cuando esto se llama desde el
         // logout, la tabla de boards ya está vacía: no queda de dónde sacar los ids.
         val prefix = getStacksEtagKey(0).removeSuffix("0")
         val stale = settings.keys.filter { it.startsWith(prefix) }
         stale.forEach { settings.remove(it) }
+        // También las marcas de «descargado» (COMMON-9): son de la cuenta que se va.
+        settings.keys.filter { it.startsWith("deck_stacks_loaded_") }.forEach { settings.remove(it) }
         logger.d { "🧹 Cleared ${stale.size} per-board stacks ETag(s)" }
     }
 

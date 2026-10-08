@@ -123,7 +123,10 @@ class SyncPendingOperationsUseCase(
                     stackRepository.deletePendingStack(operation.entityId)
                 }
                 PendingSyncOperationType.STACK_UPDATE -> {
-                    stackRepository.markStackAsSynced(operation.entityId)
+                    stackRepository.discardPendingStackUpdate(operation.entityId)
+                    // Como CARD_UPDATE: sin invalidar el ETag, el siguiente refresco da 304 y el
+                    // nombre descartado se queda en el móvil (autopass 2026-10-07).
+                    clearStacksEtagForStack(operation.entityId)
                 }
                 PendingSyncOperationType.STACK_DELETE -> {
                     // QA-A5-02: igual que con los tableros, descartar el borrado tiene que
@@ -142,8 +145,11 @@ class SyncPendingOperationsUseCase(
                     boardRepository.deletePendingBoard(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_UPDATE -> {
-                    // La edición local se conserva, pero deja de estar en cola.
-                    boardRepository.markBoardAsSynced(operation.entityId)
+                    // Sale de la cola y el siguiente refresco trae la versión del servidor. Sin
+                    // invalidar el ETag de la lista, ese refresco daba 304 y el título descartado se
+                    // quedaba en el móvil para siempre — y viajaba en el siguiente PUT del tablero
+                    // (archivar, por ejemplo), que manda el título entero (autopass 2026-10-07).
+                    boardRepository.discardPendingBoardUpdate(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_DELETE -> {
                     // QA-A5-01: descartar el borrado tiene que **devolver el tablero**. Marcarlo
@@ -158,6 +164,8 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.LABEL_UPDATE,
                 PendingSyncOperationType.LABEL_DELETE -> {
                     boardRepository.markLabelAsSynced(operation.entityId)
+                    // Las etiquetas llegan con la lista de tableros: misma razón que BOARD_UPDATE.
+                    boardRepository.clearBoardsCache()
                 }
                 PendingSyncOperationType.COMMENT_CREATE,
                 PendingSyncOperationType.COMMENT_UPDATE,
@@ -196,6 +204,15 @@ class SyncPendingOperationsUseCase(
         }
     }
 
+    /** Como [clearStacksEtagForCard], para una lista. */
+    private suspend fun clearStacksEtagForStack(stackId: Int) {
+        try {
+            stackRepository.clearStacksCache(cardRepository.getBoardIdForStack(stackId))
+        } catch (_: Exception) {
+            // La lista puede no existir ya; el refresco completo la quitará.
+        }
+    }
+
     /**
      * Clear the stacks ETag cache for the board containing the given card.
      * This forces a full refresh on the next sync.
@@ -216,6 +233,45 @@ class SyncPendingOperationsUseCase(
      */
     @Suppress("UNCHECKED_CAST")
     fun observePendingSyncCountForBoard(boardId: Int, stackIds: Set<Int>): Flow<Int> {
+        // Autopass 2026-10-07: sólo se contaban listas y tarjetas. Una asignación, una etiqueta o un
+        // comentario hechos sin red —o el propio tablero renombrado— dejaban el tablero sin botón de
+        // sincronizar mientras la lista de tableros decía «1».
+        val otras = combine(
+            listOf(
+                cardRepository.observeAllCards(),
+                cardRepository.observePendingAssignUsers(),
+                cardRepository.observePendingUnassignUsers(),
+                cardRepository.observePendingLabelAssignments(),
+                cardRepository.observePendingLabelRemovals(),
+                commentRepository.observePendingCreateComments(),
+                commentRepository.observePendingUpdateComments(),
+                commentRepository.observePendingDeleteComments(),
+                boardRepository.observePendingUpdateBoards(),
+                boardRepository.observePendingDeleteBoards(),
+                boardRepository.observePendingCreateLabels(),
+                boardRepository.observePendingUpdateLabels(),
+                boardRepository.observePendingDeleteLabels()
+            )
+        ) { v: Array<List<*>> ->
+            val cardIds = v[0].filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Card>()
+                .filter { it.stackId in stackIds }.map { it.id }.toSet()
+            val asignaciones = (v[1] + v[2]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.AssignedUser>()
+                .count { it.cardId in cardIds }
+            val etiquetasDeTarjeta = (v[3] + v[4]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel>()
+                .count { it.cardId in cardIds }
+            val comentarios = (v[5] + v[6] + v[7]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Comment>()
+                .count { it.objectId in cardIds }
+            val tablero = (v[8] + v[9]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Board>()
+                .count { it.id == boardId }
+            val etiquetas = (v[10] + v[11] + v[12]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Label>()
+                .count { it.boardId == boardId }
+            asignaciones + etiquetasDeTarjeta + comentarios + tablero + etiquetas
+        }
+        return combine(otras, listasYTarjetas(boardId, stackIds)) { a, b -> a + b }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun listasYTarjetas(boardId: Int, stackIds: Set<Int>): Flow<Int> {
         return combine(
             stackRepository.observePendingCreateStacks(boardId),
             stackRepository.observePendingUpdateStacks(boardId),

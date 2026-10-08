@@ -165,8 +165,38 @@ class NotesViewModel(
                         categories = categories
                     )
                 }
+                cerrarEditorSiLaNotaYaNoExiste(cachedNotes)
                 applyFilters()
             }
+        }
+    }
+
+    /**
+     * Autopass 2026-10-07 (AND-2, medido en el emulador): la nota abierta se borra en otro sitio
+     * —la web, otro dispositivo— y la sincronización la quita de Room. El editor se quedaba abierto
+     * sobre una nota que ya no existía (al volver de una muerte del proceso, por ejemplo).
+     *
+     * Sólo se cierra si no hay nada escrito sin guardar: con cambios, cerrar tiraría el texto; ahí
+     * guardar la vuelve a crear, que es lo menos malo. Tampoco con `isLoading` (es el borrado
+     * propio, que ya cierra el editor él), ni para ids temporales (se reconcilian, no desaparecen).
+     */
+    private fun cerrarEditorSiLaNotaYaNoExiste(notas: List<Note>) {
+        val state = _uiState.value
+        val id = state.editingNoteId ?: return
+        if (!state.isEditing || id <= 0 || state.isLoading) return
+        if (notas.any { it.id == id } || state.hasUnsavedChanges()) return
+        autosaveJob?.cancel()
+        borradorAlAbrir = null
+        _uiState.update {
+            it.copy(
+                isEditing = false,
+                editingNoteId = null,
+                selectedNote = if (it.selectedNote?.id == id) null else it.selectedNote,
+                editTitle = "",
+                editContent = "",
+                editCategory = "",
+                snackbarMessage = NOTE_DELETED_ON_SERVER
+            )
         }
     }
 
@@ -851,13 +881,16 @@ class NotesViewModel(
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
-    private companion object {
+    companion object {
+        /** El aviso de [cerrarEditorSiLaNotaYaNoExiste]; la pantalla lo usa para volver a la lista. */
+        const val NOTE_DELETED_ON_SERVER = "This note was deleted on the server"
+
         /**
          * Pausa al escribir que dispara el autoguardado. 2 s es lo que usan Nextcloud Notes y
          * Google Keep: lo bastante corto para que una muerte del proceso pierda como mucho una
          * frase, lo bastante largo para no escribir en disco en cada tecla.
          */
-        const val AUTOSAVE_DEBOUNCE_MS = 2_000L
+        private const val AUTOSAVE_DEBOUNCE_MS = 2_000L
     }
 
 }

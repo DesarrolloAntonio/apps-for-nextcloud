@@ -79,4 +79,13 @@ interface SettingsRepository {
      * @param style COMPACT (chips) or SIDEBAR (categories screen)
      */
     suspend fun setNotesListStyle(style: NotesListStyle)
+
+    /**
+     * Las secciones de *Upcoming cards* que el usuario ha plegado (por nombre). Con cuerpo por
+     * defecto para que los fakes de test no tengan que implementarlo (autopass 2026-10-07: el
+     * plegado sólo vivía en el ViewModel y se perdía al salir y volver o al matar el proceso).
+     */
+    fun getCollapsedUpcomingSections(): Set<String> = emptySet()
+
+    suspend fun setCollapsedUpcomingSections(sections: Set<String>) {}
 }

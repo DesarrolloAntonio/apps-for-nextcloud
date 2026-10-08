@@ -163,6 +163,27 @@ class BoardContentViewModelTest {
     }
 
     @Test
+    fun `COMMON-20 reordenar columnas sin permiso de manage avisa`() = runTest {
+        // Autopass 2026-10-07: en el NAS, la cuenta sin `manage` recibe 403 «Permission denied» al
+        // mover una columna. En el emulador no se puede sintetizar el arrastre de la hoja «Reorder
+        // lists», así que el aviso se prueba aquí con el 403 que da el servidor de verdad.
+        val viewModel = givenBoardWithStacks()
+        stackRepo.updateStackResult = Result.failure(
+            com.desarrollodroide.nextcloudapps.network.ktor.HttpException(403, "Permission denied")
+        )
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.reorderStacks(viewModel.uiState.value.allStacks.reversed())
+
+            assertTrue(
+                viewModel.uiState.value.error?.startsWith("2 list(s) couldn't be reordered") == true,
+                "sin aviso: ${viewModel.uiState.value.error}"
+            )
+        }
+    }
+
+    @Test
     fun `buscar deja solo las tarjetas que coinciden`() = runTest {
         val viewModel = givenBoardWithStacks()
 

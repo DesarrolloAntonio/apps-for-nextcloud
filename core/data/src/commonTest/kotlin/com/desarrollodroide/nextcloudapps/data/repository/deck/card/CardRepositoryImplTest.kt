@@ -46,6 +46,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -95,6 +96,36 @@ class CardRepositoryImplTest {
     }
 
     // ── COMMON-14: las vistas agregadas no enseñan lo que ya se borró ──
+
+    @Test
+    fun `Upcoming se entera de una asignacion aunque la tabla de tarjetas no cambie`() = runTest {
+        // Autopass 2026-10-07 (pasada iOS, mismo ViewModel en Android): tras «Assign to me» el ⋯ de
+        // Upcoming seguía diciendo «Assign to me». `observeVisibleCards` sólo observaba `cards` y
+        // leía los asignados de una vez; Room no reemite por un cambio en `assigned_users`.
+        val tarjeta = createTestCardEntity(id = 1, stackId = 1, title = "Con fecha")
+        fakeCardDao.cards[1] = tarjeta
+        // Como Room: el flujo de tarjetas no vuelve a emitir mientras `cards` no cambie.
+        fakeCardDao.visibleCardsFlowOverride = kotlinx.coroutines.flow.MutableStateFlow(listOf(tarjeta))
+        val emitidas = mutableListOf<List<com.desarrollodroide.nextcloudapps.model.deck.Card>>()
+        val recogida = backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) {
+            repository.observeVisibleCards().collect { emitidas += it }
+        }
+
+        fakeAssignedUserDao.insertAssignedUser(
+            AssignedUserEntity(
+                id = 10, cardId = 1, participantUid = "yo", participantDisplayName = "yo",
+                participantPrimaryKey = "yo"
+            )
+        )
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(
+            listOf("yo"),
+            emitidas.last().single().assignedUsers.orEmpty().map { it.participant.uid },
+            "la lista de Upcoming no se enteró de la asignación"
+        )
+        recogida.cancel()
+    }
 
     @Test
     fun `COMMON-14 una card pendiente de borrar no sale en las visibles`() = runTest {
@@ -576,6 +607,37 @@ class CardRepositoryImplTest {
             fakeLabelDao.crossRefState[100]?.contains(77) == true,
             "Copied card lost its label after the due-date restore"
         )
+    }
+
+    @Test
+    fun `DATA-4 copiar una tarjeta conserva su color y su fecha de inicio`() = runTest {
+        // Autopass 2026-10-07, medido contra el NAS: el clon de Deck no copia `color` ni
+        // `startdate`, y la restauración sólo reponía la fecha de vencimiento (con el color y el
+        // inicio del CLON, o sea vacíos). La copia llegaba sin color ni fecha de inicio.
+        fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+            .copy(color = "ff7f50", startdate = "2026-10-08T09:00:00+00:00")
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+
+        val result = repository.cloneCard(account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
+
+        assertTrue(result.isSuccess)
+        val put = assertNotNull(fakeDeckApi.lastUpdateCardArgs, "la copia no repuso nada en el servidor")
+        assertEquals("ff7f50", put.color)
+        assertEquals("2026-10-08T09:00:00+00:00", put.startdate)
+        assertEquals("ff7f50", fakeCardDao.cards[100]?.color)
+    }
+
+    @Test
+    fun `DATA-4 copiar una tarjeta sin color ni fechas no hace un PUT de mas`() = runTest {
+        fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+
+        repository.cloneCard(account = testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
+
+        assertNull(fakeDeckApi.lastUpdateCardArgs)
     }
 
     // ── 3. updateCard_success_callsApiAndUpdatesLocal ──

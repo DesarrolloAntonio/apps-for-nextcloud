@@ -395,6 +395,14 @@ class BookmarksRepositoryImpl(
             bookmarkDao.deleteBookmark(bookmarkId, id) // all detached → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
+            if (e.rechazoDelServidor()) {
+                // Autopass 2026-10-07: un marcador de una carpeta ajena de sólo lectura da 400 «Not
+                // found» al quitarlo de ella. Eso no es «sin red»: no se encola, vuelve a la lista y
+                // se dice que no se ha podido (antes: «1 bookmark deleted» y PENDING_DELETE eterno).
+                bookmarkDao.upsertBookmark(existing)
+                logger.w(e) { "El servidor rechaza borrar el bookmark $bookmarkId" }
+                return Result.failure(e)
+            }
             // Stay soft-deleted (hidden); the SyncManager retries the detaches later.
             logger.w(e) { "Failed to delete bookmark $bookmarkId online, kept PENDING_DELETE" }
             Result.success(Unit)
