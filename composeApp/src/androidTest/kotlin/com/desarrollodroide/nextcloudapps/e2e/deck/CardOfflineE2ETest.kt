@@ -17,8 +17,8 @@ import org.junit.runner.RunWith
  * and marked as done while offline, and that they sync correctly
  * when the device goes back online.
  *
- * Uses a dedicated "card_tests" board with pre-existing stacks
- * "stack1" and "stack2". Both stacks should be empty before running.
+ * Uses the "card_tests" board, but every test works in its OWN column `QA_E2E_CardOffline_<n>`,
+ * created through the Deck API before launching and deleted in tearDown (see [DeckTestApi]).
  *
  * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardOfflineE2ETest
  */
@@ -52,27 +52,33 @@ class CardOfflineE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
+        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
         board.click()
         waitFor(3000)
     }
 
-    private fun navigateToTestBoard() {
-        navigateToDeck()
-        openTestBoard()
+    /**
+     * Crea la columna propia `QA_E2E_CardOffline_<n>` en `card_tests` por API (con red, antes de
+     * lanzar la app), abre el tablero y la deja a la vista. Lo que el test cree sin red va ahí, y la
+     * columna se borra en `tearDown` —ya con la red restaurada— con todo lo que tenga.
+     */
+    private fun launchIntoOwnColumn() {
+        createOwnColumns(TEST_BOARD_NAME)
+        launchAppAuthenticated()
+        waitFor(2000)
+        openDeckBoard(TEST_BOARD_NAME)
+        requireColumnShown()
     }
 
     // ==================== CARD CRUD HELPERS ====================
 
     private fun generateCardName(): String = "OFF_C_${System.currentTimeMillis().toString().takeLast(6)}"
 
-    private fun clickAddCardButton() {
-        val addButton = device.wait(Until.findObject(By.text("Add card")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add card' button")
-        addButton.click()
-        waitFor(1000)
-    }
+    /** El «Add card» de la columna propia, no el de la columna vecina que asoma a la derecha. */
+    private fun clickAddCardButton() = clickAddCardInColumn()
 
     private fun enterCardTitle(title: String) {
         val dialogAppeared = device.wait(Until.hasObject(By.textContains("Add Card to")), TIMEOUT)
@@ -115,31 +121,11 @@ class CardOfflineE2ETest : BaseE2ETest() {
 
     private fun cardExists(cardName: String): Boolean {
         waitFor(500)
-        return device.findObject(By.textContains(cardName)) != null
+        return findInColumnNow(By.textContains(cardName)) != null
     }
 
-    private fun openCardMenu(cardName: String) {
-        waitFor(500)
-        // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta por
-        // debajo del borde no existe en el árbol. Ver README §1.4.
-        val cardTitle = findScrolling(By.textContains(cardName))
-            ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
-
-        val cardBounds = cardTitle.visibleBounds
-
-        val allMenuButtons = device.findObjects(By.desc("Card options"))
-        val menuButton = allMenuButtons.firstOrNull { menuBtn ->
-            val menuBounds = menuBtn.visibleBounds
-            Math.abs(menuBounds.centerY() - cardBounds.centerY()) < 80
-        }
-
-        if (menuButton != null) {
-            menuButton.click()
-        } else {
-            throw AssertionError("Could not find 'Card options' button for card: $cardName")
-        }
-        waitFor(1000)
-    }
+    /** El ⋮ de la tarjeta dentro de la columna propia (ver [openCardMenuInColumn]). */
+    private fun openCardMenu(cardName: String) = openCardMenuInColumn(cardName)
 
     private fun clickMenuItem(menuText: String) {
         device.wait(Until.findObject(By.textContains(menuText)), TIMEOUT)?.click()
@@ -226,21 +212,36 @@ class CardOfflineE2ETest : BaseE2ETest() {
      * Check if the "Sync pending changes" button is visible in the TopAppBar.
      */
     private fun isPendingSyncButtonVisible(): Boolean {
+        clearA11yCache()
         return device.findObject(By.desc("Sync pending changes")) != null
     }
 
     /**
      * Wait for the "Sync pending changes" button to appear.
      */
-    private fun waitForPendingSyncButton(timeout: Long = TIMEOUT): Boolean {
-        return device.wait(Until.hasObject(By.desc("Sync pending changes")), timeout)
-    }
+    private fun waitForPendingSyncButton(timeout: Long = TIMEOUT): Boolean =
+        pollFresh(timeout) { device.hasObject(By.desc("Sync pending changes")) }
 
     /**
      * Wait for the "Sync pending changes" button to disappear (sync completed).
+     *
+     * Con la caché de accesibilidad limpia en cada vuelta: con `Until.gone` el test seguía viendo
+     * el botón 50 s después de que `PendingSyncWorker` dijera «1 cambios, fallaron []» (2026-10-09).
      */
     private fun waitForPendingSyncButtonGone(timeout: Long = SYNC_TIMEOUT): Boolean {
-        return device.wait(Until.gone(By.desc("Sync pending changes")), timeout)
+        val gone = pollFresh(timeout) { !device.hasObject(By.desc("Sync pending changes")) }
+        if (!gone) takeScreenshot("pending_sync_still_visible")
+        return gone
+    }
+
+    private fun pollFresh(timeout: Long, cond: () -> Boolean): Boolean {
+        val limite = System.currentTimeMillis() + timeout
+        do {
+            clearA11yCache()
+            if (cond()) return true
+            Thread.sleep(500)
+        } while (System.currentTimeMillis() < limite)
+        return false
     }
 
     /**
@@ -249,19 +250,29 @@ class CardOfflineE2ETest : BaseE2ETest() {
      */
     private fun triggerSync() {
         repeat(2) {
-            val pendingSyncButton = device.findObject(By.desc("Sync pending changes"))
-            if (pendingSyncButton != null) {
+            val pendingSyncButton = device.findObject(By.desc("Sync pending changes")) ?: return
+            // Desde 317b289b la app sube lo pendiente SOLA al volver la red: el botón puede
+            // desaparecer entre encontrarlo y pulsarlo (StaleObjectException). Eso no es un fallo:
+            // es que el sync ya se hizo, y lo comprueba después `waitForPendingSyncButtonGone`.
+            try {
                 pendingSyncButton.click()
+            } catch (e: androidx.test.uiautomator.StaleObjectException) {
                 waitFor(1500)
+                return@repeat
+            }
+            waitFor(1500)
 
-                val syncAllButton = device.wait(Until.findObject(By.text("Sync All")), TIMEOUT)
-                if (syncAllButton != null) {
+            val syncAllButton = device.wait(Until.findObject(By.text("Sync All")), TIMEOUT)
+            if (syncAllButton != null) {
+                try {
                     syncAllButton.click()
-                    waitFor(5000)
-                } else {
-                    device.pressBack()
-                    waitFor(1000)
+                } catch (e: androidx.test.uiautomator.StaleObjectException) {
+                    // la hoja se cerró sola al vaciarse la cola
                 }
+                waitFor(5000)
+            } else if (device.hasObject(By.textContains("waiting to sync"))) {
+                device.pressBack()
+                waitFor(1000)
             }
         }
     }
@@ -317,9 +328,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     fun cardOffline_create_thenSync() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_create_01_board_opened")
 
         // Verify no pending sync initially
@@ -376,9 +385,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         val originalName = generateCardName()
         val renamedName = "REN_OFF_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_rename_01_board_opened")
 
         // ===== CREATE CARD ONLINE FIRST =====
@@ -439,9 +446,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     fun cardOffline_delete_thenSync() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_delete_01_board_opened")
 
         // ===== CREATE CARD ONLINE FIRST =====
@@ -486,9 +491,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         val cardNameA = "TWO_A_${System.currentTimeMillis().toString().takeLast(5)}"
         val cardNameB = "TWO_B_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_two_01_board_opened")
 
         // ===== GO OFFLINE =====
@@ -543,9 +546,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         val cardName = generateCardName()
         val renamedName = "CRUD_R_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_crud_01_board_opened")
 
         // ===== PHASE 1: CREATE OFFLINE =====
@@ -603,9 +604,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         val originalName = "CHAIN_${System.currentTimeMillis().toString().takeLast(5)}"
         val renamedName = "CHAIN_R_${System.currentTimeMillis().toString().takeLast(4)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_chain_01_board_opened")
 
         assertFalse("Should have no pending sync initially", isPendingSyncButtonVisible())
@@ -678,9 +677,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     fun cardOffline_archive_thenSync() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_archive_01_board_opened")
 
         // ===== CREATE CARD ONLINE FIRST =====
@@ -765,9 +762,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     fun cardOffline_markDone_thenSync() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_done_01_board_opened")
 
         // ===== CREATE CARD ONLINE FIRST =====
@@ -842,9 +837,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         val cardNameA = "BADGE_A_${System.currentTimeMillis().toString().takeLast(5)}"
         val cardNameB = "BADGE_B_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("off_card_badge_01_board_opened")
 
         // Verify no sync button initially

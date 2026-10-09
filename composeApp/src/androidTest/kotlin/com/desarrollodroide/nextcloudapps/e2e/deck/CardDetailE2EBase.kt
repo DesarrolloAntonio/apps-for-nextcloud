@@ -44,10 +44,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         waitFor(3000)
     }
 
-    protected fun navigateToBoard(boardName: String) {
-        navigateToDeck()
-        openBoard(boardName)
-    }
+    protected fun navigateToBoard(boardName: String) = openDeckBoard(boardName)
 
     /**
      * Abre el detalle por el menú ⋮ de la tarjeta → «Card details».
@@ -112,6 +109,12 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
      * Es el mismo cuidado que ya se tenía en `SettingsAccountE2ETest` al pulsar.
      */
     protected fun openCardMenu(cardName: String, intentos: Int = 3) {
+        // Con columna propia (o una columna sembrada fijada en `activeColumn`), el ⋮ se busca
+        // DENTRO de ella y se comprueba que el menú se abrió: ver BaseE2ETest.openCardMenuInColumn.
+        if (activeColumn != null) {
+            openCardMenuInColumn(cardName, intentos = intentos)
+            return
+        }
         waitFor(500)
         repeat(intentos) { intento ->
             try {
@@ -248,6 +251,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     protected fun waitForText(text: String, timeoutMs: Long = 20_000): Boolean {
         val limite = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < limite) {
+            clearA11yCache()
             if (device.findObject(By.text(text)) != null) return true
             device.waitForIdle(500)
         }
@@ -274,6 +278,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     protected fun waitForTextContains(text: String, timeoutMs: Long = 20_000): Boolean {
         val limite = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < limite) {
+            clearA11yCache()
             if (device.findObject(By.textContains(text)) != null) return true
             device.waitForIdle(500)
         }

@@ -20,8 +20,9 @@ import org.junit.runner.RunWith
  * - Due Date (No due date)
  * - Combined filters (AND logic between categories)
  *
- * Uses a dedicated "filter_tests" board with pre-configured cards.
- * This is a READ-ONLY test suite — no cards are created, modified, or deleted.
+ * Uses the "filter_tests" board (for its labels Bug/Feature), but every test seeds its OWN column
+ * `QA_E2E_Filter_<n>` through the Deck API with the 11 cards below and deletes it in tearDown
+ * (see [DeckTestApi]). The UI side is read-only.
  *
  * Board setup: see E2E_SERVER_SETUP.md and filter_tests.json
  *
@@ -39,17 +40,17 @@ class FilterE2ETest : BaseE2ETest() {
         private const val MAX_SCROLL_ATTEMPTS = 5
 
         // Card names as configured on the server
-        private const val ACTIVE_SIMPLE = "Active Simple"
-        private const val ACTIVE_BUG = "Active Bug"
-        private const val ACTIVE_FEATURE = "Active Feature"
-        private const val ACTIVE_BOTH_LABELS = "Active Both Labels"
-        private const val ACTIVE_ASSIGNED = "Active Assigned"
-        private const val ACTIVE_BUG_ASSIGNED = "Active Bug Assigned"
-        private const val ACTIVE_WITH_DUE = "Active With Due"
-        private const val ACTIVE_NO_DUE = "Active No Due"
-        private const val DONE_SIMPLE = "Done Simple"
-        private const val DONE_BUG = "Done Bug"
-        private const val DONE_ASSIGNED = "Done Assigned"
+        private const val ACTIVE_SIMPLE = "QF Active Simple"
+        private const val ACTIVE_BUG = "QF Active Bug"
+        private const val ACTIVE_FEATURE = "QF Active Feature"
+        private const val ACTIVE_BOTH_LABELS = "QF Active Both Labels"
+        private const val ACTIVE_ASSIGNED = "QF Active Assigned"
+        private const val ACTIVE_BUG_ASSIGNED = "QF Active Bug Assigned"
+        private const val ACTIVE_WITH_DUE = "QF Active With Due"
+        private const val ACTIVE_NO_DUE = "QF Active No Due"
+        private const val DONE_SIMPLE = "QF Done Simple"
+        private const val DONE_BUG = "QF Done Bug"
+        private const val DONE_ASSIGNED = "QF Done Assigned"
 
         // All 11 cards
         private val ALL_CARDS = listOf(
@@ -90,8 +91,35 @@ class FilterE2ETest : BaseE2ETest() {
     @Before
     override fun setUp() {
         super.setUp()
+        seedOwnColumn()
         launchAppAuthenticated()
-        navigateToTestBoard()
+        openDeckBoard(TEST_BOARD_NAME)
+        requireColumnShown()
+    }
+
+    /**
+     * Crea la columna propia `QA_E2E_Filter_<n>` en `filter_tests` y la siembra por API con las 11
+     * tarjetas del catálogo (mismas etiquetas, asignados, vencimiento y hechas que las de «main»,
+     * con prefijo `QF ` para que no se confundan con ellas). Se borra en `tearDown`.
+     *
+     * Así la suite ya no depende de lo que otras dejen en «main» (un color, una tarjeta de más…).
+     * El filtro es del tablero entero, así que también filtra «main»; da igual, sólo se buscan las
+     * `QF *`.
+     */
+    private fun seedOwnColumn() {
+        val col = createOwnColumns(TEST_BOARD_NAME).first()
+        val b = col.boardId
+        val st = col.id
+        val bug = DeckTestApi.labelId(b, "Bug")
+        val feature = DeckTestApi.labelId(b, "Feature")
+        ALL_CARDS.forEachIndexed { i, title ->
+            val due = if (title == ACTIVE_WITH_DUE) "2026-02-11T10:34:22+00:00" else null
+            val id = DeckTestApi.createCard(b, st, title, order = i, duedate = due)
+            if (title in BUG_CARDS) DeckTestApi.assignLabel(b, st, id, bug)
+            if (title in FEATURE_CARDS) DeckTestApi.assignLabel(b, st, id, feature)
+            if (title in ASSIGNED_CARDS) DeckTestApi.assignUser(b, st, id, E2ETestConfig.username)
+            if (title in COMPLETED_CARDS) DeckTestApi.markDone(b, st, id, title)
+        }
     }
 
     // ==================== SCROLL HELPERS ====================
@@ -155,6 +183,8 @@ class FilterE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
+        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
         board.click()
