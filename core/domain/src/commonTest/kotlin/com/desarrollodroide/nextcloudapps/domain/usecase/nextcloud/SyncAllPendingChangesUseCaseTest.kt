@@ -115,6 +115,7 @@ private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManager
     override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
     override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
+    override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
 }
 

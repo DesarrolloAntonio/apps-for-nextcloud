@@ -70,6 +70,8 @@ fun NotesContentPaneContent(
     onCategoryClick: (Note) -> Unit,
     /** Ids de las notas con un conflicto 412 sin resolver, para marcarlas en la lista. */
     conflictNoteIds: Set<Int> = emptySet(),
+    /** Ids de las notas que aún no han subido, para la marca «Pending». */
+    pendingNoteIds: Set<Int> = emptySet(),
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
     onBackClick: (() -> Unit)? = null,
@@ -527,6 +529,7 @@ fun NotesContentPaneContent(
                                         SwipeableNoteCard(
                                             note = note,
                                             hasConflict = note.id in conflictNoteIds,
+                                            hasPendingSync = note.id in pendingNoteIds,
                                             onClick = { onNoteClick(note) },
                                             onFavoriteClick = { onFavoriteClick(note) },
                                             onEditClick = { onNoteClick(note) },

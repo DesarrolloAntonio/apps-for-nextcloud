@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /**
@@ -32,6 +33,7 @@ interface NotesSyncManagerContract {
     suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
     suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
+    fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>>
     fun observeConflictCount(account: NextcloudAccount): Flow<Int>
 }
 
@@ -296,6 +298,9 @@ class NotesSyncManager(
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         noteDao.observePendingSyncCount(accountId(account))
+
+    override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> =
+        noteDao.observePendingNoteIds(accountId(account)).map { it.toSet() }
 
     override fun observeConflictCount(account: NextcloudAccount): Flow<Int> =
         noteDao.observeConflictCount(accountId(account))

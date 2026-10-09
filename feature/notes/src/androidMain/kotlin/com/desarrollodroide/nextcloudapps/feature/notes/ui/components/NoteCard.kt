@@ -39,6 +39,8 @@ fun NoteCard(
      * lista es donde se busca. Del lienzo (*10 — Notes*).
      */
     hasConflict: Boolean = false,
+    /** Aún no ha subido al servidor. La misma marca que los tableros de Deck. */
+    hasPendingSync: Boolean = false,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -232,6 +234,30 @@ fun NoteCard(
                             text = "Conflict",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(start = 5.dp),
+                        )
+                    }
+                }
+
+                if (hasPendingSync) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "Not synchronized",
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(
+                            text = "Pending",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(start = 5.dp),
                         )
                     }

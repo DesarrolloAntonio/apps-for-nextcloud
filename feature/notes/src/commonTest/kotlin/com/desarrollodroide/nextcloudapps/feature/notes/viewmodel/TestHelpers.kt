@@ -182,6 +182,8 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
     }
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
+    val pendingNoteIds = MutableStateFlow<Set<Int>>(emptySet())
+    override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = pendingNoteIds
     override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = conflictCount
 }
 

@@ -76,6 +76,13 @@ interface NoteDao {
     )
     fun observePendingSyncCount(accountId: String): Flow<Int>
 
+    /** Ids of the visible notes still waiting to upload (a PENDING_DELETE row is already hidden). */
+    @Query(
+        "SELECT id FROM notes WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE')"
+    )
+    fun observePendingNoteIds(accountId: String): Flow<List<Int>>
+
     @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT' ORDER BY modified DESC")
     fun observeConflicts(accountId: String): Flow<List<NoteEntity>>
 

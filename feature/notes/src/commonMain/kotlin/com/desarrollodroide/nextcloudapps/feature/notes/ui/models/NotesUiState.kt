@@ -51,6 +51,8 @@ data class NotesUiState(
     val snackbarMessage: String? = null,
     // Offline-first (F2): notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,
+    /** Cuáles son: la fila de cada una lleva la marca «Pending», como los tableros de Deck. */
+    val pendingNoteIds: Set<Int> = emptySet(),
     val conflictCount: Int = 0,
     /** Con las dos versiones de cada nota: sin ellas la bandeja se elige a ciegas. */
     val conflicts: List<NoteConflict> = emptyList(),

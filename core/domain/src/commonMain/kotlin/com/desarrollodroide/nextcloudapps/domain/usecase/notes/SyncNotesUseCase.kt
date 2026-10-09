@@ -23,6 +23,10 @@ class SyncNotesUseCase(
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)
 
+    /** Which notes are still waiting to upload, to mark them in the list. */
+    fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> =
+        syncManager.observePendingNoteIds(account)
+
     fun observeConflictCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observeConflictCount(account)
 }
