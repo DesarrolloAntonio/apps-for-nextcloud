@@ -47,6 +47,45 @@ object AuthHelper {
         securePrefs.edit()
             .putString(KEY_SESSION, accountJson)
             .commit() // Use commit() for synchronous write in tests
+
+        syncInMemorySession(account, serverUrl)
+    }
+
+    /**
+     * Escribir el almacén seguro NO basta en el primer test tras instalar.
+     *
+     * `AuthRepositoryImpl` lee la sesión **una vez**, en su `init`, y el `Application` —con Koin—
+     * arranca en este mismo proceso ANTES que el test. Recién instalada la app no hay nada que leer:
+     * su `sessionState` se queda en `null`, `BoardsListViewModel` dice «Session cleared» y la lista
+     * de tableros sale vacía («No boards yet») aunque el sync en segundo plano —que lee el almacén
+     * cada vez— sí traiga los 7 tableros. En los tests siguientes no pasa porque el proceso nuevo
+     * ya encuentra la sesión que dejó el anterior.
+     *
+     * Era el «Could not find board» del PRIMER test de cada pasada (CardE2ETest, CardAttributes…),
+     * medido el 2026-10-09 en logcat. Para un usuario real no ocurre: el login pasa por
+     * `saveSession`, que es justo lo que se hace aquí si el repositorio en memoria no la tiene.
+     */
+    private fun syncInMemorySession(account: E2ETestConfig.Account, serverUrl: String) {
+        val repo = runCatching {
+            org.koin.core.context.GlobalContext.get()
+                .get<com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository>()
+        }.getOrNull() ?: return
+        val actual = repo.sessionState.value
+        if (actual?.username == account.username && actual.serverUrl == serverUrl &&
+            actual.appPassword == account.appPassword
+        ) return
+        kotlinx.coroutines.runBlocking {
+            repo.saveSession(
+                com.desarrollodroide.nextcloudapps.model.NextcloudAccount(
+                    id = account.accountId(serverUrl),
+                    serverUrl = serverUrl,
+                    username = account.username,
+                    displayName = account.username,
+                    appPassword = account.appPassword,
+                    avatarUrl = "$serverUrl/index.php/avatar/${account.username}/128"
+                )
+            )
+        }
     }
 
     /**

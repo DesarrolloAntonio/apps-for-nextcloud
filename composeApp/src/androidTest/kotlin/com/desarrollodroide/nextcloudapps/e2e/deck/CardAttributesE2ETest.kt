@@ -8,7 +8,6 @@ import androidx.test.uiautomator.UiObject2
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -19,15 +18,13 @@ import org.junit.runner.RunWith
  * una fila** —asignados, vencimiento, inicio, color— y **lo que está vacío es un chip** que abre
  * su editor. Las etiquetas se ven en la cabecera, así que en el panel sólo tienen chip.
  *
- * **Ninguno de estos tests necesita el servidor**: la sesión se inyecta y los tableros salen de la
- * caché de Room. Los que escriben (el color) comprueban a propósito la rama **offline**, que es la
- * que se toma cuando el NAS no se alcanza: `CardRepository` avisa por log
- * («Failed to update card on server, updating locally») y guarda en local.
+ * Necesitan el servidor para sembrar su columna. El test `offline_*` comprueba además la rama
+ * **offline** de la escritura: `CardRepository` avisa por log («Failed to update card on server,
+ * updating locally») y guarda en local.
  *
- * Tablero: `filter_tests`, pila «main» — «Active Simple» (sin nada), «Active Bug» (una etiqueta),
- * «Active With Due» (vence en 2026); pila «view options» — «Archived Simple».
- *
- * Los dos tests que ponen color **lo dejan como estaba**: eligen uno, comprueban y lo quitan.
+ * Tablero: `filter_tests`, pero cada test trabaja en su PROPIA columna `QA_E2E_CardAttributes_<n>`,
+ * sembrada por API (ver `openSeededColumn`) y borrada en `tearDown`. Ya no se tocan las tarjetas
+ * de «main», que comparten `FilterE2ETest` y `CardDetailE2ETest`.
  *
  * Run with:
  * ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardAttributesE2ETest
@@ -59,6 +56,42 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         /** Verde de la paleta de Deck. */
         private const val SWATCH_GREEN = "card_color_swatch_31CC7C"
         private const val SWATCH_NONE = "card_color_swatch_none"
+
+        /** Tarjetas de la columna propia (sembradas por API en cada test). */
+        private const val SIMPLE = "Attr Simple"
+        private const val BUG = "Attr Bug"
+        private const val ASSIGNED = "Attr Assigned"
+        private const val WITH_DUE = "Attr With Due"
+        private const val ARCHIVED = "Attr Archived"
+    }
+
+    /**
+     * Crea la columna propia `QA_E2E_CardAttributes_<n>` en `filter_tests` y la siembra por API con
+     * lo que necesitan los tests —una sin nada, una con «Bug», una asignada, una con vencimiento y
+     * una archivada—; luego abre el tablero con esa columna a la vista.
+     *
+     * Antes se usaban las tarjetas de la columna «main», compartidas con `FilterE2ETest` y
+     * `CardDetailE2ETest`: si el test del color caía antes de quitarlo, «Active Simple» se quedaba
+     * verde y `panel_loVacioEsUnChipNoUnaFila` fallaba en la pasada siguiente. Ahora la columna se
+     * borra en `tearDown` con todo lo que tenga.
+     */
+    private fun openSeededColumn() {
+        val col = createOwnColumns(FILTER_BOARD).first()
+        val b = col.boardId
+        val s = col.id
+        DeckTestApi.createCard(b, s, SIMPLE, order = 0)
+        DeckTestApi.createCard(b, s, BUG, order = 1).also {
+            DeckTestApi.assignLabel(b, s, it, DeckTestApi.labelId(b, "Bug"))
+        }
+        DeckTestApi.createCard(b, s, ASSIGNED, order = 2).also {
+            DeckTestApi.assignUser(b, s, it, E2ETestConfig.username)
+        }
+        DeckTestApi.createCard(b, s, WITH_DUE, order = 3, duedate = "2026-02-11T10:34:22+00:00")
+        DeckTestApi.createCard(b, s, ARCHIVED, order = 4).also { DeckTestApi.archive(b, s, it) }
+
+        launchAppAuthenticated()
+        navigateToBoard(FILTER_BOARD)
+        requireColumnShown()
     }
 
     /** Toca una fila o un chip del panel por su tag. */
@@ -90,9 +123,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun panel_loVacioEsUnChipNoUnaFila() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Simple")
+        openSeededColumn()
+        openCardDetail(SIMPLE)
 
         listOf(CHIP_LABELS, CHIP_ASSIGNEES, CHIP_DUE, CHIP_START, CHIP_COLOR).forEach { tag ->
             assertNotNull(
@@ -116,9 +148,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun panel_noQuedanTextosDeVacio() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Simple")
+        openSeededColumn()
+        openCardDetail(SIMPLE)
 
         listOf("Nobody", "No due date", "No start date").forEach { texto ->
             assertNull("Ya no debería pintarse «$texto»", device.findObject(By.text(texto)))
@@ -134,9 +165,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun panel_laPaletaDeColoresNoOcupaLaPagina() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Simple")
+        openSeededColumn()
+        openCardDetail(SIMPLE)
 
         assertNull(
             "La paleta de colores no debe estar desplegada en la pestaña: va en su diálogo",
@@ -156,9 +186,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun color_seEligeEnDialogoSeVeEnLaFilaYSeQuita() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Simple")
+        openSeededColumn()
+        openCardDetail(SIMPLE)
 
         try {
             openAttribute(CHIP_COLOR)
@@ -182,9 +211,11 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
             clearColor()
         }
 
+        // Con el plazo de un round-trip: con red, quitar el color espera la respuesta del PUT
+        // (unos ocho segundos contra el NAS) y los 10 s de antes se quedaban justos.
         assertNotNull(
             "Al quitarlo vuelve a ser un chip",
-            device.wait(Until.findObject(By.res(CHIP_COLOR)), LONG_TIMEOUT)
+            device.wait(Until.findObject(By.res(CHIP_COLOR)), 30_000)
         )
         closeCardDetail()
     }
@@ -197,9 +228,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun etiquetas_elDialogoListaLasDelTablero() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Bug")
+        openSeededColumn()
+        openCardDetail(BUG)
 
         openAttribute(CHIP_LABELS)
         assertNotNull(
@@ -219,9 +249,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     /** El diálogo de asignados se abre desde su chip. No toca nada. */
     @Test
     fun asignados_elDialogoSeAbreDesdeElChip() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Simple")
+        openSeededColumn()
+        openCardDetail(SIMPLE)
 
         openAttribute(CHIP_ASSIGNEES)
         assertNotNull(
@@ -239,9 +268,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun asignados_conValorEsUnaFila() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active Assigned")
+        openSeededColumn()
+        openCardDetail(ASSIGNED)
 
         assertNotNull(
             "Con alguien asignado, «Assigned to» debería ser una fila del panel",
@@ -261,9 +289,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun vencimiento_muestraLaFechaYAbreElSelectorConClear() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        openCardDetail("Active With Due")
+        openSeededColumn()
+        openCardDetail(WITH_DUE)
 
         assertTrue(
             "La fila DUE debería mostrar la fecha (2026)",
@@ -289,37 +316,32 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      * Una tarjeta archivada se lee pero no se edita: sin lápices y **sin chips** —un chip es una
      * invitación a rellenar algo que aquí no se puede rellenar—.
      *
-     * ⚠️ **Éste sí necesita servidor**: las archivadas no se guardan en la caché de Room —se piden
-     * aparte—, así que sin red no hay «Archived Simple» que abrir y el test cae en el
-     * `openCardDetailWithScroll`. Es el único de la clase que no corre offline.
+     * Las archivadas no se guardan en la caché de Room —se piden aparte con «Show archived cards»—,
+     * así que éste necesita red además de la siembra.
      */
     @Test
     fun archivada_noTieneLapicesNiChips() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
-        swipeToNextStack()
+        openSeededColumn()
 
         // Las archivadas sólo se piden con «Show archived cards» encendido (autopass 2026-10-07:
         // antes el test nunca lo encendía y se saltaba siempre). Se enciende aquí y se apaga al
         // final, porque la preferencia es global y cambiaría lo que ven los demás tests.
         var encendidoAqui = false
-        var archivada: UiObject2? = findScrolling(By.text("Archived Simple"), maxScrolls = 2)
+        var archivada: UiObject2? = findInColumnNow(By.text(ARCHIVED))
         if (archivada == null) {
             device.wait(Until.findObject(By.desc("View options")), TIMEOUT)?.click()
             device.wait(Until.findObject(By.text("Show archived cards")), TIMEOUT)?.click()
             encendidoAqui = true
             waitFor(1500)
             if (device.hasObject(By.text("Show archived cards"))) device.pressBack()
-            archivada = device.wait(Until.findObject(By.text("Archived Simple")), 20_000)
-                ?: findScrolling(By.text("Archived Simple"), maxScrolls = 5)
+            archivada = device.wait(Until.findObject(By.text(ARCHIVED)), 20_000)
+                ?: findInColumnScrolling(By.text(ARCHIVED))
         }
 
         try {
-            // `assumeNotNull` en vez de fallar: sin la tarjeta no hay nada que comprobar.
-            assumeNotNull(
-                "«Archived Simple» no está ni con «Show archived cards»: este test necesita servidor.",
-                archivada
-            )
+            // Ahora la tarjeta la siembra el propio test: si no sale con «Show archived cards» es un
+            // fallo, no un «no hay datos».
+            assertNotNull("«$ARCHIVED» no aparece con «Show archived cards» encendido", archivada)
             comprobarArchivadaSinLapicesNiChips()
         } finally {
             if (encendidoAqui) {
@@ -333,7 +355,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     }
 
     private fun comprobarArchivadaSinLapicesNiChips() {
-        openCardDetail("Archived Simple")
+        openCardDetail(ARCHIVED)
 
         assertNull(
             "Una tarjeta archivada no debería ofrecer editar el color",
@@ -357,11 +379,10 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun offline_elColorSeGuardaEnLocalYSobreviveAReabrir() {
-        launchAppAuthenticated()
-        navigateToBoard(FILTER_BOARD)
+        openSeededColumn()
 
         NetworkHelper.withOfflineMode {
-            openCardDetail("Active Simple")
+            openCardDetail(SIMPLE)
             try {
                 openAttribute(CHIP_COLOR)
                 device.findObject(By.res(SWATCH_GREEN))?.click()
@@ -374,7 +395,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
                 )
 
                 closeCardDetail()
-                openCardDetail("Active Simple")
+                openCardDetail(SIMPLE)
 
                 assertTrue(
                     "Sin red, el color debería seguir puesto al reabrir la tarjeta",

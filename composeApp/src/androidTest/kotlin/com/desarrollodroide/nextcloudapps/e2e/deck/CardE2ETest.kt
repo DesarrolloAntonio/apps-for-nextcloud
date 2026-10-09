@@ -15,8 +15,9 @@ import org.junit.runner.RunWith
  * Tests verify that cards can be created, renamed, deleted,
  * marked as done/undone, and archived within a stack.
  *
- * Uses a dedicated "card_tests" board with pre-existing stacks
- * "stack1" and "stack2". Both stacks should be empty before running.
+ * Uses the "card_tests" board, but every test works in its OWN column(s) `QA_E2E_Card_<n>`,
+ * created through the Deck API before launching and deleted in tearDown with whatever is left in
+ * them (see [DeckTestApi]). The seeded "stack1"/"stack2" are no longer touched.
  *
  * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardE2ETest
  */
@@ -42,6 +43,8 @@ class CardE2ETest : BaseE2ETest() {
      * Opens the test board by tapping on its name.
      */
     private fun openTestBoard() {
+        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
         board.click()
@@ -49,28 +52,22 @@ class CardE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Navigates to Deck and opens the test board.
+     * Crea la(s) columna(s) propias del test por API, lanza la app, abre el tablero y deja la
+     * columna A a la vista. Todo lo que haga el test pasa dentro de ella (ver [DeckTestApi]).
      */
-    private fun navigateToTestBoard() {
-        navigateToDeck()
-        openTestBoard()
+    private fun launchIntoOwnColumn(columns: Int = 1): List<OwnColumn> {
+        val own = createOwnColumns(TEST_BOARD_NAME, columns)
+        launchAppAuthenticated()
+        waitFor(2000)
+        openDeckBoard(TEST_BOARD_NAME)
+        requireColumnShown()
+        return own
     }
 
     /**
      * Generates a unique card name for testing.
      */
     private fun generateCardName(): String = "CARD_${System.currentTimeMillis().toString().takeLast(6)}"
-
-    /**
-     * Clicks the "Add card" button in the current stack.
-     * Works for both the empty state button and the button below cards.
-     */
-    private fun clickAddCardButton() {
-        val addButton = device.wait(Until.findObject(By.text("Add card")), TIMEOUT)
-            ?: throw AssertionError("Could not find 'Add card' button")
-        addButton.click()
-        waitFor(1000)
-    }
 
     /**
      * Enters a card title in the Add Card dialog.
@@ -93,23 +90,6 @@ class CardE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Clicks "Add" in the Add Card dialog.
-     */
-    private fun clickAddInDialog() {
-        // First try clicking Add directly (visible above keyboard)
-        val addButton = device.findObject(By.text("Add"))
-        if (addButton != null) {
-            addButton.click()
-        } else {
-            // If not visible, hide keyboard first then click
-            device.pressBack()
-            waitFor(500)
-            device.wait(Until.findObject(By.text("Add")), TIMEOUT)?.click()
-        }
-        waitFor(3000)
-    }
-
-    /**
      * Clicks "Cancel" in a dialog.
      */
     private fun clickCancel() {
@@ -117,55 +97,21 @@ class CardE2ETest : BaseE2ETest() {
         waitFor(1000)
     }
 
-    /**
-     * Creates a card in the current stack and waits for it to appear.
-     */
-    private fun createCard(cardName: String) {
-        clickAddCardButton()
-        enterCardTitle(cardName)
-        clickAddInDialog()
-
-        // Wait for the card to appear in the list
-        val cardAppeared = device.wait(Until.hasObject(By.textContains(cardName)), LONG_TIMEOUT)
-        if (!cardAppeared) {
-            takeScreenshot("create_card_failed_$cardName")
-        }
-    }
+    /** Creates a card in the test's own column and fails if it does not show up there. */
+    private fun createCard(cardName: String) = createCardInColumn(cardName)
 
     /**
-     * Checks if a card with the given name exists on screen.
+     * Checks if a card with the given name exists in the test's own column.
      */
     private fun cardExists(cardName: String): Boolean {
         waitFor(500)
-        return device.findObject(By.textContains(cardName)) != null
+        return cardInColumn(cardName)
     }
 
     /**
      * Opens the card options menu (··· button) for the specified card.
      */
-    private fun openCardMenu(cardName: String) {
-        waitFor(500)
-        // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta por
-        // debajo del borde no existe en el árbol. Ver README §1.4.
-        val cardTitle = findScrolling(By.textContains(cardName))
-            ?: throw AssertionError("Could not find card: $cardName ni bajando la lista")
-
-        val cardBounds = cardTitle.visibleBounds
-
-        // Find the "Card options" button closest to this card's Y position
-        val allMenuButtons = device.findObjects(By.desc("Card options"))
-        val menuButton = allMenuButtons.firstOrNull { menuBtn ->
-            val menuBounds = menuBtn.visibleBounds
-            Math.abs(menuBounds.centerY() - cardBounds.centerY()) < 80
-        }
-
-        if (menuButton != null) {
-            menuButton.click()
-        } else {
-            throw AssertionError("Could not find 'Card options' button for card: $cardName")
-        }
-        waitFor(1000)
-    }
+    private fun openCardMenu(cardName: String) = openCardMenuInColumn(cardName)
 
     /**
      * Clicks a menu item in the currently open dropdown menu.
@@ -198,7 +144,8 @@ class CardE2ETest : BaseE2ETest() {
         stackDropdown.click()
         waitFor(1000)
 
-        val stackOption = device.wait(Until.findObject(By.textContains(stackName)), TIMEOUT)
+        // Exacto: el título de la columna también sale en la cabecera del tablero, detrás.
+        val stackOption = device.wait(Until.findObject(By.text(stackName)), TIMEOUT)
             ?: throw AssertionError("Could not find stack option: $stackName")
         stackOption.click()
         waitFor(1000)
@@ -244,9 +191,7 @@ class CardE2ETest : BaseE2ETest() {
         val cardName = generateCardName()
         val renamedCard = "REN_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("card_crud_01_board_opened")
 
         // ===== CREATE CARD =====
@@ -306,13 +251,11 @@ class CardE2ETest : BaseE2ETest() {
     fun cancelCreateCard_noCardCreated() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("cancel_card_01_board_opened")
 
         // Open Add Card dialog
-        clickAddCardButton()
+        clickAddCardInColumn()
         enterCardTitle(cardName)
         takeScreenshot("cancel_card_02_name_entered")
 
@@ -336,9 +279,7 @@ class CardE2ETest : BaseE2ETest() {
         val cardNameA = "MULTI_A_${System.currentTimeMillis().toString().takeLast(5)}"
         val cardNameB = "MULTI_B_${System.currentTimeMillis().toString().takeLast(5)}"
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("multi_card_01_board_opened")
 
         // ===== CREATE CARD A =====
@@ -375,9 +316,7 @@ class CardE2ETest : BaseE2ETest() {
     fun markCardDone_thenUndone() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("done_card_01_board_opened")
 
         // Create card
@@ -418,9 +357,7 @@ class CardE2ETest : BaseE2ETest() {
     fun archiveCard_thenUnarchive() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
         takeScreenshot("archive_card_01_board_opened")
 
         // Create card
@@ -469,124 +406,79 @@ class CardE2ETest : BaseE2ETest() {
     // ==================== TEST 6: MOVE CARD TO ANOTHER STACK ====================
 
     /**
-     * Create a card in stack1, move it to stack2, verify it disappears from stack1
-     * and appears in stack2.
+     * Create a card in the own column A, move it to the own column B, verify it leaves A and
+     * shows up in B. Las dos columnas son del test: nada acaba en `stack1`/`stack2`.
      */
     @Test
     fun moveCard_toAnotherStack() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        val (colA, colB) = launchIntoOwnColumn(columns = 2)
         takeScreenshot("move_card_01_board_opened")
 
-        // Create card in stack1
         createCard(cardName)
-        assertTrue("Card should exist in stack1", cardExists(cardName))
+        assertTrue("Card should exist in column A", cardExists(cardName))
         takeScreenshot("move_card_02_card_created")
 
         // ===== OPEN MOVE/COPY DIALOG =====
-        openCardMenu(cardName)
-        clickMenuItem("Move/copy card")
-        waitFor(2000)
+        cardMenuAction(cardName, "Move/copy card", expect = By.desc("Stack dropdown"))
+        waitFor(1000)
         takeScreenshot("move_card_03_dialog_opened")
 
         // Board should be pre-selected (current board)
-        // Select stack2
-        selectStackInMoveCopyDialog("stack2")
+        selectStackInMoveCopyDialog(colB.title)
         takeScreenshot("move_card_04_stack_selected")
 
-        // Click "Move card"
         val moveButton = device.wait(Until.findObject(By.text("Move card")), TIMEOUT)
             ?: throw AssertionError("Could not find 'Move card' button")
         moveButton.click()
         waitFor(3000)
         takeScreenshot("move_card_06_moved")
 
-        // Card should no longer be in stack1 (need to scroll to stack2 to verify)
-        // Swipe left to see stack2
-        val screenWidth = device.displayWidth
-        val screenHeight = device.displayHeight
-        device.swipe(screenWidth * 3 / 4, screenHeight / 2, screenWidth / 4, screenHeight / 2, 20)
-        waitFor(2000)
+        assertFalse("Card should leave column A after move", cardInColumn(cardName, colA.title))
+
+        requireColumnShown(colB.title)
         takeScreenshot("move_card_07_stack2_visible")
-
-        assertTrue("Card should exist in stack2 after move", cardExists(cardName))
+        assertTrue("Card should exist in column B after move", cardInColumn(cardName, colB.title))
         assertTrue("Should not show errors", verifyNoErrors())
-
-        // ===== CLEANUP =====
-        deleteCard(cardName)
+        // Sin limpieza a mano: las dos columnas se borran en tearDown con lo que tengan dentro.
     }
 
     // ==================== TEST 7: COPY CARD TO ANOTHER STACK ====================
 
     /**
-     * Create a card in stack1, copy it to stack2, verify both copies exist.
+     * Create a card in column A, copy it to column B, verify both copies exist.
      */
     @Test
     fun copyCard_toAnotherStack() {
         val cardName = generateCardName()
 
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        val (colA, colB) = launchIntoOwnColumn(columns = 2)
         takeScreenshot("copy_card_01_board_opened")
 
-        // Create card in stack1
         createCard(cardName)
-        assertTrue("Card should exist in stack1", cardExists(cardName))
+        assertTrue("Card should exist in column A", cardExists(cardName))
         takeScreenshot("copy_card_02_card_created")
 
-        // ===== OPEN MOVE/COPY DIALOG =====
-        openCardMenu(cardName)
-        clickMenuItem("Move/copy card")
-        waitFor(2000)
+        cardMenuAction(cardName, "Move/copy card", expect = By.desc("Stack dropdown"))
+        waitFor(1000)
         takeScreenshot("copy_card_03_dialog_opened")
 
-        // Board should be pre-selected (current board)
-        // Select stack2
-        selectStackInMoveCopyDialog("stack2")
+        selectStackInMoveCopyDialog(colB.title)
         takeScreenshot("copy_card_04_stack_selected")
 
-        // Click "Copy card"
         val copyButton = device.wait(Until.findObject(By.text("Copy card")), TIMEOUT)
             ?: throw AssertionError("Could not find 'Copy card' button")
         copyButton.click()
         waitFor(3000)
         takeScreenshot("copy_card_05_copied")
 
-        // Original should still exist in stack1
-        assertTrue("Original card should still exist in stack1", cardExists(cardName))
+        assertTrue("Original card should still exist in column A", cardInColumn(cardName, colA.title))
 
-        // Swipe left to see stack2
-        val screenWidth = device.displayWidth
-        val screenHeight = device.displayHeight
-        device.swipe(screenWidth * 3 / 4, screenHeight / 2, screenWidth / 4, screenHeight / 2, 20)
-        waitFor(3000)
+        requireColumnShown(colB.title)
         takeScreenshot("copy_card_06_stack2_visible")
-
-        // The copy should be findable in stack2
-        val allCards = device.findObjects(By.textContains(cardName))
-        assertTrue("Should find at least the copy in stack2", allCards.isNotEmpty())
+        assertTrue("The copy should exist in column B", cardInColumn(cardName, colB.title))
         assertTrue("Should not show errors", verifyNoErrors())
-
-        // ===== CLEANUP: delete copy in stack2, then swipe back and delete original =====
-        try {
-            deleteCard(cardName) // deletes the one visible (stack2)
-            waitFor(1000)
-        } catch (e: Throwable) {
-            takeScreenshot("copy_card_cleanup_stack2_error")
-        }
-
-        // Swipe right to go back to stack1
-        device.swipe(screenWidth / 4, screenHeight / 2, screenWidth * 3 / 4, screenHeight / 2, 20)
-        waitFor(3000)
-        try {
-            deleteCard(cardName) // deletes original in stack1
-        } catch (e: Throwable) {
-            takeScreenshot("copy_card_cleanup_stack1_error")
-        }
     }
 
     // ==================== TEST 8: CREATE CARD WITH EMPTY NAME ====================
@@ -596,11 +488,9 @@ class CardE2ETest : BaseE2ETest() {
      */
     @Test
     fun createCard_emptyName_addButtonDisabled() {
-        launchAppAuthenticated()
-        waitFor(2000)
-        navigateToTestBoard()
+        launchIntoOwnColumn()
 
-        clickAddCardButton()
+        clickAddCardInColumn()
 
         // Wait for dialog
         val dialogAppeared = device.wait(Until.hasObject(By.textContains("Add Card to")), TIMEOUT)
