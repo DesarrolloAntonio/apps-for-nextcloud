@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.maps.ui.components.FavoriteCard
 import com.desarrollodroide.nextcloudapps.feature.maps.ui.components.getCategoryColor
 import com.desarrollodroide.nextcloudapps.feature.maps.viewmodel.MapsViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 
 @OptIn(ExperimentalMaterial3Api::class)
