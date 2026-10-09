@@ -215,8 +215,11 @@
 -dontwarn androidx.compose.**
 -keep class androidx.compose.runtime.** { *; }
 
-# Material3 icons use reflection for AutoMirrored wrappers on some APIs.
--keep class androidx.compose.material.icons.** { *; }
+# Sin `-keep` para `androidx.compose.material.icons.**`: los iconos son clases normales que el
+# código referencia por nombre, sin reflexión, y R8 ya conserva los que se usan. Esa regla
+# inmovilizaba ENTERO material-icons-extended (sí está en releaseRuntimeClasspath, transitivo):
+# APK de release 38,9 MB → 29,5 MB al quitarla (2026-10-09), con los iconos del login vistos en
+# el emulador con el build de release.
 
 # --------------------------------------------------------------------------
 #  Protobuf / datastore (used transitively by androidx.datastore)
@@ -291,10 +294,6 @@
 #    declaraciones de Koin usan lambda explícita `viewModel { ... }`, no
 #    reflexión de constructor (0 usos de viewModelOf/singleOf/factoryOf).
 #
-#  A COMPROBAR antes de tocarla: se sospecha que
-#  `-keep class androidx.compose.material.icons.** { *; }` inmoviliza
-#  material-icons-extended (~34 MB). PERO el único módulo del repo que declara
-#  esa dependencia es `compose-reorderable/sample-compose-reorderable`, que
-#  composeApp NO consume. Confirmar antes de borrar nada:
-#    ./gradlew :composeApp:dependencyInsight \
-#        --configuration releaseRuntimeClasspath --dependency material-icons-extended
+#  HECHO (2026-10-09): el `-keep` de `androidx.compose.material.icons.**` ya no
+#  está. `dependencyInsight` confirmó que material-icons-extended SÍ llega a
+#  releaseRuntimeClasspath (transitivo), y la regla lo inmovilizaba entero.
