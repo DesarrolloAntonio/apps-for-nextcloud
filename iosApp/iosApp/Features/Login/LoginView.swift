@@ -12,6 +12,8 @@ struct LoginView: View {
     @State private var showManualLogin = false
     @State private var showQrScanner = false
     @FocusState private var focusedField: LoginField?
+    /// El ojo del campo de contraseña, como en Android (`PasswordTextField`).
+    @State private var isPasswordVisible = false
 
     enum LoginField {
         case serverUrl, username, password
@@ -324,13 +326,36 @@ struct LoginView: View {
             mistField(systemImage: "lock",
                       isFocused: focusedField == .password,
                       hasError: viewModel.passwordError != nil) {
-                SecureField("Password", text: $viewModel.password)
+                HStack(spacing: 8) {
+                    Group {
+                        if isPasswordVisible {
+                            TextField("Password", text: $viewModel.password)
+                                .autocapitalization(.none)
+                                .autocorrectionDisabled()
+                        } else {
+                            SecureField("Password", text: $viewModel.password)
+                        }
+                    }
                     .textContentType(.password)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
                     .onSubmit {
                         viewModel.performManualLogin()
                     }
+
+                    Button {
+                        isPasswordVisible.toggle()
+                        // Cambiar de campo le quita el foco: se le devuelve para seguir escribiendo.
+                        focusedField = .password
+                    } label: {
+                        Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isPasswordVisible ? "Hide password" : "Show password")
+                }
             }
 
             if let error = viewModel.passwordError {
