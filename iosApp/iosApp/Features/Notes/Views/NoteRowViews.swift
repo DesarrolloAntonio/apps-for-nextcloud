@@ -13,6 +13,8 @@ struct NoteListRow: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     let onChangeCategory: () -> Void
+    /// Aún no ha subido al servidor.
+    var isPending: Bool = false
 
     /// El color de acento de Ajustes, como en Bookmarks.
     @EnvironmentObject private var themeManager: ThemeManager
@@ -58,8 +60,13 @@ struct NoteListRow: View {
                             .padding(.top, 3)
                     }
 
-                    MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
-                        .padding(.top, 6)
+                    HStack(spacing: 8) {
+                        if isPending {
+                            MistChip("Pending", accent: .gold)
+                        }
+                        MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
+                    }
+                    .padding(.top, 6)
                 }
 
                 Spacer(minLength: 4)
@@ -147,6 +154,8 @@ struct NoteGridCard: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     let onChangeCategory: () -> Void
+    /// Aún no ha subido al servidor.
+    var isPending: Bool = false
 
     var body: some View {
         Button(action: onTap) {
@@ -177,6 +186,9 @@ struct NoteGridCard: View {
                 Spacer(minLength: 4)
 
                 HStack {
+                    if isPending {
+                        MistChip("Pending", accent: .gold)
+                    }
                     if !note.category.isEmpty {
                         // Una sola línea: en la columna estrecha del iPhone «QA_IOS_Cat» partía en
                         // dos con guion dentro de la cápsula.

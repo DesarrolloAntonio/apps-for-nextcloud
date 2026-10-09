@@ -64,6 +64,7 @@ class NotesViewModel(
     private var loadNotesJob: Job? = null
     private var observeJob: Job? = null
     private var pendingCountJob: Job? = null
+    private var pendingIdsJob: Job? = null
     private var conflictsJob: Job? = null
 
     /**
@@ -207,6 +208,12 @@ class NotesViewModel(
         pendingCountJob = viewModelScope.launch {
             syncNotesUseCase.observePendingSyncCount(account).collect { count ->
                 _uiState.update { it.copy(pendingSyncCount = count) }
+            }
+        }
+        pendingIdsJob?.cancel()
+        pendingIdsJob = viewModelScope.launch {
+            syncNotesUseCase.observePendingNoteIds(account).collect { ids ->
+                _uiState.update { it.copy(pendingNoteIds = ids) }
             }
         }
         conflictsJob?.cancel()

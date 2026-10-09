@@ -75,6 +75,7 @@ private class FakeNotesSync(private val pending: Int) : NotesSyncManagerContract
     override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
     override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(pending)
+    override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
 }
 

@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
 fun SwipeableNoteCard(
     note: Note,
     hasConflict: Boolean = false,
+    hasPendingSync: Boolean = false,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -109,6 +110,7 @@ fun SwipeableNoteCard(
             NoteCard(
                 note = note,
                 hasConflict = hasConflict,
+                hasPendingSync = hasPendingSync,
                 onClick = onClick,
                 onFavoriteClick = onFavoriteClick,
                 onEditClick = onEditClick,

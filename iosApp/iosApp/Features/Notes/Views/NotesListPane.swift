@@ -127,7 +127,8 @@ struct NotesListPane<Header: View>: View {
                                 viewModel.selectNote(note)
                                 viewModel.startEditing(note)
                                 viewModel.showCategoryDialog(true)
-                            }
+                            },
+                            isPending: viewModel.isPending(note)
                         )
                     }
                 }
@@ -151,6 +152,7 @@ struct NotesListPane<Header: View>: View {
                                     viewModel.startEditing(note)
                                     viewModel.showCategoryDialog(true)
                                 },
+                                isPending: viewModel.isPending(note),
                                 showsTopSeparator: index > 0
                             )
                         }

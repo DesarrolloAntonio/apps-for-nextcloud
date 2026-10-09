@@ -93,6 +93,20 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `las notas que no han subido llegan al estado para marcarlas`() = runTest {
+        setupSession()
+        notesRepo.notesFlow.value = listOf(testNote(id = 1), testNote(id = 2))
+        val viewModel = createViewModel()
+        assertTrue(viewModel.uiState.value.pendingNoteIds.isEmpty())
+
+        syncManager.pendingNoteIds.value = setOf(2)
+        assertEquals(setOf(2), viewModel.uiState.value.pendingNoteIds)
+
+        syncManager.pendingNoteIds.value = emptySet()             // ya subió
+        assertTrue(viewModel.uiState.value.pendingNoteIds.isEmpty(), "la marca se queda tras subir")
+    }
+
+    @Test
     fun `una nota abierta que se borra en el servidor cierra el editor`() = runTest {
         // Autopass 2026-10-07 (AND-2, medido): nota abierta, app muerta, nota borrada por la API,
         // volver: el editor se restauraba con la nota todavía en Room y, cuando la sincronización la

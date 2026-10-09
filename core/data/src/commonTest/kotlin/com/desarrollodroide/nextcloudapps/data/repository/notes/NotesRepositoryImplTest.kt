@@ -882,6 +882,13 @@ internal class FakeNoteDao : NoteDao {
     override fun observePendingSyncCount(accountId: String): Flow<Int> =
         flowOf(getPendingNotesSnapshot(accountId).size)
 
+    override fun observePendingNoteIds(accountId: String): Flow<List<Int>> =
+        flowOf(
+            getPendingNotesSnapshot(accountId)
+                .filter { it.syncStatus != NotesSyncStatus.PENDING_DELETE }
+                .map { it.id }
+        )
+
     private fun getPendingNotesSnapshot(accountId: String) =
         stored.filter {
             it.accountId == accountId && it.syncStatus in setOf(

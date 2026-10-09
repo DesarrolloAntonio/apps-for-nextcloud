@@ -21,6 +21,8 @@ class NotesViewModelWrapper: ObservableObject {
     var allNotes: [Note] { Array(uiState.allNotes) }
     var categories: [String] { Array(uiState.categories) }
     var selectedNote: Note? { uiState.selectedNote }
+    /// Aún no ha subido: su fila lleva la marca «Pending», como los tableros de Deck.
+    func isPending(_ note: Note) -> Bool { uiState.pendingNoteIds.contains(KotlinInt(int: note.id)) }
     var selectedCategory: String? { uiState.selectedCategory }
     var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
     var isLoading: Bool { uiState.isLoading }
@@ -107,6 +109,7 @@ class NotesViewModelWrapper: ObservableObject {
             showCategoryDialog: false,
             snackbarMessage: nil,
             pendingSyncCount: 0,
+            pendingNoteIds: [],
             conflictCount: 0,
             conflicts: [],
             // Qué conflicto se está resolviendo. Nadie en iOS lo lee todavía —la bandeja de aquí no

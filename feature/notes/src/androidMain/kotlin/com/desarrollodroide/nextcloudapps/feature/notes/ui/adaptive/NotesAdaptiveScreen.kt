@@ -382,6 +382,7 @@ fun NotesAdaptiveScreen(
                 conflictNoteIds = remember(uiState.conflicts) {
                     uiState.conflicts.map { it.id }.toSet()
                 },
+                pendingNoteIds = uiState.pendingNoteIds,
                 selectedNote = uiState.selectedNote,
                 searchQuery = uiState.searchQuery,
                 selectedCategory = uiState.selectedCategory,
