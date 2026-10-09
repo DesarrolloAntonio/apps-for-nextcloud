@@ -302,7 +302,9 @@ private fun CardContentSection(
             val titleText = buildAnnotatedString {
                 if (cardLink != null) {
                     appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
-                    append(' ')
+                    // Espacio que no parte: con uno normal, un título de una sola palabra larga
+                    // («number-flow-react-native/…») bajaba entero y dejaba la marca sola arriba.
+                    append('\u00A0')
                 }
                 append(displayTitleOf(card))
             }
