@@ -838,7 +838,9 @@ struct CardItemView: View {
         var mark = AttributedString("⚭")
         mark.link = url
 
-        return mark + AttributedString(" ") + title
+        // Espacio que no parte (U+00A0): con uno normal, un título de una sola palabra larga bajaba
+        // entero a la segunda línea y dejaba la marca sola arriba.
+        return mark + AttributedString("\u{00A0}") + title
     }
 
     let card: Card
