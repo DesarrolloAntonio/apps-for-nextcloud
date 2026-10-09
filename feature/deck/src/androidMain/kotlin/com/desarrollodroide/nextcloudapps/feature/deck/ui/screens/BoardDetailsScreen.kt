@@ -18,8 +18,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.Lab
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
-import com.desarrollodroide.nextcloudapps.feature.ui.components.GradientBackground
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BottomGradientBackground
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import androidx.compose.ui.tooling.preview.Preview
