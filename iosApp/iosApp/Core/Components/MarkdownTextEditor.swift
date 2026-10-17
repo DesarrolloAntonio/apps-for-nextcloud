@@ -74,6 +74,10 @@ struct MarkdownTextView: UIViewRepresentable {
     /// detalle de una tarjeta de Deck) — dos scrolls anidados se pelean por el dedo. En Notes
     /// ocupa la pantalla entera y sí scrollea él.
     var scrollsInternally: Bool = true
+    /// Alto mínimo del propio `UITextView` cuando no scrollea (`scrollsInternally == false`). Tiene
+    /// que ser él quien lo ocupe, no un `.frame` por fuera: si no, con poco texto el hueco de abajo
+    /// no es editor y tocarlo no lleva el cursor a ninguna parte.
+    var minHeight: CGFloat = 0
 
     func makeUIView(context: Context) -> UITextView {
         let tv = UITextView()
@@ -89,6 +93,8 @@ struct MarkdownTextView: UIViewRepresentable {
             // vertical, SwiftUI lo deja en una línea.
             tv.setContentCompressionResistancePriority(.required, for: .vertical)
             tv.setContentHuggingPriority(.defaultLow, for: .vertical)
+            // Y a lo ancho cede siempre: el ancho lo manda el contenedor (ver `sizeThatFits`).
+            tv.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
         context.coordinator.documentId = documentId
         controller.textView = tv
@@ -113,6 +119,16 @@ struct MarkdownTextView: UIViewRepresentable {
         if uiView.text != text {
             uiView.text = text
         }
+    }
+
+    /// Sin scroll propio, el `intrinsicContentSize` de un `UITextView` es **el texto entero en una
+    /// sola línea**: SwiftUI le daba ese ancho, el editor se salía de la pantalla por los dos lados
+    /// (cada párrafo, una línea sin partir) y el `ScrollView` del detalle dejaba de responder. Aquí
+    /// se le impone el ancho propuesto y se mide el alto que necesita a ese ancho.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard !scrollsInternally, let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: max(ceil(fitting.height), minHeight))
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
