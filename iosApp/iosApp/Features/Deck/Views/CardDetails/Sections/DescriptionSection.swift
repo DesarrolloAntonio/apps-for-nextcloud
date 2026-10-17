@@ -21,13 +21,13 @@ struct DescriptionSection: View {
     /// Sube a la pantalla de detalle si hay texto sin guardar, para que el «atrás» pueda avisar.
     @Binding var hasUnsavedChanges: Bool
 
-    @State private var isEditing = false
-    @State private var editingDescription: String = ""
-    @State private var showDiscardDialog = false
+    /// El borrador vive fuera (en `DetailsTab`) porque Cancelar/Guardar van en una barra pegada
+    /// abajo de la pantalla, fuera del `ScrollView`: ver `DescriptionEditBar`.
+    @ObservedObject var draft: DescriptionDraft
     @StateObject private var editorController = MarkdownEditorController()
 
-    /// Hay algo que perder: se está editando y el texto ya no es el guardado.
-    private var isDirty: Bool { isEditing && editingDescription != description }
+    private var isEditing: Bool { draft.isEditing }
+    private var isDirty: Bool { draft.isDirty(comparedTo: description) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -45,10 +45,10 @@ struct DescriptionSection: View {
         .onDisappear { hasUnsavedChanges = false }
         .confirmationDialog(
             "Discard changes?",
-            isPresented: $showDiscardDialog,
+            isPresented: $draft.showDiscardDialog,
             titleVisibility: .visible
         ) {
-            Button("Discard", role: .destructive) { stopEditing() }
+            Button("Discard", role: .destructive) { draft.stop(restoring: description) }
             Button("Keep editing", role: .cancel) { }
         } message: {
             Text("The description has changes that haven't been saved.")
@@ -124,44 +124,13 @@ struct DescriptionSection: View {
             Divider()
 
             MarkdownTextView(
-                text: $editingDescription,
+                text: $draft.text,
                 documentId: "deck-card-\(cardId)",
                 controller: editorController,
                 // Dentro del `ScrollView` del detalle: que scrollee la página, no el editor.
-                scrollsInternally: false
+                scrollsInternally: false,
+                minHeight: 220
             )
-            .frame(minHeight: 220, alignment: .top)
-
-            Divider()
-
-            HStack(spacing: 12) {
-                Button(role: .cancel) {
-                    if isDirty {
-                        showDiscardDialog = true
-                    } else {
-                        stopEditing()
-                    }
-                } label: {
-                    Text("Cancel")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                }
-                .buttonStyle(.bordered)
-
-                Button {
-                    if editingDescription != description {
-                        onDescriptionChange(editingDescription)
-                    }
-                    stopEditing()
-                } label: {
-                    Text("Save")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!isDirty)
-            }
-            .padding(12)
         }
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -170,13 +139,78 @@ struct DescriptionSection: View {
     // MARK: - Acciones
 
     private func startEditing() {
-        editingDescription = description
+        draft.start(from: description)
+    }
+}
+
+// MARK: - Borrador y barra de Cancelar/Guardar
+
+/// El texto que se está editando, compartido entre `DescriptionSection` (el editor) y
+/// `DescriptionEditBar` (los botones).
+final class DescriptionDraft: ObservableObject {
+    @Published var isEditing = false
+    @Published var text = ""
+    @Published var showDiscardDialog = false
+
+    /// Hay algo que perder: se está editando y el texto ya no es el guardado.
+    func isDirty(comparedTo saved: String) -> Bool { isEditing && text != saved }
+
+    func start(from saved: String) {
+        text = saved
         isEditing = true
     }
 
-    private func stopEditing() {
-        editingDescription = description
+    func stop(restoring saved: String) {
+        text = saved
         isEditing = false
+    }
+}
+
+/// Cancelar y Guardar, pegados al borde de abajo mientras se edita la descripción.
+///
+/// 2026-10-17: iban debajo del editor, dentro del `ScrollView`. Con una descripción larga quedaban
+/// a varias pantallas de distancia y no se veía cómo guardar. Ahora `DetailsTab` los pone en un
+/// `safeAreaInset`: siempre a la vista y, con el teclado abierto, justo encima de él.
+struct DescriptionEditBar: View {
+    @ObservedObject var draft: DescriptionDraft
+    let description: String
+    let onDescriptionChange: (String) -> Void
+
+    private var isDirty: Bool { draft.isDirty(comparedTo: description) }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(role: .cancel) {
+                if isDirty {
+                    draft.showDiscardDialog = true
+                } else {
+                    draft.stop(restoring: description)
+                }
+            } label: {
+                Text("Cancel")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            .buttonStyle(.bordered)
+
+            Button {
+                if draft.text != description {
+                    onDescriptionChange(draft.text)
+                }
+                draft.stop(restoring: description)
+            } label: {
+                Text("Save")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!isDirty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 }
 

@@ -35,6 +35,8 @@ struct DetailsTab: View {
     let onColorChange: (String?) -> Void
     let onDescriptionChange: (String) -> Void
 
+    @StateObject private var descriptionDraft = DescriptionDraft()
+
     private var isDone: Bool { !(card.done?.isEmpty ?? true) }
     private var isArchived: Bool { card.archived }
     private var selectedLabels: [ComposeApp.Label] { Array(card.labels ?? []) }
@@ -63,6 +65,15 @@ struct DetailsTab: View {
             // no se lee. Se limita el ancho del contenido y se centra.
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if descriptionDraft.isEditing && !isArchived {
+                DescriptionEditBar(
+                    draft: descriptionDraft,
+                    description: card.description_ ?? "",
+                    onDescriptionChange: onDescriptionChange
+                )
+            }
         }
     }
 
@@ -322,7 +333,8 @@ struct DetailsTab: View {
             description: card.description_ ?? "",
             isArchived: isArchived,
             onDescriptionChange: onDescriptionChange,
-            hasUnsavedChanges: $descriptionHasUnsavedChanges
+            hasUnsavedChanges: $descriptionHasUnsavedChanges,
+            draft: descriptionDraft
         )
     }
 
