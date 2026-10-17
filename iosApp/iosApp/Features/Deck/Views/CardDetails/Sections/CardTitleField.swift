@@ -25,13 +25,22 @@ struct CardTitleField: View {
     var body: some View {
         Group {
             if isEditable {
-                TextField("Card title", text: $draft)
+                // `axis: .vertical`: un título largo se parte en varias líneas. Con el `TextField` de
+                // una línea se cortaba y había que ir con el cursor para leerlo entero.
+                TextField("Card title", text: $draft, axis: .vertical)
                     .font(.title3.weight(.semibold))
                     .textInputAutocapitalization(.sentences)
                     .submitLabel(.done)
                     .focused($isFocused)
-                    .onSubmit {
-                        commit()
+                    // Con `axis: .vertical` el Intro no dispara `onSubmit`: mete un salto de línea.
+                    // Un título no lleva saltos, así que el Intro se trata como «hecho» — quitar el
+                    // foco ya guarda (ver `onChange(of: isFocused)`). También vale para un texto
+                    // pegado con saltos.
+                    .onChange(of: draft) { _, newDraft in
+                        guard newDraft.contains(where: \.isNewline) else { return }
+                        // Por espacios, no borrados: «uno⏎dos» pegado no debe quedar «unodos». El espacio
+                        // que deja el Intro al final lo recorta `commit()`.
+                        draft = String(newDraft.map { $0.isNewline ? " " : $0 })
                         isFocused = false
                     }
                     .padding(.horizontal, 10)
