@@ -154,6 +154,17 @@ class SettingsViewModel(
             }
         }
     }
+
+    /**
+     * Baja [SettingsState.shouldNavigateToLogin] una vez atendido.
+     *
+     * Es un evento, no un estado: si se queda en `true`, cualquier emisión posterior lo vuelve a
+     * disparar. En iOS este ViewModel vive todo el proceso, así que tras cerrar sesión y volver a
+     * entrar, crear una tarjeta (cambia `pendingOfflineChanges`) mandaba otra vez al login.
+     */
+    fun onNavigatedToLogin() {
+        _state.update { it.copy(shouldNavigateToLogin = false) }
+    }
 }
 
 /** Sólo para juntar los cuatro flujos de apariencia sin recurrir a tuplas anónimas. */
