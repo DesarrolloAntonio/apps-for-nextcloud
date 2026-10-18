@@ -256,6 +256,30 @@ class NotesSyncManagerTest {
         assertTrue(api.updateCalls.isEmpty(), "y no se toca la nota del otro")
     }
 
+    @Test
+    fun `una nota cuyo POST esta saliendo desde el repositorio no se vuelve a subir`() = runTest {
+        // InFlightCreates. Compartir a Notes con red: el repositorio inserta la fila temporal y
+        // hace su POST; si en ese hueco corre el drenaje (WorkManager al cambiar la red), la subía
+        // otra vez y el servidor acababa con «Título» y «Título (2)» (medido el 2026-10-18).
+        dao.upsertNote(pendiente(id = -50, texto = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
+
+        InFlightCreates.track(InFlightCreates.NOTES, -50) { syncManager.pushPending(account) }
+
+        assertTrue(api.createdTitles.isEmpty(), "el drenaje no puede POSTear la que ya está saliendo")
+        assertEquals(NotesSyncStatus.PENDING_CREATE, dao.stored.single { it.id == -50 }.syncStatus)
+    }
+
+    @Test
+    fun `sin POST en marcha, la nota pendiente se sube como siempre`() = runTest {
+        // La pareja negativa: sin esto, la anterior pasaría con un drenaje que no subiese nada.
+        dao.upsertNote(pendiente(id = -50, texto = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf("Nota -50"), api.createdTitles)
+        assertTrue(dao.stored.none { it.id == -50 })
+    }
+
     private fun dtoRemoto(id: Int, texto: String, soloLectura: Boolean) = NoteDTO(
         id = id,
         title = "Nota $id",

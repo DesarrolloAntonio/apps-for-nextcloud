@@ -391,7 +391,9 @@ class DeckSyncManager(
     private suspend fun syncPendingCards(): Int {
         var synced = 0
 
+        // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
         val pendingCreateCards = cardRepository.getPendingCreateCards()
+            .filterNot { InFlightCreates.isInFlight(InFlightCreates.DECK, it.id) }
         // DATA-20, igual que con los stacks: un POST cuya respuesta se perdió deja la tarjeta
         // PENDING_CREATE y el siguiente drenaje la duplica. Aquí sí hace falta preguntar al
         // servidor, porque el listado de tableros no trae las tarjetas — pero sólo se pregunta si

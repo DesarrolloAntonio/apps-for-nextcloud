@@ -219,7 +219,11 @@ class BookmarksSyncManager(
         // POSTear. Si esa URL la había añadido otro desde la web mientras no había red, lo creado
         // aquí —título, descripción, etiquetas, carpeta— no se subía nunca y el siguiente refresco
         // lo borraba del móvil (medido).
-        val creates = pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }
+        val creates = pending.filter {
+            // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
+            it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
+                !InFlightCreates.isInFlight(InFlightCreates.BOOKMARKS, it.id)
+        }
         if (creates.isNotEmpty()) {
             creates.forEach { bm ->
                 // Defer if this bookmark still lives in an offline folder not yet on the server.

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
@@ -203,6 +204,23 @@ class BookmarksRepositoryImpl(
             accountId = id,
             syncStatus = BookmarksSyncStatus.PENDING_CREATE
         )
+        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
+        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        return InFlightCreates.track(InFlightCreates.BOOKMARKS, tempId) {
+            createBookmarkOnline(id, tempId, optimistic, url, title, description, tags, targetFolders)
+        }
+    }
+
+    private suspend fun createBookmarkOnline(
+        id: String,
+        tempId: Int,
+        optimistic: BookmarkEntity,
+        url: String,
+        title: String?,
+        description: String?,
+        tags: List<String>,
+        targetFolders: List<Int>
+    ): Result<Bookmark> {
         bookmarkDao.upsertBookmark(optimistic)
         logger.d { "🔖 Optimistic bookmark created locally: $tempId ($url)" }
 
