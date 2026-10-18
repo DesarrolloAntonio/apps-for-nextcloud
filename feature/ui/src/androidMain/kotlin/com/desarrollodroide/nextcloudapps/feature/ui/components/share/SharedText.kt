@@ -35,15 +35,40 @@ private val urlRegex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 
 /** Devuelve `null` si no se ha compartido ningún texto. */
 fun parseSharedText(text: String?, subject: String?): SharedText? {
-    val clean = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val match = urlRegex.find(clean)
+    val trimmed = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val match = urlRegex.find(trimmed)
     // Los paréntesis y la puntuación de cierre pegados a la URL son de la frase, no del enlace.
-    val url = match?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
-    val rest = match?.let { clean.removeRange(it.range) } ?: clean
+    val rawUrl = match?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
+    val url = rawUrl?.let(::withoutTracking)
+    // La URL limpia también dentro del texto, que es lo que acaba en la nota o la tarjeta.
+    val clean = if (rawUrl != null && url != rawUrl) trimmed.replace(rawUrl, url!!) else trimmed
+    val rest = rawUrl?.let { trimmed.replace(it, "") } ?: trimmed
     return SharedText(
         text = clean,
         subject = subject?.trim()?.takeIf { it.isNotEmpty() },
         url = url,
         textWithoutUrl = rest.trim().trim(':', '-', '–', '—', '(', ')').trim()
     )
+}
+
+/** Parámetros que sólo sirven para seguir de dónde vino la visita. */
+private val trackingParams = setOf("fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid")
+
+/**
+ * [url] sin los parámetros de seguimiento (`utm_*`, `fbclid`…). Safari, por ejemplo, añade
+ * `utm_campaign=safari_share_1` a todo lo que comparte, y acababa guardado en la tarjeta o el
+ * marcador. El resto de la URL no se toca, ni el orden de los demás parámetros.
+ */
+fun withoutTracking(url: String): String {
+    val hashAt = url.indexOf('#')
+    val beforeHash = if (hashAt >= 0) url.substring(0, hashAt) else url
+    val fragment = if (hashAt >= 0) url.substring(hashAt) else ""
+    val queryAt = beforeHash.indexOf('?')
+    if (queryAt < 0) return url
+    val kept = beforeHash.substring(queryAt + 1).split('&').filter { param ->
+        val name = param.substringBefore('=').lowercase()
+        param.isNotEmpty() && !name.startsWith("utm_") && name !in trackingParams
+    }
+    val base = beforeHash.substring(0, queryAt)
+    return (if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")) + fragment
 }

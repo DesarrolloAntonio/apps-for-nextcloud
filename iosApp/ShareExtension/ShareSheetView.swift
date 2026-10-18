@@ -188,24 +188,24 @@ struct ShareSheetView: View {
 
     private var form: some View {
         Form {
-            if model.targets.count > 1 {
+            // Los dos selectores juntos en una sola fila sin fondo: en secciones separadas, cada
+            // una añadía su hueco y los campos quedaban a media pantalla (visto en el iPhone).
+            if model.targets.count > 1 || model.supportsAppend {
                 Section {
-                    Picker("Save to", selection: $model.target) {
-                        ForEach(model.targets) { target in
-                            Label(target.title, systemImage: target.systemImage).tag(target)
+                    VStack(spacing: 10) {
+                        if model.targets.count > 1 {
+                            Picker("Save to", selection: $model.target) {
+                                ForEach(model.targets) { target in
+                                    Label(target.title, systemImage: target.systemImage).tag(target)
+                                }
+                            }
                         }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
-            }
-
-            if model.supportsAppend {
-                Section {
-                    Picker("Mode", selection: $model.appending) {
-                        Text(model.target == .deck ? "New card" : "New note").tag(false)
-                        Text(model.target == .deck ? "Add to card" : "Add to note").tag(true)
+                        if model.supportsAppend {
+                            Picker("Mode", selection: $model.appending) {
+                                Text(model.target == .deck ? "New card" : "New note").tag(false)
+                                Text(model.target == .deck ? "Add to card" : "Add to note").tag(true)
+                            }
+                        }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
@@ -229,6 +229,7 @@ struct ShareSheetView: View {
                 }
             }
         }
+        .listSectionSpacing(.compact)
     }
 
     // MARK: - Deck
