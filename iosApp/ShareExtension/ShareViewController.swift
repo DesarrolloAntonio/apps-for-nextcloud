@@ -85,8 +85,31 @@ struct SharedContent {
         if url == nil, let match = text.range(of: #"https?://\S+"#, options: .regularExpression) {
             url = String(text[match]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]\"'"))
         }
+        // Sin parámetros de seguimiento, en la URL y dentro del texto (ver `withoutTracking`).
+        if let raw = url {
+            let cleanURL = withoutTracking(raw)
+            text = text.replacingOccurrences(of: raw, with: cleanURL)
+            url = cleanURL
+        }
         if text.isEmpty, let url { text = url }
         return SharedContent(url: url, text: text, subject: subject)
+    }
+
+    /// La URL sin `utm_*`, `fbclid`… Safari añade `utm_campaign=safari_share_1` a todo lo que
+    /// comparte, y acababa guardado en la tarjeta o el marcador. Igual que `withoutTracking` de
+    /// Android (`SharedText.kt`).
+    static func withoutTracking(_ url: String) -> String {
+        let tracking: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid"]
+        let parts = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        let beforeHash = String(parts[0])
+        let fragment = parts.count > 1 ? "#" + parts[1] : ""
+        guard let queryAt = beforeHash.firstIndex(of: "?") else { return url }
+        let base = String(beforeHash[..<queryAt])
+        let kept = beforeHash[beforeHash.index(after: queryAt)...].split(separator: "&").filter { param in
+            let name = param.split(separator: "=", maxSplits: 1).first.map { $0.lowercased() } ?? ""
+            return !name.hasPrefix("utm_") && !tracking.contains(name)
+        }
+        return (kept.isEmpty ? base : base + "?" + kept.joined(separator: "&")) + fragment
     }
 }
 

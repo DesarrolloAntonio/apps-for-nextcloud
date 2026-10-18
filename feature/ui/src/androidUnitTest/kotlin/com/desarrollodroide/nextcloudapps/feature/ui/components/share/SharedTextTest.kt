@@ -41,4 +41,26 @@ class SharedTextTest {
         assertNull(parseSharedText(text = "   ", subject = "algo"))
         assertNull(parseSharedText(text = null, subject = null))
     }
+
+    @Test
+    fun given_safariShare_trackingParamsAreRemovedFromUrlAndText() {
+        val raw = "https://www.google.com/search?q=minoxidil&client=safari&utm_campaign=safari_share_1"
+        val shared = parseSharedText(text = "Mira $raw", subject = null)!!
+
+        assertEquals("https://www.google.com/search?q=minoxidil&client=safari", shared.url)
+        assertEquals("Mira https://www.google.com/search?q=minoxidil&client=safari", shared.text)
+        assertEquals("Mira", shared.textWithoutUrl)
+    }
+
+    @Test
+    fun given_onlyTrackingParams_queryDisappearsAndFragmentStays() {
+        assertEquals("https://x.com/a#b", withoutTracking("https://x.com/a?utm_source=t&fbclid=1#b"))
+    }
+
+    @Test
+    fun given_urlWithoutTracking_itIsUnchanged() {
+        val url = "https://x.com/a?id=3&UTMX=1"
+        assertEquals(url, withoutTracking(url))
+        assertEquals("https://x.com/", withoutTracking("https://x.com/"))
+    }
 }
