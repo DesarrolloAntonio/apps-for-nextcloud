@@ -74,7 +74,10 @@ class NotesSyncManager(
         // that already reached the server before a crash must be ADOPTED, not re-POSTed — notes
         // have no server idempotency key, so a blind re-POST silently duplicates. Adopt a server
         // note matching the natural key (title+content+category) that isn't already a local row.
-        val creates = pending.filter { it.syncStatus == NotesSyncStatus.PENDING_CREATE }
+        val creates = pending.filter {
+            // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
+            it.syncStatus == NotesSyncStatus.PENDING_CREATE && !InFlightCreates.isInFlight(InFlightCreates.NOTES, it.id)
+        }
         if (creates.isNotEmpty()) {
             val serverNotes = try {
                 notesApi.getNotes().map { it.toDomain() }

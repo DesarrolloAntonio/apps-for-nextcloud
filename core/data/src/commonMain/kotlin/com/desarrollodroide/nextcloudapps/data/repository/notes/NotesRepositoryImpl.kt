@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
@@ -235,6 +236,22 @@ class NotesRepositoryImpl(
             baseEtag = "",
             localModified = now
         )
+        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
+        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        return InFlightCreates.track(InFlightCreates.NOTES, tempId) {
+            createNoteOnline(id, tempId, optimistic)
+        }
+    }
+
+    private suspend fun createNoteOnline(
+        id: String,
+        tempId: Int,
+        optimistic: NoteEntity
+    ): Result<Note> {
+        val title = optimistic.title
+        val content = optimistic.content
+        val category = optimistic.category
+        val favorite = optimistic.favorite
         noteDao.upsertNote(optimistic)
         // QA-A11-01: la lista ya no es la que corresponde al ETag guardado.
         olvidarEtagDeLista(id)

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
@@ -109,6 +110,19 @@ class CardRepositoryImpl(
             assignedUsers = null,
             attachments = null
         )
+        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
+        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        return InFlightCreates.track(InFlightCreates.DECK, optimisticCard.id) {
+            createCardOnline(boardId, stackId, request, optimisticCard)
+        }
+    }
+
+    private suspend fun createCardOnline(
+        boardId: Int,
+        stackId: Int,
+        request: CreateCardRequest,
+        optimisticCard: Card
+    ): Result<Card> {
         val optimisticEntity = optimisticCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE)
         cardDao.insertCard(optimisticEntity)
         logger.d { "📝 Optimistic card created locally: ${optimisticCard.id} (${request.title})" }
