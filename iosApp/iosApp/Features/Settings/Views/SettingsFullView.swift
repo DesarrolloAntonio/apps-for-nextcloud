@@ -15,6 +15,7 @@ struct SettingsFullView: View {
     @Environment(\.openURL) private var openURL
     @State private var showLogoutAlert = false
     @State private var isLoggingOut = false
+    @State private var shareTargets: [ShareStore.Target: Bool] = [:]
     @AppStorage("selectedAccentColor") private var selectedAccentColor: String = "0082c9"
 
     var body: some View {
@@ -22,6 +23,10 @@ struct SettingsFullView: View {
             VStack(spacing: 0) {
                 MistGroupLabel("Appearance")
                 appearanceGroup
+                    .padding(.bottom, 26)
+
+                MistGroupLabel("Share from other apps")
+                shareGroup
                     .padding(.bottom, 26)
 
                 MistGroupLabel("Account")
@@ -115,6 +120,35 @@ struct SettingsFullView: View {
             .onTapGesture {
                 withAnimation { selectedAccentColor = color }
             }
+    }
+
+    // MARK: - Share
+
+    /// Qué destinos ofrece la extensión de compartir. En iOS la app tiene una sola entrada en la
+    /// hoja del sistema, así que esto filtra lo que sale dentro de ella (en Android apaga cada
+    /// entrada de la hoja).
+    private var shareGroup: some View {
+        MistGroup {
+            ForEach(Array(ShareStore.Target.allCases.enumerated()), id: \.element) { index, target in
+                MistRow(title: "Save to \(target.title)",
+                        subtitle: shareTargets[target] == false ? "Hidden from the share sheet" : "Shown in the share sheet",
+                        systemImage: target.systemImage,
+                        accent: .sky,
+                        isLast: index == ShareStore.Target.allCases.count - 1) {
+                    Toggle("", isOn: Binding(
+                        get: { shareTargets[target] ?? true },
+                        set: { enabled in
+                            ShareStore.setEnabled(target, enabled)
+                            shareTargets[target] = enabled
+                        }
+                    ))
+                    .labelsHidden()
+                }
+            }
+        }
+        .onAppear {
+            shareTargets = Dictionary(uniqueKeysWithValues: ShareStore.Target.allCases.map { ($0, ShareStore.isEnabled($0)) })
+        }
     }
 
     // MARK: - Account

@@ -121,6 +121,8 @@ final class AuthManager: ObservableObject {
 
     /// Logout using SettingsViewModel (same as Android)
     func logout() {
+        // La hoja de compartir no puede seguir ofreciendo los tableros de esta cuenta.
+        ShareExtensionBridge.clearDestinations()
         KoinIOSHelperKt.koinHelper.logout()
     }
 

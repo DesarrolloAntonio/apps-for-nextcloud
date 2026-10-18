@@ -3,6 +3,9 @@ package com.desarrollodroide.nextcloudapps.di
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.toJson
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
@@ -139,6 +142,23 @@ class KoinIOSHelper : KoinComponent {
     /** Cuántos cambios quedan sin subir, para no programar la tarea de segundo plano en vano. */
     @Throws(Exception::class)
     suspend fun pendingChangesCount(): Int = get<SyncAllPendingChangesUseCase>().pendingCount()
+
+    // MARK: - Share Extension (ver usecase/share/ShareExtensionContract.kt)
+
+    /**
+     * Los destinos de la extensión de compartir (tableros, listas, tarjetas, categorías, notas y
+     * carpetas) en JSON, sacados de la caché. `null` sin sesión. Lo escribe `ShareExtensionBridge`
+     * en el contenedor del App Group.
+     */
+    @Throws(Exception::class)
+    suspend fun exportShareDestinations(): String? = get<ExportShareDestinationsUseCase>()()?.toJson()
+
+    /**
+     * Pasa a Room la cola de la extensión (`share-queue.json`). Devuelve los ids que ya se pueden
+     * quitar de la cola; lo demás se reintenta la próxima vez.
+     */
+    @Throws(Exception::class)
+    suspend fun importSharedItems(queueJson: String): List<String> = get<ImportSharedItemsUseCase>()(queueJson)
 
     // MARK: - Network Session (for authenticated image loading)
 
