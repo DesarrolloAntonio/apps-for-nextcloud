@@ -67,6 +67,15 @@ fun ShareBookmarkSheet(
                     modifier = Modifier.padding(start = 4.dp, top = 6.dp)
                 )
 
+                state.alreadySavedIn?.let { where ->
+                    Text(
+                        text = "Already saved in ${where.joinToString(", ")}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp)
+                    )
+                }
+
                 ShareSectionLabel("Folder")
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     item(key = ROOT_FOLDER_ID) {

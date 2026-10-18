@@ -11,9 +11,18 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.desarrollodroide.nextcloudapps.R
 import com.desarrollodroide.nextcloudapps.feature.deck.share.ShareCardSheet
 import com.desarrollodroide.nextcloudapps.feature.deck.share.ShareCardState
 import com.desarrollodroide.nextcloudapps.feature.deck.share.ShareCardViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareTarget
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.deckShortcutDestination
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.fetchLinkTitle
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseDeckShortcutDestination
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.publishShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
@@ -21,6 +30,11 @@ import org.koin.android.ext.android.get
 class ShareToDeckActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
+
+    /** Tablero y lista del atajo de Direct Share, si se ha entrado por uno. Manda sobre «la última». */
+    private val fromShortcut by lazy {
+        intent.shareShortcutDestination(ShareTarget.DECK)?.let(::parseDeckShortcutDestination)
+    }
 
     private val viewModel: ShareCardViewModel by viewModels {
         viewModelFactory {
@@ -30,11 +44,13 @@ class ShareToDeckActivity : ShareSheetActivity() {
                     sessionUseCase = get(),
                     observeBoards = get(),
                     manageCards = get(),
-                    lastBoardId = prefs.getInt(KEY_LAST_BOARD, NONE).takeIf { it != NONE },
-                    lastStackId = prefs.getInt(KEY_LAST_STACK, NONE).takeIf { it != NONE },
+                    lastBoardId = fromShortcut?.first ?: prefs.getInt(KEY_LAST_BOARD, NONE).takeIf { it != NONE },
+                    lastStackId = fromShortcut?.second ?: prefs.getInt(KEY_LAST_STACK, NONE).takeIf { it != NONE },
                     remember = { board, stack ->
                         prefs.edit { putInt(KEY_LAST_BOARD, board).putInt(KEY_LAST_STACK, stack) }
-                    }
+                    },
+                    fetchTitle = { fetchLinkTitle(it) },
+                    isOnline = { isOnline() }
                 )
             }
         }
@@ -47,10 +63,34 @@ class ShareToDeckActivity : ShareSheetActivity() {
             AppTheme {
                 val state by viewModel.state.collectAsState()
                 LaunchedEffect(state) {
+                    val ready = state as? ShareCardState.Ready
+                    // El tablero del atajo ya no está (archivado, sin permiso): fuera el atajo.
+                    val shortcut = fromShortcut
+                    if (ready != null && shortcut != null && ready.boards.isNotEmpty() &&
+                        ready.boards.none { it.id == shortcut.first }
+                    ) {
+                        removeShareShortcut(
+                            this@ShareToDeckActivity,
+                            shareShortcutId(ShareTarget.DECK, deckShortcutDestination(shortcut.first, shortcut.second))
+                        )
+                    }
+
                     val saved = state as? ShareCardState.Saved ?: return@LaunchedEffect
-                    val where = listOfNotNull(saved.boardTitle, saved.stackTitle).joinToString(" · ")
-                        .takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
-                    confirmAndFinish("Added to Deck$where", saved.pending)
+                    val where = listOfNotNull(saved.boardTitle, saved.stackTitle).joinToString(" › ")
+                    publishShareShortcut(
+                        context = this@ShareToDeckActivity,
+                        target = ShareTarget.DECK,
+                        destination = deckShortcutDestination(saved.boardId, saved.stackId),
+                        shortLabel = saved.stackTitle ?: "Deck",
+                        longLabel = "Deck · $where",
+                        icon = R.drawable.ic_share_target_deck
+                    )
+                    val message = if (saved.cardTitle != null) {
+                        "Added to «${saved.cardTitle}»"
+                    } else {
+                        "Added to Deck" + where.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+                    }
+                    confirmAndFinish(message, saved.pending)
                 }
                 ShareCardSheet(
                     state = state,
@@ -58,6 +98,8 @@ class ShareToDeckActivity : ShareSheetActivity() {
                     onDescriptionChange = viewModel::onDescriptionChange,
                     onBoardSelected = viewModel::onBoardSelected,
                     onStackSelected = viewModel::onStackSelected,
+                    onAppendingChange = viewModel::onAppendingChange,
+                    onCardSelected = viewModel::onCardSelected,
                     onSave = viewModel::save,
                     onOpenApp = ::openAppAndFinish,
                     onDismiss = ::finish

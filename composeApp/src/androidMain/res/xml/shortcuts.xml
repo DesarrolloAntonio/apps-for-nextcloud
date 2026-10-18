@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Direct Share: une cada atajo dinámico que publican las hojas de compartir (ShareTargets.kt) con
+    su actividad. La categoría tiene que ser la misma que la de `ShareTarget.category`.
+    Sin atajos estáticos: los atajos son el último destino usado de cada entrada.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="com.desarrollodroide.nextcloudapps.share.ShareToBookmarksActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.desarrollodroide.nextcloudapps.share.category.BOOKMARKS" />
+    </share-target>
+    <share-target android:targetClass="com.desarrollodroide.nextcloudapps.share.ShareToNotesActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.desarrollodroide.nextcloudapps.share.category.NOTES" />
+    </share-target>
+    <share-target android:targetClass="com.desarrollodroide.nextcloudapps.share.ShareToDeckActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.desarrollodroide.nextcloudapps.share.category.DECK" />
+    </share-target>
+</shortcuts>

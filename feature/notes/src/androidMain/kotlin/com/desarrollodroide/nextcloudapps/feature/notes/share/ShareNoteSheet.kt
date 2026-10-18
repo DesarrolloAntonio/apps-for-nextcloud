@@ -10,6 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,17 +21,26 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessage
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareModeSwitch
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
 
-/** «Save to Notes»: título y texto editables y la categoría. Guardar cierra; no abre la app. */
+/**
+ * «Save to Notes»: título y texto editables y la categoría. Guardar cierra; no abre la app.
+ *
+ * Con «Add to note» desaparece el título y, debajo de las categorías, sale la lista de notas de la
+ * elegida (con buscador): lo compartido se añade al final de la nota marcada.
+ */
 @Composable
 fun ShareNoteSheet(
     state: ShareNoteState,
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
+    onAppendingChange: (Boolean) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onNoteSelected: (Int) -> Unit,
     onSave: () -> Unit,
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
@@ -44,25 +56,35 @@ fun ShareNoteSheet(
             )
             ShareNoteState.NothingToSave -> ShareMessage(text = "There's nothing to save.", onDismiss = onDismiss)
             is ShareNoteState.Ready -> {
-                OutlinedTextField(
-                    value = state.title,
-                    onValueChange = onTitleChange,
-                    label = { Text("Title") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                ShareModeSwitch(
+                    newLabel = "New note",
+                    appendLabel = "Add to note",
+                    appending = state.appending,
+                    onAppendingChange = onAppendingChange
                 )
-                Spacer(Modifier.size(12.dp))
+                if (!state.appending) {
+                    OutlinedTextField(
+                        value = state.title,
+                        onValueChange = onTitleChange,
+                        label = { Text("Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.size(12.dp))
+                }
                 OutlinedTextField(
                     value = state.content,
                     onValueChange = onContentChange,
-                    label = { Text("Text") },
+                    label = { Text(if (state.appending) "Text to add" else "Text") },
                     minLines = 2,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 ShareSectionLabel("Category")
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = if (state.appending) 160.dp else 260.dp)
+                ) {
                     item(key = "__none") {
                         SharePickerRow(
                             title = "No category",
@@ -81,10 +103,45 @@ fun ShareNoteSheet(
                     }
                 }
 
+                if (state.appending) {
+                    ShareSectionLabel("Note")
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = onQueryChange,
+                        placeholder = { Text("Search notes") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    if (state.notes.isEmpty()) {
+                        Text(
+                            if (state.query.isBlank()) "No notes in this category." else "No notes match.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                            items(state.notes, key = { it.id }) { note ->
+                                SharePickerRow(
+                                    title = note.title,
+                                    icon = Icons.AutoMirrored.Filled.StickyNote2,
+                                    selected = state.selectedNoteId == note.id,
+                                    onClick = { onNoteSelected(note.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 ShareActions(
                     error = state.error,
                     isSaving = state.isSaving,
-                    saveEnabled = state.title.isNotBlank() || state.content.isNotBlank(),
+                    saveEnabled = if (state.appending) {
+                        state.content.isNotBlank() && state.selectedNoteId != null
+                    } else {
+                        state.title.isNotBlank() || state.content.isNotBlank()
+                    },
                     onSave = onSave,
                     onDismiss = onDismiss
                 )
