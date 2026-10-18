@@ -5,6 +5,8 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
 import org.koin.dsl.module
 
 val nextcloudDomainModule = module {
@@ -57,6 +59,27 @@ val nextcloudDomainModule = module {
             notesSyncManager = get(),
             bookmarksSyncManager = get(),
             newsSyncManager = get()
+        )
+    }
+
+    // La extensión de compartir de iOS: ver usecase/share/ShareExtensionContract.kt.
+    factory {
+        ExportShareDestinationsUseCase(
+            authRepository = get(),
+            observeBoards = get(),
+            getNotes = get(),
+            manageFolders = get()
+        )
+    }
+
+    factory {
+        ImportSharedItemsUseCase(
+            authRepository = get(),
+            observeBoards = get(),
+            manageCards = get(),
+            getNotes = get(),
+            manageNotes = get(),
+            manageBookmarks = get()
         )
     }
 }

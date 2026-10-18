@@ -29,8 +29,13 @@ enum PendingSyncCoordinator {
     }
 
     /// Al volver a primer plano: sube lo pendiente de todos los módulos.
+    ///
+    /// Antes, lo que se guardó desde la extensión de compartir pasa a Room para que suba con lo
+    /// demás; después, se refrescan los destinos que enseña la hoja (ver `ShareExtensionBridge`).
     static func syncNow() {
         Task {
+            await ShareExtensionBridge.importQueue()
+            defer { Task { await ShareExtensionBridge.refreshDestinations() } }
             do {
                 let synced = try await KoinIOSHelperKt.koinHelper.syncAllPendingChanges()
                 if synced.intValue > 0 {
@@ -45,6 +50,8 @@ enum PendingSyncCoordinator {
     /// Al irse a segundo plano: si queda algo sin subir, se pide a iOS que lo intente con red.
     static func scheduleIfPending() {
         Task {
+            // Irse a segundo plano es justo cuando se va a compartir desde otra app.
+            await ShareExtensionBridge.refreshDestinations()
             let pending = (try? await KoinIOSHelperKt.koinHelper.pendingChangesCount())?.intValue ?? 0
             guard pending > 0 else { return }
             let request = BGProcessingTaskRequest(identifier: taskIdentifier)
@@ -63,6 +70,7 @@ enum PendingSyncCoordinator {
     private static func handle(_ task: BGProcessingTask) {
         let work = Task {
             do {
+                await ShareExtensionBridge.importQueue()
                 _ = try await KoinIOSHelperKt.koinHelper.syncAllPendingChanges()
                 task.setTaskCompleted(success: true)
             } catch {
