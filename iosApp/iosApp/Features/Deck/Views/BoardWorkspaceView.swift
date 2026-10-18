@@ -583,15 +583,18 @@ struct StackColumnView: View {
     private var stackHeader: some View {
         let s = MistScheme.current(colorScheme)
         return HStack(spacing: 8) {
+            // Estilos de texto, no tamaños fijos: las tarjetas usan `.subheadline`, que crece con el
+            // tamaño de letra del sistema. Con 15 pt fijos, en un iPhone con letra grande el título
+            // de la columna se quedaba más pequeño que el de sus tarjetas.
             Text(stack.title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(s.label)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
 
             Text("\(stack.cards.count)")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(s.secondary)
 
             Menu {
