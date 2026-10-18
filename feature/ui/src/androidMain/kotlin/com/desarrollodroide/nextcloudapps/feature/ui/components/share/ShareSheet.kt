@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -93,6 +99,9 @@ fun ShareSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Con «Add to card» hay tres listas y el teclado: la hoja puede llegar arriba
+                    // del todo, pero no meterse debajo de la barra de estado.
+                    .statusBarsPadding()
                     .imePadding()
                     // Que un toque dentro de la hoja no llegue al velo y la cierre.
                     .clickable(
@@ -106,6 +115,7 @@ fun ShareSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp)
                         .navigationBarsPadding()
                         .padding(bottom = 16.dp)
@@ -128,6 +138,26 @@ fun ShareSheet(
                 }
             }
         }
+    }
+}
+
+/**
+ * «New card · Add to card»: crear algo nuevo con lo compartido o añadirlo al final de algo que ya
+ * existe, como hacen las apps oficiales de Deck y Notes («Add to card», «Append to note»).
+ */
+@Composable
+fun ShareModeSwitch(newLabel: String, appendLabel: String, appending: Boolean, onAppendingChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        SegmentedButton(
+            selected = !appending,
+            onClick = { onAppendingChange(false) },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+        ) { Text(newLabel) }
+        SegmentedButton(
+            selected = appending,
+            onClick = { onAppendingChange(true) },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+        ) { Text(appendLabel) }
     }
 }
 

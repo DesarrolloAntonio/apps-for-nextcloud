@@ -11,9 +11,16 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.desarrollodroide.nextcloudapps.R
 import com.desarrollodroide.nextcloudapps.feature.notes.share.ShareNoteSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.share.ShareNoteState
 import com.desarrollodroide.nextcloudapps.feature.notes.share.ShareNoteViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareTarget
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.fetchLinkTitle
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.publishShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
@@ -21,6 +28,9 @@ import org.koin.android.ext.android.get
 class ShareToNotesActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
+
+    /** Categoría del atajo de Direct Share, si se ha entrado por uno («» = sin categoría). */
+    private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.NOTES) }
 
     private val viewModel: ShareNoteViewModel by viewModels {
         viewModelFactory {
@@ -30,8 +40,10 @@ class ShareToNotesActivity : ShareSheetActivity() {
                     sessionUseCase = get(),
                     getNotes = get(),
                     manageNotes = get(),
-                    lastCategory = prefs.getString(KEY_LAST_CATEGORY, null),
-                    rememberCategory = { prefs.edit { putString(KEY_LAST_CATEGORY, it) } }
+                    lastCategory = fromShortcut ?: prefs.getString(KEY_LAST_CATEGORY, null),
+                    rememberCategory = { prefs.edit { putString(KEY_LAST_CATEGORY, it) } },
+                    fetchTitle = { fetchLinkTitle(it) },
+                    isOnline = { isOnline() }
                 )
             }
         }
@@ -44,15 +56,39 @@ class ShareToNotesActivity : ShareSheetActivity() {
             AppTheme {
                 val state by viewModel.state.collectAsState()
                 LaunchedEffect(state) {
+                    val ready = state as? ShareNoteState.Ready
+                    // La categoría del atajo ya no tiene notas (se vació o se renombró): fuera el atajo.
+                    val shortcut = fromShortcut
+                    if (ready != null && !shortcut.isNullOrEmpty() && ready.categories.isNotEmpty() &&
+                        shortcut !in ready.categories
+                    ) {
+                        removeShareShortcut(this@ShareToNotesActivity, shareShortcutId(ShareTarget.NOTES, shortcut))
+                    }
+
                     val saved = state as? ShareNoteState.Saved ?: return@LaunchedEffect
-                    val where = saved.category.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
-                    confirmAndFinish("Saved to Notes$where", saved.pending)
+                    publishShareShortcut(
+                        context = this@ShareToNotesActivity,
+                        target = ShareTarget.NOTES,
+                        destination = saved.category,
+                        shortLabel = saved.category.ifEmpty { "Notes" },
+                        longLabel = "Notes · " + saved.category.ifEmpty { "No category" },
+                        icon = R.drawable.ic_share_target_notes
+                    )
+                    val message = if (saved.noteTitle != null) {
+                        "Added to «${saved.noteTitle}»"
+                    } else {
+                        "Saved to Notes" + saved.category.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+                    }
+                    confirmAndFinish(message, saved.pending)
                 }
                 ShareNoteSheet(
                     state = state,
                     onTitleChange = viewModel::onTitleChange,
                     onContentChange = viewModel::onContentChange,
                     onCategorySelected = viewModel::onCategorySelected,
+                    onAppendingChange = viewModel::onAppendingChange,
+                    onQueryChange = viewModel::onQueryChange,
+                    onNoteSelected = viewModel::onNoteSelected,
                     onSave = viewModel::save,
                     onOpenApp = ::openAppAndFinish,
                     onDismiss = ::finish

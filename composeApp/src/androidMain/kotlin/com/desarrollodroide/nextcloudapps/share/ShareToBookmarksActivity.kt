@@ -12,10 +12,17 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.edit
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.desarrollodroide.nextcloudapps.R
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.share.ROOT_FOLDER_ID
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.share.ShareBookmarkSheet
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.share.ShareBookmarkState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.share.ShareBookmarkViewModel
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.share.parseSharedLink
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareTarget
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.publishShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcut
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
@@ -31,6 +38,9 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
+    /** Carpeta del atajo de Direct Share, si se ha entrado por uno. Manda sobre «la última». */
+    private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.BOOKMARKS)?.toIntOrNull() }
+
     private val viewModel: ShareBookmarkViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -42,7 +52,8 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
                     sessionUseCase = get(),
                     manageBookmarks = get(),
                     manageFolders = get(),
-                    lastFolderId = prefs.getInt(KEY_LAST_FOLDER, NO_FOLDER).takeIf { it != NO_FOLDER },
+                    getBookmarks = get(),
+                    lastFolderId = fromShortcut ?: prefs.getInt(KEY_LAST_FOLDER, NO_FOLDER).takeIf { it != NO_FOLDER },
                     rememberFolder = { id -> prefs.edit { putInt(KEY_LAST_FOLDER, id) } }
                 )
             }
@@ -58,7 +69,27 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
                 val state by viewModel.state.collectAsState()
 
                 LaunchedEffect(state) {
+                    val ready = state as? ShareBookmarkState.Ready
+                    // La carpeta del atajo ya no existe: fuera el atajo.
+                    val shortcut = fromShortcut
+                    if (ready != null && shortcut != null && shortcut != ROOT_FOLDER_ID &&
+                        ready.folders.isNotEmpty() && ready.folders.none { it.id == shortcut }
+                    ) {
+                        removeShareShortcut(
+                            this@ShareToBookmarksActivity,
+                            shareShortcutId(ShareTarget.BOOKMARKS, shortcut.toString())
+                        )
+                    }
+
                     val saved = state as? ShareBookmarkState.Saved ?: return@LaunchedEffect
+                    publishShareShortcut(
+                        context = this@ShareToBookmarksActivity,
+                        target = ShareTarget.BOOKMARKS,
+                        destination = saved.folderId.toString(),
+                        shortLabel = saved.folderTitle ?: "Bookmarks",
+                        longLabel = "Bookmarks · " + (saved.folderTitle ?: "No folder"),
+                        icon = R.drawable.ic_share_target_bookmarks
+                    )
                     val where = saved.folderTitle?.let { " in $it" }.orEmpty()
                     confirmAndFinish("Saved to Bookmarks$where", saved.pending)
                 }

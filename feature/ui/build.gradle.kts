@@ -26,6 +26,8 @@ kotlin {
             // (2026-08-31) y la respuesta correcta seguía siendo androidMain.
             api(libs.haze)
             api(libs.haze.materials)
+            // ShortcutManagerCompat: los atajos de Direct Share de las hojas de compartir.
+            implementation(libs.androidx.core.ktx)
         }
         // El reparto de lo compartido desde otra app (`SharedText`) vive en androidMain: su test
         // no cabe en commonTest.

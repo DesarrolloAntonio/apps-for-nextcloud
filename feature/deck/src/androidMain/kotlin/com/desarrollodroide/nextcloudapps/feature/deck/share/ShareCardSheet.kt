@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ViewKanban
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -20,11 +21,17 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessage
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareModeSwitch
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
 
-/** «Add to Deck»: título y descripción editables, tablero y lista. Guardar cierra; no abre la app. */
+/**
+ * «Add to Deck»: título y descripción editables, tablero y lista. Guardar cierra; no abre la app.
+ *
+ * Con «Add to card» desaparece el título y sale una tercera lista, la de tarjetas: lo compartido se
+ * añade al final de la descripción de la elegida.
+ */
 @Composable
 fun ShareCardSheet(
     state: ShareCardState,
@@ -32,6 +39,8 @@ fun ShareCardSheet(
     onDescriptionChange: (String) -> Unit,
     onBoardSelected: (Int) -> Unit,
     onStackSelected: (Int) -> Unit,
+    onAppendingChange: (Boolean) -> Unit,
+    onCardSelected: (Int) -> Unit,
     onSave: () -> Unit,
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
@@ -47,18 +56,26 @@ fun ShareCardSheet(
             )
             ShareCardState.NothingToSave -> ShareMessage(text = "There's nothing to add.", onDismiss = onDismiss)
             is ShareCardState.Ready -> {
-                OutlinedTextField(
-                    value = state.title,
-                    onValueChange = onTitleChange,
-                    label = { Text("Title") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                ShareModeSwitch(
+                    newLabel = "New card",
+                    appendLabel = "Add to card",
+                    appending = state.appending,
+                    onAppendingChange = onAppendingChange
                 )
-                Spacer(Modifier.size(12.dp))
+                if (!state.appending) {
+                    OutlinedTextField(
+                        value = state.title,
+                        onValueChange = onTitleChange,
+                        label = { Text("Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.size(12.dp))
+                }
                 OutlinedTextField(
                     value = state.description,
                     onValueChange = onDescriptionChange,
-                    label = { Text("Description") },
+                    label = { Text(if (state.appending) "Text to add" else "Description") },
                     minLines = 1,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
@@ -106,10 +123,36 @@ fun ShareCardSheet(
                     }
                 }
 
+                if (state.appending && state.stacks.isNotEmpty()) {
+                    ShareSectionLabel("Card")
+                    if (state.cards.isEmpty()) {
+                        Text(
+                            "This list has no cards yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                            items(state.cards, key = { it.id }) { card ->
+                                SharePickerRow(
+                                    title = card.title,
+                                    icon = Icons.Default.CreditCard,
+                                    selected = state.selectedCardId == card.id,
+                                    onClick = { onCardSelected(card.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 ShareActions(
                     error = state.error,
                     isSaving = state.isSaving,
-                    saveEnabled = state.title.isNotBlank() && state.selectedStackId != null,
+                    saveEnabled = if (state.appending) {
+                        state.description.isNotBlank() && state.selectedCardId != null
+                    } else {
+                        state.title.isNotBlank() && state.selectedStackId != null
+                    },
                     onSave = onSave,
                     onDismiss = onDismiss
                 )

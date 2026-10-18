@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.animation.core.Spring
@@ -32,6 +33,16 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.ViewKanban
+import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.ui.platform.LocalContext
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareTarget
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.isEnabled
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcuts
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.setEnabled
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Policy
@@ -119,6 +130,13 @@ fun SettingsScreen(
         }
     }
 
+    // «Share from other apps»: el estado vive en el PackageManager (actividad habilitada o no), no
+    // en el VM, que es compartido con iOS y allí no hay nada de esto.
+    val context = LocalContext.current
+    var shareTargets by remember {
+        mutableStateOf(ShareTarget.entries.associateWith { it.isEnabled(context) })
+    }
+
     val isBlurSupported = remember {
         try {
             platformActions.isBlurSupported()
@@ -137,6 +155,15 @@ fun SettingsScreen(
         onBlurEffectsChanged = viewModel::setUseBlurEffects,
         onDarkThemeChanged = { dark ->
             viewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+        },
+        shareTargets = shareTargets,
+        onShareTargetChanged = { target, enabled ->
+            target.setEnabled(context, enabled)
+            shareTargets = shareTargets + (target to enabled)
+        },
+        onClearShareSuggestions = {
+            removeShareShortcuts(context)
+            Toast.makeText(context, "Share suggestions cleared", Toast.LENGTH_SHORT).show()
         }
     )
 
@@ -145,6 +172,8 @@ fun SettingsScreen(
             pendingOfflineChanges = state.pendingOfflineChanges,
             onConfirm = {
                 showLogoutDialog = false
+                // Los atajos de Direct Share apuntan a tableros y carpetas de esta cuenta.
+                removeShareShortcuts(context)
                 viewModel.logout()
             },
             onDismiss = { showLogoutDialog = false }
@@ -186,6 +215,10 @@ fun SettingsContent(
     showBlurOption: Boolean = false,
     onBlurEffectsChanged: (Boolean) -> Unit = {},
     onDarkThemeChanged: (Boolean) -> Unit = {},
+    /** Las tres entradas de la hoja de compartir del sistema y si salen. Vacío = sin sección. */
+    shareTargets: Map<ShareTarget, Boolean> = emptyMap(),
+    onShareTargetChanged: (ShareTarget, Boolean) -> Unit = { _, _ -> },
+    onClearShareSuggestions: () -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
@@ -315,6 +348,37 @@ fun SettingsContent(
                             trailing = {
                                 Switch(checked = state.useBlurEffects, onCheckedChange = null)
                             }
+                        )
+                    }
+                }
+
+                if (shareTargets.isNotEmpty()) {
+                    SettingsSectionHeader(icon = Icons.Default.Share, label = "Share from other apps")
+                    SettingsGroup {
+                        shareTargets.forEach { (target, enabled) ->
+                            SettingsRow(
+                                icon = when (target) {
+                                    ShareTarget.BOOKMARKS -> Icons.Default.Bookmark
+                                    ShareTarget.NOTES -> Icons.AutoMirrored.Filled.StickyNote2
+                                    ShareTarget.DECK -> Icons.Default.ViewKanban
+                                },
+                                title = target.label,
+                                subtitle = if (enabled) "Shown in the share menu" else "Hidden from the share menu",
+                                restShape = ExpressiveShape.Cookie,
+                                pressShape = ExpressiveShape.Clover,
+                                onClick = { onShareTargetChanged(target, !enabled) },
+                                toggled = enabled,
+                                trailing = { Switch(checked = enabled, onCheckedChange = null) }
+                            )
+                        }
+                        SettingsRow(
+                            icon = Icons.Default.ClearAll,
+                            title = "Clear share suggestions",
+                            subtitle = "Remove the last places you shared to from the top of the share menu",
+                            restShape = ExpressiveShape.Sunny,
+                            pressShape = ExpressiveShape.Burst,
+                            onClick = onClearShareSuggestions,
+                            showDivider = false
                         )
                     }
                 }

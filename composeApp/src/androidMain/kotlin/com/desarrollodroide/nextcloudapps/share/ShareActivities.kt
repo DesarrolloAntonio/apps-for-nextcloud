@@ -1,7 +1,10 @@
 package com.desarrollodroide.nextcloudapps.share
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.desarrollodroide.nextcloudapps.MainActivity
@@ -49,4 +52,11 @@ internal fun Activity.confirmAndFinish(savedMessage: String, pending: Boolean) {
     val message = if (pending) "$savedMessage. It will sync when you're back online." else savedMessage
     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     finish()
+}
+
+/** Si hay red de verdad ahora mismo: para avisar de «pendiente» al añadir a algo que ya existe. */
+internal fun Context.isOnline(): Boolean {
+    val connectivity = getSystemService(ConnectivityManager::class.java) ?: return false
+    val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
