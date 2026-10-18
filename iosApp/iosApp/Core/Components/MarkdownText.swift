@@ -178,7 +178,9 @@ struct MarkdownText: View {
                 blocks.append(.paragraph(text: line))
                 i += 1
             } else {
-                blocks.append(.paragraph(text: paragraphLines.joined(separator: " ")))
+                // Con salto, no con espacio: la web de Deck enseña cada línea en la suya. Unidas con
+                // espacio, una lista de enlaces de uno por línea salía como un solo párrafo corrido.
+                blocks.append(.paragraph(text: paragraphLines.joined(separator: "\n")))
             }
         }
 
@@ -278,151 +280,22 @@ struct MarkdownText: View {
 
     // MARK: - Inline Text Rendering
 
+    /// El markdown **en línea** (negrita, cursiva, código, tachado, enlaces) lo pinta el propio
+    /// sistema; aquí sólo se separan los bloques, que `Text` no sabe hacer.
+    ///
+    /// Antes esto era un parser a mano con expresiones regulares, y fallaba en lo que el de Apple
+    /// resuelve solo: los enlaces `<https://…>` (lo que guarda la web de Deck al pegar una URL)
+    /// salían en crudo, las URLs sueltas no se podían pulsar, un enlace seguido de una negrita se
+    /// pintaba con sus corchetes y `snake_case` salía en cursiva.
     private func renderInlineText(_ text: String) -> Text {
-        parseInlineElements(text)
-    }
-
-    private func parseInlineElements(_ text: String) -> Text {
-        var result = Text("")
-        var remaining = text
-
-        while !remaining.isEmpty {
-            // Try to find the next inline element
-            var foundMatch = false
-
-            // Strikethrough ~~text~~
-            if let range = remaining.range(of: "~~") {
-                let prefix = String(remaining[..<range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(parseBasicInline(prefix))")
-                }
-
-                let afterOpen = String(remaining[range.upperBound...])
-                if let closeRange = afterOpen.range(of: "~~") {
-                    let strikeText = String(afterOpen[..<closeRange.lowerBound])
-                    result = Text("\(result)\(parseBasicInline(strikeText).strikethrough())")
-                    remaining = String(afterOpen[closeRange.upperBound...])
-                    foundMatch = true
-                } else {
-                    result = Text("\(result)\(Text("~~"))")
-                    remaining = afterOpen
-                    foundMatch = true
-                }
-            }
-
-            if !foundMatch {
-                result = Text("\(result)\(parseBasicInline(remaining))")
-                break
-            }
+        // `PreservingWhitespace`: el párrafo llega con sus saltos de línea y hay que respetarlos.
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace
+        )
+        guard let attributed = try? AttributedString(markdown: text, options: options) else {
+            return Text(text)
         }
-
-        return result
-    }
-
-    private func parseBasicInline(_ text: String) -> Text {
-        var result = Text("")
-        var remaining = text
-
-        while !remaining.isEmpty {
-            var foundMatch = false
-
-            // Bold **text** or __text__
-            if let match = remaining.firstMatch(of: /\*\*(.+?)\*\*/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(parseInlineCode(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)).bold())")
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            } else if let match = remaining.firstMatch(of: /__(.+?)__/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(parseInlineCode(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)).bold())")
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            }
-            // Inline code `code`
-            else if let match = remaining.firstMatch(of: /`([^`]+)`/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(Text(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)))")
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundColor(.secondary)
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            }
-            // Link [text](url)
-            else if let match = remaining.firstMatch(of: /\[([^\]]+)\]\(([^)]+)\)/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(Text(prefix))")
-                }
-                let linkText = String(match.1)
-                let urlString = String(match.2)
-                if let url = URL(string: urlString) {
-                    result = Text("\(result)\(Text(.init("[\(linkText)](\(url.absoluteString))")))")
-                } else {
-                    result = Text("\(result)\(Text(linkText).foregroundColor(.blue))")
-                }
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            }
-            // Italic *text* - single asterisk (checked after bold to avoid conflicts)
-            else if let match = remaining.firstMatch(of: /\*([^*]+)\*/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(Text(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)).italic())")
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            }
-            // Italic _text_ - single underscore
-            else if let match = remaining.firstMatch(of: /_([^_]+)_/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(Text(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)).italic())")
-                remaining = String(remaining[match.range.upperBound...])
-                foundMatch = true
-            }
-
-            if !foundMatch {
-                result = Text("\(result)\(Text(remaining))")
-                break
-            }
-        }
-
-        return result
-    }
-
-    private func parseInlineCode(_ text: String) -> Text {
-        var result = Text("")
-        var remaining = text
-
-        while !remaining.isEmpty {
-            if let match = remaining.firstMatch(of: /`([^`]+)`/) {
-                let prefix = String(remaining[..<match.range.lowerBound])
-                if !prefix.isEmpty {
-                    result = Text("\(result)\(Text(prefix))")
-                }
-                result = Text("\(result)\(Text(String(match.1)))")
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundColor(.secondary)
-                remaining = String(remaining[match.range.upperBound...])
-            } else {
-                result = Text("\(result)\(Text(remaining))")
-                break
-            }
-        }
-
-        return result
+        return Text(attributed)
     }
 }
 
