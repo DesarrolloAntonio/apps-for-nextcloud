@@ -103,6 +103,9 @@ final class AuthManager: ObservableObject {
                 // SettingsViewModel sets shouldNavigateToLogin = true after logout
                 if settingsState.shouldNavigateToLogin {
                     debugLog("🍎 [AuthManager] Logout detected, reloading login credentials...")
+                    // El flag es un evento: si no se baja, la siguiente emisión de Ajustes (p. ej.
+                    // crear una tarjeta cambia los pendientes) vuelve a echar al usuario al login.
+                    KoinIOSHelperKt.koinHelper.consumeLogoutNavigation()
                     // IOS-3: los VM de features cachean la cuenta en su init y el helper es un
                     // singleton de proceso. Sin esto, entrar con otra cuenta del mismo servidor
                     // sin matar la app dejaba a Bookmarks evaluando la propiedad de las carpetas

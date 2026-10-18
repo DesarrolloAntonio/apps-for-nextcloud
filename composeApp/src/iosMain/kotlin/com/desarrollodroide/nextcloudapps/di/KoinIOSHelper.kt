@@ -422,6 +422,11 @@ class KoinIOSHelper : KoinComponent {
         getLoginViewModel().reloadSavedCredentials()
     }
 
+    /** Marca como atendido el `shouldNavigateToLogin` del logout; si no, se repite. */
+    fun consumeLogoutNavigation() {
+        getSettingsViewModel().onNavigatedToLogin()
+    }
+
     // MARK: - Card Details Helpers (unwrap Result for iOS)
 
     /**

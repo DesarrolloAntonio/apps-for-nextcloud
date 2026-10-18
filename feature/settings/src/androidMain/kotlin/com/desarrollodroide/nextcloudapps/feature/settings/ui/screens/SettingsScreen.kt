@@ -104,6 +104,7 @@ fun SettingsScreen(
 
     LaunchedEffect(state.shouldNavigateToLogin) {
         if (state.shouldNavigateToLogin) {
+            viewModel.onNavigatedToLogin()
             onNavigateToLogin()
         }
     }
