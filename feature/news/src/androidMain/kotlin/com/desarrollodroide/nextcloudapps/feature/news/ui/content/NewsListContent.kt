@@ -69,10 +69,18 @@ fun NewsListContent(
         feeds.associateBy { it.id }
     }
 
+    // Igual que en `NewsFeedsContent`: el spinner sólo acompaña al gesto hecho aquí. Una sync
+    // lanzada desde la lista de feeds (Retry) seguía girando al entrar en un feed.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
+    val showSpinner = isRefreshing && pulled
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
+        isRefreshing = showSpinner,
+        onRefresh = {
+            pulled = true
+            onRefresh()
+        },
         state = pullToRefreshState,
         modifier = modifier.fillMaxSize(),
         // Push the spinner below the (blurred) top bar so it isn't
@@ -80,7 +88,7 @@ fun NewsListContent(
         indicator = {
             PullToRefreshDefaults.Indicator(
                 state = pullToRefreshState,
-                isRefreshing = isRefreshing,
+                isRefreshing = showSpinner,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = topPadding.calculateTopPadding())
