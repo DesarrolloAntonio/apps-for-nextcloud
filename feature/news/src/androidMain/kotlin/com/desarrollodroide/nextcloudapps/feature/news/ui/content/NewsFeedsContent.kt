@@ -91,10 +91,18 @@ fun NewsFeedsContent(
 
     // Pull gesture always works; on tablet the spinning indicator is suppressed
     // (only the articles pane shows it) to avoid double indicators.
+    // El spinner sólo acompaña al gesto. Un Retry (o la sync de entrada) también pone
+    // `isRefreshing`, pero ahí ya se ve «Syncing feeds…» y salían dos indicadores.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
+    val showSpinner = isRefreshing && pulled && showRefreshIndicator
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = isRefreshing && showRefreshIndicator,
-        onRefresh = onRefresh,
+        isRefreshing = showSpinner,
+        onRefresh = {
+            pulled = true
+            onRefresh()
+        },
         state = pullToRefreshState,
         modifier = modifier.fillMaxSize(),
         // Push the spinner below the (blurred) top bar so it isn't
@@ -102,7 +110,7 @@ fun NewsFeedsContent(
         indicator = {
             PullToRefreshDefaults.Indicator(
                 state = pullToRefreshState,
-                isRefreshing = isRefreshing && showRefreshIndicator,
+                isRefreshing = showSpinner,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = topPadding.calculateTopPadding())
