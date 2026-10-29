@@ -39,11 +39,20 @@ interface NewsItemDao {
     @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND starred = 1 ORDER BY pubDate DESC")
     fun observeStarredItems(accountId: String): Flow<List<NewsItemEntity>>
 
-    @Query("SELECT * FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")
+    /**
+     * Feed y carpeta, recortados igual que las globales: un feed solo puede pesar lo mismo. Con la
+     * cuenta real dos feeds tienen ~5.400 y ~11.900 artículos y 43 MB de cuerpos cada uno; el
+     * `SELECT *` reventaba el heap de 256 MB del Pixel 6a al abrirlos (OOM en `nativeGetText`).
+     */
+    @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")
     fun observeItemsByFeed(accountId: String, feedId: Long): Flow<List<NewsItemEntity>>
 
     @Query("""
-        SELECT ni.* FROM news_items ni
+        SELECT ni.id, ni.guid, ni.guidHash, ni.url, ni.title, ni.author, ni.pubDate,
+            substr(ni.body, 1, 500) AS body, ni.enclosureMime, ni.enclosureLink, ni.mediaThumbnail,
+            ni.mediaDescription, ni.feedId, ni.unread, ni.starred, ni.lastModified, ni.fingerprint, ni.rtl,
+            ni.accountId, ni.cachedAt, ni.readSyncStatus, ni.starSyncStatus
+        FROM news_items ni
         INNER JOIN news_feeds nf ON ni.feedId = nf.id AND ni.accountId = nf.accountId
         WHERE ni.accountId = :accountId AND nf.folderId = :folderId
         ORDER BY ni.pubDate DESC
