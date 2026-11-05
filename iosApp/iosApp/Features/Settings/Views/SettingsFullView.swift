@@ -191,7 +191,8 @@ struct SettingsFullView: View {
                     subtitle: "Version \(appVersion)",
                     systemImage: "info.circle.fill",
                     accent: .gold,
-                    isLast: !AppLinks.shared.hasPrivacyPolicy && !AppLinks.shared.hasHelp) {
+                    isLast: !AppLinks.shared.hasPrivacyPolicy && !AppLinks.shared.hasHelp
+                        && !AppLinks.shared.hasSupportEmail) {
                 #if DEBUG
                 MistChip("DEBUG", accent: .gold)
                 #endif
@@ -202,7 +203,7 @@ struct SettingsFullView: View {
                 MistRow(title: "Privacy Policy",
                         systemImage: "hand.raised.fill",
                         accent: .gold,
-                        isLast: !AppLinks.shared.hasHelp,
+                        isLast: !AppLinks.shared.hasHelp && !AppLinks.shared.hasSupportEmail,
                         action: { openURL(url) }) {
                     MistDisclosure()
                 }
@@ -210,6 +211,17 @@ struct SettingsFullView: View {
             if AppLinks.shared.hasHelp, let url = URL(string: AppLinks.shared.HELP) {
                 MistRow(title: "Help",
                         systemImage: "questionmark.circle.fill",
+                        accent: .gold,
+                        isLast: !AppLinks.shared.hasSupportEmail,
+                        action: { openURL(url) }) {
+                    MistDisclosure()
+                }
+            }
+            // Report a problem: el mismo `mailto:` que Android (`AppLinks.reportProblemMailto`).
+            if AppLinks.shared.hasSupportEmail, let url = URL(string: reportProblemMailto) {
+                MistRow(title: "Report a problem",
+                        subtitle: "Opens an email with your app and device version",
+                        systemImage: "ladybug.fill",
                         accent: .gold,
                         isLast: true,
                         action: { openURL(url) }) {
@@ -232,6 +244,21 @@ struct SettingsFullView: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    }
+
+    private var reportProblemMailto: String {
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let device = UIDevice.current
+        var info = utsname()
+        uname(&info)
+        let model = withUnsafePointer(to: &info.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+        return AppLinks.shared.reportProblemMailto(
+            appVersion: "\(appVersion) (\(build))",
+            os: "\(device.systemName) \(device.systemVersion)",
+            device: "\(device.model) \(model)"
+        )
     }
 
     private var sessionUsername: String {

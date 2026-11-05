@@ -31,7 +31,48 @@ object AppLinks {
     /** URL de la ayuda / soporte. Vacía = no hay enlace; ver [PRIVACY_POLICY]. */
     val HELP: String = "https://desarrolloantonio.github.io/nextcloudapps-support/help/"
 
+    /** Correo de soporte, el mismo que la sección *Contact* de la ayuda. Vacío = sin fila. */
+    val SUPPORT_EMAIL: String = "nextcloudapps@desarrollodroide.es"
+
     val hasPrivacyPolicy: Boolean get() = PRIVACY_POLICY.isNotBlank()
 
     val hasHelp: Boolean get() = HELP.isNotBlank()
+
+    val hasSupportEmail: Boolean get() = SUPPORT_EMAIL.isNotBlank()
+
+    /**
+     * El `mailto:` de *Report a problem* (Ajustes → About), igual en Android y en iOS.
+     *
+     * Lleva la versión, el sistema y el dispositivo para no tener que preguntarlos. **Nunca** el
+     * servidor ni el usuario: la política de privacidad dice que el desarrollador no recibe nada, y
+     * el usuario ve el correo entero antes de enviarlo.
+     */
+    fun reportProblemMailto(appVersion: String, os: String, device: String): String {
+        val subject = "Apps for Nextcloud — problem report"
+        val body = buildString {
+            append("What happened?\n\n\n")
+            append("What did you expect?\n\n\n")
+            append("Steps to reproduce:\n1. \n2. \n\n")
+            append("---\n")
+            append("App: ").append(appVersion).append('\n')
+            append("System: ").append(os).append('\n')
+            append("Device: ").append(device).append('\n')
+        }
+        return "mailto:$SUPPORT_EMAIL?subject=${percentEncode(subject)}&body=${percentEncode(body)}"
+    }
+
+    /** RFC 3986: todo lo que no sea *unreserved* va en `%XX` sobre UTF-8 (también el espacio). */
+    internal fun percentEncode(text: String): String = buildString {
+        for (byte in text.encodeToByteArray()) {
+            val c = byte.toInt() and 0xFF
+            val ch = c.toChar()
+            if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in "-._~") {
+                append(ch)
+            } else {
+                append('%').append(HEX[c shr 4]).append(HEX[c and 0x0F])
+            }
+        }
+    }
+
+    private const val HEX = "0123456789ABCDEF"
 }
