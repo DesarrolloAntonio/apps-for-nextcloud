@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,6 +50,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.setEnabled
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Policy
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.ui.platform.LocalUriHandler
 import com.desarrollodroide.nextcloudapps.model.AppLinks
@@ -164,7 +169,8 @@ fun SettingsScreen(
         onClearShareSuggestions = {
             removeShareShortcuts(context)
             Toast.makeText(context, "Share suggestions cleared", Toast.LENGTH_SHORT).show()
-        }
+        },
+        onReportProblem = { openReportProblemEmail(context, appVersion) }
     )
 
     if (showLogoutDialog) {
@@ -219,6 +225,7 @@ fun SettingsContent(
     shareTargets: Map<ShareTarget, Boolean> = emptyMap(),
     onShareTargetChanged: (ShareTarget, Boolean) -> Unit = { _, _ -> },
     onClearShareSuggestions: () -> Unit = {},
+    onReportProblem: () -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
@@ -427,7 +434,8 @@ fun SettingsContent(
                         subtitle = appVersion,
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
-                        showDivider = AppLinks.hasPrivacyPolicy || AppLinks.hasHelp,
+                        showDivider = AppLinks.hasPrivacyPolicy || AppLinks.hasHelp ||
+                            AppLinks.hasSupportEmail,
                         trailing = if (appVersion.contains("DEBUG", ignoreCase = true)) {
                             {
                                 Text(
@@ -454,7 +462,7 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
-                            showDivider = AppLinks.hasHelp
+                            showDivider = AppLinks.hasHelp || AppLinks.hasSupportEmail
                         )
                     }
                     if (AppLinks.hasHelp) {
@@ -464,6 +472,17 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { uriHandler.openUri(AppLinks.HELP) },
+                            showDivider = AppLinks.hasSupportEmail
+                        )
+                    }
+                    if (AppLinks.hasSupportEmail) {
+                        SettingsRow(
+                            icon = Icons.Default.BugReport,
+                            title = "Report a problem",
+                            subtitle = "Opens an email with your app and device version",
+                            restShape = ExpressiveShape.Flower,
+                            pressShape = ExpressiveShape.Squircle,
+                            onClick = onReportProblem,
                             showDivider = false
                         )
                     }
@@ -471,6 +490,28 @@ fun SettingsContent(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * *Report a problem*: abre el cliente de correo con el `mailto:` de [AppLinks.reportProblemMailto].
+ * Sin cliente de correo (raro, pero pasa en tablets sin cuenta) cae a la ayuda, que tiene el mismo
+ * correo escrito, en vez de no hacer nada.
+ */
+private fun openReportProblemEmail(context: android.content.Context, appVersion: String) {
+    val mailto = AppLinks.reportProblemMailto(
+        appVersion = appVersion,
+        os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        device = "${Build.MANUFACTURER} ${Build.MODEL}"
+    )
+    try {
+        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)))
+    } catch (e: ActivityNotFoundException) {
+        if (AppLinks.hasHelp) {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.HELP)))
+        } else {
+            Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
         }
     }
 }
