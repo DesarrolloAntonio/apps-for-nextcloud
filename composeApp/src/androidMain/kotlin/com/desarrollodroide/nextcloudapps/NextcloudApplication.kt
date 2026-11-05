@@ -59,10 +59,16 @@ class NextcloudApplication : Application() {
         // plano, así que un cambio hecho sin red con la app delante se quedaba esperando a «Sync»
         // aunque volviera la red (emulador, 2026-10-08). KEEP: si ya hay una esperando, no se crea
         // otra; sólo reacciona al pasar de «nada pendiente» a «algo pendiente».
+        // Sin News: su cola se llena sólo con leer, y programar la subida en cada artículo que pasa
+        // al hacer scroll dejaba la lista sincronizándose sin parar (2026-10-21).
         appScope.launch {
             get<AuthRepository>().sessionState
                 .flatMapLatest { account ->
-                    if (account == null) flowOf(0) else get<ObservePendingOfflineChangesUseCase>()(account)
+                    if (account == null) {
+                        flowOf(0)
+                    } else {
+                        get<ObservePendingOfflineChangesUseCase>()(account, includeNews = false)
+                    }
                 }
                 .map { it > 0 }
                 .distinctUntilChanged()
