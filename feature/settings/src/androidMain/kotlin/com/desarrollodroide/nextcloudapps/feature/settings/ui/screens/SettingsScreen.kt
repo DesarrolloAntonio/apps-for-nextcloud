@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.ui.platform.LocalUriHandler
 import com.desarrollodroide.nextcloudapps.model.AppLinks
@@ -170,7 +171,9 @@ fun SettingsScreen(
             removeShareShortcuts(context)
             Toast.makeText(context, "Share suggestions cleared", Toast.LENGTH_SHORT).show()
         },
-        onReportProblem = { openReportProblemEmail(context, appVersion) }
+        onReportProblem = { openReportProblemEmail(context, appVersion) },
+        onRateApp = { openPlayStoreListing(context) },
+        onShareApp = { shareApp(context) }
     )
 
     if (showLogoutDialog) {
@@ -226,6 +229,8 @@ fun SettingsContent(
     onShareTargetChanged: (ShareTarget, Boolean) -> Unit = { _, _ -> },
     onClearShareSuggestions: () -> Unit = {},
     onReportProblem: () -> Unit = {},
+    onRateApp: () -> Unit = {},
+    onShareApp: () -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
@@ -434,8 +439,8 @@ fun SettingsContent(
                         subtitle = appVersion,
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
-                        showDivider = AppLinks.hasPrivacyPolicy || AppLinks.hasHelp ||
-                            AppLinks.hasSupportEmail,
+                        // «Rate» y «Share» van siempre detrás, así que esta fila ya nunca es la última.
+                        showDivider = true,
                         trailing = if (appVersion.contains("DEBUG", ignoreCase = true)) {
                             {
                                 Text(
@@ -462,7 +467,7 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
-                            showDivider = AppLinks.hasHelp || AppLinks.hasSupportEmail
+                            showDivider = true
                         )
                     }
                     if (AppLinks.hasHelp) {
@@ -472,7 +477,7 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { uriHandler.openUri(AppLinks.HELP) },
-                            showDivider = AppLinks.hasSupportEmail
+                            showDivider = true
                         )
                     }
                     if (AppLinks.hasSupportEmail) {
@@ -483,15 +488,80 @@ fun SettingsContent(
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = onReportProblem,
-                            showDivider = false
+                            showDivider = true
                         )
                     }
+                    // Valorar y recomendar: las valoraciones son lo que más pesa en el ranking de
+                    // Play, y hasta ahora la app no lo pedía en ningún sitio (PROMOTION_PLAN §4, 0.5).
+                    SettingsRow(
+                        icon = Icons.Default.Star,
+                        title = "Rate on Google Play",
+                        subtitle = "A review helps other Nextcloud users find the app",
+                        restShape = ExpressiveShape.Flower,
+                        pressShape = ExpressiveShape.Squircle,
+                        onClick = onRateApp,
+                        showDivider = true
+                    )
+                    SettingsRow(
+                        icon = Icons.Default.Share,
+                        title = "Share app",
+                        subtitle = "Send the Google Play link to someone",
+                        restShape = ExpressiveShape.Flower,
+                        pressShape = ExpressiveShape.Squircle,
+                        onClick = onShareApp,
+                        showDivider = false
+                    )
                 }
+                // La guía de marca de Nextcloud pide dejar claro que no es su app; hasta ahora el
+                // aviso sólo estaba en la ficha de Play (PROMOTION_PLAN §2 D1). Mismo texto que iOS.
+                Text(
+                    text = APP_DISCLAIMER,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+/** Paquete de la versión de Play. No `context.packageName`: el build debug lleva el sufijo `.debug`. */
+private const val PLAY_PACKAGE = "com.desarrollodroide.nextcloudapps"
+
+private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=$PLAY_PACKAGE"
+
+private const val APP_DISCLAIMER = "Apps for Nextcloud is an independent app, not affiliated with or " +
+    "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH."
+
+/**
+ * *Rate on Google Play*: la ficha en la app de Play (`market://`) y, si no hay Play Store (un móvil
+ * sin servicios de Google), la misma ficha en el navegador.
+ */
+private fun openPlayStoreListing(context: android.content.Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PLAY_PACKAGE")))
+    } catch (e: ActivityNotFoundException) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, "No app found to open Google Play", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** *Share app*: la hoja de compartir del sistema con una línea de texto y el enlace de Play. */
+private fun shareApp(context: android.content.Context) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Apps for Nextcloud")
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "Deck, Notes, News and Bookmarks for your Nextcloud, in one app: $PLAY_STORE_URL"
+        )
+    }
+    context.startActivity(Intent.createChooser(send, "Share app"))
 }
 
 /**
