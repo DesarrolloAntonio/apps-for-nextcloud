@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownTypography
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -390,6 +391,7 @@ fun NoteEditor(
                     if (content.isNotEmpty()) {
                         Markdown(
                             content = content,
+                            typography = noteMarkdownTypography(),
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
@@ -607,4 +609,24 @@ fun NoteEditorExistingPreview() {
             onDelete = {}
         )
     }
+}
+
+/**
+ * Tamaños de los encabezados de una nota en modo lectura.
+ *
+ * La librería pone por defecto `h1`–`h3` en los estilos *display* de Material (57, 45 y 36 sp):
+ * pensados para titulares de pantalla, no para el texto de una nota, donde un `# Título` se comía
+ * media pantalla del móvil (visto al hacer las capturas de Play, 2026-10-22). Aquí van de 24 a 16 sp,
+ * como mucho un poco más grandes que el cuerpo (16 sp), en negrita para que se sigan distinguiendo.
+ */
+@Composable
+private fun noteMarkdownTypography() = with(MaterialTheme.typography) {
+    markdownTypography(
+        h1 = headlineSmall.copy(fontWeight = FontWeight.Bold),
+        h2 = titleLarge.copy(fontWeight = FontWeight.Bold),
+        h3 = titleLarge.copy(fontSize = 19.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+        h4 = titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+        h5 = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        h6 = titleMedium.copy(fontWeight = FontWeight.Medium)
+    )
 }
