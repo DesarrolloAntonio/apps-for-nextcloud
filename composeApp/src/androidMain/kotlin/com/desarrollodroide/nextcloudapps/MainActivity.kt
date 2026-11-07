@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.review.InAppReviewPrompter
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
@@ -36,6 +37,12 @@ class MainActivity : ComponentActivity() {
                 App()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Cuenta los días de uso para decidir cuándo pedir la valoración (`InAppReviewHost`).
+        InAppReviewPrompter(this).recordUse()
     }
 }
 
