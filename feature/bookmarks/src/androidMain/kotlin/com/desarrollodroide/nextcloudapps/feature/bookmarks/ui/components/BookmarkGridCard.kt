@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,6 @@ fun BookmarkGridCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
             // Mismo tag que la fila de lista: asi un test de "abrir el marcador N" vale en lista
             // Y en rejilla sin duplicarse.
             .testTag("bm_row_${bookmark.id}")
@@ -65,7 +65,7 @@ fun BookmarkGridCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .squareOrTaller()
                 .padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -133,11 +133,9 @@ fun BookmarkGridCard(
                 }
             }
 
-            // Middle section with title and domain
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
+            // Middle section with title and domain. Sin `weight`: un hijo con peso nunca pasa de su
+            // parte, y era justo lo que aplastaba el dominio. Lo centra el `SpaceBetween` de fuera.
+            Column {
                 Text(
                     text = bookmark.title.ifEmpty { getDomainFromUrl(bookmark.url) },
                     fontWeight = FontWeight.Medium,
@@ -236,6 +234,31 @@ fun BookmarkGridCard(
             }
         }
     }
+}
+
+/**
+ * Cuadrada como mínimo, más alta si el contenido no cabe.
+ *
+ * Antes la tarjeta era `aspectRatio(1f)` a secas: con la letra del sistema grande (130 % en el
+ * Pixel 6a, 2026-11-07) el título de dos líneas se comía el sitio y el dominio quedaba en un «.».
+ * Con la letra normal todo cabe en el cuadrado y no cambia nada; con la grande la tarjeta crece.
+ *
+ * Un `layout` y no `heightIn(min = …)` porque el mínimo es el ancho, que sólo se sabe al medir. Y
+ * no intrínsecos: el favicon es un `SubcomposeAsyncImage`, que no los admite.
+ */
+private fun Modifier.squareOrTaller(): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val placeable = measurable.measure(constraints)
+        return@layout layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+    val side = constraints.maxWidth
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = side,
+            minHeight = side.coerceIn(constraints.minHeight, constraints.maxHeight),
+        )
+    )
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
 private fun getDomainFromUrl(url: String): String {
