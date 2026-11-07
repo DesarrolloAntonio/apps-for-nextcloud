@@ -35,6 +35,11 @@ struct SettingsFullView: View {
 
                 MistGroupLabel("About")
                 aboutGroup
+                // La guía de marca de Nextcloud pide dejar claro que no es su app; hasta ahora el
+                // aviso sólo estaba en la ficha de la tienda (PROMOTION_PLAN §2 D1). Mismo texto
+                // que Android.
+                MistGroupFooter("Apps for Nextcloud is an independent app, not affiliated with or "
+                    + "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.")
             }
             .padding(.top, 12)
             .padding(.bottom, 36)
@@ -187,7 +192,7 @@ struct SettingsFullView: View {
 
     private var aboutGroup: some View {
         MistGroup {
-            MistRow(title: "Nextcloud Apps",
+            MistRow(title: "Apps for Nextcloud",
                     subtitle: "Version \(appVersion)",
                     systemImage: "info.circle.fill",
                     accent: .gold,
