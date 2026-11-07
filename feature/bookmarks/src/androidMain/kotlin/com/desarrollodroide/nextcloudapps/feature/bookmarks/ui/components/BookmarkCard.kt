@@ -113,12 +113,14 @@ fun BookmarkCard(
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = getDomainFirstLetter(bookmark.url),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
+                        BookmarkFavicon(bookmarkId = bookmark.id) {
+                            Text(
+                                text = getDomainFirstLetter(bookmark.url),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            )
+                        }
                     }
                 }
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
+import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
@@ -49,7 +50,12 @@ fun AuthenticatedAsyncImage(
     placeholder: Painter? = null,
     error: Painter? = null,
     showLoadingIndicator: Boolean = true,
-    showErrorIcon: Boolean = true
+    showErrorIcon: Boolean = true,
+    /**
+     * Avisa cuando la imagen ya está pintada. Para quien enseña otra cosa mientras tanto (la
+     * inicial de un marcador hasta que llega su favicon) y la quita sólo si llega.
+     */
+    onSuccess: (() -> Unit)? = null
 ) {
     val platformContext = LocalPlatformContext.current
     
@@ -94,6 +100,7 @@ fun AuthenticatedAsyncImage(
         contentScale = contentScale,
         alignment = alignment,
         modifier = modifier,
+        onSuccess = onSuccess?.let { callback -> { _: AsyncImagePainter.State.Success -> callback() } },
         loading = {
             if (showLoadingIndicator) {
                 Box(

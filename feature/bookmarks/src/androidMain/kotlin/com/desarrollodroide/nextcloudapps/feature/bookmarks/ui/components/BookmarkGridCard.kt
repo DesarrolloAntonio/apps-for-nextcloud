@@ -91,12 +91,14 @@ fun BookmarkGridCard(
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = getDomainFirstLetter(bookmark.url),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
+                        BookmarkFavicon(bookmarkId = bookmark.id, imageSize = 26.dp) {
+                            Text(
+                                text = getDomainFirstLetter(bookmark.url),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp
+                            )
+                        }
                     }
                 }
 
