@@ -6,16 +6,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -35,6 +38,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesNavigato
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import org.koin.compose.koinInject
+import com.desarrollodroide.nextcloudapps.review.InAppReviewPrompter
 
 /**
  * Navegar **una sola vez** por toque.
@@ -198,6 +202,39 @@ fun NextcloudNavHost(
     }
 
     SessionEndedDialogHost(navController = navController, sessionUseCase = sessionUseCase)
+    InAppReviewHost(navController = navController)
+}
+
+/**
+ * Pide la valoración de Play en un momento tranquilo: **al volver a Home desde otra pantalla**, o
+ * sea, al acabar algo. Nunca al abrir la app ni a mitad de una edición. Si toca o no lo decide
+ * [InAppReviewPrompter] (una semana, cinco días de uso, una vez por versión).
+ *
+ * La espera deja terminar la transición; si el usuario se va de Home antes, el efecto se cancela
+ * y no se pide.
+ */
+@Composable
+private fun InAppReviewHost(navController: NavHostController) {
+    val activity = LocalActivity.current ?: return
+    val prompter = remember { InAppReviewPrompter(activity) }
+    val entrada by navController.currentBackStackEntryAsState()
+    val destino = entrada?.destination
+    // La pantalla Home exacta y no su grafo: Settings vive dentro del grafo de Home, y el diálogo no
+    // debe salir encima de Ajustes.
+    val enHome = destino?.route == NavigationRoutes.Home.screen
+    val enOtraPantalla = destino != null && !enHome &&
+        destino.hierarchy.none { it.route == NavigationRoutes.Login.graph }
+    var vieneDeOtraPantalla by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(enHome, enOtraPantalla) {
+        if (enOtraPantalla) {
+            vieneDeOtraPantalla = true
+        } else if (enHome && vieneDeOtraPantalla) {
+            vieneDeOtraPantalla = false
+            delay(800)
+            prompter.maybeAsk(activity)
+        }
+    }
 }
 
 /**

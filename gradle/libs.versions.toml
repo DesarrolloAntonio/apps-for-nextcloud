@@ -39,6 +39,8 @@ ktor = "3.2.3"
 lifecycle = "2.9.2"
 androidx-lifecycleProcess = "2.9.2"
 androidx-work = "2.10.2"
+# Valoración dentro de la app (Play In-App Review). Ver `review/InAppReview.kt` en composeApp.
+play-review = "2.0.2"
 mapsCompose = "6.7.2"
 navigationCompose = "2.9.1"
 kotlinx_serialization_json = "1.9.0"
@@ -74,6 +76,7 @@ haze = "1.7.2"
 # Subida en segundo plano de lo que quedó sin red (PendingSyncWorker) y su disparo al irse la app.
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidx-lifecycleProcess" }
+play-review = { module = "com.google.android.play:review", version.ref = "play-review" }
 androidx-emoji2-bundled = { module = "androidx.emoji2:emoji2-bundled", version.ref = "emoji2-emojipicker" }
 compose-material3-expressive = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-expressive" }
 # El `Preview` NO deprecado, multiplataforma: da androidx.compose.ui.tooling.preview.Preview.

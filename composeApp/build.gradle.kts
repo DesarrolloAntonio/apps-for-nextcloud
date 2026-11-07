@@ -83,6 +83,12 @@ kotlin {
             implementation(libs.androidx.material) // For Material color utilities (Scheme class)
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.lifecycle.process)
+            // El diálogo de valoración de Play, sin salir de la app (`review/InAppReview.kt`).
+            implementation(libs.play.review)
+        }
+        // La política de cuándo pedir la valoración es Android puro: su test no cabe en commonTest.
+        androidUnitTest.dependencies {
+            implementation(libs.kotlin.test)
         }
 
         commonMain.dependencies {
