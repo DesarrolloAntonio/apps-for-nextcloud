@@ -49,7 +49,7 @@ fun ShareCardSheet(
         when (state) {
             ShareCardState.Loading, is ShareCardState.Saved -> ShareLoading()
             ShareCardState.NotSignedIn -> ShareMessage(
-                text = "Sign in to NextcloudApps first to add cards.",
+                text = "Sign in to Apps for Nextcloud first to add cards.",
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss

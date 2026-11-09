@@ -96,7 +96,7 @@ struct LoginView: View {
                 .background { MistHeroSurface(tint: accent, radius: 30) }
 
             VStack(spacing: 6) {
-                Text("Nextcloud Apps")
+                Text("Apps for Nextcloud")
                     .font(.system(size: 35, weight: .bold))
                     .tracking(-1.1)
                     .foregroundStyle(s.label)

@@ -68,7 +68,7 @@ struct HomeView: View {
                             .background(themeManager.accentColor.opacity(0.1))
                             .clipShape(Circle())
 
-                        Text("Nextcloud Apps")
+                        Text("Apps for Nextcloud")
                             .font(.headline)
                             .fontWeight(.bold)
                     }

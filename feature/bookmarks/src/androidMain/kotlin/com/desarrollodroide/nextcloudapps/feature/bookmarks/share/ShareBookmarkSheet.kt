@@ -40,7 +40,7 @@ fun ShareBookmarkSheet(
         when (state) {
             ShareBookmarkState.Loading, is ShareBookmarkState.Saved -> ShareLoading()
             ShareBookmarkState.NotSignedIn -> ShareMessage(
-                text = "Sign in to NextcloudApps first to save bookmarks.",
+                text = "Sign in to Apps for Nextcloud first to save bookmarks.",
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss

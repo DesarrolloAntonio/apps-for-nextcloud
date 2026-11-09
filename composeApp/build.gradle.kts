@@ -211,7 +211,7 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "app_name", "NextcloudApps (Dev)")
+            resValue("string", "app_name", "Apps for Nextcloud (Dev)")
         }
         getByName("release") {
             // R8 (P0-3): shrink, obfuscate and optimize. Requires the
@@ -230,7 +230,7 @@ android {
             // release keystore configured.
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
                 ?: signingConfigs.getByName("debug")
-            resValue("string", "app_name", "NextcloudApps")
+            resValue("string", "app_name", "Apps for Nextcloud")
         }
     }
     

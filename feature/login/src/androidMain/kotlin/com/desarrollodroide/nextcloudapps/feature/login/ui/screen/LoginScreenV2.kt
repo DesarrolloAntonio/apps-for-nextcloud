@@ -406,7 +406,7 @@ private fun LogoSectionV2() {
         }
 
         Text(
-            text = "Nextcloud Apps",
+            text = "Apps for Nextcloud",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White

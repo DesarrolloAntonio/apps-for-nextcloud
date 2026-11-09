@@ -49,7 +49,7 @@ fun ShareNoteSheet(
         when (state) {
             ShareNoteState.Loading, is ShareNoteState.Saved -> ShareLoading()
             ShareNoteState.NotSignedIn -> ShareMessage(
-                text = "Sign in to NextcloudApps first to save notes.",
+                text = "Sign in to Apps for Nextcloud first to save notes.",
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss

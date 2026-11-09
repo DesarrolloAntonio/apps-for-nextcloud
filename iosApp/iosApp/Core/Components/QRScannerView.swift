@@ -69,7 +69,7 @@ struct QRScannerView: View {
 
     private var permissionDeniedMessage: some View {
         VStack(spacing: 24) {
-            Text("Camera access is needed to scan the login code. You can grant it in iOS Settings → Nextcloud Apps → Camera, or sign in with your server address instead.")
+            Text("Camera access is needed to scan the login code. You can grant it in iOS Settings → Apps for Nextcloud → Camera, or sign in with your server address instead.")
                 .font(.body)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)

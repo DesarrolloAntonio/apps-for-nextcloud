@@ -286,7 +286,7 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
     ) {
         Text(
             text = "Camera access is needed to scan the login code. You can grant it in " +
-                "Android Settings → Apps → Nextcloud Apps → Permissions, or sign in with your " +
+                "Android Settings → Apps → Apps for Nextcloud → Permissions, or sign in with your " +
                 "server address instead.",
             color = Color.White,
             textAlign = TextAlign.Center,
