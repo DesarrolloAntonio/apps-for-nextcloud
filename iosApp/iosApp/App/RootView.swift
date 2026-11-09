@@ -51,7 +51,7 @@ struct LoadingView: View {
                     .scaleEffect(animate ? 1.1 : 1.0)
                     .opacity(animate ? 1.0 : 0.7)
 
-                Text("Nextcloud Apps")
+                Text("Apps for Nextcloud")
                     .font(.title)
                     .fontWeight(.bold)
                     .foregroundStyle(.white)

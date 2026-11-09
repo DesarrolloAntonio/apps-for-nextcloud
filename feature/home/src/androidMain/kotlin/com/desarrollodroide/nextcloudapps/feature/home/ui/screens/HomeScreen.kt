@@ -230,7 +230,7 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
         }
 
         Text(
-            text = "Nextcloud Apps",
+            text = "Apps for Nextcloud",
             modifier = Modifier.padding(top = 20.dp),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

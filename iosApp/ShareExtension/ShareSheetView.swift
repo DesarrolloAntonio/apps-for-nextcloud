@@ -149,18 +149,18 @@ struct ShareSheetView: View {
         NavigationStack {
             Group {
                 if model.destinations == nil {
-                    message("Open NextcloudApps and sign in first. Then you can save from here.")
+                    message("Open Apps for Nextcloud and sign in first. Then you can save from here.")
                 } else if model.targets.isEmpty {
-                    message("Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in NextcloudApps › Settings.")
+                    message("Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in Apps for Nextcloud › Settings.")
                 } else if model.shared.isEmpty {
                     message("There's nothing to save.")
                 } else if saved {
-                    message("Saved. It will upload the next time you open NextcloudApps.", systemImage: "checkmark.circle.fill")
+                    message("Saved. It will upload the next time you open Apps for Nextcloud.", systemImage: "checkmark.circle.fill")
                 } else {
                     form
                 }
             }
-            .navigationTitle("NextcloudApps")
+            .navigationTitle("Apps for Nextcloud")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -225,7 +225,7 @@ struct ShareSheetView: View {
                     if let error = model.error {
                         Text(error).foregroundStyle(.red)
                     }
-                    Text("It's saved on this device and uploads the next time you open NextcloudApps.")
+                    Text("It's saved on this device and uploads the next time you open Apps for Nextcloud.")
                 }
             }
         }
