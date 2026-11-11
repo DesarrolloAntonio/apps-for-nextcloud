@@ -348,7 +348,11 @@ fun NoteEditor(
                     .focusRequester(titleFocusRequester),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+                    // Con el color de Material, «Title» en negrita parecía un título ya escrito
+                    // (prueba interna de Play, 2026-11-11). El mismo tono que el login.
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 ),
                 singleLine = true
             )
@@ -429,7 +433,9 @@ fun NoteEditor(
                         .onFocusChanged { escribiendo = it.isFocused },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                     ),
                     maxLines = Int.MAX_VALUE
                 )
