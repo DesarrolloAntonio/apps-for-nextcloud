@@ -102,4 +102,18 @@ class HtmlUtilsTest {
             "un enlace normal no es una imagen: se queda como está"
         )
     }
+
+    @Test
+    fun `una etiqueta cortada al final del cuerpo no sale en la vista previa`() {
+        // El caso real (Xataka, 2026-11-11): la lista trae el cuerpo cortado a 500 caracteres.
+        val cortado = "<p>Seagate combina un <a href=\"x\">disco</a> con <a target=\"_blank\" rel=\"noref"
+        assertEquals("Seagate combina un disco con", HtmlUtils.stripHtmlTagsForPreview(cortado))
+    }
+
+    @Test
+    fun `un menor que suelto en el texto no se come el resto`() {
+        // Pareja negativa: un `<` del propio texto llega escapado (`&lt;`) y se decodifica después
+        // de quitar etiquetas, así que el corte no se lleva el resto de la frase.
+        assertEquals("si a < b entonces sí", HtmlUtils.stripHtmlTagsForPreview("si a &lt; b entonces sí"))
+    }
 }
