@@ -589,16 +589,32 @@ class NewsViewModel(
             }
         }
 
+        // La estrella se pinta ya, sin esperar a Room. Desde Unread, el artículo abierto se marca
+        // leído y sale de la consulta, así que Room no vuelve a emitirlo y `selectedItem` se quedaba
+        // con la estrella vieja: el icono no cambiaba y cada toque volvía a mandar «destacar»
+        // (prueba interna de Play, 2026-11-11).
+        setStarredLocally(itemId, starred = !isCurrentlyStarred)
+
         viewModelScope.launch {
             manageNewsItemsUseCase.toggleItemStarred(account, itemId, isCurrentlyStarred).fold(
                 onSuccess = {
                     // Room Flow will emit updated items automatically — no manual UI update needed
                 },
                 onFailure = { exception ->
+                    setStarredLocally(itemId, starred = isCurrentlyStarred)
                     _uiState.update {
                         it.copy(error = aviso("Failed to update item", exception))
                     }
                 }
+            )
+        }
+    }
+
+    private fun setStarredLocally(itemId: Long, starred: Boolean) {
+        _uiState.update { estado ->
+            estado.copy(
+                selectedItem = estado.selectedItem?.let { if (it.id == itemId) it.copy(starred = starred) else it },
+                items = estado.items.map { if (it.id == itemId) it.copy(starred = starred) else it }
             )
         }
     }
