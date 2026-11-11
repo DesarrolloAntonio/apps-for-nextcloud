@@ -306,6 +306,22 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun `starring the open article updates it even if Room does not re-emit it`() = runTest {
+        // Desde Unread el artículo abierto sale de la consulta al marcarse leído: la estrella sólo
+        // puede llegar a `selectedItem` desde el propio toggle.
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 7, unread = false, starred = false)))
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = false))
+        assertTrue(viewModel.uiState.value.selectedItem!!.starred)
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = true))
+        assertFalse(viewModel.uiState.value.selectedItem!!.starred)
+        assertTrue(newsRepo.markItemUnstarredCalls.contains(7L))
+    }
+
+    @Test
     fun `toggleItemStarred adds sticky id when unstarring in starred filter`() = runTest {
         setupSession()
         val viewModel = createViewModel()
