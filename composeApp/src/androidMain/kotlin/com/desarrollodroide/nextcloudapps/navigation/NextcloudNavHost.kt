@@ -11,7 +11,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,13 +65,19 @@ fun NextcloudNavHost(
     navController: NavHostController = rememberNavController(),
     sessionUseCase: SessionUseCase = koinInject()
 ) {
-    // Check if there's a saved session to determine start destination
-    val startDestination by produceState<String?>(initialValue = null) {
-        val session = sessionUseCase.getCurrentSession()
-        value = if (session != null) {
-            NavigationRoutes.Home.graph
-        } else {
-            NavigationRoutes.Login.graph
+    // QA 2026-11-11: con `produceState(null)` el primer fotograma tras recrear la actividad no
+    // pintaba el NavHost. Si llegaba un segundo cambio de configuración en ese hueco (modo oscuro
+    // + tamaño de letra a la vez, plegables, ventanas que se redimensionan), el NavController se
+    // guardaba sin grafo, perdía la pila restaurada y la app volvía a Home. Guardado con
+    // `rememberSaveable`, tras una recreación ya se sabe el destino en el primer fotograma.
+    var startDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (startDestination == null) {
+            startDestination = if (sessionUseCase.getCurrentSession() != null) {
+                NavigationRoutes.Home.graph
+            } else {
+                NavigationRoutes.Login.graph
+            }
         }
     }
 

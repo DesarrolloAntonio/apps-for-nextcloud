@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,23 +53,29 @@ fun CardDateValue(
     val (backgroundColor, textColor) = DateColors.getDateColors(value)
     val relative = DateUtils.formatRelativeTime(value)
 
-    Row(
+    // FlowRow y la pastilla sin cortes: con la letra al 150 % no cabían las dos en una línea y la
+    // pastilla partía la palabra («tomor / row»). Ahora baja entera a la línea de abajo.
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = formatDisplayDate(value),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.CenterVertically),
         )
         if (relative.isNotBlank()) {
             Text(
                 text = relative,
                 style = MaterialTheme.typography.labelMedium,
                 color = textColor,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
+                    .align(Alignment.CenterVertically)
                     .clip(RoundedCornerShape(50))
                     .background(backgroundColor)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
