@@ -481,7 +481,7 @@ private fun LoginCardV2(
             StyledTextFieldV2(
                 value = loginFormState.serverUrl,
                 onValueChange = onServerUrlChange,
-                placeholder = "cloud.example.com",
+                placeholder = "e.g. cloud.yourdomain.com",
                 leadingIcon = Icons.Default.Link,
                 isError = loginFormState.urlError,
                 errorMessage = if (loginFormState.urlError) "Please enter a valid server URL" else null,
@@ -948,7 +948,11 @@ private fun StyledTextFieldV2(
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                 errorBorderColor = MaterialTheme.colorScheme.error,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                // El de Material (onSurfaceVariant entero) casi no se distingue del texto escrito: el
+                // ejemplo del servidor parecía un valor ya rellenado (prueba interna, 2026-11-11).
+                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
         )
 

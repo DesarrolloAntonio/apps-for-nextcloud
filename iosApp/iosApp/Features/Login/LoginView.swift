@@ -259,7 +259,7 @@ struct LoginView: View {
             mistField(systemImage: "link",
                       isFocused: focusedField == .serverUrl,
                       hasError: viewModel.urlError) {
-                TextField("cloud.example.com", text: $viewModel.serverUrl)
+                TextField("e.g. cloud.yourdomain.com", text: $viewModel.serverUrl)
                     .textContentType(.URL)
                     .autocapitalization(.none)
                     .autocorrectionDisabled()
