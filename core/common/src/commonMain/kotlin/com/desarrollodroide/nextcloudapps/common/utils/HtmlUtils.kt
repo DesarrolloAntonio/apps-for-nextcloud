@@ -27,6 +27,10 @@ object HtmlUtils {
             .replace(Regex("<p\\s*[^>]*>"), " ")
             .replace(Regex("</p>"), " ")
             .replace(Regex("<[^>]*>"), "")
+            // Las listas de News traen el cuerpo cortado a 500 caracteres y el corte puede caer
+            // dentro de una etiqueta: `<a target="_blank" rel=…` sin `>` salía tal cual en la
+            // vista previa (prueba interna de Play, 2026-11-11). Se quita lo que queda abierto.
+            .replace(Regex("<[^>]*$"), "")
             .decodeEntities()
             .replace(Regex("\\s+"), " ")
             .trim()
