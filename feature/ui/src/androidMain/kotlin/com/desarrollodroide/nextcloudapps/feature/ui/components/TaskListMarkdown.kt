@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
+package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,17 +29,24 @@ import com.mikepenz.markdown.m3.Markdown
  * sólo las líneas de tarea y se pintan con un [Checkbox] de verdad; el resto va al renderer de
  * siempre, en bloques contiguos, para no romper tablas ni código.
  *
- * @param onToggleTask null = sólo lectura (card archivada).
+ * Vive en `feature/ui` desde el 2026-11-13 (F15): Notes la necesitaba igual —en la web las casillas
+ * de una nota se marcan con un toque y en la app no hacían nada—.
+ *
+ * @param onToggleTask null = sólo lectura (card archivada, nota de sólo lectura).
+ * @param renderMarkdown cómo se pinta el Markdown que no es de tareas (Notes trae su tipografía).
  */
 @Composable
 fun TaskListMarkdown(
     content: String,
     modifier: Modifier = Modifier,
-    onToggleTask: ((newContent: String) -> Unit)? = null
+    onToggleTask: ((newContent: String) -> Unit)? = null,
+    renderMarkdown: @Composable (content: String, modifier: Modifier) -> Unit = { c, m ->
+        Markdown(content = c, modifier = m)
+    }
 ) {
     val lines = content.split("\n")
     if (checklistLinesOf(content).isEmpty()) {
-        Markdown(content = content, modifier = modifier)
+        renderMarkdown(content, modifier)
         return
     }
 
@@ -51,7 +58,7 @@ fun TaskListMarkdown(
         @Composable
         fun flush() {
             val text = pending.toString().trim('\n')
-            if (text.isNotEmpty()) Markdown(content = text, modifier = Modifier.fillMaxWidth())
+            if (text.isNotEmpty()) renderMarkdown(text, Modifier.fillMaxWidth())
             pending.clear()
         }
 

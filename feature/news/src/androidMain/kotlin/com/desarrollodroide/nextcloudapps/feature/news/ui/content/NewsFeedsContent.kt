@@ -42,6 +42,8 @@ import com.desarrollodroide.nextcloudapps.common.utils.compactCount
 @Composable
 fun NewsFeedsContent(
     folders: List<NewsFolder>,
+    /** F27: sincronizando; una carpeta sin feeds aún puede estar a medio llegar. */
+    isSyncing: Boolean = false,
     feeds: List<NewsFeed>,
     selectedFeed: NewsFeed?,
     selectedFolder: NewsFolder?,
@@ -118,6 +120,7 @@ fun NewsFeedsContent(
         }
     ) {
         NewsFeedsInnerContent(
+            isSyncing = isSyncing,
             isLoading = isLoading,
             feeds = feeds,
             folders = folders,
@@ -161,6 +164,7 @@ fun NewsFeedsContent(
 @Composable
 private fun NewsFeedsInnerContent(
     isLoading: Boolean,
+    isSyncing: Boolean = false,
     error: String?,
     onRefresh: () -> Unit,
     feeds: List<NewsFeed>,
@@ -415,6 +419,7 @@ private fun NewsFeedsInnerContent(
                     NewsFolderItem(
                         folder = folder,
                         feedsInFolder = feedsInFolder,
+                        countStillLoading = isSyncing && feedsInFolder.isEmpty(),
                         isSelected = selectedFolder?.id == folder.id,
                         isExpanded = isExpanded,
                         onFolderClick = {

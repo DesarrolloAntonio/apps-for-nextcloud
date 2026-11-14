@@ -19,6 +19,8 @@ data class BookmarksUiState(
     val error: String? = null,
     /** Number of bookmark mutations queued offline and waiting to sync (drives the sync badge). */
     val pendingSyncCount: Int = 0,
+    /** F22: marcadores que aún no han subido; su tarjeta dice «Pending». */
+    val pendingBookmarkIds: Set<Int> = emptySet(),
     val activeFilter: BookmarkFilter = BookmarkFilter.ALL,
     /**
      * Filter active when the user entered the current folder from the sidebar/home.

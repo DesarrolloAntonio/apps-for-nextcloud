@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -49,7 +52,9 @@ fun BookmarkCard(
      * pulsarlas para no hacer nada (A2 «control muerto» del barrido de ausencias). Sin callback
      * se pintan como texto, sin ripple, y así no prometen nada.
      */
-    onTagClick: ((String) -> Unit)? = null
+    onTagClick: ((String) -> Unit)? = null,
+    /** F22 (QA 2026-11-13): aún no ha subido al servidor. Notes lo decía; Bookmarks, no. */
+    isPending: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -170,6 +175,29 @@ fun BookmarkCard(
                                     text = "${bookmark.clickcount}",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+
+                        if (isPending) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudOff,
+                                    contentDescription = "Not synchronized",
+                                    modifier = Modifier.size(12.dp),
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = "Pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(start = 4.dp)
                                 )
                             }
                         }

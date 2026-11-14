@@ -58,6 +58,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -186,6 +188,12 @@ fun BoardMemberAvatars(
     names: List<String>,
     modifier: Modifier = Modifier,
     max: Int = 3,
+    /**
+     * F25 (QA 2026-11-13): el uid de cada nombre, para pintar a cada persona con SU color
+     * (`userColorHex`), el mismo de sus tarjetas, comentarios e iOS. Antes todos iban en
+     * `secondaryContainer` y la misma persona cambiaba de color de una pantalla a otra.
+     */
+    uids: List<String> = names,
 ) {
     if (names.isEmpty()) return
     val shown = names.take(max)
@@ -202,13 +210,13 @@ fun BoardMemberAvatars(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .background(Color(("FF" + userColorHex(uids.getOrElse(index) { name })).toLong(16))),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = name.take(1).uppercase(),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = Color.White,
                 )
             }
         }

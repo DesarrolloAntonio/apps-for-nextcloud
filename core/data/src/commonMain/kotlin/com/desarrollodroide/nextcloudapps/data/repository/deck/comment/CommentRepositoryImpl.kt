@@ -57,8 +57,11 @@ class CommentRepositoryImpl(
             commentDao.getVisibleCommentsByCardId(cardId).toDomainWithReplyTo()
         }.recoverCatching { e ->
             logger.w(e) { "Failed to get comments from server, using cached data" }
-            // Return cached data on failure
-            commentDao.getVisibleCommentsByCardId(cardId).toDomainWithReplyTo()
+            // F31: la caché sólo sustituye al servidor si tiene algo. Vacía, devolverla como éxito
+            // era decir «no hay comentarios» de una tarjeta que no se ha podido consultar.
+            val cached = commentDao.getVisibleCommentsByCardId(cardId)
+            if (cached.isEmpty()) throw e
+            cached.toDomainWithReplyTo()
         }
     }
 

@@ -50,6 +50,8 @@ fun AttachmentsTabContent(
         androidx.compose.foundation.lazy.rememberLazyListState(),
     attachments: List<Attachment>,
     isLoading: Boolean,
+    /** F45: la carga falló; vacío no significa «no hay». */
+    loadFailed: Boolean = false,
     serverUrl: String,
     authHeader: String,
     boardId: Int,
@@ -112,7 +114,7 @@ fun AttachmentsTabContent(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = "No attachments yet",
+                                text = if (loadFailed) "Couldn't load attachments. Check your connection and open this tab again." else "No attachments yet",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))

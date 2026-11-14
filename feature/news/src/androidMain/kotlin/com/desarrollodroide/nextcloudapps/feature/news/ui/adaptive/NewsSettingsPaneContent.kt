@@ -213,7 +213,6 @@ fun NewsSettingsPaneContent(
                         title = "Expand folder by tapping",
                         subtitle = "Tap anywhere on the folder row to expand it. Long press to " +
                             "view all its articles.",
-                        subtitleMaxLines = 3,
                         restShape = ExpressiveShape.Clover,
                         pressShape = ExpressiveShape.Squircle,
                         showDivider = false,
@@ -385,7 +384,9 @@ private fun <T> NewsChoiceRow(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     subtitle: String? = null,
-    subtitleMaxLines: Int = 2,
+    // F23 (QA 2026-11-13): con 2/3 líneas el texto de ayuda se cortaba en pantallas estrechas o con
+    // la letra grande, y era justo la explicación de qué hace el ajuste. Ahora se ve entero.
+    subtitleMaxLines: Int = Int.MAX_VALUE,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
     showDivider: Boolean = true,

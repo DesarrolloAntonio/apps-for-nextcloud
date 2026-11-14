@@ -1,6 +1,12 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalContext
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive.PickedFile
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive.readPickedFile
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -51,14 +57,17 @@ fun CardDetailsScreen(
     // Activity state
     var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
     var isLoadingActivity by remember { mutableStateOf(false) }
+    var activityLoadFailed by remember { mutableStateOf(false) }
 
     // Comments state
     var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
     var isLoadingComments by remember { mutableStateOf(false) }
+    var commentsLoadFailed by remember { mutableStateOf(false) }
 
     // Attachments state
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var isLoadingAttachments by remember { mutableStateOf(false) }
+    var attachmentsLoadFailed by remember { mutableStateOf(false) }
 
     if (card == null) {
         Box(
@@ -68,6 +77,39 @@ fun CardDetailsScreen(
             Text("Card not found")
         }
         return
+    }
+
+    // F30 (QA 2026-11-13): abierto desde Upcoming, «Add attachment» era un TODO y no hacía nada;
+    // el panel del tablero ya tenía la subida. Misma ruta aquí. Y esta pantalla no tenía dónde
+    // enseñar los errores del ViewModel (QA-A5-12 sólo arregló el panel): se dicen con un Toast.
+    val context = LocalContext.current
+    var isUploadingAttachment by remember { mutableStateOf(false) }
+    var attachmentError by remember { mutableStateOf<String?>(null) }
+    val uploadAttachment: (PickedFile?) -> Unit = { picked ->
+        if (picked == null) {
+            attachmentError = "Couldn't read that file"
+        } else {
+            isUploadingAttachment = true
+            coroutineScope.launch {
+                viewModel.uploadAttachment(cardId, card.stackId, picked.fileName, picked.bytes)
+                    .onSuccess { attachments = attachments + it }
+                    .onFailure { attachmentError = it.message ?: "Upload failed" }
+                isUploadingAttachment = false
+            }
+        }
+    }
+    val pickFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) uploadAttachment(readPickedFile(context, uri))
+    }
+    val avisoPendiente = attachmentError ?: uiState.error
+    LaunchedEffect(avisoPendiente) {
+        avisoPendiente?.let { mensaje ->
+            Toast.makeText(context, mensaje, Toast.LENGTH_LONG).show()
+            attachmentError = null
+            viewModel.clearError()
+        }
     }
 
     // State for description
@@ -90,14 +132,17 @@ fun CardDetailsScreen(
         availableUsers = availableUsers,
         activities = activities,
         isLoadingActivity = isLoadingActivity,
+        activityLoadFailed = activityLoadFailed,
         comments = comments,
         isLoadingComments = isLoadingComments,
+        commentsLoadFailed = commentsLoadFailed,
         attachments = attachments,
         isLoadingAttachments = isLoadingAttachments,
+        attachmentsLoadFailed = attachmentsLoadFailed,
         serverUrl = serverUrl,
         authHeader = authHeader,
         currentUserId = sessionInfo.username,
-        isSaving = isSavingCard || commentWrites > 0,
+        isSaving = isSavingCard || commentWrites > 0 || isUploadingAttachment,
         boardId = boardId,
         description = description,
         onBackClick = onBackClick,
@@ -143,7 +188,7 @@ fun CardDetailsScreen(
         onColorChange = { colorHex ->
             viewModel.setCardColor(card, colorHex)
         },
-        onAddAttachment = { /* TODO: File picker */ },
+        onAddAttachment = { pickFileLauncher.launch("*/*") },
         onDeleteAttachment = { attachmentId ->
             coroutineScope.launch {
                 viewModel.deleteAttachment(cardId, card.stackId, attachmentId)
@@ -179,34 +224,46 @@ fun CardDetailsScreen(
             }
         },
         onLoadActivity = {
-            if (activities.isEmpty() && !isLoadingActivity) {
-                isLoadingActivity = true
+            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+            if (!isLoadingActivity) {
+                isLoadingActivity = activities.isEmpty()
                 coroutineScope.launch {
                     viewModel.getCardActivity(cardId)
-                        .onSuccess { activities = it }
-                        .onFailure { /* Handle error silently */ }
+                        .onSuccess { activities = it; activityLoadFailed = false }
+                        .onFailure { activityLoadFailed = true } // F45: lo dice la propia pestaña
                     isLoadingActivity = false
                 }
             }
         },
         onLoadComments = {
-            if (comments.isEmpty() && !isLoadingComments) {
-                isLoadingComments = true
+            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+            if (!isLoadingComments) {
+                isLoadingComments = comments.isEmpty()
                 coroutineScope.launch {
                     viewModel.getComments(cardId)
-                        .onSuccess { comments = it }
-                        .onFailure { /* Handle error silently */ }
+                        .onSuccess { comments = it; commentsLoadFailed = false }
+                        .onFailure { commentsLoadFailed = true } // F45: lo dice la propia pestaña
                     isLoadingComments = false
                 }
             }
         },
         onLoadAttachments = {
-            if (attachments.isEmpty() && !isLoadingAttachments) {
-                isLoadingAttachments = true
+            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+            if (!isLoadingAttachments) {
+                isLoadingAttachments = attachments.isEmpty()
                 coroutineScope.launch {
                     viewModel.getAttachments(cardId, card.stackId)
-                        .onSuccess { attachments = it }
-                        .onFailure { /* Handle error silently */ }
+                        .onSuccess { attachments = it; attachmentsLoadFailed = false }
+                        .onFailure { attachmentsLoadFailed = true } // F45: lo dice la propia pestaña
                     isLoadingAttachments = false
                 }
             }
@@ -228,10 +285,13 @@ internal fun CardDetailsScreenContent(
     availableUsers: List<com.desarrollodroide.nextcloudapps.model.deck.Owner>,
     activities: List<Activity>,
     isLoadingActivity: Boolean,
+    activityLoadFailed: Boolean,
     comments: List<Comment>,
     isLoadingComments: Boolean,
+    commentsLoadFailed: Boolean,
     attachments: List<Attachment>,
     isLoadingAttachments: Boolean,
+    attachmentsLoadFailed: Boolean,
     serverUrl: String,
     authHeader: String,
     /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
@@ -297,10 +357,13 @@ SelectionContainer {
                         availableUsers = availableUsers,
                         activities = activities,
                         isLoadingActivity = isLoadingActivity,
+                        activityLoadFailed = activityLoadFailed,
                         comments = comments,
                         isLoadingComments = isLoadingComments,
+                        commentsLoadFailed = commentsLoadFailed,
                         attachments = attachments,
                         isLoadingAttachments = isLoadingAttachments,
+                        attachmentsLoadFailed = attachmentsLoadFailed,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
                         currentUserId = currentUserId,

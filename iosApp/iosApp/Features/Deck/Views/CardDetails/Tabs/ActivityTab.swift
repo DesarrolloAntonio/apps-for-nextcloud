@@ -4,12 +4,20 @@ import ComposeApp
 struct ActivityTab: View {
     let activities: [ComposeApp.Activity]
     let isLoading: Bool
+    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    var loadFailed: Bool = false
 
     var body: some View {
         Group {
             if isLoading {
                 SwiftUI.ProgressView("Loading activity...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if activities.isEmpty && loadFailed {
+                ContentUnavailableView(
+                    "Couldn't load the activity",
+                    systemImage: "wifi.slash",
+                    description: Text("Check your connection and open this tab again")
+                )
             } else if activities.isEmpty {
                 ContentUnavailableView(
                     "No Activity",

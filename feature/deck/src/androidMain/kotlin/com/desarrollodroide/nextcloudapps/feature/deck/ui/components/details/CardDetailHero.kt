@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -80,6 +84,7 @@ fun CardDetailHero(
     isSaving: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val focusManager = LocalFocusManager.current
     // La cabecera va NEUTRA. El color de la tarjeta se enseña como acento —una forma pequeña
     // junto al título—, no tiñendo la superficie entera.
     //
@@ -173,7 +178,17 @@ fun CardDetailHero(
             // cabe entero: era lo que se perdía al meterlo en una sola línea del `TopAppBar`.
             BasicTextField(
                 value = title,
-                onValueChange = { if (!readOnly) onTitleChange(it) },
+                // F5 (QA 2026-11-13): el campo es multilínea para que un título largo se vea entero,
+                // pero un Intro no es parte del título: cierra la edición. Lo que traiga saltos
+                // (un pegado) se queda en una línea.
+                onValueChange = { nuevo ->
+                    if (!readOnly) {
+                        if (nuevo.contains('\n') || nuevo.contains('\r')) focusManager.clearFocus()
+                        onTitleChange(nuevo.replace(Regex("[\\r\\n]+$"), "").replace(Regex("[\\r\\n]+"), " "))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 readOnly = readOnly,
                 textStyle = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,

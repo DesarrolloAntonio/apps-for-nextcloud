@@ -73,7 +73,9 @@ fun ActivityTabContent(
     listState: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     activities: List<Activity>,
-    isLoading: Boolean
+    isLoading: Boolean,
+    /** F45: la carga falló; vacío no significa «no hay». */
+    loadFailed: Boolean = false
 ) {
     // Una sola lista con la cabecera de primero. Los estados —cargando, sin actividad— van
     // dentro y no en un `return` temprano: saliendo antes, la pantalla se quedaba sin cabecera,
@@ -92,7 +94,7 @@ fun ActivityTabContent(
                     CircularProgressIndicator()
                 }
             }
-            activities.isEmpty() -> item { EmptyActivityState() }
+            activities.isEmpty() -> item { EmptyActivityState(loadFailed) }
             else -> {
                 item {
                     Text(
@@ -125,7 +127,7 @@ fun ActivityTabContent(
 }
 
 @Composable
-private fun EmptyActivityState() {
+private fun EmptyActivityState(loadFailed: Boolean = false) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -150,12 +152,12 @@ private fun EmptyActivityState() {
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "No activity yet",
+                    text = if (loadFailed) "Couldn't load activity" else "No activity yet",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Board activity will appear here",
+                    text = if (loadFailed) "Check your connection and open this tab again" else "Board activity will appear here",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )

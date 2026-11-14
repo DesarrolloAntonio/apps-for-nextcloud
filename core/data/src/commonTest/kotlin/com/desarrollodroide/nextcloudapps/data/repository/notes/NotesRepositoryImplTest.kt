@@ -15,10 +15,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlinx.coroutines.launch
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 
 /**
  * Regression suite for the Notes ETag/conflict fixes (C5/C6/C7 from
@@ -661,6 +663,70 @@ class NotesRepositoryImplTest {
         )
     }
 
+    // ==================== F14: un PUT en vuelo no se corta ====================
+
+    @Test
+    fun updateNote_cancelledWhileThePutIsInFlight_stillMarksTheNoteSynced() = runTest {
+        // QA 2026-11-13: el autoguardado se cancela al pulsar «guardar»; con el PUT a medias la nota
+        // se quedaba PENDING_UPDATE y nadie la volvía a subir.
+        fakeDao.upsertNote(entity(id = 9, accountId = accountAId, etag = "e9"))
+        fakeApi.updateGate = kotlinx.coroutines.CompletableDeferred()
+
+        val job = launch { repository.updateNote(accountA, 9, title = null, content = null, category = "QAcat", favorite = null) }
+        testScheduler.advanceUntilIdle()
+        job.cancel()
+        fakeApi.updateGate!!.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, fakeApi.updateCalls.size)
+        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 9 }.syncStatus)
+    }
+
+    // ==================== F2: conflicto sobre una nota borrada en el servidor ====================
+    // QA 2026-11-13: la nota en conflicto se borró en la web; las tres opciones de la bandeja
+    // pedían la versión remota, el 404 las tumbaba y el aviso no se iba nunca (Android e iOS).
+
+    private suspend fun conflictoSobreNotaBorrada() {
+        fakeDao.upsertNote(entity(id = 7, accountId = accountAId, title = "QA_Borrada", syncStatus = NotesSyncStatus.CONFLICT))
+        fakeApi.notesToReturn = emptyList() // el servidor ya no la tiene
+    }
+
+    @Test
+    fun resolveConflict_keepRemote_onServerDeletedNote_dropsLocalCopy() = runTest {
+        conflictoSobreNotaBorrada()
+
+        val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_REMOTE)
+
+        assertTrue(result.isSuccess, "quedarse con la del servidor es quedarse sin nota, no un error")
+        assertTrue(fakeDao.stored.none { it.id == 7 })
+        assertTrue(fakeApi.createdTitles.isEmpty())
+    }
+
+    @Test
+    fun resolveConflict_keepLocal_onServerDeletedNote_recreatesIt() = runTest {
+        conflictoSobreNotaBorrada()
+
+        val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_LOCAL)
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("QA_Borrada"), fakeApi.createdTitles)
+        assertTrue(fakeDao.stored.none { it.id == 7 }, "la fila vieja no puede quedarse en CONFLICT")
+        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 100 }.syncStatus)
+    }
+
+    @Test
+    fun resolveConflict_keepLocal_onLiveNote_doesNotRecreate() = runTest {
+        // La pareja negativa: con la nota viva en el servidor no se crea ninguna nueva.
+        fakeDao.upsertNote(entity(id = 7, accountId = accountAId, title = "QA_Viva", syncStatus = NotesSyncStatus.CONFLICT))
+        fakeApi.notesToReturn = listOf(dto(id = 7))
+
+        val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_LOCAL)
+
+        assertTrue(result.isSuccess)
+        assertTrue(fakeApi.createdTitles.isEmpty())
+        assertTrue(fakeDao.stored.any { it.id == 7 })
+    }
+
     private fun dto(
         id: Int,
         category: String = "",
@@ -724,6 +790,8 @@ internal class FakeNotesApi : NotesApi {
     var throwOnUpdate: Exception? = null
     var throwOnCreate: Exception? = null
     var throwOnDelete: Exception? = null
+    /** Si se pone, el PUT se queda en vuelo hasta completarla (F14). */
+    var updateGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     /**
      * QA17-07b: con esto puesto el fake se porta como el servidor de Notes con los PUT: un `If-Match`
@@ -753,7 +821,8 @@ internal class FakeNotesApi : NotesApi {
     }
 
     override suspend fun getNote(id: Int, exclude: String): NoteDTO =
-        notesToReturn.first { it.id == id }
+        // Como el servidor: una nota que no está es un 404, no una excepción cualquiera.
+        notesToReturn.firstOrNull { it.id == id } ?: throw HttpException(404, "Not Found")
 
     override suspend fun createNote(
         title: String,
@@ -783,6 +852,7 @@ internal class FakeNotesApi : NotesApi {
     ): NoteDTO {
         updateCalls.add(UpdateNoteCall(id, ifMatch, content, title, category, favorite))
         throwOnUpdate?.let { throw it }
+        updateGate?.let { it.await() }
         etagVigente?.let { vigente ->
             if (ifMatch != null && ifMatch != vigente) throw HttpException(412, "Precondition Failed")
             val actual = notesToReturn.first { it.id == id }

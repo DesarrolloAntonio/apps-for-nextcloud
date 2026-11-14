@@ -4,6 +4,8 @@ import ComposeApp
 struct AttachmentsTab: View {
     let attachments: [Attachment]
     let isLoading: Bool
+    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    var loadFailed: Bool = false
     /// Sin esto la pestaña es de **sólo lectura**, que es como estuvo hasta el 2026-09-03: se podía
     /// subir un fichero y no había forma de quitarlo desde iOS. Android sí lo tenía.
     var onDelete: ((Attachment) -> Void)?
@@ -15,6 +17,12 @@ struct AttachmentsTab: View {
             if isLoading {
                 ProgressView("Loading attachments...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if attachments.isEmpty && loadFailed {
+                ContentUnavailableView(
+                    "Couldn't load attachments",
+                    systemImage: "wifi.slash",
+                    description: Text("Check your connection and open this tab again")
+                )
             } else if attachments.isEmpty {
                 ContentUnavailableView(
                     "No Attachments",

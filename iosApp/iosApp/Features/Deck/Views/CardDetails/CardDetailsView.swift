@@ -68,19 +68,22 @@ struct CardDetailsView: View {
                     AttachmentsTab(
                         attachments: viewModel.attachments,
                         isLoading: viewModel.isLoadingAttachments,
+                        loadFailed: viewModel.attachmentsLoadFailed,
                         onDelete: { viewModel.deleteAttachment($0) }
                     )
                 case .comments:
                     CommentsTab(
                         comments: viewModel.comments,
                         isLoading: viewModel.isLoadingComments,
+                        loadFailed: viewModel.commentsLoadFailed,
                         newCommentText: $viewModel.newCommentText,
                         onAddComment: { viewModel.addComment() }
                     )
                 case .activity:
                     ActivityTab(
                         activities: viewModel.activities,
-                        isLoading: viewModel.isLoadingActivity
+                        isLoading: viewModel.isLoadingActivity,
+                        loadFailed: viewModel.activityLoadFailed
                     )
                 }
             }

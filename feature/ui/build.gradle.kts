@@ -28,6 +28,8 @@ kotlin {
             api(libs.haze.materials)
             // ShortcutManagerCompat: los atajos de Direct Share de las hojas de compartir.
             implementation(libs.androidx.core.ktx)
+            // TaskListMarkdown (casillas de tarea que se marcan): lo usan Deck y Notes.
+            implementation(libs.multiplatform.markdown.renderer.m3)
         }
         // El reparto de lo compartido desde otra app (`SharedText`) vive en androidMain: su test
         // no cabe en commonTest.

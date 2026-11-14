@@ -102,7 +102,7 @@ private fun getMenuItems(
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,
             isDestructive = true,
-            badge = "Permanent"
+            badge = null // F18: no es permanente (la web lo restaura)
         )
     )
 } else {
@@ -144,7 +144,7 @@ private fun getMenuItems(
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,
             isDestructive = true,
-            badge = "Permanent"
+            badge = null // F18: no es permanente (la web lo restaura)
         )
     )
 }

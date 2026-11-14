@@ -18,6 +18,11 @@ class BookmarksViewModelWrapper: ObservableObject {
     // MARK: - Computed Properties
 
     var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
+    /// F37 (QA 2026-11-13): cambios hechos sin red esperando a subir. Notes, News y Deck lo enseñan; aquí
+    /// ni siquiera se exponía.
+    var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
+    /// F22: el marcador aún no ha subido (su fila dice «Pending»).
+    func isPending(_ bookmark: Bookmark) -> Bool { uiState.pendingBookmarkIds.contains(KotlinInt(int: bookmark.id)) }
     var folders: [Folder] { Array(uiState.folders) }
     var tags: [String] { Array(uiState.tags) }
     var selectedTags: Set<String> { (uiState.selectedTags as? Set<String>) ?? Set() }
@@ -89,6 +94,19 @@ class BookmarksViewModelWrapper: ObservableObject {
     // Tag dialogs
     var editingTag: String? { uiState.editingTag }
 
+    /// F43: la vista activa hace caso al selector de orden (QA-A3-13; Recent y Frequent tienen
+    /// orden fijo, las vistas del servidor se pintan como llegan).
+    var activeFilterAdmitsSort: Bool { uiState.activeFilter.admiteOrden }
+
+    /// F43: el orden REAL de la lista, para el subtítulo — no el del selector cuando no se usa.
+    var effectiveOrderLabel: String? {
+        switch uiState.activeFilter {
+        case .recent: return "by date added"
+        case .frequentlyClicked: return "by clicks"
+        default: return activeFilterAdmitsSort ? "by \(sortBy.displayName.lowercased())" : nil
+        }
+    }
+
     var activeFilter: BookmarkFilterOption {
         switch uiState.activeFilter {
         case .all: return .all
@@ -158,6 +176,7 @@ class BookmarksViewModelWrapper: ObservableObject {
             isRefreshing: false,
             error: nil,
             pendingSyncCount: 0,
+            pendingBookmarkIds: Set(),
             activeFilter: .all,
             folderEntryFilter: nil,
             scrollToTopEvent: 0,

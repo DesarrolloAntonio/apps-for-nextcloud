@@ -64,6 +64,8 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 @Composable
 fun BookmarksContentPaneContent(
     bookmarks: List<Bookmark>,
+    /** F22: marcadores sin subir (etiqueta «Pending»). */
+    pendingBookmarkIds: Set<Int> = emptySet(),
     folders: List<Folder>,
     currentFolderChildren: List<Folder>,
     tags: List<String>,
@@ -769,6 +771,7 @@ fun BookmarksContentPaneContent(
                                         key = { it.id }
                                     ) { bookmark ->
                                         BookmarkCard(
+                                            isPending = bookmark.id in pendingBookmarkIds,
                                             bookmark = bookmark,
                                             isSelected = selectedBookmarks.contains(bookmark.id),
                                             isBulkMode = isBulkMode,

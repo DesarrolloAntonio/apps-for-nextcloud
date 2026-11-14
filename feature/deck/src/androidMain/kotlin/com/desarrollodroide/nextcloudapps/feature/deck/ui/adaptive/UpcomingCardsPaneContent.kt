@@ -19,6 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -235,6 +238,16 @@ private fun UpcomingCardsListContent(
                     cardMenuActions = cardMenuActions,
                     currentUserId = sessionInfo.username
                 )
+                // F19 (QA 2026-11-13): los tableros llegan de uno en uno y la lista crecía (4 → 32)
+                // sin señal de que faltaban. Una barra fina arriba mientras tanto.
+                if (uiState.isFetchingBoards && !uiState.isLoading) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)
+                    )
+                }
             }
         }
     }

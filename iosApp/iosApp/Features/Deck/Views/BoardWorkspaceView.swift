@@ -274,7 +274,8 @@ struct BoardWorkspaceView: View {
     @ViewBuilder
     private var fabButton: some View {
         if board.permissions.manage {
-            AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add stack", tint: Color(hex: board.color)) {
+            // F16 (QA 2026-11-13): «stack» es el nombre interno de la API; la web y Android dicen «list».
+            AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add list", tint: Color(hex: board.color)) {
                 showAddStackSheet = true
             }
         }
@@ -387,7 +388,7 @@ struct BoardWorkspaceView: View {
                         Button {
                             showReorderStacksSheet = true
                         } label: {
-                            Label("Reorder Stacks", systemImage: "arrow.up.arrow.down")
+                            Label("Reorder lists", systemImage: "arrow.up.arrow.down")
                         }
                     }
                 } label: {
@@ -615,7 +616,7 @@ struct StackColumnView: View {
                 Button {
                     onStackAction(.archiveAll)
                 } label: {
-                    Label("Archive All Cards", systemImage: "archivebox")
+                    Label("Archive all cards", systemImage: "archivebox")
                 }
 
                 if canManage {
@@ -624,7 +625,7 @@ struct StackColumnView: View {
                     Button(role: .destructive) {
                         onStackAction(.delete)
                     } label: {
-                        Label("Delete Stack", systemImage: "trash")
+                        Label("Delete list", systemImage: "trash")
                     }
                 }
             } label: {
@@ -1298,11 +1299,11 @@ struct AddStackSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Stack Name") {
-                    TextField("Enter stack name", text: $title)
+                Section("List name") {
+                    TextField("Enter list name", text: $title)
                 }
             }
-            .navigationTitle("New Stack")
+            .navigationTitle("New list")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1438,11 +1439,11 @@ struct RenameStackSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Stack Name") {
-                    TextField("Enter stack name", text: $title)
+                Section("List name") {
+                    TextField("Enter list name", text: $title)
                 }
             }
-            .navigationTitle("Rename Stack")
+            .navigationTitle("Rename list")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1574,7 +1575,7 @@ struct ReorderStacksSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Reorder Stacks")
+            .navigationTitle("Reorder lists")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

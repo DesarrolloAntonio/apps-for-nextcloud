@@ -194,6 +194,15 @@ class NotesSyncManager(
                         Desenlace412.SinLeer ->
                             logger.w { "412 en la nota ${note.id} sin poder leer el servidor; queda pendiente" }
                     }
+                } else if (e.statusCode == 404 && tocados != null &&
+                    tocados.all { it == CamposNota.FAVORITA || it == CamposNota.CATEGORIA }
+                ) {
+                    // F51: sólo había una estrella o una categoría por subir. Borrarla fue a
+                    // propósito y una marca no lo deshace: se termina de borrar aquí también.
+                    // (`null` = fila de una versión anterior, no se sabe qué tocó: se recrea abajo.)
+                    noteDao.deleteNote(note.id, id)
+                    logger.w { "La nota ${note.id} ya no existía; sólo tenía $tocados pendiente: descartada" }
+                    synced++
                 } else if (e.statusCode == 404) {
                     // La nota ya no está en el servidor —alguien la borró desde otro sitio— pero
                     // aquí hay texto del usuario **sin subir**. Antes esto dejaba la fila en

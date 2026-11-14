@@ -15,6 +15,8 @@ struct NoteListRow: View {
     let onChangeCategory: () -> Void
     /// Aún no ha subido al servidor.
     var isPending: Bool = false
+    /// F9 (QA 2026-11-13): en Android la fila decía «Conflict»; en iOS sólo había el aviso de arriba.
+    var hasConflict: Bool = false
 
     /// El color de acento de Ajustes, como en Bookmarks.
     @EnvironmentObject private var themeManager: ThemeManager
@@ -61,7 +63,9 @@ struct NoteListRow: View {
                     }
 
                     HStack(spacing: 8) {
-                        if isPending {
+                        if hasConflict {
+                            MistChip("Conflict", accent: .coral)
+                        } else if isPending {
                             MistChip("Pending", accent: .gold)
                         }
                         MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
@@ -156,6 +160,8 @@ struct NoteGridCard: View {
     let onChangeCategory: () -> Void
     /// Aún no ha subido al servidor.
     var isPending: Bool = false
+    /// F9 (QA 2026-11-13): en Android la fila decía «Conflict»; en iOS sólo había el aviso de arriba.
+    var hasConflict: Bool = false
 
     var body: some View {
         Button(action: onTap) {
@@ -186,7 +192,9 @@ struct NoteGridCard: View {
                 Spacer(minLength: 4)
 
                 HStack {
-                    if isPending {
+                    if hasConflict {
+                        MistChip("Conflict", accent: .coral)
+                    } else if isPending {
                         MistChip("Pending", accent: .gold)
                     }
                     if !note.category.isEmpty {

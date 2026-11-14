@@ -257,6 +257,7 @@ fun BookmarksAdaptiveScreen(
                     is BookmarksDetailPaneContent.BookmarksList -> {
                         BookmarksContentPaneContent(
                             bookmarks = uiState.bookmarks,
+                            pendingBookmarkIds = uiState.pendingBookmarkIds,
                             folders = uiState.folders,
                             currentFolderChildren = uiState.currentFolderChildren,
                             tags = uiState.tags,

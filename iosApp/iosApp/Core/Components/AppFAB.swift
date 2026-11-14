@@ -6,7 +6,7 @@ import SwiftUI
 /// Used by Bookmarks (`+`), Notes (`square.and.pencil`), Deck (board-tinted `+` for new stack).
 ///
 /// `accessibilityLabel` is required so VoiceOver announces something more useful
-/// than "Image" — pass the action verb (e.g. "New bookmark", "New note", "Add stack").
+/// than "Image" — pass the action verb (e.g. "New bookmark", "New note", "Add list").
 ///
 /// Usage:
 /// ```swift
@@ -54,6 +54,6 @@ struct AppFAB: View {
 }
 
 #Preview("Custom tint") {
-    AppFAB(icon: "plus", accessibilityLabel: "Add stack", tint: .orange) { }
+    AppFAB(icon: "plus", accessibilityLabel: "Add list", tint: .orange) { }
         .padding()
 }

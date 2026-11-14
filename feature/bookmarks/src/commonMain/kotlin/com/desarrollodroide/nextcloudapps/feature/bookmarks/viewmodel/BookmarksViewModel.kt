@@ -131,6 +131,11 @@ class BookmarksViewModel(
                 _uiState.update { it.copy(pendingSyncCount = count) }
             }
         }
+        viewModelScope.launch {
+            syncPendingBookmarksUseCase.observePendingBookmarkIds(account).collect { ids ->
+                _uiState.update { it.copy(pendingBookmarkIds = ids) }
+            }
+        }
     }
 
     /**
@@ -1436,6 +1441,17 @@ class BookmarksViewModel(
     fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
         val account = currentAccount ?: return
         viewModelScope.launch {
+            // F13 (QA 2026-11-13): quitar un marcador de una carpeta lo deja en la PAPELERA del
+            // servidor (medido: aparece en /bookmark/deleted aunque siga vivo en el destino), así que
+            // cada «mover» llenaba la papelera de copias. Cambiar sus carpetas de una vez con un
+            // PUT `folders` lo mueve sin entrada en la papelera. Si eso falla (p. ej. una carpeta
+            // compartida que el PUT no acepta) se sigue con añadir + quitar, como antes.
+            val movido = manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId))
+            if (movido.isSuccess) {
+                loadBookmarks()
+                showSnackbar("Bookmark moved")
+                return@launch
+            }
             val added = manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId)
             if (added.isFailure) {
                 showSnackbar("Failed to move bookmark: ${added.exceptionOrNull()?.message}")

@@ -14,6 +14,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
@@ -514,12 +518,18 @@ private fun DescriptionSection(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // F8 (QA 2026-11-13): pulsar «Edit» abría el campo sin foco ni teclado: había que
+                // tocarlo otra vez, y lo que se escribía antes de ese toque no iba a ninguna parte.
+                val focoDescripcion = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focoDescripcion.requestFocus() }
+
                 // Edit mode - simple TextField without border
                 BasicTextField(
                     value = editingDescription,
                     onValueChange = { editingDescription = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(focoDescripcion)
                         // Tag y nombre propios: el texto de ayuda del `decorationBox` no llega al
                         // árbol de accesibilidad, y un test que caía en «el primer EditText»
                         // escribía la descripción en el TÍTULO (quedaban tarjetas

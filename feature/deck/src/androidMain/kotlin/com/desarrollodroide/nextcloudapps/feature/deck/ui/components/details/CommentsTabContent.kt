@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils as DeckDateUtils
+import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
@@ -53,6 +54,8 @@ fun CommentsTabContent(
         androidx.compose.foundation.lazy.rememberLazyListState(),
     comments: List<Comment>,
     isLoading: Boolean,
+    /** F45: la carga falló; vacío no significa «no hay». */
+    loadFailed: Boolean = false,
     /** Quién soy, para saber qué burbujas van a la derecha. Sin él, todas van a la izquierda. */
     currentUserId: String? = null,
     onAddComment: (String, Int?) -> Unit,
@@ -122,7 +125,7 @@ fun CommentsTabContent(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No comments yet",
+                        text = if (loadFailed) "Couldn't load comments. Check your connection and open this tab again." else "No comments yet",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -451,21 +454,13 @@ private fun getInitials(name: String): String {
     }
 }
 
-private fun getAvatarColor(actorId: String): Color {
-    // Generate a consistent color based on the user ID
-    val colors = listOf(
-        Color(0xFF0082C9), // Nextcloud blue
-        Color(0xFF00A4A6), // Teal
-        Color(0xFF745BCE), // Purple
-        Color(0xFFD2691E), // Orange
-        Color(0xFF2E8B57), // Sea green
-        Color(0xFFCD5C5C), // Indian red
-        Color(0xFF4682B4), // Steel blue
-        Color(0xFF9370DB), // Medium purple
-    )
-    val index = actorId.hashCode().let { if (it < 0) -it else it } % colors.size
-    return colors[index]
-}
+/**
+ * F25 (QA 2026-11-13): aquí había una paleta propia de 8 colores con `hashCode()`, así que la misma
+ * persona salía de un color en los comentarios y de otro en sus tarjetas y en el filtro. Ahora es
+ * `userColorHex` (`core/model`), el que usan el resto de pantallas y también iOS.
+ */
+private fun getAvatarColor(actorId: String): Color =
+    Color(("FF" + userColorHex(actorId)).toLong(16))
 
 /**
  * La hora del comentario, en la zona del dispositivo.

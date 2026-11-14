@@ -128,7 +128,8 @@ struct BookmarksListPane: View {
                             onMoveToFolder: { movingBookmark = bookmark },
                             trashMode: viewModel.isTrashFilter,
                             onRestore: { viewModel.restoreBookmark(bookmark) },
-                            showsTopSeparator: index > 0
+                            showsTopSeparator: index > 0,
+                            isPending: viewModel.isPending(bookmark)
                         )
                     }
                 }

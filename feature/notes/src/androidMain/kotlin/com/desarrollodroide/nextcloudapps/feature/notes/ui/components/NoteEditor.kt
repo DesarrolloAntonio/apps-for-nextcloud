@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.mikepenz.markdown.m3.Markdown
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
 import com.mikepenz.markdown.m3.markdownTypography
 import kotlinx.coroutines.delay
 
@@ -257,7 +258,9 @@ fun NoteEditor(
                                 )
                             }
                         }
-                        if (!readOnly) FilledIconButton(
+                        // F21 (QA 2026-11-13): en lectura el ✓ no tenía nada que guardar; atrás ya
+                        // guarda y cierra. Sólo se enseña editando.
+                        if (!readOnly && !isPreviewMode) FilledIconButton(
                             onClick = onSave,
                             // Nextcloud Notes deriva el título de la primera línea, así que exigir
                             // título aparte bloquearía guardar una nota con sólo cuerpo. Sólo se
@@ -393,14 +396,20 @@ fun NoteEditor(
                         .padding(horizontal = 16.dp)
                 ) {
                     if (content.isNotEmpty()) {
-                        Markdown(
+                        // F15 (QA 2026-11-13): las casillas `- [ ]` eran dibujo; la web de Notes las
+                        // marca con un toque. Marcar edita el contenido y el autoguardado lo sube.
+                        val tipografia = noteMarkdownTypography()
+                        TaskListMarkdown(
                             content = content,
-                            typography = noteMarkdownTypography(),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            onToggleTask = if (readOnly) null else onContentChange,
+                            renderMarkdown = { c, m -> Markdown(content = c, typography = tipografia, modifier = m) }
                         )
                     } else {
                         Text(
-                            text = "Nothing to preview",
+                            // F21 (QA 2026-11-13): «Nothing to preview» sonaba a modo de vista previa
+                            // roto; lo que pasa es que la nota está vacía.
+                            text = "This note is empty",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             style = MaterialTheme.typography.bodyLarge
                         )

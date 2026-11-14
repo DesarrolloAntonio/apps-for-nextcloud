@@ -234,6 +234,8 @@ struct BookmarkListRow: View {
     /// La separa de la fila de arriba. La hairline va ARRIBA para que la primera fila del grupo
     /// no deje una línea pegada al borde redondeado de la tarjeta.
     var showsTopSeparator: Bool = true
+    /// F22 (QA 2026-11-13): aún no ha subido; como las notas, lo dice con una etiqueta.
+    var isPending: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -264,12 +266,17 @@ struct BookmarkListRow: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    MistMetaLine(parts: [
-                        MistSiteBadge.cleanHost(bookmark.url),
-                        bookmark.clickcount > 0
-                            ? "\(bookmark.clickcount) click\(bookmark.clickcount == 1 ? "" : "s")"
-                            : ""
-                    ])
+                    HStack(spacing: 8) {
+                        if isPending {
+                            MistChip("Pending", accent: .gold)
+                        }
+                        MistMetaLine(parts: [
+                            MistSiteBadge.cleanHost(bookmark.url),
+                            bookmark.clickcount > 0
+                                ? "\(bookmark.clickcount) click\(bookmark.clickcount == 1 ? "" : "s")"
+                                : ""
+                        ])
+                    }
                     .padding(.top, 3)
 
                     // QA 2026-08-12: la fila de la lista se dejaba **la descripción y las

@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
@@ -352,6 +353,20 @@ class NotesViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isEditing)
         assertEquals("Note updated", state.snackbarMessage)
+    }
+
+    @Test
+    fun `saving a note that ends in conflict says so instead of Note updated`() = runTest {
+        // F9 (QA 2026-11-13): el 412 deja la nota en CONFLICT y el usuario leía «Note updated».
+        setupSession()
+        notesRepo.conflictsToReturn = listOf(NoteConflict(note = testNote(id = 5), remoteContent = "del servidor"))
+        val viewModel = createViewModel()
+        viewModel.startEditing(testNote(id = 5, title = "Old", content = "C"))
+        viewModel.updateEditTitle("New title")
+
+        viewModel.saveNote()
+
+        assertEquals(NotesViewModel.NOTA_GUARDADA_EN_CONFLICTO, viewModel.uiState.value.snackbarMessage)
     }
 
     @Test

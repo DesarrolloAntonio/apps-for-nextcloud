@@ -139,8 +139,10 @@ class NewsRepositoryImpl(
 
     override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
         return try {
-            // Sin artículos no hay por dónde seguir: eso es una primera sincronización, y es suya.
-            var offset = newsItemDao.getMinItemId(account.id) ?: return Result.success(0)
+            // F49: sin artículos se empieza por el más nuevo (offset 0). Antes se dejaba a la
+            // sincronización inicial, pero ésa sólo se repite si TAMPOCO hay feeds: una primera
+            // sincronización cortada entre los feeds y los artículos dejaba News vacío para siempre.
+            var offset = newsItemDao.getMinItemId(account.id) ?: 0L
             val batchSize = 200
             var total = 0
             while (true) {

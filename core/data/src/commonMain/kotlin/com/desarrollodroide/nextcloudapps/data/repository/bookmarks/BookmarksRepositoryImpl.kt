@@ -541,27 +541,35 @@ class BookmarksRepositoryImpl(
     ): Result<Folder> {
         val id = accountId(account)
         val tempId = allocateTempId()
-        // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
-        val optimistic = BookmarkFolderEntity(
-            id = tempId,
-            title = title,
-            parentFolder = parentFolder,
-            accountId = id,
-            syncStatus = BookmarksSyncStatus.PENDING_CREATE
-        )
-        bookmarkFolderDao.upsertFolder(optimistic)
-        logger.d { "📁 Optimistic folder created locally: $tempId ($title)" }
+        // F1 (QA 2026-11-13): marcada ANTES de insertar y hasta reconciliar. Sin la marca, el drenaje
+        // de la cola veía la fila PENDING_CREATE mientras este POST salía y la subía otra vez: cada
+        // carpeta creada con red acababa duplicada en el servidor. Mismo arreglo que notas y marcadores.
+        return InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, tempId) {
+            // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
+            val optimistic = BookmarkFolderEntity(
+                id = tempId,
+                title = title,
+                parentFolder = parentFolder,
+                accountId = id,
+                syncStatus = BookmarksSyncStatus.PENDING_CREATE
+            )
+            bookmarkFolderDao.upsertFolder(optimistic)
+            logger.d { "📁 Optimistic folder created locally: $tempId ($title)" }
 
-        return try {
-            val request = CreateFolderRequest(title = title, parentFolder = parentFolder)
-            val real = bookmarksApi.createFolder(request.toDTO()).item?.toDomain()
-                ?: return Result.success(optimistic.toDomain())
-            bookmarkFolderDao.replacePendingFolder(tempId, id, real.toEntity(id))
-            logger.d { "✅ Folder synced: $tempId → ${real.id}" }
-            Result.success(real)
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to create folder online, keeping local optimistic as pending" }
-            Result.success(optimistic.toDomain())
+            try {
+                val request = CreateFolderRequest(title = title, parentFolder = parentFolder)
+                val real = bookmarksApi.createFolder(request.toDTO()).item?.toDomain()
+                if (real == null) {
+                    Result.success(optimistic.toDomain())
+                } else {
+                    bookmarkFolderDao.replacePendingFolder(tempId, id, real.toEntity(id))
+                    logger.d { "✅ Folder synced: $tempId → ${real.id}" }
+                    Result.success(real)
+                }
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to create folder online, keeping local optimistic as pending" }
+                Result.success(optimistic.toDomain())
+            }
         }
     }
 

@@ -477,10 +477,7 @@ struct BookmarksBookmarkListContent: View {
                 "\(links) link\(links == 1 ? "" : "s")"
             ]
         }
-        return [
-            "\(links) of \(viewModel.totalBookmarkCount)",
-            "by \(viewModel.sortBy.displayName.lowercased())"
-        ]
+        return ["\(links) of \(viewModel.totalBookmarkCount)"] + [viewModel.effectiveOrderLabel].compactMap { $0 }
     }
 
     /// Folders to render as cards in the content pane:
@@ -629,6 +626,8 @@ struct BookmarksBookmarkListContent: View {
             .accessibilityLabel(viewModel.isGridView ? "List view" : "Grid view")
             .accessibilityIdentifier("bm_viewmode_toggle")
 
+            // F43: sin selector de orden donde la lista no le hace caso (Android, QA-A3-13).
+            if viewModel.activeFilterAdmitsSort {
             Menu {
                 ForEach(BookmarkSortOption.allCases, id: \.self) { option in
                     Button {
@@ -648,6 +647,7 @@ struct BookmarksBookmarkListContent: View {
             }
             .accessibilityLabel("Sort")
             .accessibilityIdentifier("bm_sort_menu")
+            }
         }
     }
 }

@@ -69,6 +69,41 @@ class NotesSyncManagerTest {
     }
 
     @Test
+    fun `F51 - una estrella sobre una nota borrada en el servidor NO la resucita`() = runTest {
+        // Campaña 2026-11-13: estrella puesta sin red, la nota se borra desde otro sitio y al
+        // drenar el 404 la recreaba (7069 → 7086). Borrar fue a propósito; una marca no lo deshace.
+        dao.upsertNote(pendiente(id = 7, texto = "da igual").copy(favorite = true, pendingFields = "favorite"))
+        api.throwOnUpdate = HttpException(404, "Not found")
+
+        val resultado = syncManager.pushPending(account)
+
+        assertTrue(resultado.isSuccess)
+        assertTrue(dao.stored.none { it.accountId == accountId }, "la nota tiene que irse también de aquí")
+    }
+
+    @Test
+    fun `F51 - categoria y estrella juntas tampoco resucitan la nota`() = runTest {
+        dao.upsertNote(pendiente(id = 7, texto = "da igual").copy(pendingFields = "category,favorite"))
+        api.throwOnUpdate = HttpException(404, "Not found")
+
+        syncManager.pushPending(account)
+
+        assertTrue(dao.stored.none { it.accountId == accountId })
+    }
+
+    @Test
+    fun `F51 pareja negativa - si ademas cambio el texto, se recrea`() = runTest {
+        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content,favorite"))
+        api.throwOnUpdate = HttpException(404, "Not found")
+
+        syncManager.pushPending(account)
+
+        val recreada = dao.stored.single { it.accountId == accountId }
+        assertEquals("lo que escribí yo", recreada.content)
+        assertEquals(NotesSyncStatus.SYNCED, recreada.syncStatus)
+    }
+
+    @Test
     fun `un 404 al BORRAR simplemente termina de borrar aqui`() = runTest {
         // Ya estaba así, pero es el contraste que explica por qué el 404 del update es distinto:
         // al borrar, un 404 significa "ya está hecho"; al actualizar, significa "tu texto se queda

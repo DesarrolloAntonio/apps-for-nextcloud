@@ -271,6 +271,38 @@ class BookmarksSyncManagerTest {
     // ==================== folders (F3.2) ====================
 
     @Test
+    fun `una carpeta cuyo POST esta saliendo desde el repositorio no se vuelve a crear`() = runTest {
+        // F1 (QA 2026-11-13): crear una carpeta con red la duplicaba en el servidor, 2 de 2 veces.
+        // El repositorio inserta la fila temporal y hace su POST; el drenaje que corría en ese hueco
+        // la tomaba por pendiente y la subía otra vez.
+        folderDao.stored.add(
+            folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
+        )
+        fakeApi.folderResponse = FolderResponseDTO(status = "success", item = folderDTO(id = 50, title = "QA_F1"))
+
+        InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, -100) { manager.pushPending(account) }
+
+        assertTrue("createFolder" !in fakeApi.calledMethods, "el drenaje no puede crear la que ya está saliendo")
+        assertEquals(BookmarksSyncStatus.PENDING_CREATE, folderDao.getFolderById(-100, accId)?.syncStatus)
+    }
+
+    @Test
+    fun `sin POST en marcha, la carpeta pendiente se crea como siempre`() = runTest {
+        // La pareja negativa: sin ella, la anterior pasaría con un drenaje que no subiese carpetas.
+        folderDao.stored.add(
+            folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
+        )
+        fakeApi.folderResponse = FolderResponseDTO(status = "success", item = folderDTO(id = 50, title = "QA_F1"))
+
+        manager.pushPending(account)
+
+        assertEquals(1, fakeApi.calledMethods.count { it == "createFolder" })
+        assertNull(folderDao.getFolderById(-100, accId))
+        assertNotNull(folderDao.getFolderById(50, accId))
+    }
+
+
+    @Test
     fun push_folderCreate_reconcilesAndRewritesBookmarkFolderReference() = runTest {
         // A folder created offline (-100) with a bookmark created offline inside it (folders="-100").
         folderDao.stored.add(

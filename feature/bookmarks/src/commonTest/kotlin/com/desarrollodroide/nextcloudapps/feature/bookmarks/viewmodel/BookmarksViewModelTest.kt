@@ -823,9 +823,25 @@ class BookmarksViewModelTest {
     // MARK: - COMMON-2: "Move to folder" mueve de verdad
 
     @Test
+    fun `moving a bookmark changes its folders in one update and does not detach it`() = runTest {
+        // F13 (QA 2026-11-13): quitarlo del origen lo dejaba en la papelera del servidor.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.moveBookmarkToFolder(testBookmark(id = 7, folders = listOf(2, 3)), targetFolderId = 9)
+        advanceUntilIdle()
+
+        assertEquals(listOf(9), bookmarksRepo.updateBookmarkCalls.single().third.folders)
+        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(), "quitar de una carpeta lo manda a la papelera")
+        assertTrue(bookmarksRepo.addBookmarkToFolderCalls.isEmpty())
+    }
+
+    @Test
     fun `moveBookmarkToFolder removes the bookmark from its source folders`() = runTest {
         // Antes solo llamaba a addBookmarkToFolder: en Bookmarks un marcador puede estar en varias
         // carpetas, así que se quedaba también en el origen y la UI decía "Bookmark moved".
+        // Ruta de reserva: el PUT de carpetas falla (F13).
+        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
         val bookmark = testBookmark(id = 7, folders = listOf(2, 3))
@@ -844,6 +860,8 @@ class BookmarksViewModelTest {
     @Test
     fun `moveBookmarkToFolder from root removes the root link too`() = runTest {
         // Sin folders, el origen es la raíz (-1); si no se quita, sigue saliendo en "No folder".
+        // Ruta de reserva: el PUT de carpetas falla (F13).
+        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -855,6 +873,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `moveBookmarkToFolder does not remove the target folder itself`() = runTest {
+        // Ruta de reserva: el PUT de carpetas falla (F13).
+        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
 

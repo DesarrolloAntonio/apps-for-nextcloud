@@ -116,4 +116,18 @@ class HtmlUtilsTest {
         // de quitar etiquetas, así que el corte no se lleva el resto de la frase.
         assertEquals("si a < b entonces sí", HtmlUtils.stripHtmlTagsForPreview("si a &lt; b entonces sí"))
     }
+
+    @Test
+    fun `una entidad cortada al final del cuerpo no sale en la vista previa`() {
+        // F42 (QA 2026-11-13, Xataka): «llegada de 'GTA VI&» con el ampersand colgando.
+        val cortado = "<p>Quedan unos días para la llegada de &#039;<a href=\"x\">GTA VI&#03"
+        assertEquals("Quedan unos días para la llegada de 'GTA VI", HtmlUtils.stripHtmlTagsForPreview(cortado))
+    }
+
+    @Test
+    fun `una entidad completa al final se decodifica`() {
+        // Pareja: la que llega entera no se toca, se traduce.
+        assertEquals("pan & vino", HtmlUtils.stripHtmlTagsForPreview("pan &amp; vino"))
+        assertEquals("GTA VI'", HtmlUtils.stripHtmlTagsForPreview("GTA VI&#039;"))
+    }
 }

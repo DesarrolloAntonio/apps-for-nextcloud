@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /**
@@ -62,6 +63,9 @@ interface BookmarksSyncManagerContract {
     suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
     suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
+    /** F22 (QA 2026-11-13): qué marcadores esperan a subir, para marcarlos en la lista como Notes. */
+    fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> =
+        kotlinx.coroutines.flow.flowOf(emptySet())
 }
 
 class BookmarksSyncManager(
@@ -125,7 +129,12 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }.forEach { folder ->
+        // La que el repositorio está creando ahora mismo no es nuestra (ver InFlightCreates): crear
+        // una carpeta con red la duplicaba en el servidor, 2 de 2 veces (QA 2026-11-13, F1).
+        pending.filter {
+            it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
+                !InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, it.id)
+        }.forEach { folder ->
             // Defer if the parent is itself an offline folder not yet on the server.
             if (folder.parentFolder.isUnsyncedTempId()) return@forEach
             try {
@@ -437,4 +446,7 @@ class BookmarksSyncManager(
             bookmarkTagDao.observePendingSyncCount(id)
         ) { bookmarks, folders, tags -> bookmarks + folders + tags }
     }
+
+    override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> =
+        bookmarkDao.observePendingBookmarkIds(accountId(account)).map { it.toSet() }
 }

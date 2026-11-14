@@ -158,6 +158,18 @@ struct BookmarksSplitView: View {
 
     @ToolbarContentBuilder
     private var sidebarToolbarContent: some ToolbarContent {
+        // F37: el mismo indicador que Notes y News — hay cambios sin subir; tocar sincroniza.
+        ToolbarItem(placement: .topBarTrailing) {
+            if viewModel.pendingSyncCount > 0 {
+                Button {
+                    Task { await viewModel.refresh() }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .symbolEffect(.bounce, value: viewModel.pendingSyncCount)
+                }
+                .accessibilityLabel("Sync pending changes, \(viewModel.pendingSyncCount)")
+            }
+        }
         if let onDismiss = onDismiss {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
