@@ -27,4 +27,7 @@ class SyncPendingBookmarksUseCase(
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)
+
+    fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> =
+        syncManager.observePendingBookmarkIds(account)
 }

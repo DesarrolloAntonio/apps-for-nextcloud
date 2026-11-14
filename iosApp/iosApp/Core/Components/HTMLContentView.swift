@@ -101,7 +101,10 @@ struct NativeHTMLText: View {
         // del detalle de News. El `.textSelection` del `Text` plano de NoteEditorView sólo aplica
         // al modo "View source", que casi nadie abre.
         .textSelection(.enabled)
-        .task(id: colorScheme) {
+        // F3 (QA 2026-11-13): la clave era sólo el esquema de color, así que si el HTML cambiaba —el
+        // detalle de News pinta primero el cuerpo recortado de la lista y luego llega el entero— se
+        // seguía viendo el primer parseo: el artículo se quedaba en su primera frase.
+        .task(id: "\(colorScheme)|\(html.hashValue)") {
             attributedString = await parseHTML(html, isDarkMode: colorScheme == .dark)
             isLoading = false
         }

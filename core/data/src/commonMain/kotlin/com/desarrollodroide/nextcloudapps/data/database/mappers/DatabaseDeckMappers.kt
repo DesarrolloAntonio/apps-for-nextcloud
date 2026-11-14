@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.database.mappers
 
+import com.desarrollodroide.nextcloudapps.model.deck.cardBoardOrder
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
@@ -112,7 +113,7 @@ fun Stack.toEntity(boardId: Int): StackEntity = StackEntity(
 )
 
 fun StackWithCards.toDomain(): Stack = stack.toDomain().copy(
-    cards = cards.sortedBy { it.order }.map { it.toDomain() }
+    cards = cards.map { it.toDomain() }.sortedWith(cardBoardOrder) // F26: temporales al final
 )
 
 // Card Mappers

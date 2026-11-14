@@ -23,6 +23,22 @@ struct UpcomingCardsView: View {
                 cardsList
             }
         }
+        .overlay(alignment: .top) {
+            if viewModel.isFetchingBoards && !viewModel.isLoading {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                    .accessibilityLabel("Loading more boards")
+            }
+        }
+        .onAppear { viewModel.refresh() }
+        .alert("Couldn't do that", isPresented: Binding(
+            get: { viewModel.actionError != nil },
+            set: { if !$0 { viewModel.clearActionError() } }
+        )) {
+            Button("OK", role: .cancel) { viewModel.clearActionError() }
+        } message: {
+            Text(viewModel.actionError ?? "")
+        }
         .navigationTitle("Upcoming Cards")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedCard) { item in
@@ -59,6 +75,11 @@ struct UpcomingCardsView: View {
     // MARK: - Cards List
 
     private var cardsList: some View {
+        cardsScroll
+            .refreshable { viewModel.refresh() }
+    }
+
+    private var cardsScroll: some View {
         ScrollView {
             LazyVStack(spacing: 26) {
                 // Overdue section
@@ -423,11 +444,14 @@ struct UpcomingCardRow: View {
         .buttonStyle(.plain)
     }
 
+    /// F29 (QA 2026-11-13): enseñaba «2026-11-20» tal cual (y así lo leía VoiceOver). Ahora «20 Nov»,
+    /// como la fecha corta de Android; si no se puede leer, se deja la cadena como venía.
     private func formatDueDate(_ dateString: String) -> String {
-        if dateString.count >= 10 {
-            return String(dateString.prefix(10))
+        let iso = ISO8601DateFormatter()
+        guard let date = iso.date(from: dateString) else {
+            return dateString.count >= 10 ? String(dateString.prefix(10)) : dateString
         }
-        return dateString
+        return date.formatted(.dateTime.day().month(.abbreviated))
     }
 }
 
@@ -535,6 +559,13 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     var laterCards: [Card] { Array(uiState.laterCards) }
     var noDueDateCards: [Card] { Array(uiState.noDueDateCards) }
     var isLoading: Bool { uiState.isLoading }
+    /// F19: aún se están trayendo tableros; la lista puede crecer.
+    var isFetchingBoards: Bool { uiState.isFetchingBoards }
+    /// F35 (QA 2026-11-13): el aviso de una acción del ⋮ que falló. Android lo enseñaba; iOS no lo leía.
+    var actionError: String? { uiState.actionError }
+    func clearActionError() { viewModel.clearActionError() }
+    /// F11: volver a traer los tableros (el ViewModel vive lo que la app).
+    func refresh() { viewModel.refresh() }
 
     var isEmpty: Bool {
         overdueCards.isEmpty &&
@@ -555,7 +586,8 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
             noDueDateCards: [],
             isLoading: true,
             expandedSections: Set(),
-            actionError: nil
+            actionError: nil,
+            isFetchingBoards: false
         )
         self.expandedSections = Set(UpcomingCategory.allCases)
         self.viewModel = KoinHelper.shared.getUpcomingCardsViewModel()

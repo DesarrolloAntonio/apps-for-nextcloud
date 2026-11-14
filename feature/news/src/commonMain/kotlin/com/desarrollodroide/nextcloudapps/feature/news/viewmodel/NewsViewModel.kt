@@ -563,6 +563,7 @@ class NewsViewModel(
             manageNewsItemsUseCase.toggleItemRead(account, itemId, isCurrentlyRead).fold(
                 onSuccess = {
                     // Room Flow will emit updated items automatically — no manual UI update needed
+                    pushPendingSoon()
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -599,6 +600,7 @@ class NewsViewModel(
             manageNewsItemsUseCase.toggleItemStarred(account, itemId, isCurrentlyStarred).fold(
                 onSuccess = {
                     // Room Flow will emit updated items automatically — no manual UI update needed
+                    pushPendingSoon()
                 },
                 onFailure = { exception ->
                     setStarredLocally(itemId, starred = isCurrentlyStarred)
@@ -1170,6 +1172,23 @@ class NewsViewModel(
      * Silent background push when changing feed/folder.
      * Fires and forgets — doesn't block navigation or show errors.
      */
+    private var pushPendingSoonJob: Job? = null
+
+    /**
+     * F4 (QA 2026-11-13): leído y destacado de UN artículo se quedaban sólo en Room hasta la
+     * siguiente sincronización — en otro dispositivo, o en la web, la estrella no aparecía (medido:
+     * más de 30 s en Android e iOS, hasta tirar de «refrescar»). El resto de acciones de News ya
+     * subían al momento. Se espera un poco y se agrupa: leer bajando por la lista marca decenas
+     * seguidas y no hace falta una petición por artículo.
+     */
+    private fun pushPendingSoon() {
+        pushPendingSoonJob?.cancel()
+        pushPendingSoonJob = viewModelScope.launch {
+            delay(PUSH_PENDING_DEBOUNCE_MS)
+            pushPendingSilently()
+        }
+    }
+
     private fun pushPendingSilently() {
         val account = currentAccount ?: return
         viewModelScope.launch {
@@ -1251,6 +1270,9 @@ class NewsViewModel(
          *  items Flow. 300 ms feels responsive while collapsing fast typing
          *  into a single reload. */
         const val SEARCH_DEBOUNCE_MS = 300L
+
+        /** Ver [pushPendingSoon]: agrupa una ráfaga de leídos/destacados en una sola subida. */
+        const val PUSH_PENDING_DEBOUNCE_MS = 1_500L
     }
 }
 

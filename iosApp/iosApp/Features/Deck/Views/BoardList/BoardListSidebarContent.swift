@@ -17,6 +17,8 @@ struct BoardListSidebarContent: View {
     @Binding var boardForDetails: Board?
     /// State for pending sync sheet
     @State private var showPendingSyncSheet = false
+    /// F41: tablero pendiente de confirmar su borrado.
+    @State private var boardToDelete: Board?
     /// Optional callback to dismiss and return to Home (for iPad)
     var onDismiss: (() -> Void)?
     /// Optional callback to refresh the selected board's workspace
@@ -35,6 +37,18 @@ struct BoardListSidebarContent: View {
                 if selectedBoard != nil {
                     await onRefreshSelectedBoard?()
                 }
+            }
+            .alert("Delete board?", isPresented: Binding(
+                get: { boardToDelete != nil },
+                set: { if !$0 { boardToDelete = nil } }
+            )) {
+                Button("Cancel", role: .cancel) { boardToDelete = nil }
+                Button("Delete", role: .destructive) {
+                    if let board = boardToDelete { viewModel.deleteBoard(boardId: board.id) }
+                    boardToDelete = nil
+                }
+            } message: {
+                Text("\"\(boardToDelete?.title ?? "")\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards).")
             }
             .navigationTitle("Boards")
             // iPhone: large title with search below, iPad: inline with pill toolbar
@@ -298,7 +312,8 @@ struct BoardListSidebarContent: View {
         case .unarchive:
             viewModel.unarchiveBoard(boardId: board.id)
         case .delete:
-            viewModel.deleteBoard(boardId: board.id)
+            // F41 (QA 2026-11-13): se borraba al primer toque, sin confirmar (Android pregunta).
+            boardToDelete = board
         }
     }
 }

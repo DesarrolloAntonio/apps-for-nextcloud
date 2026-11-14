@@ -41,4 +41,6 @@ object InFlightCreates {
     const val NOTES = "notes"
     const val DECK = "deck"
     const val BOOKMARKS = "bookmarks"
+    /** Carpetas de Bookmarks: su propia cola, así que su propio espacio de ids (QA 2026-11-13). */
+    const val BOOKMARK_FOLDERS = "bookmark_folders"
 }

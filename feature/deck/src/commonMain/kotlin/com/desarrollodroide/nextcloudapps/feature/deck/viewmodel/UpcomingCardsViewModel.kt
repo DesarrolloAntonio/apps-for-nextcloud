@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.cardTitleLimpio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -39,7 +40,12 @@ data class UpcomingCardsUiState(
      * **en silencio**: el error sólo iba al log, así que la tarjeta se quedaba igual sin ninguna
      * explicación.
      */
-    val actionError: String? = null
+    val actionError: String? = null,
+    /**
+     * F19 (QA 2026-11-13): Upcoming trae los tableros de uno en uno y la lista crecía (4 → 32
+     * tarjetas) sin ninguna señal de que aún faltaban. Mientras dure, una barra de progreso.
+     */
+    val isFetchingBoards: Boolean = false
 )
 
 class UpcomingCardsViewModel(
@@ -60,6 +66,8 @@ class UpcomingCardsViewModel(
         }
     )
     private val _isLoading = MutableStateFlow(true)
+    /** F19: se están trayendo los tableros uno a uno; la lista va creciendo mientras tanto. */
+    private val _isFetchingBoards = MutableStateFlow(false)
     /** QA-A5-05: aviso de la última acción del ⋮ que falló. */
     private val _actionError = MutableStateFlow<String?>(null)
 
@@ -75,8 +83,9 @@ class UpcomingCardsViewModel(
         upcomingCardsFlow,
         _expandedSections,
         _isLoading,
-        _actionError
-    ) { cards, expandedSections, isLoading, actionError ->
+        _actionError,
+        _isFetchingBoards
+    ) { cards, expandedSections, isLoading, actionError, isFetchingBoards ->
         val grouped = cards.groupBy { card ->
             DateUtils.getUpcomingCategory(card.duedate)
         }
@@ -92,7 +101,8 @@ class UpcomingCardsViewModel(
             // tarjetas de una visita anterior, se enseñan y la descarga va por detrás.
             isLoading = isLoading && cards.isEmpty(),
             expandedSections = expandedSections,
-            actionError = actionError
+            actionError = actionError,
+            isFetchingBoards = isFetchingBoards
         )
     }.stateIn(
         scope = viewModelScope,
@@ -123,13 +133,36 @@ class UpcomingCardsViewModel(
      * La lista no espera a que termine: lo que ya esté en Room se pinta desde el primer momento y
      * el resto va apareciendo.
      */
+    private var loadEveryBoardJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * F11 (QA 2026-11-13): en iOS el ViewModel es uno para toda la vida de la app, así que esto sólo
+     * corría al arrancar: una tarjeta borrada en otro dispositivo seguía en Upcoming hasta abrir su
+     * tablero. iOS lo llama al abrir la pantalla y al tirar para refrescar; Android, al tirar.
+     */
+    fun refresh() {
+        if (loadEveryBoardJob?.isActive == true) return
+        loadCardsOfEveryBoard()
+    }
+
     private fun loadCardsOfEveryBoard() {
-        viewModelScope.launch {
+        loadEveryBoardJob = viewModelScope.launch {
+            _isFetchingBoards.value = true
+            try {
+                traerTodosLosTableros()
+            } finally {
+                _isFetchingBoards.value = false
+            }
+        }
+    }
+
+    private suspend fun traerTodosLosTableros() {
+        run {
             val boards = runCatching { observeBoardsUseCase.observeAvailableBoards().first() }
                 .getOrElse { e ->
                     logger.e(e) { "No se pudieron leer los tableros para Upcoming" }
                     _isLoading.value = false
-                    return@launch
+                    return@run
                 }
             logger.d { "Upcoming: trayendo tarjetas de ${boards.size} tableros" }
             for (board in boards) {
@@ -179,19 +212,19 @@ class UpcomingCardsViewModel(
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: run {
                 logger.w { "$what: sin sesión, se ignora" }
-                _actionError.value = "$what: no hay sesión"
+                _actionError.value = "$what: you're not signed in"
                 return@launch
             }
             val boardId = runCatching { getUpcomingCardsUseCase.getBoardIdForStack(card.stackId) }
                 .getOrElse { e ->
                     logger.e(e) { "$what: no se pudo resolver el tablero de la pila ${card.stackId}" }
-                    _actionError.value = "$what: no se encontró el tablero"
+                    _actionError.value = "$what: couldn't find the card's board"
                     return@launch
                 }
             action(account, boardId)
                 .onFailure { e ->
                     logger.e(e) { "$what falló para la tarjeta ${card.id}" }
-                    _actionError.value = "$what: ${e.message ?: "no se pudo"}"
+                    _actionError.value = "$what failed: ${e.message ?: "unknown error"}"
                 }
         }
     }
@@ -201,7 +234,7 @@ class UpcomingCardsViewModel(
         _actionError.value = null
     }
 
-    fun toggleMarkDone(card: Card) = onCard(card, "Marcar hecha") { account, boardId ->
+    fun toggleMarkDone(card: Card) = onCard(card, "Mark as done") { account, boardId ->
         manageCardsUseCase.toggleCardDone(
             account = account,
             boardId = boardId,
@@ -212,34 +245,34 @@ class UpcomingCardsViewModel(
         )
     }
 
-    fun archiveCard(card: Card) = onCard(card, "Archivar") { account, boardId ->
+    fun archiveCard(card: Card) = onCard(card, "Archive") { account, boardId ->
         manageCardsUseCase.archiveCard(account, boardId, card.stackId, card.id)
     }
 
-    fun assignToMe(card: Card) = onCard(card, "Asignarme") { account, boardId ->
+    fun assignToMe(card: Card) = onCard(card, "Assign to me") { account, boardId ->
         manageCardsUseCase.assignUser(account, boardId, card.stackId, card.id, account.username)
     }
 
-    fun unassignMyself(card: Card) = onCard(card, "Desasignarme") { account, boardId ->
+    fun unassignMyself(card: Card) = onCard(card, "Unassign me") { account, boardId ->
         manageCardsUseCase.unassignUser(account, boardId, card.stackId, card.id, account.username)
     }
 
-    fun updateCardTitle(card: Card, newTitle: String) = onCard(card, "Editar título") { account, boardId ->
+    fun updateCardTitle(card: Card, newTitle: String) = onCard(card, "Rename") { account, boardId ->
         manageCardsUseCase.updateCard(
             account = account,
             boardId = boardId,
             stackId = card.stackId,
             cardId = card.id,
-            title = Patch.Set(newTitle)
+            title = Patch.Set(cardTitleLimpio(newTitle)) // F5: un título es una línea
         )
     }
 
-    fun deleteCard(card: Card) = onCard(card, "Borrar") { account, boardId ->
+    fun deleteCard(card: Card) = onCard(card, "Delete") { account, boardId ->
         manageCardsUseCase.deleteCard(account, boardId, card.stackId, card.id)
     }
 
     fun moveCardToBoard(card: Card, targetBoardId: Int, targetStackId: Int) =
-        onCard(card, "Mover") { account, boardId ->
+        onCard(card, "Move") { account, boardId ->
             manageCardsUseCase.moveCardToBoard(
                 account = account,
                 card = card,
@@ -251,7 +284,7 @@ class UpcomingCardsViewModel(
         }
 
     fun copyCardToBoard(card: Card, targetBoardId: Int, targetStackId: Int) =
-        onCard(card, "Copiar") { account, _ ->
+        onCard(card, "Copy") { account, _ ->
             manageCardsUseCase.copyCardToBoard(account, card, targetBoardId, targetStackId)
         }
 
@@ -266,6 +299,10 @@ class UpcomingCardsViewModel(
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> =
         observeBoardsUseCase.getStacksForBoard(boardId)
-            .onFailure { e -> logger.e(e) { "No se pudieron leer las listas del tablero $boardId" } }
+            .onFailure { e ->
+                logger.e(e) { "No se pudieron leer las listas del tablero $boardId" }
+                // F33 (QA 2026-11-13): sólo iba al log; el diálogo enseñaba un tablero sin listas.
+                _actionError.value = "Couldn't load that board's lists: ${e.message ?: "network error"}"
+            }
             .getOrDefault(emptyList())
 }

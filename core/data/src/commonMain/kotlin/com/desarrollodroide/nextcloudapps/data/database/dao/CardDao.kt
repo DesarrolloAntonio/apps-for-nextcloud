@@ -15,7 +15,7 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE id = :cardId")
     suspend fun getCardById(cardId: Int): CardEntity?
     
-    @Query("SELECT * FROM cards WHERE stackId = :stackId ORDER BY `order` ASC")
+    @Query("SELECT * FROM cards WHERE stackId = :stackId ORDER BY `order` ASC, (id < 0) ASC, abs(id) ASC")
     suspend fun getCardsByStackId(stackId: Int): List<CardEntity>
 
     /**
@@ -29,7 +29,7 @@ interface CardDao {
      */
     @Query(
         "SELECT * FROM cards WHERE stackId = :stackId AND syncStatus != :excludeStatus " +
-            "AND deletedAt = 0 ORDER BY `order` ASC"
+            "AND deletedAt = 0 ORDER BY `order` ASC, (id < 0) ASC, abs(id) ASC"
     )
     suspend fun getVisibleCardsByStackId(
         stackId: Int,

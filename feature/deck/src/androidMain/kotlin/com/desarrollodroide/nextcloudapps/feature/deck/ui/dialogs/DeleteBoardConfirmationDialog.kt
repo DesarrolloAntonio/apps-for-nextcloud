@@ -33,7 +33,10 @@ fun DeleteBoardConfirmationDialog(
         },
         text = {
             Text(
-                text = "Are you sure you want to permanently delete \"$boardTitle\"? This action cannot be undone and will delete all stacks and cards within this board.",
+                // F18 (QA 2026-11-13): Deck no lo borra para siempre: lo marca borrado (`deletedAt`) y la
+                // web lo enseña en «Deleted boards» para deshacerlo. Decir «permanently / cannot be
+                // undone» era falso.
+                text = "Delete \"$boardTitle\" with all its lists and cards? For a while you can still restore it from Deck in the browser (Deleted boards).",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

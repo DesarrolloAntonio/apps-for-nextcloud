@@ -260,6 +260,9 @@ struct LoginView: View {
                       isFocused: focusedField == .serverUrl,
                       hasError: viewModel.urlError) {
                 TextField("e.g. cloud.yourdomain.com", text: $viewModel.serverUrl)
+                    // Los UI tests lo buscan por aquí, no por el placeholder: al cambiar el
+                    // ejemplo (2026-11-11) el login de BaseUITest dejó de encontrar el campo.
+                    .accessibilityIdentifier("login_server")
                     .textContentType(.URL)
                     .autocapitalization(.none)
                     .autocorrectionDisabled()

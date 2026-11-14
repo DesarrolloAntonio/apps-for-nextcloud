@@ -94,10 +94,13 @@ fun CardDetailsContent(
     availableUsers: List<Owner>,
     activities: List<Activity>,
     isLoadingActivity: Boolean,
+    activityLoadFailed: Boolean = false,
     comments: List<Comment>,
     isLoadingComments: Boolean,
+    commentsLoadFailed: Boolean = false,
     attachments: List<Attachment>,
     isLoadingAttachments: Boolean,
+    attachmentsLoadFailed: Boolean = false,
     serverUrl: String,
     authHeader: String,
     /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
@@ -219,6 +222,7 @@ fun CardDetailsContent(
                 listState = filesList,
                 attachments = attachments,
                 isLoading = isLoadingAttachments,
+                loadFailed = attachmentsLoadFailed,
                 serverUrl = serverUrl,
                 authHeader = authHeader,
                 boardId = boardId,
@@ -235,6 +239,7 @@ fun CardDetailsContent(
                 listState = commentsList,
                 comments = comments,
                 isLoading = isLoadingComments,
+                loadFailed = commentsLoadFailed,
                 currentUserId = currentUserId,
                 onAddComment = onAddComment,
                 onDeleteComment = onDeleteComment
@@ -243,7 +248,8 @@ fun CardDetailsContent(
                 header = header,
                 listState = activityList,
                 activities = activities,
-                isLoading = isLoadingActivity
+                isLoading = isLoadingActivity,
+                loadFailed = activityLoadFailed
             )
         }
 }

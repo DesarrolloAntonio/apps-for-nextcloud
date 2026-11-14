@@ -19,6 +19,17 @@ struct NewsArticleDetailView: View {
         viewModel.items.first { $0.id == article.id } ?? article
     }
 
+    /// F3 (QA 2026-11-13): las listas traen el cuerpo recortado a 500 caracteres (`NewsItemDao`), y
+    /// aquí se pintaba ese recorte: el artículo acababa a media palabra («la "segur») o en el primer
+    /// enlace («Hoy, con»). El cuerpo entero lo trae `selectItem` del ViewModel compartido —lo mismo
+    /// que hace Android—; mientras llega, se enseña el de la lista.
+    private var fullBody: String? {
+        if let selected = viewModel.selectedItem, selected.id == article.id, let body = selected.body {
+            return body
+        }
+        return article.body
+    }
+
     // Convenience init for backward compatibility
     init(article: NewsItem, viewModel: NewsViewModelWrapper) {
         self.article = article
@@ -130,7 +141,7 @@ struct NewsArticleDetailView: View {
                 .padding(.horizontal, MistScheme.pad + 6)
 
                 // Body content with inline images (filter duplicate featured image)
-                if let body = article.body {
+                if let body = fullBody {
                     HTMLContentView(
                         html: body,
                         // Las dos candidatas, no sólo la que acabó de cabecera: el cuerpo puede
@@ -207,18 +218,12 @@ struct NewsArticleDetailView: View {
                 .disabled(article.url == nil)
             }
         }
-        .onAppear { markReadIfEnabled() }
-        .onChange(of: article.id) { _, _ in markReadIfEnabled() }
+        .onAppear { viewModel.selectItem(article) }
+        .onChange(of: article.id) { _, _ in viewModel.selectItem(article) }
     }
 
-    /// IOS-10: aquí se marcaba leído SIEMPRE, sin mirar el ajuste. «Mark as read when opened»
-    /// estaba en pantalla, se guardaba y era completamente inerte en iOS —en Android sí funciona—,
-    /// así que las dos plataformas divergían sobre los mismos datos y quien apagaba el ajuste veía
-    /// cómo se le vaciaba el no-leído igualmente.
-    private func markReadIfEnabled() {
-        guard viewModel.settings.markReadOnOpen, article.unread else { return }
-        viewModel.toggleItemRead(itemId: article.id, isCurrentlyRead: false)
-    }
+    // IOS-10 (marcar leído al abrir respetando el ajuste) lo hace ahora `selectItem` del ViewModel
+    // compartido, igual que en Android: antes iOS lo hacía a mano aquí y no pedía el cuerpo entero.
 
     private func formatDate(_ timestamp: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(timestamp))

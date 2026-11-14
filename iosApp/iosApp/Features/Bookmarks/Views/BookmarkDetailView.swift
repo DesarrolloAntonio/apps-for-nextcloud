@@ -120,14 +120,16 @@ struct BookmarkDetailView: View {
                 )
             }
         }
-        .alert("Delete bookmark?", isPresented: $showDeleteConfirm) {
+        // F12 (QA 2026-11-13): decía «permanently… cannot be undone» y el marcador va a la papelera
+        // del servidor (medido: aparece en /bookmark/deleted y se restaura). Mismo texto que Android.
+        .alert("Move to trash?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) { }
-            Button("Delete", role: .destructive) {
+            Button("Move to trash", role: .destructive) {
                 viewModel.deleteBookmark(bookmarkId: currentBookmark.id)
                 dismiss()
             }
         } message: {
-            Text("This will permanently delete \"\(currentBookmark.title)\". This action cannot be undone.")
+            Text("\"\(currentBookmark.title)\" goes to the trash. You can restore it from there.")
         }
     }
 

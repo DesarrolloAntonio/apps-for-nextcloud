@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 
+import com.desarrollodroide.nextcloudapps.model.deck.cardBoardOrder
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -105,7 +106,7 @@ fun BoardTabsContent(
     var cardsByStack by remember(stacks) {
         mutableStateOf(
             stacks.associate { stack ->
-                stack.id to stack.cards.sortedBy { it.order }
+                stack.id to stack.cards.sortedWith(cardBoardOrder) // F26
             }
         )
     }
@@ -113,7 +114,7 @@ fun BoardTabsContent(
     // Update local state when stacks change from outside
     LaunchedEffect(stacks) {
         cardsByStack = stacks.associate { stack ->
-            stack.id to stack.cards.sortedBy { it.order }
+            stack.id to stack.cards.sortedWith(cardBoardOrder) // F26
         }
     }
 

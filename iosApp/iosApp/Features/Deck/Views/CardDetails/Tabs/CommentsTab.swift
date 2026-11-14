@@ -4,6 +4,8 @@ import ComposeApp
 struct CommentsTab: View {
     let comments: [Comment]
     let isLoading: Bool
+    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    var loadFailed: Bool = false
     @Binding var newCommentText: String
     let onAddComment: () -> Void
 
@@ -12,6 +14,12 @@ struct CommentsTab: View {
             if isLoading {
                 ProgressView("Loading comments...")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if comments.isEmpty && loadFailed {
+                ContentUnavailableView(
+                    "Couldn't load comments",
+                    systemImage: "wifi.slash",
+                    description: Text("Check your connection and open this tab again")
+                )
             } else if comments.isEmpty {
                 Spacer()
                 ContentUnavailableView(

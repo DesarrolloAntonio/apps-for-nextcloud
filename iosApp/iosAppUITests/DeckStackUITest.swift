@@ -72,7 +72,7 @@ final class DeckStackUITest: BaseUITest {
 
     /// Enters a stack name in the Add Stack or Rename Stack sheet.
     private func enterStackName(_ name: String) {
-        let nameField = app.textFields["Enter stack name"]
+        let nameField = app.textFields["Enter list name"]
         XCTAssert(
             nameField.waitForExistence(timeout: timeout),
             "Stack name field should be visible"
@@ -187,19 +187,19 @@ final class DeckStackUITest: BaseUITest {
         tapCreate()
     }
 
-    /// Deletes a stack by opening its menu and tapping "Delete Stack".
+    /// Deletes a stack by opening its menu and tapping "Delete list".
     /// iOS has no confirmation dialog for stack deletion.
     private func deleteStack(_ stackName: String) {
         guard scrollToStack(stackName, shouldScroll: true) else { return }
         waitFor(shortWait) // Wait for UI to settle after scrolling
         openStackMenu(stackName)
-        if app.buttons["Delete Stack"].waitForExistence(timeout: 3) {
-            app.buttons["Delete Stack"].tap()
+        if app.buttons["Delete list"].waitForExistence(timeout: 3) {
+            app.buttons["Delete list"].tap()
             waitFor(longWait)
         }
     }
 
-    /// Opens the "Reorder Stacks" sheet from the view options menu.
+    /// Opens the "Reorder lists" sheet from the view options menu.
     private func openReorderStacksSheet() {
         // Use specific identifier for the view options menu button
         let menuButton = app.buttons["view_options_menu"]
@@ -210,8 +210,8 @@ final class DeckStackUITest: BaseUITest {
         menuButton.tap()
         waitFor(shortWait)
 
-        // Tap "Reorder Stacks" menu item
-        let reorderItem = app.buttons["Reorder Stacks"]
+        // Tap "Reorder lists" menu item
+        let reorderItem = app.buttons["Reorder lists"]
         XCTAssert(
             reorderItem.waitForExistence(timeout: timeout),
             "'Reorder Stacks' menu item should be visible"
@@ -221,7 +221,7 @@ final class DeckStackUITest: BaseUITest {
 
         // Verify sheet opened
         XCTAssert(
-            app.staticTexts["Reorder Stacks"].waitForExistence(timeout: timeout),
+            app.staticTexts["Reorder lists"].waitForExistence(timeout: timeout),
             "Reorder Stacks sheet should be visible"
         )
     }
@@ -275,7 +275,7 @@ final class DeckStackUITest: BaseUITest {
         tapAddStackFAB()
 
         XCTAssert(
-            waitForText("New Stack"),
+            waitForText("New list"),
             "New Stack sheet should appear"
         )
 
@@ -295,12 +295,12 @@ final class DeckStackUITest: BaseUITest {
 
         // Wait for rename sheet
         XCTAssert(
-            waitForText("Rename Stack"),
+            waitForText("Rename list"),
             "Rename Stack sheet should appear"
         )
 
         // Clear existing name and type new one
-        let nameField = app.textFields["Enter stack name"]
+        let nameField = app.textFields["Enter list name"]
         XCTAssert(nameField.waitForExistence(timeout: timeout), "Name field should exist")
         nameField.clearAndTypeText(renamedName)
 
@@ -315,7 +315,7 @@ final class DeckStackUITest: BaseUITest {
 
         // ===== DELETE =====
         openStackMenu(renamedName)
-        tapMenuItem("Delete Stack")
+        tapMenuItem("Delete list")
         waitFor(longWait)
 
         // Verify stack is gone
@@ -393,7 +393,7 @@ final class DeckStackUITest: BaseUITest {
 
         // Verify the sheet appeared
         XCTAssert(
-            waitForText("New Stack"),
+            waitForText("New list"),
             "New Stack sheet should appear"
         )
 
@@ -407,7 +407,7 @@ final class DeckStackUITest: BaseUITest {
         waitFor(shortWait)
 
         XCTAssert(
-            app.staticTexts["New Stack"].exists,
+            app.staticTexts["New list"].exists,
             "Sheet should remain open when tapping disabled Create"
         )
 
@@ -432,7 +432,7 @@ final class DeckStackUITest: BaseUITest {
 
         // Delete it
         openStackMenu(stackName)
-        tapMenuItem("Delete Stack")
+        tapMenuItem("Delete list")
         waitFor(longWait)
 
         // Verify gone

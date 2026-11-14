@@ -63,14 +63,17 @@ fun CardDetailsPaneContent(
     // Activity state
     var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
     var isLoadingActivity by remember { mutableStateOf(false) }
+    var activityLoadFailed by remember { mutableStateOf(false) }
 
     // Comments state
     var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
     var isLoadingComments by remember { mutableStateOf(false) }
+    var commentsLoadFailed by remember { mutableStateOf(false) }
 
     // Attachments state
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     var isLoadingAttachments by remember { mutableStateOf(false) }
+    var attachmentsLoadFailed by remember { mutableStateOf(false) }
 
     // AND-744: adjuntar desde el portapapeles (y, ya que la ruta de subida es la
     // misma, estrenar el botón «Add attachment», que era un TODO desde siempre).
@@ -170,10 +173,13 @@ SelectionContainer {
                         availableUsers = availableUsers,
                         activities = activities,
                         isLoadingActivity = isLoadingActivity,
+                        activityLoadFailed = activityLoadFailed,
                         comments = comments,
                         isLoadingComments = isLoadingComments,
+                        commentsLoadFailed = commentsLoadFailed,
                         attachments = attachments,
                         isLoadingAttachments = isLoadingAttachments,
+                        attachmentsLoadFailed = attachmentsLoadFailed,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
                         currentUserId = sessionInfo.username,
@@ -279,34 +285,46 @@ SelectionContainer {
                             }
                         },
                         onLoadActivity = {
-                            if (activities.isEmpty() && !isLoadingActivity) {
-                                isLoadingActivity = true
+                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            if (!isLoadingActivity) {
+                                isLoadingActivity = activities.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getCardActivity(cardId)
-                                        .onSuccess { activities = it }
-                                        .onFailure { /* Handle error silently */ }
+                                        .onSuccess { activities = it; activityLoadFailed = false }
+                                        .onFailure { activityLoadFailed = true } // F45: lo dice la propia pestaña
                                     isLoadingActivity = false
                                 }
                             }
                         },
                         onLoadComments = {
-                            if (comments.isEmpty() && !isLoadingComments) {
-                                isLoadingComments = true
+                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            if (!isLoadingComments) {
+                                isLoadingComments = comments.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getComments(cardId)
-                                        .onSuccess { comments = it }
-                                        .onFailure { /* Handle error silently */ }
+                                        .onSuccess { comments = it; commentsLoadFailed = false }
+                                        .onFailure { commentsLoadFailed = true } // F45: lo dice la propia pestaña
                                     isLoadingComments = false
                                 }
                             }
                         },
                         onLoadAttachments = {
-                            if (attachments.isEmpty() && !isLoadingAttachments) {
-                                isLoadingAttachments = true
+                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
+                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
+                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
+                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            if (!isLoadingAttachments) {
+                                isLoadingAttachments = attachments.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getAttachments(cardId, card.stackId)
-                                        .onSuccess { attachments = it }
-                                        .onFailure { /* Handle error silently */ }
+                                        .onSuccess { attachments = it; attachmentsLoadFailed = false }
+                                        .onFailure { attachmentsLoadFailed = true } // F45: lo dice la propia pestaña
                                     isLoadingAttachments = false
                                 }
                             }

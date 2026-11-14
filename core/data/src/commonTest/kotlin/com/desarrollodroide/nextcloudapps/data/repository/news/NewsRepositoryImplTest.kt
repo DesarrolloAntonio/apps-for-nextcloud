@@ -278,14 +278,24 @@ class NewsRepositoryImplTest {
         assertTrue(fakeItemDao.upsertedItems.isEmpty())
     }
 
+    /**
+     * F49 (campaña 2026-11-13): la primera sincronización se cortó DESPUÉS de guardar los feeds y
+     * ANTES del primer artículo. El ViewModel sólo repite la sincronización inicial si tampoco hay
+     * feeds, así que esto era lo único que podía completarla — y con cero artículos no hacía nada:
+     * News se quedaba vacío para siempre (medido en el emulador: 13 feeds, 0 artículos).
+     */
     @Test
-    fun fetchOlderItems_withNothingStored_leavesItToTheInitialSync() = runTest {
+    fun fetchOlderItems_withNothingStored_pagesFromTheNewest() = runTest {
         fakeItemDao.minItemId = null
+        fakeNewsApi.getItemsResponses = listOf(
+            NewsItemResponseDTO(items = (300L downTo 101L).map { createTestItemDTO(id = it) }),
+            NewsItemResponseDTO(items = (100L downTo 51L).map { createTestItemDTO(id = it) })
+        )
 
         val result = repository.fetchOlderItems(testAccount)
 
-        assertEquals(0, result.getOrNull())
-        assertTrue(fakeNewsApi.getItemsOffsets.isEmpty())
+        assertEquals(250, result.getOrNull())
+        assertEquals(listOf(0L, 101L), fakeNewsApi.getItemsOffsets)
     }
 
     // ==================== getVersion ====================

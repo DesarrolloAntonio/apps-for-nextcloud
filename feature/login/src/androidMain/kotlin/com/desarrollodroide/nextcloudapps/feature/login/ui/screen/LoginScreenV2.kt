@@ -533,7 +533,12 @@ private fun LoginCardV2(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    // F28 (QA 2026-11-13): un gris fijo al 30 % sobre el fondo oscuro parecía un botón
+                    // activo. Los valores de Material para «deshabilitado» se leen como tal en los
+                    // dos temas.
+                    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
                 elevation = ButtonDefaults.buttonElevation(
                     defaultElevation = if (canConnect) 8.dp else 0.dp
@@ -542,20 +547,19 @@ private fun LoginCardV2(
                 if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
                 } else {
+                    // F28: sin color propio, para que deshabilitado se vea apagado (contentColor del botón).
                     Text(
                         text = "Connect",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White
+                        contentDescription = null
                     )
                 }
             }
@@ -811,7 +815,12 @@ private fun CredentialsBottomSheet(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    disabledContainerColor = Color.Gray.copy(alpha = 0.3f)
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    // F28 (QA 2026-11-13): un gris fijo al 30 % sobre el fondo oscuro parecía un botón
+                    // activo. Los valores de Material para «deshabilitado» se leen como tal en los
+                    // dos temas.
+                    disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
                 elevation = ButtonDefaults.buttonElevation(
                     defaultElevation = if (canSignIn) 8.dp else 0.dp
@@ -820,20 +829,19 @@ private fun CredentialsBottomSheet(
                 if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
                 } else {
+                    // F28: sin color propio, para que deshabilitado se vea apagado (contentColor del botón).
                     Text(
                         text = "Sign In",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White
+                        contentDescription = null
                     )
                 }
             }
@@ -1034,7 +1042,10 @@ private fun FooterSectionV2() {
         if (AppLinks.hasPrivacyPolicy || AppLinks.hasHelp) {
             val uriHandler = LocalUriHandler.current
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                // F28 (QA 2026-11-13): sin centrar en vertical, el «·» (un Text suelto) quedaba arriba
+                // respecto a los dos TextButton, que son más altos.
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (AppLinks.hasPrivacyPolicy) {
                     TextButton(
@@ -1051,6 +1062,7 @@ private fun FooterSectionV2() {
                 if (AppLinks.hasPrivacyPolicy && AppLinks.hasHelp) {
                     Text(
                         text = "·",
+                        style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.6f)
                     )
                 }

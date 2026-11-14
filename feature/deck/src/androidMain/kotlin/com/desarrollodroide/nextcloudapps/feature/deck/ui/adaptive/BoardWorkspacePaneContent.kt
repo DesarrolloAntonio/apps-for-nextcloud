@@ -187,6 +187,10 @@ fun BoardWorkspacePaneContent(
                 message = errorMessage,
                 duration = SnackbarDuration.Long
             )
+            // F48 (QA 2026-11-13): sin limpiarlo, el mismo fallo repetido (p. ej. «Show archived»
+            // sin red, dos veces) dejaba `error` con el mismo valor, el efecto no se relanzaba y el
+            // segundo fallo no decía nada.
+            viewModel.clearError()
         }
     }
 
@@ -271,6 +275,7 @@ fun BoardWorkspacePaneContent(
                         // Del lienzo: quién está en el tablero, sin tener que abrir los detalles.
                         BoardMemberAvatars(
                             names = board?.users.orEmpty().map { it.displayname?.takeIf(String::isNotBlank) ?: it.uid },
+                            uids = board?.users.orEmpty().map { it.uid },
                             modifier = Modifier.padding(end = 4.dp)
                         )
 

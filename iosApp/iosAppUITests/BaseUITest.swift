@@ -82,7 +82,7 @@ class BaseUITest: XCTestCase {
         }
 
         // Enter server URL
-        let serverField = app.textFields["cloud.example.com"]
+        let serverField = app.textFields["login_server"]
         XCTAssert(
             serverField.waitForExistence(timeout: timeout),
             "Server URL field should be visible"

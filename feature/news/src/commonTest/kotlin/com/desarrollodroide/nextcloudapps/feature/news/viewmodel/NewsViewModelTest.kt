@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -319,6 +320,37 @@ class NewsViewModelTest {
         viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = true))
         assertFalse(viewModel.uiState.value.selectedItem!!.starred)
         assertTrue(newsRepo.markItemUnstarredCalls.contains(7L))
+    }
+
+    @Test
+    fun `a star or read change is pushed to the server shortly after, in one batch`() = runTest {
+        // F4 (QA 2026-11-13): leído y destacado sólo quedaban en Room hasta la siguiente
+        // sincronización; el otro dispositivo no veía la estrella (más de 30 s, medido).
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val antes = syncManager.pushPendingCalls.size
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = false))
+        viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 8, isCurrentlyRead = false))
+        viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 9, isCurrentlyRead = false))
+        advanceUntilIdle()
+
+        assertEquals(antes + 1, syncManager.pushPendingCalls.size, "una subida para la ráfaga entera")
+    }
+
+    @Test
+    fun `nothing is pushed before the batching delay has passed`() = runTest {
+        // La pareja: sin espera, cada artículo leído bajando por la lista sería una petición.
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val antes = syncManager.pushPendingCalls.size
+
+        viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = false))
+        advanceTimeBy(500)
+
+        assertEquals(antes, syncManager.pushPendingCalls.size)
     }
 
     @Test

@@ -12,6 +12,9 @@ enum AuthState: Equatable {
 /// Created once in @main App and shared throughout the view hierarchy.
 @MainActor
 final class AuthManager: ObservableObject {
+    /// F36 (QA 2026-11-13): cambios hechos sin red que aún no han subido. Cerrar sesión borra las
+    /// bases locales y con ellas estos cambios; Android lo avisaba y iOS no.
+    @Published private(set) var pendingOfflineChanges: Int = 0
     @Published private(set) var state: AuthState = .loading
 
     private var loginStateCancellable: Cancellable?
@@ -100,6 +103,7 @@ final class AuthManager: ObservableObject {
         settingsStateCancellable = settingsWrapper.watch { [weak self] (settingsState: SettingsSettingsState) in
             Task { @MainActor in
                 guard let self = self else { return }
+                self.pendingOfflineChanges = Int(settingsState.pendingOfflineChanges)
                 // SettingsViewModel sets shouldNavigateToLogin = true after logout
                 if settingsState.shouldNavigateToLogin {
                     debugLog("🍎 [AuthManager] Logout detected, reloading login credentials...")

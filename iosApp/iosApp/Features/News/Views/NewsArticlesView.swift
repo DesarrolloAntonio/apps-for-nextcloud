@@ -1197,6 +1197,13 @@ struct ArticleRowView: View {
 
     private func stripHTML(_ html: String) -> String {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            // La lista trae el cuerpo cortado a 500 caracteres y el corte puede caer dentro de una
+            // etiqueta: `<a target="_blank" …` sin `>` salía tal cual (mismo arreglo que Android,
+            // `HtmlUtils.stripHtmlTagsForPreview`, 2026-11-11). Va antes de decodificar entidades
+            // para no comerse un `&lt;` legítimo.
+            .replacingOccurrences(of: "<[^>]*$", with: "", options: .regularExpression)
+            // F42: el mismo corte puede caer dentro de una entidad («&#03», «&») y salía tal cual.
+            .replacingOccurrences(of: "&[#a-zA-Z0-9]{0,8}$", with: "", options: .regularExpression)
             .decodingHTMLEntities()
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }

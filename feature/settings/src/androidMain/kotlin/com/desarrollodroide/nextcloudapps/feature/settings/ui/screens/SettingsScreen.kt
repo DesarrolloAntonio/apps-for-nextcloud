@@ -622,7 +622,10 @@ fun LogoutConfirmationDialog(
             // red esperando a subir, se van con ellas y no hay forma de recuperarlos, así que se
             // dice cuántos son y qué hacer antes de seguir.
             Text(
-                text = if (pendingOfflineChanges > 0) {
+                text = if (pendingOfflineChanges == 1) {
+                    "You have 1 change made offline that hasn't reached the server yet. Logging out " +
+                        "deletes it for good. Connect and let it sync first, or log out and lose it."
+                } else if (pendingOfflineChanges > 1) {
                     "You have ${countOf(pendingOfflineChanges, "change")} made offline that haven't reached " +
                         "the server yet. Logging out deletes them for good. Connect and let them " +
                         "sync first, or log out and lose them."
@@ -638,7 +641,11 @@ fun LogoutConfirmationDialog(
                 onClick = onConfirm
             ) {
                 Text(
-                    if (pendingOfflineChanges > 0) "Log out and lose them" else "Logout",
+                    when {
+                        pendingOfflineChanges == 1 -> "Log out and lose it"
+                        pendingOfflineChanges > 1 -> "Log out and lose them"
+                        else -> "Logout"
+                    },
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold
                 )

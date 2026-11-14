@@ -579,6 +579,7 @@ private class NoopBookmarkDao : BookmarkDao {
     override suspend fun deleteAll() = Unit
     override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
+    override fun observePendingBookmarkIds(accountId: String) = kotlinx.coroutines.flow.flowOf(emptyList<Int>())
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) = Unit
     override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> = emptyList()
     override suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>) = Unit

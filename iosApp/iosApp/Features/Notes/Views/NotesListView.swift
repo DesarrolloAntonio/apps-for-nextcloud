@@ -271,6 +271,11 @@ struct NoteConflictSheetView: View {
     @Binding var isPresented: Bool
     /// Nota que se está resolviendo ahora mismo, para enseñar el indicador y no dejar pulsar dos veces.
     @State private var resolviendo: Int32? = nil
+    /// F40 (QA 2026-11-13): «Keep mine» borra la versión del servidor y no se puede deshacer; Android
+    /// lo confirma antes, iOS lo hacía al primer toque.
+    @State private var confirmarMia: Int32? = nil
+    /// «Keep server» tira lo que escribiste en este dispositivo: también se confirma (como en Android).
+    @State private var confirmarServidor: Int32? = nil
 
     var body: some View {
         NavigationStack {
@@ -280,6 +285,15 @@ struct NoteConflictSheetView: View {
                          "Choose which version to keep for each.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                }
+                // F38 (QA 2026-11-13): si resolver fallaba, el aviso iba al snackbar de la lista, que
+                // queda DEBAJO de esta hoja: el usuario no veía nada.
+                if let error = viewModel.resolveConflictError {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                            .font(.subheadline)
+                    }
                 }
                 ForEach(viewModel.conflicts, id: \.id) { conflicto in
                     Section(conflicto.title.isEmpty ? "Untitled note" : conflicto.title) {
@@ -299,12 +313,10 @@ struct NoteConflictSheetView: View {
                             }
                         } else {
                             Button("Keep mine") {
-                                resolviendo = conflicto.id
-                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepLocal)
+                                confirmarMia = conflicto.id
                             }
                             Button("Keep server") {
-                                resolviendo = conflicto.id
-                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepRemote)
+                                confirmarServidor = conflicto.id
                             }
                             Button("Keep both") {
                                 resolviendo = conflicto.id
@@ -316,6 +328,34 @@ struct NoteConflictSheetView: View {
             }
             .navigationTitle("Sync conflicts")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog(
+                "Keeping yours deletes the server version. This can't be undone.",
+                isPresented: Binding(get: { confirmarMia != nil }, set: { if !$0 { confirmarMia = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete server version", role: .destructive) {
+                    if let id = confirmarMia {
+                        resolviendo = id
+                        viewModel.resolveConflict(noteId: id, resolution: .keepLocal)
+                    }
+                    confirmarMia = nil
+                }
+                Button("Cancel", role: .cancel) { confirmarMia = nil }
+            }
+            .confirmationDialog(
+                "Keeping the server version deletes yours. This can't be undone.",
+                isPresented: Binding(get: { confirmarServidor != nil }, set: { if !$0 { confirmarServidor = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete mine", role: .destructive) {
+                    if let id = confirmarServidor {
+                        resolviendo = id
+                        viewModel.resolveConflict(noteId: id, resolution: .keepRemote)
+                    }
+                    confirmarServidor = nil
+                }
+                Button("Cancel", role: .cancel) { confirmarServidor = nil }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { isPresented = false }

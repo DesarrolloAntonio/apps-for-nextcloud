@@ -260,7 +260,12 @@ class FakeStackRepository : StackRepository {
     var updateStackResult: Result<Stack> = Result.success(testStack())
 
     override fun observeStacks(boardId: Int): Flow<List<Stack>> = stacksFlow
-    override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = getStacksResult
+    /** Tableros pedidos a `getStacks`, en orden (F11). */
+    val getStacksCalls = mutableListOf<Int>()
+    override suspend fun getStacks(account: NextcloudAccount, boardId: Int): Result<List<Stack>> {
+        getStacksCalls.add(boardId)
+        return getStacksResult
+    }
     override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
     /** QA-A5-11: (stackId, order) de cada `updateStack`. */
@@ -306,7 +311,8 @@ class FakeStackRepository : StackRepository {
     override suspend fun deletePendingStack(stackId: Int) {}
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int) = false
-    override suspend fun fetchArchivedCards(boardId: Int) = Result.success(Unit)
+    var fetchArchivedCardsResult: Result<Unit> = Result.success(Unit)
+    override suspend fun fetchArchivedCards(boardId: Int) = fetchArchivedCardsResult
     override suspend fun getStackIdForCard(cardId: Int) = 10
     /** DATA-20: sin stacks locales sembrados no hay gemelo posible, así que la sync crea siempre. */
     override suspend fun getLocalStackIds(boardId: Int): Set<Int> = emptySet()
@@ -338,7 +344,11 @@ class FakeCardRepository : CardRepository {
         Result.success(allCardsFlow.value.firstOrNull { it.id == cardId } ?: testCard(id = cardId))
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = createCardResult
     override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = createCardResult
-    override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = updateCardResult
+    val updateCardRequests = mutableListOf<UpdateCardRequest>()
+    override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest): Result<Card> {
+        updateCardRequests.add(request)
+        return updateCardResult
+    }
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = deleteCardResult
     override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = reorderCardResult
     override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = assignUserResult

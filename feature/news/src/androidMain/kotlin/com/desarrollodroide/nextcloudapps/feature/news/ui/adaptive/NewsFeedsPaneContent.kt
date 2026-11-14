@@ -219,6 +219,7 @@ fun NewsFeedsPaneContent(
                     .backdropBlurSource(backdropBlur)
             ) {
                 NewsFeedsContent(
+                    isSyncing = isSyncing,
                     // AND-51: hueco para el FAB, o tapa la última carpeta.
                     bottomPadding = PaddingValues(bottom = 88.dp),
                     error = error,

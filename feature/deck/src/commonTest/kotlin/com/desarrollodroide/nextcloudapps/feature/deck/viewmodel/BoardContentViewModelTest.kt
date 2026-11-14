@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import com.desarrollodroide.nextcloudapps.model.deck.Patch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -315,6 +317,57 @@ class BoardContentViewModelTest {
 
         runWithSubscription(viewModel) {
             assertNull(viewModel.uiState.value.board)
+        }
+    }
+
+    // MARK: - Título de la tarjeta (F5, QA 2026-11-13)
+
+    @Test
+    fun `un salto de linea en el titulo no llega al servidor`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateCardTitle(testCard(id = 1, title = "Comprar pan", stackId = 10), "Comprar pan y leche\n")
+        }
+        advanceUntilIdle()
+
+        val enviado = cardRepo.updateCardRequests.single().title
+        assertEquals(Patch.Set("Comprar pan y leche"), enviado)
+    }
+
+    @Test
+    fun `un titulo normal se manda tal cual`() = runTest {
+        // La pareja: el saneado no puede tocar un título sin saltos.
+        val viewModel = givenBoardWithStacks()
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateCardTitle(testCard(id = 1, title = "Comprar pan", stackId = 10), "Comprar  pan y leche")
+        }
+        advanceUntilIdle()
+
+        assertEquals(Patch.Set("Comprar  pan y leche"), cardRepo.updateCardRequests.single().title)
+    }
+
+    // MARK: - Archivadas (F32, QA 2026-11-13)
+
+    @Test
+    fun `si no se pueden traer las archivadas se dice`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        stackRepo.fetchArchivedCardsResult = Result.failure(Exception("offline"))
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.toggleShowArchivedCards()
+            assertEquals(BoardContentViewModel.ARCHIVED_NOT_LOADED, viewModel.uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `si llegan las archivadas no hay aviso`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.toggleShowArchivedCards()
+            assertNull(viewModel.uiState.value.error)
         }
     }
 

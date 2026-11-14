@@ -31,6 +31,9 @@ object HtmlUtils {
             // dentro de una etiqueta: `<a target="_blank" rel=…` sin `>` salía tal cual en la
             // vista previa (prueba interna de Play, 2026-11-11). Se quita lo que queda abierto.
             .replace(Regex("<[^>]*$"), "")
+            // F42 (QA 2026-11-13): el mismo corte puede caer dentro de una ENTIDAD: «'GTA VI&» salía
+            // con el «&» colgando (Xataka). Una entidad a medias al final del recorte se quita.
+            .replace(Regex("&[#a-zA-Z0-9]{0,8}$"), "")
             .decodeEntities()
             .replace(Regex("\\s+"), " ")
             .trim()

@@ -54,7 +54,15 @@ struct SettingsFullView: View {
                 logout()
             }
         } message: {
-            Text("Are you sure you want to sign out? You will need to log in again to access your data.")
+            // F36: mismo aviso que Android (COMMON-7) cuando hay cambios sin subir.
+            if authManager.pendingOfflineChanges > 0 {
+                let n = authManager.pendingOfflineChanges
+                Text(n == 1
+                     ? "You have 1 change made offline that hasn't reached the server yet. Signing out deletes it for good. Connect and let it sync first, or sign out and lose it."
+                     : "You have \(n) changes made offline that haven't reached the server yet. Signing out deletes them for good. Connect and let them sync first, or sign out and lose them.")
+            } else {
+                Text("Are you sure you want to sign out? You will need to log in again to access your data.")
+            }
         }
     }
 

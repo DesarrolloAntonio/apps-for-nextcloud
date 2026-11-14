@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -144,6 +145,10 @@ fun UpcomingCardsScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // F19 (QA 2026-11-13): los tableros llegan de uno en uno; mientras, una barra.
+                        if (uiState.isFetchingBoards) {
+                            item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+                        }
                         // Overdue section
                         if (uiState.overdueCards.isNotEmpty()) {
                             item {

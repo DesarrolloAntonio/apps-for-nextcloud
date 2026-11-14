@@ -17,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.cardTitleLimpio
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
@@ -437,6 +438,7 @@ class BoardContentViewModel(
                     loadBoardUseCase.fetchArchivedCards(boardId)
                         .onFailure { error ->
                             logger.e(error) { "Failed to fetch archived cards on refresh" }
+                            _error.value = ARCHIVED_NOT_LOADED // F32: el refresco lo pidió el usuario
                         }
                 }
                 observeBoardsUseCase.getBoard(boardId)?.let { _board.value = it }
@@ -713,6 +715,9 @@ class BoardContentViewModel(
                 loadBoardUseCase.fetchArchivedCards(boardId)
                     .onFailure { error ->
                         logger.e(error) { "Failed to fetch archived cards" }
+                        // F32 (QA 2026-11-13): el interruptor se encendía y no salía ninguna archivada,
+                        // sin decir por qué. Las archivadas sólo vienen del servidor.
+                        _error.value = ARCHIVED_NOT_LOADED
                     }
             }
         }
@@ -823,6 +828,8 @@ class BoardContentViewModel(
 
     fun updateCardTitle(card: Card, newTitle: String) {
         val boardId = _boardId.value ?: return
+        // F5: un título es una línea. El parámetro conserva su nombre: Swift lo llama por etiqueta.
+        @Suppress("NAME_SHADOWING") val newTitle = cardTitleLimpio(newTitle)
 
         // Skip empty titles — server rejects blanks and the editable TopAppBar in the
         // detail screen fires onValueChange while the user is clearing the field.
@@ -1142,6 +1149,11 @@ class BoardContentViewModel(
 
     fun clearError() {
         _error.value = null
+    }
+
+    /** Para fallos que la pantalla detecta por su cuenta (cargar comentarios, actividad…) — F31. */
+    fun reportError(message: String) {
+        _error.value = message
     }
 
     fun syncCurrentBoard() {
@@ -1651,6 +1663,8 @@ class BoardContentViewModel(
     }
 
     companion object {
+        /** F32: las tarjetas archivadas sólo vienen del servidor. */
+        const val ARCHIVED_NOT_LOADED = "Couldn't load the archived cards — they're only on the server. Check your connection."
         /**
          * El tablero está en la lista pero nunca se han descargado sus tarjetas, y no hay red
          * (COMMON-9). La pantalla lo enseña con «Retry».

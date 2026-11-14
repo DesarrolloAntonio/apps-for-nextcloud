@@ -249,6 +249,11 @@ fun NewsFolderItem(
     onFeedRename: ((NewsFeed) -> Unit)? = null,
     onFeedMove: ((NewsFeed) -> Unit)? = null,
     onFeedDelete: ((NewsFeed) -> Unit)? = null,
+    /**
+     * F27 (QA 2026-11-13): en la primera sincronización las carpetas llegan antes que sus feeds y
+     * cada una decía «0 feeds» un momento. Mientras tanto no se afirma el número.
+     */
+    countStillLoading: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -343,7 +348,7 @@ fun NewsFolderItem(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "$feedCount ${if (feedCount == 1) "feed" else "feeds"}",
+                            text = if (countStillLoading) "Syncing…" else "$feedCount ${if (feedCount == 1) "feed" else "feeds"}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

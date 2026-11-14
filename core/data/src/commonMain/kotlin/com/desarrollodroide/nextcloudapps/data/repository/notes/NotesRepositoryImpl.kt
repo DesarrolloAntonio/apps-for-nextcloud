@@ -17,6 +17,8 @@ import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
@@ -341,10 +343,18 @@ class NotesRepositoryImpl(
             // Todo lo pendiente, no sólo lo de ahora: si la fila traía una edición hecha sin red que
             // la cola no había subido aún, mandar sólo el campo nuevo y dar la fila por subida
             // perdía la otra (QA17-07b-02).
-            val server = reintentandoSiEstaBloqueada {
-                notesApi.subirTocados(updated, tocados, ifMatch = existing.baseEtag.takeIf { it.isNotBlank() })
-            }.toDomain()
-            noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, updated.localModified)
+            // F14 (QA 2026-11-13): una vez sale el PUT, se termina aunque quien lo pidió se cancele.
+            // El autoguardado se cancela al pulsar «guardar»; si el PUT estaba en vuelo se cortaba a
+            // medias (CancellationException), la fila se quedaba PENDING_UPDATE y el guardado que
+            // venía detrás no veía nada nuevo que mandar: la categoría se quedaba «Pending» más de
+            // 30 s hasta que otra sincronización la subía (medido en el emulador).
+            val server = withContext(NonCancellable) {
+                val enviada = reintentandoSiEstaBloqueada {
+                    notesApi.subirTocados(updated, tocados, ifMatch = existing.baseEtag.takeIf { it.isNotBlank() })
+                }.toDomain()
+                noteDao.markNoteAsSynced(noteId, id, enviada.etag, enviada.modified, updated.localModified)
+                enviada
+            }
             Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: server)
         } catch (e: HttpException) {
             if (e.statusCode == 412) {
@@ -580,6 +590,14 @@ class NotesRepositoryImpl(
         }
     }
 
+    /** `true` sólo si el servidor contesta 404 a esa nota; cualquier otro fallo se propaga. */
+    private suspend fun notaBorradaEnServidor(noteId: Int): Boolean = try {
+        notesApi.getNote(noteId)
+        false
+    } catch (e: HttpException) {
+        if (e.statusCode == 404) true else throw e
+    }
+
     override suspend fun resolveConflict(
         account: NextcloudAccount,
         noteId: Int,
@@ -592,6 +610,27 @@ class NotesRepositoryImpl(
         // todos los casos el ETag guardado deja de describir lo que tenemos.
         olvidarEtagDeLista(id)
         return try {
+            // F2 (QA 2026-11-13): la nota en conflicto puede haberse BORRADO en el servidor
+            // mientras tanto. Las tres ramas de abajo empiezan pidiéndola, el 404 tumbaba las tres y
+            // el conflicto se quedaba para siempre: el aviso no se iba con ningún botón (medido en
+            // Android y en iOS). Sin versión remota, «la del servidor» es que no exista, y «la mía»
+            // o «las dos» es volver a crearla con lo que tengo.
+            if (notaBorradaEnServidor(noteId)) {
+                when (resolution) {
+                    NoteConflictResolution.KEEP_REMOTE -> noteDao.deleteNote(noteId, id)
+                    NoteConflictResolution.KEEP_LOCAL, NoteConflictResolution.KEEP_BOTH -> {
+                        val recreada = notesApi.createNote(
+                            title = note.title,
+                            content = note.content,
+                            category = note.category,
+                            favorite = note.favorite
+                        ).toDomain()
+                        noteDao.deleteNote(noteId, id)
+                        noteDao.upsertNote(recreada.toEntity(id))
+                    }
+                }
+                return Result.success(Unit)
+            }
             when (resolution) {
                 NoteConflictResolution.KEEP_REMOTE -> {
                     // Discard the local edit, adopt the server's current version as SYNCED.

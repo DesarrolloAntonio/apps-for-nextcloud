@@ -62,6 +62,13 @@ interface BookmarkDao {
     )
     fun observePendingSyncCount(accountId: String): Flow<Int>
 
+    /** F22: ids de los marcadores visibles que aún no han subido (para su etiqueta «Pending»). */
+    @Query(
+        "SELECT id FROM bookmarks WHERE accountId = :accountId AND " +
+            "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE')"
+    )
+    fun observePendingBookmarkIds(accountId: String): Flow<List<Int>>
+
     /**
      * Reconcile a bookmark created offline: drop the temporary-id row and insert the real one.
      * A plain upsert can't do this — the PK differs, so the temp row would linger.

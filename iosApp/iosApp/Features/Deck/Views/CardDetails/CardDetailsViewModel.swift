@@ -15,6 +15,11 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var isLoadingAttachments = false
     @Published private(set) var isLoadingComments = false
     @Published private(set) var isLoadingActivity = false
+    /// F31 (QA 2026-11-13): la carga falló (normalmente sin red). Sin esto la pestaña decía «No Comments»
+    /// —como si la tarjeta no tuviera— porque los errores de red se callan a propósito (no son alertas).
+    @Published private(set) var attachmentsLoadFailed = false
+    @Published private(set) var commentsLoadFailed = false
+    @Published private(set) var activityLoadFailed = false
 
     private let boardId: Int32
     private let cardId: Int32
@@ -146,7 +151,9 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 // Use the helper that returns List directly (unwraps Result in Kotlin)
                 let result = try await koinHelper.getCardAttachments(cardId: card.id, stackId: card.stackId)
                 self.attachments = Array(result)
+                self.attachmentsLoadFailed = false
             } catch {
+                self.attachmentsLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
                     self.error = error.localizedDescription
@@ -188,7 +195,9 @@ class CardDetailsViewModelWrapper: ObservableObject {
             do {
                 let result = try await koinHelper.getCardComments(cardId: card.id)
                 self.comments = Array(result)
+                self.commentsLoadFailed = false
             } catch {
+                self.commentsLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
                     self.error = error.localizedDescription
@@ -206,7 +215,9 @@ class CardDetailsViewModelWrapper: ObservableObject {
             do {
                 let result = try await koinHelper.getCardActivity(cardId: card.id)
                 self.activities = Array(result)
+                self.activityLoadFailed = false
             } catch {
+                self.activityLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
                     self.error = error.localizedDescription

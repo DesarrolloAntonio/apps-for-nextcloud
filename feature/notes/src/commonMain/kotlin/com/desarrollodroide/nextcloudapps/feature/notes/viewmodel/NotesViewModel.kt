@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -712,6 +713,13 @@ class NotesViewModel(
 
                 persistDraft(state).onSuccess { savedNote ->
                     borradorAlAbrir = null
+                    // F9 (QA 2026-11-13): un 412 deja la edición guardada en el móvil y la nota en
+                    // CONFLICT (el repositorio devuelve éxito a propósito para no perder el texto), y
+                    // aun así se decía «Note updated». Se mira si ha quedado en conflicto.
+                    val enConflicto = currentAccount?.let { cuenta ->
+                        resolveNoteConflictUseCase.observeConflicts(cuenta).first()
+                            .any { it.note.id == savedNote.id }
+                    } ?: false
                     _uiState.update {
                         it.copy(
                             isEditing = false,
@@ -722,10 +730,10 @@ class NotesViewModel(
                             editCategory = "",
                             isLoading = false,
                             isSavingNote = false,
-                            snackbarMessage = if (state.editingNoteId != null) {
-                                "Note updated"
-                            } else {
-                                "Note created"
+                            snackbarMessage = when {
+                                enConflicto -> NOTA_GUARDADA_EN_CONFLICTO
+                                state.editingNoteId != null -> "Note updated"
+                                else -> "Note created"
                             }
                         )
                     }
@@ -891,6 +899,8 @@ class NotesViewModel(
     companion object {
         /** El aviso de [cerrarEditorSiLaNotaYaNoExiste]; la pantalla lo usa para volver a la lista. */
         const val NOTE_DELETED_ON_SERVER = "This note was deleted on the server"
+        /** F9: guardado en el móvil, pero el servidor tenía otra versión. */
+        const val NOTA_GUARDADA_EN_CONFLICTO = "Saved on this device — it also changed on the server. Resolve the conflict"
 
         /**
          * Pausa al escribir que dispara el autoguardado. 2 s es lo que usan Nextcloud Notes y

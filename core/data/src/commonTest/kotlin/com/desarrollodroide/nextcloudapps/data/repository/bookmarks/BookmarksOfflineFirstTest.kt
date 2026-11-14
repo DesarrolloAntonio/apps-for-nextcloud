@@ -662,6 +662,12 @@ class FakeBookmarkDao : BookmarkDao {
     override fun observePendingSyncCount(accountId: String): Flow<Int> =
         flowOf(stored.count { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.SYNCED })
 
+    override fun observePendingBookmarkIds(accountId: String): Flow<List<Int>> =
+        flowOf(stored.filter {
+            it.accountId == accountId &&
+                (it.syncStatus == BookmarksSyncStatus.PENDING_CREATE || it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE)
+        }.map { it.id })
+
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) {
         val i = stored.indexOfFirst { it.id == bookmarkId && it.accountId == accountId }
         if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED)

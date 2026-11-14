@@ -23,6 +23,8 @@ class NotesViewModelWrapper: ObservableObject {
     var selectedNote: Note? { uiState.selectedNote }
     /// Aún no ha subido: su fila lleva la marca «Pending», como los tableros de Deck.
     func isPending(_ note: Note) -> Bool { uiState.pendingNoteIds.contains(KotlinInt(int: note.id)) }
+    /// En conflicto: su fila lleva «Conflict», como en Android (F9).
+    func hasConflict(_ note: Note) -> Bool { uiState.conflicts.contains { $0.note.id == note.id } }
     var selectedCategory: String? { uiState.selectedCategory }
     var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
     var isLoading: Bool { uiState.isLoading }
@@ -68,6 +70,8 @@ class NotesViewModelWrapper: ObservableObject {
     var conflictCount: Int { Int(uiState.conflictCount) }
     /// Con las dos versiones de cada nota: la bandeja las enseña para no elegir a ciegas.
     var conflicts: [NoteConflict] { Array(uiState.conflicts) }
+    /// Error de la última resolución, para pintarlo DENTRO de la hoja (F38).
+    var resolveConflictError: String? { uiState.resolveConflictError }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
     /// Se guarda aparte de `uiState` A PROPÓSITO: el cambio tiene que ser **síncrono** para poder

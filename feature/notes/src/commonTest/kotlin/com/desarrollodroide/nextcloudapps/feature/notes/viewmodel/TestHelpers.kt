@@ -150,7 +150,8 @@ class FakeNotesRepository : NotesRepository {
     override suspend fun getSettings(account: NextcloudAccount): Result<NotesSettings> =
         Result.success(NotesSettings())
 
-    override fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> = flowOf(emptyList())
+    var conflictsToReturn: List<NoteConflict> = emptyList()
+    override fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> = flowOf(conflictsToReturn)
 
     override suspend fun resolveConflict(
         account: NextcloudAccount,

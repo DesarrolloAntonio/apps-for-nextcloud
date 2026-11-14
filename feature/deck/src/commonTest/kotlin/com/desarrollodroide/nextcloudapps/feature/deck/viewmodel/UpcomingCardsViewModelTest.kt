@@ -249,6 +249,27 @@ class UpcomingCardsViewModelTest {
     }
 
     @Test
+    fun `refresh vuelve a traer todos los tableros`() = runTest {
+        // F11 (QA 2026-11-13): en iOS el ViewModel vive lo que la app y sólo traía los tableros al
+        // arrancar; una tarjeta borrada en otro dispositivo seguía en Upcoming.
+        val authRepo = FakeAuthRepository().apply { currentSession = testAccount(); setSessionState(testAccount()) }
+        val boardRepo = FakeBoardRepository().apply { boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 2)) }
+        val stackRepo = FakeStackRepository()
+        val vm = UpcomingCardsViewModel(
+            getUpcomingCardsUseCase = useCase,
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            manageCardsUseCase = ManageCardsUseCase(cardRepo),
+            observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
+        )
+        assertEquals(listOf(1, 2), stackRepo.getStacksCalls, "al crearse trae los dos tableros")
+
+        vm.refresh()
+
+        assertEquals(listOf(1, 2, 1, 2), stackRepo.getStacksCalls)
+        assertFalse(vm.uiState.value.isFetchingBoards)
+    }
+
+    @Test
     fun `isLoading becomes false after cards are received`() = runTest {
         runWithSubscription {
             cardRepo.allCardsFlow.value = listOf(testCard())
