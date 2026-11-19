@@ -64,10 +64,21 @@ class BoardContentViewModel(
     private val logger = Logger.withTag("BoardContentViewModel")
 
     private val _boardId = MutableStateFlow<Int?>(null)
-    private val _board = MutableStateFlow<Board?>(null)
+
+    /**
+     * El tablero y si su carga ya terminó, en UN solo flujo: lo que se lee junto se escribe junto.
+     *
+     * Eran dos `MutableStateFlow` que llegaban a [uiState] por caminos distintos: el tablero
+     * directo e `initialLoadComplete` a través de `loadingState`, un `combine` más — y cada
+     * `combine` cede con `yield()`, que en `Main.immediate` se va a la cola del Handler. Al cambiar
+     * de tablero `loadBoard` ponía los dos a cero, pero el null del tablero llegaba antes: durante
+     * un fotograma la tablet veía `board = null` con el `initialLoadComplete = true` del tablero
+     * ANTERIOR y pintaba «Board not found» (vídeo de promoción, 2026-11-19).
+     */
+    private data class BoardLoad(val board: Board? = null, val initialLoadComplete: Boolean = false)
+    private val _boardLoad = MutableStateFlow(BoardLoad())
     private val _isLoading = MutableStateFlow(true) // Start as loading to avoid showing "Board not found" initially
     private val _error = MutableStateFlow<String?>(null)
-    private val _initialLoadComplete = MutableStateFlow(false)
     private val _apiLoadComplete = MutableStateFlow(false) // True when API call has finished
 
     /**
@@ -117,7 +128,7 @@ class BoardContentViewModel(
      *
      * Este VM es un Koin `single` compartido entre tableros, y `loadBoard` no guardaba su Job: al
      * cambiar de tablero rápido, la carga del anterior seguía viva y sus escrituras tardías
-     * (`_board`, `_apiLoadComplete`, `_error`) pisaban las del nuevo. El guard de
+     * (`_boardLoad`, `_apiLoadComplete`, `_error`) pisaban las del nuevo. El guard de
      * `currentLoadingBoardId` no bastaba, porque solo evita relanzar el MISMO tablero.
      */
     private var loadBoardJob: Job? = null
@@ -193,13 +204,12 @@ class BoardContentViewModel(
     private val loadingState: Flow<LoadingState> = combine(
         _isLoading,
         _error,
-        _initialLoadComplete,
         _apiLoadComplete,
         _stacks
-    ) { loading, error, initial, apiComplete, stacks ->
+    ) { loading, error, apiComplete, stacks ->
         val hasLocalContent = stacks.any { it.cards.isNotEmpty() }
         val stacksReady = hasLocalContent || apiComplete
-        LoadingState(loading, error, initial, stacksReady, apiComplete)
+        LoadingState(loading, error, stacksReady, apiComplete)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -230,12 +240,12 @@ class BoardContentViewModel(
 
     // Combined UI State
     val uiState: StateFlow<BoardUiState> = combine(
-        _board,
+        _boardLoad,
         _stacks,
         filterState,
         preferencesState,
         loadingState
-    ) { board, stacks, filters, prefs, loadState ->
+    ) { boardLoad, stacks, filters, prefs, loadState ->
         val searchQuery = filters.searchQuery
 
         // FIX: Only stop loading when we are truly ready (have cards OR API finished)
@@ -256,7 +266,7 @@ class BoardContentViewModel(
         }.let { searched -> applyBoardSearch(searched, searchQuery) }
 
         BoardUiState(
-            board = board,
+            board = boardLoad.board,
             stacks = filteredStacks,
             allStacks = stacks,
             isLoading = effectiveIsLoading,
@@ -281,7 +291,7 @@ class BoardContentViewModel(
                 filters.status,
                 filters.dueDate
             ),
-            initialLoadComplete = loadState.initialLoadComplete,
+            initialLoadComplete = boardLoad.initialLoadComplete,
             stacksReady = loadState.stacksReady
         )
     }.stateIn(
@@ -337,8 +347,7 @@ class BoardContentViewModel(
         val isNewBoard = _boardId.value != boardId
         if (isNewBoard) {
             _apiLoadComplete.value = false
-            _initialLoadComplete.value = false
-            _board.value = null
+            _boardLoad.value = BoardLoad() // tablero y «carga terminada», a cero a la vez
             // C8 fix: this VM is a Koin `single` shared across boards (both
             // Android and iOS rely on the shared instance), so filter state
             // would bleed from one board into the next. Reset it on every
@@ -363,7 +372,7 @@ class BoardContentViewModel(
                     // FIRST: Load board from local cache immediately to avoid "Board not found" flash
                     val localBoard = observeBoardsUseCase.getBoard(boardId)
                     if (localBoard != null) {
-                        _board.value = localBoard
+                        _boardLoad.update { it.copy(board = localBoard) }
                         _isLoading.value = false // We have local data, hide loading
                         logger.d { "📦 Loaded board from local cache: ${localBoard.title}" }
                     }
@@ -378,7 +387,7 @@ class BoardContentViewModel(
                             // no hay NADA del tablero en local. Antes se callaba si el tablero
                             // estaba en la lista (siempre lo está: por eso se ha podido abrir) y se
                             // veían sus listas vacías como si no tuviera tarjetas.
-                            _error.value = if (_board.value == null) error.message else BOARD_NOT_DOWNLOADED
+                            _error.value = if (_boardLoad.value.board == null) error.message else BOARD_NOT_DOWNLOADED
                             logger.e(error) { "Error loading board from API" }
                             _apiLoadComplete.value = true // Mark as complete even on failure
                         }
@@ -395,7 +404,7 @@ class BoardContentViewModel(
                     // THIRD: Update board with fresh data from API
                     val updatedBoard = observeBoardsUseCase.getBoard(boardId)
                     if (updatedBoard != null) {
-                        _board.value = updatedBoard
+                        _boardLoad.update { it.copy(board = updatedBoard) }
                     }
                 }
             } finally {
@@ -404,7 +413,7 @@ class BoardContentViewModel(
                 if (_boardId.value == boardId) {
                     currentLoadingBoardId = null
                     _isLoading.value = false
-                    _initialLoadComplete.value = true
+                    _boardLoad.update { it.copy(initialLoadComplete = true) }
                 }
             }
         }
@@ -441,7 +450,7 @@ class BoardContentViewModel(
                             _error.value = ARCHIVED_NOT_LOADED // F32: el refresco lo pidió el usuario
                         }
                 }
-                observeBoardsUseCase.getBoard(boardId)?.let { _board.value = it }
+                observeBoardsUseCase.getBoard(boardId)?.let { fresh -> _boardLoad.update { it.copy(board = fresh) } }
             } finally {
                 // Si mientras tanto el usuario cambió de tablero, el indicador es del otro: apagarlo
                 // igualmente, que lo contrario deja la barra girando para siempre.
@@ -1111,7 +1120,7 @@ class BoardContentViewModel(
     }
 
     fun getAvailableBoardUsers(): List<Owner> {
-        val board = _board.value ?: return emptyList()
+        val board = _boardLoad.value.board ?: return emptyList()
         val users = mutableListOf<Owner>()
 
         // Add owner
@@ -1748,7 +1757,7 @@ data class BoardPreferences(
 data class LoadingState(
     val isLoading: Boolean,
     val error: String?,
-    val initialLoadComplete: Boolean,
+    // Sin `initialLoadComplete`: va con el tablero en `BoardLoad` (ver `_boardLoad`).
     val stacksReady: Boolean,
     val apiLoadComplete: Boolean
 )
