@@ -16,8 +16,14 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.MainCoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -418,6 +424,64 @@ class BoardContentViewModelTest {
         }
     }
 
+    // MARK: - Cambiar de tablero sin pasar por «Board not found»
+
+    /**
+     * Lo que `BoardWorkspaceContent` pinta como «Board not found»: ni cargando, ni tablero, y la
+     * carga ya dada por terminada. Si esa rama cambia, esto tiene que cambiar con ella.
+     */
+    private fun BoardUiState.pintaBoardNotFound() = !isLoading && board == null && initialLoadComplete
+
+    /** Carga el tablero 1 (con tarjetas) y deja apuntado cada estado que emita el ViewModel. */
+    private fun TestScope.givenBoardLoadedAndRecording(): Pair<BoardContentViewModel, MutableList<BoardUiState>> {
+        Dispatchers.setMain(MainInmediatoDePrueba(testScheduler))
+        val viewModel = givenBoardWithStacks()
+        val vistos = mutableListOf<BoardUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { vistos += it }
+        }
+        viewModel.loadBoard(1)
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.board?.id, "precondición: el tablero 1 está cargado")
+        vistos.clear()
+        return viewModel to vistos
+    }
+
+    @Test
+    fun `cambiar de tablero nunca pasa por Board not found`() = runTest {
+        // Tablet, vídeo de promoción (2026-11-19): al tocar otro tablero, el panel de la derecha
+        // enseñaba «Board not found» un fotograma, luego el spinner, luego el tablero.
+        // `loadBoard` pone `initialLoadComplete = false` y `board = null`, pero el primero llegaba
+        // a `uiState` un salto más tarde (por `loadingState`): durante ese salto se veía el
+        // tablero ya a null con el `initialLoadComplete = true` del tablero anterior.
+        val (viewModel, vistos) = givenBoardLoadedAndRecording()
+        boardRepo.boardById = testBoard(id = 2, title = "Otro tablero")
+
+        viewModel.loadBoard(2)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.board?.id, "acaba en el tablero nuevo")
+        val rotos = vistos.filter { it.pintaBoardNotFound() }
+        assertTrue(
+            rotos.isEmpty(),
+            "ningún estado intermedio puede pintar «Board not found»; vistos: " +
+                vistos.map { "board=${it.board?.id} initial=${it.initialLoadComplete} loading=${it.isLoading}" }
+        )
+    }
+
+    @Test
+    fun `un tablero que no existe sigue acabando en Board not found`() = runTest {
+        // La pareja negativa: el arreglo no puede esconder el caso de verdad.
+        val (viewModel, _) = givenBoardLoadedAndRecording()
+        boardRepo.boardById = null
+        stackRepo.getStacksResult = Result.failure(Exception("404"))
+
+        viewModel.loadBoard(99)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pintaBoardNotFound(), "sin tablero, la carga terminada dice «not found»")
+    }
+
     // MARK: - Filters
 
     @Test
@@ -655,4 +719,22 @@ class BoardContentViewModelTest {
             assertNull(found)
         }
     }
+}
+
+/**
+ * Hace lo mismo que `Dispatchers.Main.immediate` en el hilo principal: lo que se reanuda desde ese
+ * hilo corre en el sitio, y lo que sí se despacha va a la cola, como un `Handler.post`.
+ *
+ * Hace falta para ver el «Board not found» de un fotograma. `combine` hace `yield()` después de
+ * cada valor, y con `Main.immediate` ese `yield()` se va al Handler: el `combine` anidado
+ * (`loadingState`) se queda atrás mientras `_board` llega directo. Con `UnconfinedTestDispatcher`
+ * el `yield()` no cede, todo se propaga entero antes de la siguiente escritura y el estado a medias
+ * no se ve nunca — el test pasaría con el fallo dentro.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private class MainInmediatoDePrueba(scheduler: TestCoroutineScheduler) : MainCoroutineDispatcher() {
+    private val cola = StandardTestDispatcher(scheduler)
+    override val immediate: MainCoroutineDispatcher get() = this
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = false
+    override fun dispatch(context: CoroutineContext, block: Runnable) = cola.dispatch(context, block)
 }
