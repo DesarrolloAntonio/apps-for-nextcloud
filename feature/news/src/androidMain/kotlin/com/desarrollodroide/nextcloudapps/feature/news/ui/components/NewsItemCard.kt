@@ -12,7 +12,10 @@ import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,6 +30,8 @@ import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
+import com.desarrollodroide.nextcloudapps.feature.ui.image.OversizedImages
+import com.desarrollodroide.nextcloudapps.feature.ui.image.isImageTooLarge
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -66,7 +71,15 @@ fun NewsItemCard(
         val thumbnailUrl = remember(item) {
             getThumbnailUrl(item)
         }
-        val showThumbnail = showThumbnails && thumbnailUrl != null
+        // Una imagen que el tope de tamaño no deja bajar (`NEWS-IMG-1`) no deja hueco: la fila se pinta
+        // como un artículo sin imagen. Si la URL ya se rechazó antes, desde el primer fotograma; si no,
+        // en cuanto llega el rechazo. Cualquier otro fallo (sin red, 404) sigue con el icono de imagen
+        // rota.
+        var skippedBySizeCap by remember(thumbnailUrl) {
+            mutableStateOf(thumbnailUrl != null && thumbnailUrl in OversizedImages.shared)
+        }
+        val onSkippedBySizeCap = { skippedBySizeCap = true }
+        val showThumbnail = showThumbnails && thumbnailUrl != null && !skippedBySizeCap
 
         // For COMPACT size, use a different layout with preview in separate row
         if (imageSize == ImageSize.COMPACT && showThumbnail) {
@@ -75,7 +88,8 @@ fun NewsItemCard(
                 feedTitle = feedTitle,
                 thumbnailUrl = thumbnailUrl!!,
                 isSelected = isSelected,
-                imagePosition = imagePosition
+                imagePosition = imagePosition,
+                onSkippedBySizeCap = onSkippedBySizeCap
             )
         } else {
             // Standard layout for LARGE and SQUARE sizes
@@ -91,7 +105,8 @@ fun NewsItemCard(
                         thumbnailUrl = thumbnailUrl!!,
                         isStarred = item.starred,
                         badgeAlignment = Alignment.TopStart,
-                        imageSize = imageSize
+                        imageSize = imageSize,
+                        onSkippedBySizeCap = onSkippedBySizeCap
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                 }
@@ -213,7 +228,8 @@ fun NewsItemCard(
                         thumbnailUrl = thumbnailUrl!!,
                         isStarred = item.starred,
                         badgeAlignment = Alignment.TopEnd,
-                        imageSize = imageSize
+                        imageSize = imageSize,
+                        onSkippedBySizeCap = onSkippedBySizeCap
                     )
                 }
 
@@ -241,7 +257,8 @@ private fun CompactLayoutCard(
     feedTitle: String?,
     thumbnailUrl: String,
     isSelected: Boolean,
-    imagePosition: ImagePosition
+    imagePosition: ImagePosition,
+    onSkippedBySizeCap: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -259,7 +276,8 @@ private fun CompactLayoutCard(
                     thumbnailUrl = thumbnailUrl,
                     isStarred = item.starred,
                     badgeAlignment = Alignment.TopStart,
-                    imageSize = ImageSize.COMPACT
+                    imageSize = ImageSize.COMPACT,
+                    onSkippedBySizeCap = onSkippedBySizeCap
                 )
                 Spacer(modifier = Modifier.width(12.dp))
             }
@@ -364,7 +382,8 @@ private fun CompactLayoutCard(
                     thumbnailUrl = thumbnailUrl,
                     isStarred = item.starred,
                     badgeAlignment = Alignment.TopEnd,
-                    imageSize = ImageSize.COMPACT
+                    imageSize = ImageSize.COMPACT,
+                    onSkippedBySizeCap = onSkippedBySizeCap
                 )
             }
         }
@@ -398,10 +417,15 @@ private fun ThumbnailWithStarBadge(
     thumbnailUrl: String,
     isStarred: Boolean,
     badgeAlignment: Alignment,
-    imageSize: ImageSize = ImageSize.COMPACT
+    imageSize: ImageSize = ImageSize.COMPACT,
+    onSkippedBySizeCap: () -> Unit
 ) {
     Box {
-        ThumbnailImage(thumbnailUrl = thumbnailUrl, imageSize = imageSize)
+        ThumbnailImage(
+            thumbnailUrl = thumbnailUrl,
+            imageSize = imageSize,
+            onSkippedBySizeCap = onSkippedBySizeCap
+        )
 
         // Star badge overlay
         if (isStarred) {
@@ -431,7 +455,8 @@ private fun ThumbnailWithStarBadge(
 @Composable
 private fun ThumbnailImage(
     thumbnailUrl: String,
-    imageSize: ImageSize = ImageSize.COMPACT
+    imageSize: ImageSize = ImageSize.COMPACT,
+    onSkippedBySizeCap: () -> Unit
 ) {
     // Calculate dimensions based on image size setting
     val dimensions = when (imageSize) {
@@ -460,23 +485,29 @@ private fun ThumbnailImage(
                 )
             }
         },
-        error = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.BrokenImage,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(24.dp)
-                )
+        error = { state ->
+            // Rechazada por el tope: nada, ni el icono —la fila la quita en el fotograma siguiente—.
+            if (!state.result.throwable.isImageTooLarge()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.BrokenImage,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         },
         success = {
             SubcomposeAsyncImageContent()
+        },
+        onError = { state ->
+            if (state.result.throwable.isImageTooLarge()) onSkippedBySizeCap()
         }
     )
 }

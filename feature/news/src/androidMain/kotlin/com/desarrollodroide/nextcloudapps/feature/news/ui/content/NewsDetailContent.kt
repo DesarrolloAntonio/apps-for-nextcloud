@@ -57,6 +57,10 @@ fun NewsDetailContent(
         // pasaba en todos los artículos.
         val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
             ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
+        // Si la cabecera no carga (p. ej. un PNG de 200 MB que el tope de tamaño no deja bajar), el
+        // adjunto de imagen vuelve al bloque «Attachment» de abajo: sin eso el artículo se quedaba
+        // sin ninguna forma de llegar a su imagen.
+        var featuredImageFailed by remember(featuredImageUrl) { mutableStateOf(false) }
         featuredImageUrl?.let { url ->
             SubcomposeAsyncImage(
                 model = url,
@@ -81,7 +85,8 @@ fun NewsDetailContent(
                 // Si la imagen no carga no se deja un hueco gris: el cuerpo ya viene sin ella y un
                 // rectángulo vacío arriba del todo es peor que nada.
                 error = {},
-                success = { SubcomposeAsyncImageContent() }
+                success = { SubcomposeAsyncImageContent() },
+                onError = { featuredImageFailed = true }
             )
             Spacer(modifier = Modifier.height(4.dp))
         }
@@ -147,9 +152,11 @@ fun NewsDetailContent(
             )
         }
 
-        // Enclosure (podcast/video) — las imágenes no, que ya salen de cabecera.
+        // Enclosure (podcast/video) — las imágenes no, que ya salen de cabecera… salvo que la
+        // cabecera no haya cargado.
         item.enclosureLink?.let { enclosureUrl ->
-            if (item.enclosureMime?.startsWith("image") != true) {
+            val isImage = item.enclosureMime?.startsWith("image") == true
+            if (!isImage || featuredImageFailed) {
                 Spacer(modifier = Modifier.height(24.dp))
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
@@ -173,6 +180,7 @@ fun NewsDetailContent(
                             imageVector = when {
                                 item.enclosureMime?.startsWith("audio") == true -> Icons.Default.Audiotrack
                                 item.enclosureMime?.startsWith("video") == true -> Icons.Default.VideoLibrary
+                                isImage -> Icons.Default.Image
                                 else -> Icons.Default.AttachFile
                             },
                             contentDescription = null
@@ -182,6 +190,7 @@ fun NewsDetailContent(
                             text = when {
                                 item.enclosureMime?.startsWith("audio") == true -> "Play Audio"
                                 item.enclosureMime?.startsWith("video") == true -> "Play Video"
+                                isImage -> "Open Image"
                                 else -> "Open Attachment"
                             }
                         )
