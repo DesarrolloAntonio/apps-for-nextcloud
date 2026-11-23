@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.Empty
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.NoSearchResultsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.stack.StackColumnCard
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.reorderable.KanbanReorderContainer
@@ -70,6 +71,7 @@ fun BoardTabsContent(
     /** Hueco al final de cada columna, para que la barra flotante no tape la última tarjeta. */
     bottomPadding: Dp = 0.dp
 ) {
+    val boardColor = remember(board.color) { ColorUtils.parseColorString(board.color) }
     // Crear/renombrar/borrar columnas es estructura del tablero: pide `manage`, no basta `edit`.
     // En un tablero compartido donde sólo tienes `edit` el servidor las rechaza con 403, así que
     // no se ofrecen. Las tarjetas sí van con `edit` y no se tocan aquí.
@@ -233,6 +235,7 @@ fun BoardTabsContent(
                     cards = stackCards,
                     kanbanState = null,
                     boardId = board.id,
+                    boardColor = boardColor,
                     authHeader = authHeader,
                     serverUrl = serverUrl,
                     currentUserId = currentUserId,
@@ -288,6 +291,7 @@ fun BoardTabsContent(
                     kanbanState = if (isDragDropEnabled) kanbanState else null,
                     stackIndex = stackIndex,
                     boardId = board.id,
+                    boardColor = boardColor,
                     authHeader = authHeader,
                     serverUrl = serverUrl,
                     currentUserId = currentUserId,

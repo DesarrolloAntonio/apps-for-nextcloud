@@ -553,6 +553,22 @@ extension Color {
         return mistLuminance > 0.55 ? mistShifted(-0.48) : self
     }
 
+    /// Como `mistInk`, pero para texto **suelto sobre el lienzo** con un color que elige el usuario
+    /// (el de un tablero de Deck): en claro oscurece por pasos hasta luminancia ≤ 0,21, que es
+    /// ≈3,5:1 contra el lavanda del fondo. El umbral de 0,55 de `mistInk` deja pasar verdes medios
+    /// (`#4ECB7F`, luminancia 0,46 → 1,8:1) que no se leían en «Add Card» — medido el 2026-11-23.
+    /// Los colores que ya cumplen (el azul de Nextcloud, 0,20) quedan intactos.
+    func mistCanvasInk(dark: Bool) -> Color {
+        if dark { return mistInk(dark: true) }
+        var ink = self
+        var step = 0
+        while ink.mistLuminance > 0.21 && step < 12 {
+            ink = ink.mistShifted(-0.08)
+            step += 1
+        }
+        return ink
+    }
+
     /// Luminancia relativa WCAG (0 negro … 1 blanco). La comparten `mistOnColor` y `mistInk`.
     var mistLuminance: Double {
         guard let c = UIColor(self).cgColor.components, c.count >= 3 else { return 0.5 }

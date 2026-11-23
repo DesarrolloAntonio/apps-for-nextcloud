@@ -582,21 +582,28 @@ struct StackColumnView: View {
     }
 
     private var stackHeader: some View {
+        // Variante C (2026-11-23): píldora con un VELO del color del tablero. Las tarjetas son
+        // neutras; esto las separa sin el bloque macizo de la variante B. El texto sigue siendo
+        // `label`, y el punto y el contador usan `mistCanvasInk` para leerse con colores claros.
         let s = MistScheme.current(colorScheme)
+        let tint = Color(hex: boardColor)
+        let ink = tint.mistCanvasInk(dark: s.isDark)
         return HStack(spacing: 8) {
+            Circle()
+                .fill(ink)
+                .frame(width: 8, height: 8)
+
             // Estilos de texto, no tamaños fijos: las tarjetas usan `.subheadline`, que crece con el
             // tamaño de letra del sistema. Con 15 pt fijos, en un iPhone con letra grande el título
             // de la columna se quedaba más pequeño que el de sus tarjetas.
             Text(stack.title)
-                .font(.headline)
+                .font(.headline.weight(.bold))
                 .foregroundStyle(s.label)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
 
-            Text("\(stack.cards.count)")
-                .font(.footnote)
-                .foregroundStyle(s.secondary)
+            MistCount(value: stack.cards.count, tint: ink)
 
             Menu {
                 if canManage {
@@ -639,15 +646,17 @@ struct StackColumnView: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, 4)
-        .padding(.vertical, 4)
-        // La píldora del lienzo: la cabecera flota sobre el fondo en vez de ser el techo de una caja.
-        .background(Capsule().fill(s.fieldBg))
-        .overlay { Capsule().strokeBorder(s.cardRim, lineWidth: 0.5) }
+        .padding(.vertical, 6)
+        .background(Capsule().fill(tint.opacity(s.isDark ? 0.22 : 0.16)))
+        .overlay { Capsule().strokeBorder(ink.opacity(s.isDark ? 0.45 : 0.30), lineWidth: 1) }
         .padding(.bottom, 4)
     }
 
     private var addCardButton: some View {
-        Button {
+        // El color del tablero como TINTA: un verde o un amarillo pálidos (los elige el usuario)
+        // no se leen sobre el lienzo claro; `mistCanvasInk` los oscurece y deja el resto igual.
+        let ink = Color(hex: boardColor).mistCanvasInk(dark: MistScheme.current(colorScheme).isDark)
+        return Button {
             onAddCard()
         } label: {
             HStack {
@@ -655,12 +664,12 @@ struct StackColumnView: View {
                 Text("Add Card")
             }
             .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(Color(hex: boardColor))
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
             .frame(height: 44)
             .background {
                 Capsule()
-                    .strokeBorder(Color(hex: boardColor).opacity(0.35),
+                    .strokeBorder(ink.opacity(0.45),
                                   style: StrokeStyle(lineWidth: 1, dash: [5]))
             }
         }
