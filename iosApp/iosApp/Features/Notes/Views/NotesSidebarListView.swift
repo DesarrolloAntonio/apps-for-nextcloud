@@ -135,22 +135,9 @@ struct NotesSidebarListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // Crear una nota desde AQUÍ. Faltaba: en el estilo Sidebar esta es la pantalla de
-            // entrada del teléfono y no tenía ni «+» ni FAB, así que para crear una nota había que
-            // entrar antes en una categoría. Android sí lo tenía (`AppCreateFab` en
-            // `NotesSidebarPaneContent`). Visto en el simulador el 2026-09-02.
-            //
-            // Empuja la lista: `NotesListView` ya reacciona a `isEditing` abriendo el editor, así
-            // que al volver del editor te quedas en la lista, que es donde quieres estar.
-            Button {
-                viewModel.startNewNote()
-                pushList = true
-            } label: {
-                Image(systemName: "square.and.pencil")
-            }
-            .accessibilityLabel("New note")
-
-            // List-style toggle (Sidebar -> Compact).
+            // Botón de vista el PRIMERO, igual que en `NotesListView` (2026-11-23): antes iba
+            // detrás del lápiz y al cambiar de vista saltaba de sitio. Mismo orden en las dos:
+            // vista · sincronizar · conflictos · nueva nota.
             Button {
                 onToggleStyle()
             } label: {
@@ -176,6 +163,21 @@ struct NotesSidebarListView: View {
                 }
                 .accessibilityLabel("Sync conflicts")
             }
+
+            // Crear una nota desde AQUÍ. Faltaba: en el estilo Sidebar esta es la pantalla de
+            // entrada del teléfono y no tenía ni «+» ni FAB, así que para crear una nota había que
+            // entrar antes en una categoría. Android sí lo tenía (`AppCreateFab` en
+            // `NotesSidebarPaneContent`). Visto en el simulador el 2026-09-02.
+            //
+            // Empuja la lista: `NotesListView` ya reacciona a `isEditing` abriendo el editor, así
+            // que al volver del editor te quedas en la lista, que es donde quieres estar.
+            Button {
+                viewModel.startNewNote()
+                pushList = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .accessibilityLabel("New note")
         }
     }
 }
