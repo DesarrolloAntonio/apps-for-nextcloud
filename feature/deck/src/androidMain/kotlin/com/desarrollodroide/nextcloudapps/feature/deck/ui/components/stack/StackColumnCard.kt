@@ -30,6 +30,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuHeader
@@ -62,6 +66,8 @@ fun StackColumnCard(
     kanbanState: KanbanReorderState<Card>?,
     stackIndex: Int = 0,
     boardId: Int,
+    /** Color del tablero (`board.color` ya parseado): tiñe la cabecera de la columna. */
+    boardColor: Color = MaterialTheme.colorScheme.primary,
     authHeader: String,
     serverUrl: String,
     currentUserId: String? = null,
@@ -143,6 +149,7 @@ fun StackColumnCard(
             StackHeader(
                 stack = stack,
                 cardCount = cards.size,
+                boardColor = boardColor,
                 kanbanState = kanbanState,
                 isDragDropEnabled = isDragDropEnabled && !isOverlay,
                 canManage = canManage,
@@ -207,6 +214,7 @@ fun StackColumnCard(
 private fun StackHeader(
     stack: Stack,
     cardCount: Int,
+    boardColor: Color,
     kanbanState: KanbanReorderState<Card>?,
     isDragDropEnabled: Boolean,
     canManage: Boolean,
@@ -230,10 +238,17 @@ private fun StackHeader(
         Modifier.fillMaxWidth()
     }
 
+    // Cabecera con un VELO del color del tablero (2026-11-23, igual que iOS): con la píldora
+    // `surfaceContainerHigh` se confundía con las tarjetas, que son del mismo tono. El título sigue
+    // en `onSurface`; el punto, el filo y el contador van en `canvasInk`, que oscurece (o aclara en
+    // oscuro) los colores que el usuario elige y no se leerían sobre el fondo.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val ink = remember(boardColor, dark) { canvasInk(boardColor, dark) }
     Row(
         modifier = headerModifier
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(boardColor.copy(alpha = if (dark) 0.22f else 0.16f))
+            .border(1.dp, ink.copy(alpha = if (dark) 0.45f else 0.30f), RoundedCornerShape(50))
             .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -242,6 +257,13 @@ private fun StackHeader(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(ink)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stack.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -255,12 +277,13 @@ private fun StackHeader(
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
+                    color = boardColor.copy(alpha = if (dark) 0.22f else 0.11f)
                 ) {
                     Text(
                         text = cardCount.toString(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -546,4 +569,22 @@ private fun AddCardButton(onAddCard: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * El color del tablero como **tinta** sobre el fondo (gemelo de `mistCanvasInk` en iOS).
+ *
+ * En claro lo oscurece por pasos hasta luminancia ≤ 0,21 (≈3,5:1 contra el fondo): un verde
+ * medio como `#4ECB7F` (0,46) daba 1,8:1. En oscuro lo aclara un 40 %, como `mistInk`. Los
+ * colores que ya cumplen quedan intactos.
+ */
+private fun canvasInk(color: Color, dark: Boolean): Color {
+    if (dark) return lerp(color, Color.White, 0.40f)
+    var ink = color
+    var step = 0
+    while (ink.luminance() > 0.21f && step < 12) {
+        ink = lerp(ink, Color.Black, 0.08f)
+        step++
+    }
+    return ink
 }
