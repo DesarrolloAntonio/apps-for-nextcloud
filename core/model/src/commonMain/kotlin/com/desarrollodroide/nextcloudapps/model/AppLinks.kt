@@ -26,10 +26,10 @@ object AppLinks {
      * fiable como propiedad de instancia al framework de Obj-C, y `LoginView.swift` lo lee por
      * `AppLinks.shared`. Con `val` normal el acceso desde Swift está garantizado.
      */
-    val PRIVACY_POLICY: String = "https://desarrolloantonio.github.io/nextcloudapps-support/privacy/"
+    val PRIVACY_POLICY: String = "https://nextcloudapps.desarrollodroide.es/privacy/"
 
     /** URL de la ayuda / soporte. Vacía = no hay enlace; ver [PRIVACY_POLICY]. */
-    val HELP: String = "https://desarrolloantonio.github.io/nextcloudapps-support/help/"
+    val HELP: String = "https://nextcloudapps.desarrollodroide.es/help/"
 
     /** Correo de soporte, el mismo que la sección *Contact* de la ayuda. Vacío = sin fila. */
     val SUPPORT_EMAIL: String = "nextcloudapps@desarrollodroide.es"
