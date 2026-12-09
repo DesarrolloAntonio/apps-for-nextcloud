@@ -43,10 +43,7 @@ import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.bookmarks.bookmarksNetworkModule
-import com.desarrollodroide.nextcloudapps.network.di.maps.mapsNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.news.newsNetworkModule
-import com.desarrollodroide.nextcloudapps.data.repository.maps.MapsRepository
-import com.desarrollodroide.nextcloudapps.data.repository.maps.MapsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.network.di.notes.notesNetworkModule
@@ -62,7 +59,6 @@ val dataModule = module {
         authNetworkModule,
         deckNetworkModule,
         bookmarksNetworkModule,
-        mapsNetworkModule,
         newsNetworkModule,
         notesNetworkModule,
         databaseModule,
@@ -156,12 +152,6 @@ val dataModule = module {
             bookmarkFolderDao = get(),
             bookmarkTagDao = get(),
             settings = get()
-        )
-    }
-
-    single<MapsRepository> {
-        MapsRepositoryImpl(
-            mapsApi = get()
         )
     }
 

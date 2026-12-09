@@ -14,7 +14,6 @@ val nextcloudDomainModule = module {
         deckDomainModule,
         bookmarksDomainModule,
         newsDomainModule,
-        mapsDomainModule,
         notesDomainModule
     )
     

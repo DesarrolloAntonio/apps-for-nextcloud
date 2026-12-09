@@ -66,7 +66,6 @@ kotlin {
             export(projects.core.domain)
             export(projects.feature.deck)
             export(projects.feature.bookmarks)
-            export(projects.feature.maps)
             export(projects.feature.notes)
             export(projects.feature.login)
         }
@@ -101,7 +100,6 @@ kotlin {
             implementation(projects.feature.settings)
             implementation(projects.feature.ui)
             api(projects.feature.bookmarks)
-            api(projects.feature.maps)
             api(projects.feature.news)
             api(projects.feature.notes)
 
