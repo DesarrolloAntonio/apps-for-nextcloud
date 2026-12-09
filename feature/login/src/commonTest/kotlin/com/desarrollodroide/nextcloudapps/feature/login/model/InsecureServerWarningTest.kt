@@ -30,7 +30,7 @@ class InsecureServerWarningTest {
             "http://servidor.home.arpa",
             "http://nas",                      // una sola etiqueta: solo resuelve en tu red
             "http://100.101.102.103",          // rango de Tailscale
-            "http://nube.example.ts.net" // nombre de Tailscale
+            "http://nube.example.ts.net"      // nombre de Tailscale
         ).forEach { assertFalse(isInsecurePublicServer(it), "no debería avisar en $it") }
     }
 
