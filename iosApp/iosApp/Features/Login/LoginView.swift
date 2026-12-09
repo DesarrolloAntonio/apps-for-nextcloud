@@ -12,7 +12,7 @@ struct LoginView: View {
     @State private var showManualLogin = false
     @State private var showQrScanner = false
     @FocusState private var focusedField: LoginField?
-    /// El ojo del campo de contraseña, como en Android (`PasswordTextField`).
+    /// El ojo del campo de contraseña, como en Android.
     @State private var isPasswordVisible = false
 
     enum LoginField {
