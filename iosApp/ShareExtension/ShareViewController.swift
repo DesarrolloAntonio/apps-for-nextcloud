@@ -12,7 +12,8 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        Task { @MainActor in
+        Task { @MainActor [weak self] in
+            guard let self else { return }
             let shared = await SharedContent.load(from: extensionContext)
             let model = ShareSheetModel(shared: shared, destinations: ShareStore.readDestinations())
             let root = ShareSheetView(model: model, onDone: { [weak self] in self?.finish() })

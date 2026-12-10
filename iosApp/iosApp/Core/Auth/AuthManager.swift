@@ -39,7 +39,10 @@ final class AuthManager: ObservableObject {
 
     private func checkAuthState() {
         checkTask?.cancel()
-        checkTask = Task {
+        // `[weak self]` también fuera: los cierres de dentro ya la piden débil, y si el `Task` la
+        // capturaba fuerte por debajo, esa debilidad no servía de nada (aviso de Swift 6).
+        checkTask = Task { [weak self] in
+            guard let self else { return }
             // Observe LoginViewModel's UI state
             let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
 

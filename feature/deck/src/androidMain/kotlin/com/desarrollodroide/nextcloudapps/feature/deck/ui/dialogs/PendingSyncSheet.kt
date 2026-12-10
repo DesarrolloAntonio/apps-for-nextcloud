@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.Comment
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -286,15 +288,15 @@ fun getIconForType(type: PendingSyncOperationType): ImageVector {
         PendingSyncOperationType.CARD_UPDATE -> Icons.Outlined.Edit
         PendingSyncOperationType.CARD_DELETE -> Icons.Outlined.Delete
         PendingSyncOperationType.CARD_CLONE -> Icons.Outlined.ContentCopy
-        PendingSyncOperationType.LABEL_CREATE -> Icons.Outlined.Label
+        PendingSyncOperationType.LABEL_CREATE -> Icons.AutoMirrored.Outlined.Label
         PendingSyncOperationType.LABEL_UPDATE -> Icons.Outlined.Edit
         PendingSyncOperationType.LABEL_DELETE -> Icons.Outlined.Delete
-        PendingSyncOperationType.COMMENT_CREATE -> Icons.Outlined.Comment
+        PendingSyncOperationType.COMMENT_CREATE -> Icons.AutoMirrored.Outlined.Comment
         PendingSyncOperationType.COMMENT_UPDATE -> Icons.Outlined.Edit
         PendingSyncOperationType.COMMENT_DELETE -> Icons.Outlined.Delete
         PendingSyncOperationType.USER_ASSIGN -> Icons.Outlined.PersonAdd
         PendingSyncOperationType.USER_UNASSIGN -> Icons.Outlined.PersonRemove
-        PendingSyncOperationType.LABEL_ASSIGN -> Icons.Outlined.Label
+        PendingSyncOperationType.LABEL_ASSIGN -> Icons.AutoMirrored.Outlined.Label
         PendingSyncOperationType.LABEL_UNASSIGN -> Icons.Outlined.Delete
     }
 }

@@ -148,10 +148,10 @@ fun CreateBoardDialog(
                         targetState = showAdvancedPicker,
                         transitionSpec = {
                             if (targetState) {
-                                slideInVertically { height -> height } + fadeIn() with
+                                slideInVertically { height -> height } + fadeIn() togetherWith
                                 slideOutVertically { height -> -height } + fadeOut()
                             } else {
-                                slideInVertically { height -> -height } + fadeIn() with
+                                slideInVertically { height -> -height } + fadeIn() togetherWith
                                 slideOutVertically { height -> height } + fadeOut()
                             }
                         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.Subject
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -120,7 +121,7 @@ private fun RegularCardIndicatorsContent(
                 // Description indicator (just icon, no text)
                 if (!card.description.isNullOrBlank()) {
                     Icon(
-                        imageVector = Icons.Outlined.Subject,
+                        imageVector = Icons.AutoMirrored.Outlined.Subject,
                         contentDescription = "Has description",
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

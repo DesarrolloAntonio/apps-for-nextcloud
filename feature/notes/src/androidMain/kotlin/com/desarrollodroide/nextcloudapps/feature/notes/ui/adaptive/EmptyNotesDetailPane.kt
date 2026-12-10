@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Note
+import androidx.compose.material.icons.automirrored.outlined.Note
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +26,7 @@ fun EmptyNotesDetailPane() {
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.Note,
+                imageVector = Icons.AutoMirrored.Outlined.Note,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)

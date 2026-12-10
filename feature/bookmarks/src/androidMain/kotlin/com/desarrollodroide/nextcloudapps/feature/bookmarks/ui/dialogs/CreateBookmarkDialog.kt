@@ -159,7 +159,7 @@ fun CreateBookmarkDialog(
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = folderMenuExpanded)
                         },
                         modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                             .fillMaxWidth()
                     )
                     ExposedDropdownMenu(

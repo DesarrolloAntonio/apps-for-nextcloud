@@ -97,7 +97,7 @@ fun SatValPanel(
     var panelSize by remember { mutableStateOf(Size.Zero) }
     
     // Define indicator radius in pixels - will be calculated in Canvas scope
-    var indicatorRadiusPx by remember { mutableStateOf(0f) }
+    var indicatorRadiusPx by remember { mutableFloatStateOf(0f) }
     
     val indicatorOffset = remember(currentSat, currentVal, panelSize, indicatorRadiusPx) {
         mutableStateOf(
@@ -185,11 +185,11 @@ fun HueBar(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
-    var barWidth by remember { mutableStateOf(0f) }
-    var barHeight by remember { mutableStateOf(0f) }
+    var barWidth by remember { mutableFloatStateOf(0f) }
+    var barHeight by remember { mutableFloatStateOf(0f) }
     
     // Indicator radius will be calculated in Canvas scope
-    var indicatorRadiusPx by remember { mutableStateOf(0f) }
+    var indicatorRadiusPx by remember { mutableFloatStateOf(0f) }
     
     val indicatorOffset = remember(currentHue, barWidth, barHeight, indicatorRadiusPx) {
         mutableStateOf(

@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.StickyNote2
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.ViewKanban
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.Icon
@@ -105,7 +105,7 @@ private val HOME_TILES = listOf(
         key = "notes",
         label = "Notes",
         description = "Markdown notes",
-        icon = Icons.Filled.StickyNote2,
+        icon = Icons.AutoMirrored.Filled.StickyNote2,
         accent = ExpressiveAccent.Sage,
         restShape = ExpressiveShape.Flower,
         pressShape = ExpressiveShape.Squircle,

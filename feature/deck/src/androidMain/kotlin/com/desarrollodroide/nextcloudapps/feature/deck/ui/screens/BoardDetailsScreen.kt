@@ -127,7 +127,7 @@ internal fun BoardDetailsContent(
     activities: List<Activity>,
     isLoadingActivities: Boolean
 ) {
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier
@@ -172,7 +172,7 @@ internal fun BoardDetailsContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                TabRow(
+                SecondaryTabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground

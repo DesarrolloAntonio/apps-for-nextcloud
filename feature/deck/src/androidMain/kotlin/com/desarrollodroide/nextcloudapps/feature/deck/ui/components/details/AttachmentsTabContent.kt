@@ -11,7 +11,7 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -364,7 +364,7 @@ private fun getFileIcon(mimeType: String): ImageVector {
         mimeType.startsWith("image/") -> Icons.Outlined.Image
         mimeType == "application/pdf" -> Icons.Outlined.PictureAsPdf
         mimeType.contains("document") || mimeType.contains("text") -> Icons.Outlined.Description
-        else -> Icons.Outlined.InsertDriveFile
+        else -> Icons.AutoMirrored.Outlined.InsertDriveFile
     }
 }
 

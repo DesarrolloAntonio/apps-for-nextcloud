@@ -8,7 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.AlignHorizontalRight
+import androidx.compose.material.icons.automirrored.outlined.AlignHorizontalRight
 import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Image
@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,7 +153,7 @@ fun NewsSettingsPaneContent(
 
                     if (settings.showThumbnails) {
                         NewsChoiceRow(
-                            icon = Icons.Outlined.AlignHorizontalRight,
+                            icon = Icons.AutoMirrored.Outlined.AlignHorizontalRight,
                             title = "Image position",
                             restShape = ExpressiveShape.Clover,
                             pressShape = ExpressiveShape.Squircle,
@@ -223,7 +225,7 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Outlined.MenuBook, label = "Reading")
+                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.MenuBook, label = "Reading")
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Drafts,
@@ -279,7 +281,7 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Outlined.Article, label = "Articles")
+                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = "Articles")
                 SettingsGroup {
                     // QA-A4-04: esto escribía `sortNewestFirst` y la lista ordena por
                     // `sortOption` — dos preferencias distintas—, así que el ajuste no hacía nada.
@@ -408,7 +410,7 @@ private fun <T> NewsChoiceRow(
             ) {
                 OutlinedButton(
                     onClick = { expanded = true },
-                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                     contentPadding = PaddingValues(start = 20.dp, end = 12.dp),
                 ) {
                     Text(text = label(selected), style = MaterialTheme.typography.labelLarge)

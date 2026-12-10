@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.home.model
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class NextcloudApp(
@@ -38,8 +40,8 @@ enum class NextcloudApp(
     NOTES(
         displayName = "Notes",
         description = "Markdown notes",
-        icon = Icons.Outlined.StickyNote2,
-        selectedIcon = Icons.Filled.StickyNote2,
+        icon = Icons.AutoMirrored.Outlined.StickyNote2,
+        selectedIcon = Icons.AutoMirrored.Filled.StickyNote2,
         route = "notes",
         isAvailable = true,
         category = AppCategory.PRODUCTIVITY

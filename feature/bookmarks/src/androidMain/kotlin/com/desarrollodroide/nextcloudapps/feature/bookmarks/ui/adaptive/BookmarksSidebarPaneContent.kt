@@ -316,7 +316,7 @@ fun BookmarksSidebarPaneContent(
                     // hecha y el caso de uso llevaba tiempo escrito sin que lo llamara nadie.
                     item {
                         SidebarFilterItem(
-                            icon = Icons.Default.Label,
+                            icon = Icons.AutoMirrored.Filled.Label,
                             title = "Untagged",
                             testTag = "bm_filter_untagged",
                             isSelected = activeFilter == BookmarkFilter.UNTAGGED,
@@ -669,9 +669,10 @@ private fun SidebarFolderTreeItem(
     // comparaba sólo el nombre del dueño y esas carpetas salían muertas (sólo *Details*).
     val isOwnFolder = folder.userId == null || folder.userId == currentUserId
     val canManage = isOwnFolder || inheritedWrite || folder.id in writableSharedFolders
-    // Saveable + keyed by folder id: a plain `remember` dies when the sidebar pane is
-    // disposed (e.g. navigating into a folder on phone), losing the expanded state on return.
-    var expanded by rememberSaveable(key = "bm_folder_expanded_${folder.id}") { mutableStateOf(false) }
+    // Saveable: con un `remember` a secas se pierde al desmontarse el panel lateral (p. ej. al entrar
+    // en una carpeta en el móvil) y la carpeta vuelve cerrada. Va por posición, y la posición ya es
+    // el id de la carpeta: el `key` de `itemsIndexed` arriba y `key(child.id)` en las hijas.
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val hasChildren = !folder.children.isNullOrEmpty()
 
@@ -894,35 +895,37 @@ private fun SidebarFolderTreeItem(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             folder.children?.forEach { child ->
-                SidebarFolderTreeItem(
-                    folder = child,
-                    isSelected = selectedFolderId == child.id,
-                    level = level + 1,
-                    onClick = {
-                        if (isFolderSelectionMode) onChildSelect(child)
-                        else onChildSelected(child)
-                    },
-                    onEdit = { onChildEdit(child) },
-                    onDelete = { onChildDelete(child) },
-                    onMove = { onChildMove(child) },
-                    onDetails = { onChildDetails(child) },
-                    onSelect = { onChildSelect(child) },
-                    onShare = { onChildShare(child) },
-                    onChildSelected = onChildSelected,
-                    onChildEdit = onChildEdit,
-                    onChildDelete = onChildDelete,
-                    onChildMove = onChildMove,
-                    onChildDetails = onChildDetails,
-                    onChildSelect = onChildSelect,
-                    onChildShare = onChildShare,
-                    selectedFolderId = selectedFolderId,
-                    folderCounts = folderCounts,
-                    selectedFolders = selectedFolders,
-                    isFolderSelectionMode = isFolderSelectionMode,
-                    currentUserId = currentUserId,
-                    writableSharedFolders = writableSharedFolders,
-                    inheritedWrite = canManage
-                )
+                key(child.id) {
+                    SidebarFolderTreeItem(
+                        folder = child,
+                        isSelected = selectedFolderId == child.id,
+                        level = level + 1,
+                        onClick = {
+                            if (isFolderSelectionMode) onChildSelect(child)
+                            else onChildSelected(child)
+                        },
+                        onEdit = { onChildEdit(child) },
+                        onDelete = { onChildDelete(child) },
+                        onMove = { onChildMove(child) },
+                        onDetails = { onChildDetails(child) },
+                        onSelect = { onChildSelect(child) },
+                        onShare = { onChildShare(child) },
+                        onChildSelected = onChildSelected,
+                        onChildEdit = onChildEdit,
+                        onChildDelete = onChildDelete,
+                        onChildMove = onChildMove,
+                        onChildDetails = onChildDetails,
+                        onChildSelect = onChildSelect,
+                        onChildShare = onChildShare,
+                        selectedFolderId = selectedFolderId,
+                        folderCounts = folderCounts,
+                        selectedFolders = selectedFolders,
+                        isFolderSelectionMode = isFolderSelectionMode,
+                        currentUserId = currentUserId,
+                        writableSharedFolders = writableSharedFolders,
+                        inheritedWrite = canManage
+                    )
+                }
             }
         }
     }

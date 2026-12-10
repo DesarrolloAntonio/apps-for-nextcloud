@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.core.net.toUri
 
 class AndroidPlatformActions(
     private val context: Context
@@ -29,7 +30,7 @@ class AndroidPlatformActions(
     }
 
     override fun openUrl(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)
@@ -38,7 +39,7 @@ class AndroidPlatformActions(
     override fun getAppVersion(): String {
         return try {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            "${packageInfo.versionName} (${packageInfo.versionCode})"
+            "${packageInfo.versionName} (${packageInfo.longVersionCode})"
         } catch (e: Exception) {
             "Unknown"
         }

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
+import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Column
@@ -8,8 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.*
@@ -25,6 +26,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksV
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import kotlinx.coroutines.launch
 
 /**
  * All dialogs shared between the adaptive screen panes.
@@ -58,7 +60,8 @@ fun BookmarksDialogs(
     onRequestDelete: (Bookmark) -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
-    val portapapeles = LocalClipboardManager.current
+    val portapapeles = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     if (showCreateDialog) {
         CreateBookmarkDialog(
@@ -229,7 +232,9 @@ fun BookmarksDialogs(
             // público no se puede seleccionar ni ver entero en el diálogo, así que copiarlo era
             // la única forma de usarlo.
             onCopyPublicLink = { enlace ->
-                portapapeles.setText(AnnotatedString(enlace))
+                // Misma etiqueta que ponía el `ClipboardManager` antiguo.
+                val clip = ClipData.newPlainText("plain text", enlace)
+                scope.launch { portapapeles.setClipEntry(clip.toClipEntry()) }
             }
         )
     }

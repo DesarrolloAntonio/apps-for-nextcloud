@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -374,7 +376,7 @@ fun NoteEditor(
                 },
                 icon = {
                     Icon(
-                        imageVector = Icons.Default.Label,
+                        imageVector = Icons.AutoMirrored.Filled.Label,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -539,7 +541,7 @@ private fun MarkdownToolbar(
             onClick = { onAction(MarkdownAction.LinePrefix("# ")) }
         )
         MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatListBulleted,
+            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
             contentDescription = "Bullet list",
             onClick = { onAction(MarkdownAction.LinePrefix("- ")) }
         )

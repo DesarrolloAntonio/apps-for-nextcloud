@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
+import android.content.ClipData
 import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
@@ -21,14 +22,16 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.toClipEntry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -86,7 +89,7 @@ fun BookmarksAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val context = LocalContext.current
 
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
@@ -309,7 +312,8 @@ fun BookmarksAdaptiveScreen(
                                 handleAction(
                                     action = action,
                                     viewModel = viewModel,
-                                    clipboardManager = clipboardManager,
+                                    clipboard = clipboard,
+                                    scope = scope,
                                     context = context,
                                     onEdit = { editingBookmarkId = it.id },
                                     onDelete = { bookmarkToDeleteId = it.id },
@@ -400,7 +404,8 @@ fun BookmarksAdaptiveScreen(
 private fun handleAction(
     action: BookmarkAction,
     viewModel: BookmarksViewModel,
-    clipboardManager: androidx.compose.ui.platform.ClipboardManager,
+    clipboard: Clipboard,
+    scope: CoroutineScope,
     context: android.content.Context,
     onEdit: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,
@@ -413,7 +418,9 @@ private fun handleAction(
         is BookmarkAction.Edit -> onEdit(action.bookmark)
         is BookmarkAction.Delete -> onDelete(action.bookmark)
         is BookmarkAction.CopyUrl -> {
-            clipboardManager.setText(AnnotatedString(action.bookmark.url))
+            // Misma etiqueta que ponía el `ClipboardManager` antiguo.
+            val clip = ClipData.newPlainText("plain text", action.bookmark.url)
+            scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
         }
         is BookmarkAction.Share -> {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {

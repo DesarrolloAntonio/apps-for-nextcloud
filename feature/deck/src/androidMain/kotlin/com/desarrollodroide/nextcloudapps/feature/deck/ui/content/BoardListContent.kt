@@ -105,7 +105,7 @@ fun BoardListContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     // Track scroll direction for FAB visibility
-    var previousScrollOffset by remember { mutableStateOf(0) }
+    var previousScrollOffset by remember { mutableIntStateOf(0) }
 
     // Filter boards based on search query
     val filteredBoards = if (searchQuery.isBlank()) {

@@ -29,11 +29,10 @@ jobs:
       - name: Unit tests (all modules)
         run: ./gradlew test --continue
 
-      # Non-blocking until the first runs confirm the lint baseline is clean;
-      # then remove continue-on-error so lint regressions fail the build.
+      # Blocking since 2026-12-10: the only errors (RestrictedApi in Theme.android.kt) are
+      # suppressed with a reason, so a new lint error now fails the build.
       - name: Android lint
         run: ./gradlew lintDebug --continue
-        continue-on-error: true
 
       - name: Upload reports
         if: always()

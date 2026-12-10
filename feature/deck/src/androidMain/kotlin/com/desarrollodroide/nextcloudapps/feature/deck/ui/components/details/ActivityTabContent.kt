@@ -29,7 +29,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -273,7 +273,7 @@ private fun activityIcon(subject: String): ImageVector {
         "attachment" in s || "file" in s -> Icons.Outlined.AttachFile
         "due date" in s -> Icons.Outlined.Event
         "label" in s -> Icons.AutoMirrored.Outlined.Label
-        "description" in s -> Icons.Outlined.Notes
+        "description" in s -> Icons.AutoMirrored.Outlined.Notes
         "done" in s -> Icons.Outlined.Check
         "moved" in s -> Icons.AutoMirrored.Outlined.DriveFileMove
         "created" in s -> Icons.Outlined.Add
