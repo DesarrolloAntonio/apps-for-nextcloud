@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.PeopleOutline
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
@@ -35,7 +35,7 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> Icons.Default.PeopleOutline
         activeFilter == BookmarkFilter.ARCHIVED -> Icons.Default.Archive
         activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
-        activeFilter == BookmarkFilter.UNTAGGED -> Icons.Default.Label
+        activeFilter == BookmarkFilter.UNTAGGED -> Icons.AutoMirrored.Filled.Label
         // QA-A3-11: la papelera vacía decía «No bookmarks yet» y ofrecía «Add your first
         // bookmark» —un botón que crea en la RAÍZ y no se vería desde aquí—.
         activeFilter == BookmarkFilter.TRASH -> Icons.Default.DeleteOutline

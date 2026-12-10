@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -80,7 +81,7 @@ private fun getMenuItems(
     listOf(
         MenuItem(
             text = "Open board",
-            icon = Icons.Outlined.OpenInNew,
+            icon = Icons.AutoMirrored.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),
@@ -110,7 +111,7 @@ private fun getMenuItems(
     listOf(
         MenuItem(
             text = "Open board",
-            icon = Icons.Outlined.OpenInNew,
+            icon = Icons.AutoMirrored.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),

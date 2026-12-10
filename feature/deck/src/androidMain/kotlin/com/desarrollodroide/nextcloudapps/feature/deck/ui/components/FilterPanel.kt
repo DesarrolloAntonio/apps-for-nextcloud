@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -104,7 +105,7 @@ fun FilterPanel(
                     if (availableTags.isNotEmpty()) {
                         FilterSection(
                             title = "Tags",
-                            icon = Icons.Outlined.Label,
+                            icon = Icons.AutoMirrored.Outlined.Label,
                             iconColor = Color(0xFF9C27B0)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

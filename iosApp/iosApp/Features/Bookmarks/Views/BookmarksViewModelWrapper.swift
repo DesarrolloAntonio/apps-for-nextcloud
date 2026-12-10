@@ -25,7 +25,7 @@ class BookmarksViewModelWrapper: ObservableObject {
     func isPending(_ bookmark: Bookmark) -> Bool { uiState.pendingBookmarkIds.contains(KotlinInt(int: bookmark.id)) }
     var folders: [Folder] { Array(uiState.folders) }
     var tags: [String] { Array(uiState.tags) }
-    var selectedTags: Set<String> { (uiState.selectedTags as? Set<String>) ?? Set() }
+    var selectedTags: Set<String> { uiState.selectedTags }
     var isLoading: Bool { uiState.isLoading }
     var isGridView: Bool { uiState.viewMode == .grid }
     var selectedFolder: Folder? { uiState.selectedFolder }
@@ -38,7 +38,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         // forced cast to KotlinInt looks like it succeeds on the outer Dictionary
         // type but crashes on iteration ("Could not cast '__NSCFNumber' to
         // 'ComposeAppInt'"). NSNumber casts are polymorphic and work for both.
-        guard let kotlinMap = uiState.tagCounts as? NSDictionary else { return [:] }
+        let kotlinMap = uiState.tagCounts as NSDictionary
         var result: [String: Int] = [:]
         for (key, value) in kotlinMap {
             if let k = key as? String, let v = (value as? NSNumber)?.intValue {
@@ -51,7 +51,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         // Same NSNumber bridging as tagCounts — Map<Int, Int> values come back
         // as __NSCFNumber and the forced cast to [KotlinInt: KotlinInt] crashes
         // on iteration.
-        guard let kotlinMap = uiState.folderCounts as? NSDictionary else { return [:] }
+        let kotlinMap = uiState.folderCounts as NSDictionary
         var result: [Int32: Int] = [:]
         for (key, value) in kotlinMap {
             if let k = (key as? NSNumber)?.int32Value,

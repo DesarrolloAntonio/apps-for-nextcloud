@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.review
 
 import android.app.Activity
 import android.content.Context
+import androidx.core.content.edit
 import com.google.android.gms.tasks.Task
 import com.google.android.play.core.review.ReviewManagerFactory
 import java.time.LocalDate
@@ -122,12 +123,12 @@ class InAppReviewPrompter(context: Context) {
     )
 
     private fun save(state: ReviewState) {
-        prefs.edit()
-            .putLong(KEY_FIRST, state.firstUseEpochDay)
-            .putLong(KEY_LAST, state.lastUseEpochDay)
-            .putInt(KEY_DAYS, state.usageDays)
-            .putString(KEY_ASKED, state.lastAskedVersion)
-            .apply()
+        prefs.edit {
+            putLong(KEY_FIRST, state.firstUseEpochDay)
+            putLong(KEY_LAST, state.lastUseEpochDay)
+            putInt(KEY_DAYS, state.usageDays)
+            putString(KEY_ASKED, state.lastAskedVersion)
+        }
     }
 
     private companion object {

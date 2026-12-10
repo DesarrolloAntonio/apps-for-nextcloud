@@ -114,7 +114,7 @@ fun BookmarksContentPaneContent(
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showFab by remember { mutableStateOf(true) }
-    var previousScrollOffset by remember { mutableStateOf(0) }
+    var previousScrollOffset by remember { mutableIntStateOf(0) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
     // Show the pull spinner only when the pull started in THIS pane — both panes
     // share uiState.isRefreshing, so the sidebar pull must not light up the list.

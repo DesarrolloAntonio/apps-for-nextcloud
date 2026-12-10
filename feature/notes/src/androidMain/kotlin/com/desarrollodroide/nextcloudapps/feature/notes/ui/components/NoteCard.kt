@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -153,7 +154,7 @@ fun NoteCard(
                             if (!note.readonly) {
                                 AppDropdownMenuItem(
                                     text = "Change category",
-                                    icon = Icons.Default.Label,
+                                    icon = Icons.AutoMirrored.Filled.Label,
                                     accent = AppMenuAccent.Blue,
                                     onClick = {
                                         showMenu = false

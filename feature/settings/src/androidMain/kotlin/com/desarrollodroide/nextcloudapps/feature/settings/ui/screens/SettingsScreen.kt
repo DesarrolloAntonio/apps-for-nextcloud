@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
@@ -54,6 +53,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -541,10 +541,10 @@ private const val APP_DISCLAIMER = "Apps for Nextcloud is an independent app, no
  */
 private fun openPlayStoreListing(context: android.content.Context) {
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PLAY_PACKAGE")))
+        context.startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=$PLAY_PACKAGE".toUri()))
     } catch (e: ActivityNotFoundException) {
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_URL)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, PLAY_STORE_URL.toUri()))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(context, "No app found to open Google Play", Toast.LENGTH_SHORT).show()
         }
@@ -576,10 +576,10 @@ private fun openReportProblemEmail(context: android.content.Context, appVersion:
         device = "${Build.MANUFACTURER} ${Build.MODEL}"
     )
     try {
-        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)))
+        context.startActivity(Intent(Intent.ACTION_SENDTO, mailto.toUri()))
     } catch (e: ActivityNotFoundException) {
         if (AppLinks.hasHelp) {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppLinks.HELP)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, AppLinks.HELP.toUri()))
         } else {
             Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
         }

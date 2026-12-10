@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
-import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -136,7 +136,7 @@ fun CardDetailsContent(
      */
     hero: @Composable () -> Unit = {}
 ) {
-    var selectedTabIndex by remember { mutableStateOf(initialTabIndex) }
+    var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
     // Un scroll por pestaña, vivo mientras la tarjeta esté abierta: al cambiar de pestaña y volver,
     // cada una sigue donde estaba (antes Comments volvía arriba del todo; autopass 2026-10-07).
     // Atados a la tarjeta: en la tablet se cambia de tarjeta sin salir de esta pantalla.
@@ -269,7 +269,7 @@ private fun CardDetailTabs(
     onSelect: (Int) -> Unit,
 ) {
     val tabs = listOf(
-        CardTab(Icons.Outlined.Article, "Details"),
+        CardTab(Icons.AutoMirrored.Outlined.Article, "Details"),
         CardTab(Icons.Outlined.AttachFile, "Files", attachmentCount.takeIf { it > 0 }),
         CardTab(Icons.AutoMirrored.Outlined.Comment, "Comments", commentCount.takeIf { it > 0 }),
         CardTab(Icons.Outlined.Bolt, "Activity"),

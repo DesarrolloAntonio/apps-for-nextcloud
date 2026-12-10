@@ -56,8 +56,8 @@ fun MoveCopyCardDialog(
     // Plain DropdownMenu renders in its own Popup window, so fillMaxWidth(...) measures
     // against the full window, not the anchor — the menu spills outside the dialog.
     val density = LocalDensity.current
-    var boardAnchorWidthPx by remember { mutableStateOf(0) }
-    var stackAnchorWidthPx by remember { mutableStateOf(0) }
+    var boardAnchorWidthPx by remember { mutableIntStateOf(0) }
+    var stackAnchorWidthPx by remember { mutableIntStateOf(0) }
 
     // Measure the *actual* height of the first DropdownMenuItem so we can compute the
     // menu's max height in a way that survives system font scale, density, item padding

@@ -82,7 +82,7 @@ fun CardDetailsPaneContent(
     var isUploadingAttachment by remember { mutableStateOf(false) }
     // Los comentarios no pasan por el ViewModel, así que su «en vuelo» se cuenta aquí y se suma al
     // de la tarjeta: para el usuario es la misma espera y merece el mismo aviso.
-    var commentWrites by remember { mutableStateOf(0) }
+    var commentWrites by remember { mutableIntStateOf(0) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
 
     if (card == null) {

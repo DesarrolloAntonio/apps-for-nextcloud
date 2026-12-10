@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.common.utils
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -15,7 +15,7 @@ actual fun openUrl(url: String) {
     // Only web URLs may leave the app (M24): bookmark/article URLs come from
     // remote content, so javascript:/file:/intent: schemes must never reach
     // startActivity.
-    val uri = Uri.parse(url)
+    val uri = url.toUri()
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return
 

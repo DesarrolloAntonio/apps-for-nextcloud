@@ -2,10 +2,10 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Note
+import androidx.compose.material.icons.automirrored.outlined.Note
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,9 +28,9 @@ fun EmptyNotesContent(
     onCreateNote: (() -> Unit)? = null
 ) {
     val icon = when (reason) {
-        EmptyNotesReason.NO_NOTES -> Icons.Outlined.Note
+        EmptyNotesReason.NO_NOTES -> Icons.AutoMirrored.Outlined.Note
         EmptyNotesReason.NO_SEARCH_RESULTS -> Icons.Default.SearchOff
-        EmptyNotesReason.NO_CATEGORY_NOTES -> Icons.Outlined.Note
+        EmptyNotesReason.NO_CATEGORY_NOTES -> Icons.AutoMirrored.Outlined.Note
         EmptyNotesReason.NO_FAVORITES -> Icons.Default.Star
     }
 
@@ -93,7 +93,7 @@ fun EmptyNotesContent(
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Default.NoteAdd,
+                        imageVector = Icons.AutoMirrored.Filled.NoteAdd,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

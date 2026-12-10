@@ -6,7 +6,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,7 +23,7 @@ fun LoginWebView(
     /** Cambiarlo recarga la página: es el «Try again» del error (QA-A1-12). */
     reloadSignal: Int = 0
 ) {
-    var lastReload by remember { mutableStateOf(reloadSignal) }
+    var lastReload by remember { mutableIntStateOf(reloadSignal) }
     AndroidView(
         factory = { context ->
             WebView(context).apply {

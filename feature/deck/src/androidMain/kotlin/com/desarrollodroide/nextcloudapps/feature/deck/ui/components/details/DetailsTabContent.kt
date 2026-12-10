@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
@@ -626,7 +627,7 @@ private fun MarkdownToolbar(
 
         // Bullet list
         MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatListBulleted,
+            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
             contentDescription = "Bullet list",
             onClick = { onInsertMarkdown("\n- Item\n") }
         )

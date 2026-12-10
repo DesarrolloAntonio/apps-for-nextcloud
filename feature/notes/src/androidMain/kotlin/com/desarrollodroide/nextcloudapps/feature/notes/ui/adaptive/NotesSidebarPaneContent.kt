@@ -11,6 +11,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -221,7 +223,7 @@ fun NotesSidebarPaneContent(
                     // All Notes
                     item {
                         SidebarFilterItem(
-                            icon = Icons.Default.Notes,
+                            icon = Icons.AutoMirrored.Filled.Notes,
                             title = "All Notes",
                             isSelected = selectedCategory == null && !showFavoritesOnly,
                             onClick = onAllNotesClick,
@@ -273,7 +275,7 @@ fun NotesSidebarPaneContent(
                             }
                             val categoryCount = notes.count { it.category == category }
                             SidebarFilterItem(
-                                icon = Icons.Default.Label,
+                                icon = Icons.AutoMirrored.Filled.Label,
                                 title = category,
                                 isSelected = selectedCategory == category && !showFavoritesOnly,
                                 onClick = { onCategoryClick(category) },

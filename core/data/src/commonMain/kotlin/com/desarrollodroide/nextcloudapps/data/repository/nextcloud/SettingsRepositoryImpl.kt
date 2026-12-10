@@ -133,27 +133,6 @@ class SettingsRepositoryImpl(
         return NotesListStyle.entries.getOrElse(ordinal) { NotesListStyle.COMPACT }
     }
 
-    /**
-     * Extension function to get a String value or null if not present.
-     * Must check hasKey first: getString(key, default) returns the default for a
-     * missing key (it never throws), so the previous try/catch never produced
-     * null and a caller using `?: fallback` never saw its fallback.
-     */
-    private fun Settings.getStringOrNull(key: String): String? {
-        return if (hasKey(key)) getString(key, "") else null
-    }
-
-    /**
-     * Extension function to get an Int value or null if not present.
-     * C11 fix: getInt(key, 0) returns 0 for a missing key without throwing, so
-     * the old try/catch always returned 0 (never null). That made
-     * getThemeModeFromSettings() resolve to ordinal 0 (= DARK) on first launch
-     * instead of falling back to AUTO. hasKey() distinguishes "absent" from "0".
-     */
-    private fun Settings.getIntOrNull(key: String): Int? {
-        return if (hasKey(key)) getInt(key, 0) else null
-    }
-
     companion object {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"

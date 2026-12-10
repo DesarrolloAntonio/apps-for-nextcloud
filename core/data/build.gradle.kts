@@ -5,6 +5,12 @@ plugins {
 }
 
 kotlin {
+    // Room KMP pide un `expect object …DatabaseConstructor` por base de datos, y las clases
+    // expect/actual siguen en Beta: Kotlin avisaba en cada una. Es el patrón que documenta Room.
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(projects.core.common)

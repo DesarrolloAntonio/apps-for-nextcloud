@@ -14,6 +14,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.LabelOff
+import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -166,7 +169,7 @@ fun NotesContentPaneContent(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.ViewSidebar,
+                                        imageVector = Icons.AutoMirrored.Filled.ViewSidebar,
                                         contentDescription = "Switch to sidebar view"
                                     )
                                 }
@@ -599,7 +602,7 @@ private fun NoteCategoryChips(
                 label = { Text(category) },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Default.Label,
+                        imageVector = Icons.AutoMirrored.Filled.Label,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -618,7 +621,7 @@ private fun NoteCategoryChips(
                     label = { Text("Uncategorized") },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.LabelOff,
+                            imageVector = Icons.AutoMirrored.Filled.LabelOff,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )

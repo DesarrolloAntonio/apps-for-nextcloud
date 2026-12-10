@@ -390,9 +390,7 @@ class BookmarksRepositoryImpl(
         }
         // Soft-delete: hidden from the list immediately, the row (with its folders CSV) survives
         // until the server confirms the detaches.
-        if (existing != null) {
-            bookmarkDao.upsertBookmark(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
-        }
+        bookmarkDao.upsertBookmark(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
 
         // IMPORTANT: `DELETE /bookmark/{id}` is a HARD delete server-side. To send the bookmark to
         // trash we detach it from every parent folder (the server treats that as a soft-delete).

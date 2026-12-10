@@ -41,7 +41,7 @@ fun CardDetailsScreen(
     val isSavingCard by viewModel.isSavingCard.collectAsState()
     // Los comentarios no pasan por el ViewModel, así que su «en vuelo» se cuenta aquí y se suma al
     // de la tarjeta: para el usuario es la misma espera y merece el mismo aviso.
-    var commentWrites by remember { mutableStateOf(0) }
+    var commentWrites by remember { mutableIntStateOf(0) }
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()

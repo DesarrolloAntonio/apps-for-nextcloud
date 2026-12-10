@@ -121,7 +121,7 @@ fun BoardTabsContent(
     }
 
     // Track container width to calculate phone column width
-    var containerWidthPx by remember { mutableStateOf(0) }
+    var containerWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
     // Calculate actual column width
