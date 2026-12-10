@@ -77,6 +77,9 @@ class ShareBookmarkViewModel(
 
     private var account: NextcloudAccount? = null
 
+    /** Si el usuario ya ha elegido carpeta: desde ese momento la de la última vez no la pisa. */
+    private var folderPicked = false
+
     init {
         viewModelScope.launch { start() }
     }
@@ -110,9 +113,15 @@ class ShareBookmarkViewModel(
                     is ShareBookmarkState.Saved -> current
                     is ShareBookmarkState.Ready -> current.copy(
                         folders = folders,
-                        selectedFolderId = current.selectedFolderId.takeIf { id ->
-                            id == ROOT_FOLDER_ID || folders.any { it.id == id }
-                        } ?: ROOT_FOLDER_ID
+                        // Hasta que el usuario elige se vuelve a intentar la de la última vez: con la
+                        // caché vacía al abrir, esa carpeta no llega hasta que contesta el servidor y
+                        // antes se quedaba la raíz (2026-12-09).
+                        selectedFolderId = (
+                            if (folderPicked) current.selectedFolderId
+                            else lastFolderId ?: current.selectedFolderId
+                        )
+                            .takeIf { id -> id == ROOT_FOLDER_ID || folders.any { it.id == id } }
+                            ?: ROOT_FOLDER_ID
                     )
                     else -> ShareBookmarkState.Ready(
                         alreadySavedIn = existing?.folders?.map { id ->
@@ -132,7 +141,10 @@ class ShareBookmarkViewModel(
 
     fun onTitleChange(title: String) = updateReady { it.copy(title = title, error = null) }
 
-    fun onFolderSelected(folderId: Int) = updateReady { it.copy(selectedFolderId = folderId, error = null) }
+    fun onFolderSelected(folderId: Int) {
+        folderPicked = true
+        updateReady { it.copy(selectedFolderId = folderId, error = null) }
+    }
 
     fun save() {
         val ready = _state.value as? ShareBookmarkState.Ready ?: return

@@ -132,6 +132,29 @@ class ShareNoteViewModelTest {
         assertEquals(NO_CATEGORY, createViewModel(lastCategory = "Borrada").ready().selectedCategory)
     }
 
+    @Test
+    fun `sin notas al abrir la categoria de la ultima vez se elige cuando llegan`() = runTest {
+        // Room arranca vacío y las notas llegan después (primera sincronización). Antes la categoría
+        // de la última vez sólo se miraba en la primera emisión y la hoja se quedaba en «sin
+        // categoría» (2026-12-09).
+        val viewModel = createViewModel(lastCategory = "Casa")
+
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"))
+
+        assertEquals("Casa", viewModel.ready().selectedCategory)
+    }
+
+    @Test
+    fun `la categoria que elige el usuario no la pisa la de la ultima vez al llegar las notas`() = runTest {
+        // La pareja del anterior: una vez que el usuario ha elegido, manda él.
+        val viewModel = createViewModel(lastCategory = "Casa")
+        viewModel.onCategorySelected("Trabajo")
+
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"), testNote(id = 2, category = "Trabajo"))
+
+        assertEquals("Trabajo", viewModel.ready().selectedCategory)
+    }
+
     // MARK: - Título de la página
 
     @Test
