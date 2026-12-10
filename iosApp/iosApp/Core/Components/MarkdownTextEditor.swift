@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // Editor de markdown compartido. Vivía en `Features/Notes/`, pero lo usan Notes **y** la
-// descripción de una tarjeta de Deck, así que su sitio es `Core/Components/` (CLAUDE.md).
+// descripción de una tarjeta de Deck, así que su sitio es `Core/Components/`.
 
 /// Bridges a `UITextView` to SwiftUI so the markdown toolbar can insert syntax at the
 /// caret (or wrap the current selection) — something SwiftUI's `TextEditor` can't do

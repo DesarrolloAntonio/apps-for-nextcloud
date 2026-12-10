@@ -162,7 +162,7 @@ android {
         //
         // Tres cuentas, porque la app es de UNA sola sesión (`nextcloud_session_secure`) y los
         // tests de carpetas compartidas necesitan dueño y destinatario a la vez, cada uno en su
-        // device. Ver `docs/testplans/README.md` §6.
+        // device.
         //   A = dueña (comparte)   B = destinataria (recibe)   C = ajena (NO recibe nada)
         // La C es el control negativo: sin ella, «B ve la carpeta» pasaría igual con un bug que
         // se la enseñara a todo el mundo.
@@ -259,7 +259,7 @@ android {
     }
 }
 
-// C1 footgun guard (T0.4, REPO_AUDIT_2026-06-10): a release build without the
+// C1 footgun guard (T0.4): a release build without the
 // RELEASE_* credentials falls back to the debug keystore silently (deliberate,
 // so dev release builds still install — see buildTypes above). Shout when that
 // combination is actually scheduled so a debug-signed "release" never ships

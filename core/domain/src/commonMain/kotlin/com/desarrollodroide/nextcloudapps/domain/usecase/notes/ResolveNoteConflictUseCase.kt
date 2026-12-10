@@ -7,7 +7,7 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Resolve a deferred 412 conflict on a note (plan §5). The note stays parked in CONFLICT — its
+ * Resolve a deferred 412 conflict on a note. The note stays parked in CONFLICT — its
  * local edit preserved, the server's version stashed — until the user picks a [NoteConflictResolution].
  */
 class ResolveNoteConflictUseCase(

@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
  * cada recomposición pueda acabar hablándole a una instancia distinta, pero eso no está probado;
  * lo probado es el párrafo de arriba.
  *
- * Fila `ROT-07` de `docs/testplans/SETTINGS_LOGIN_HOME.md §4.1.1`.
+ * Fila `ROT-07` del plan de test.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
  * `UiObject2.text = …` (pone el texto de una vez), ni `input text` en ráfaga, ni una ráfaga justo
  * cuando salta el autoguardado lo hacen fallar. Así que este test se queda como cobertura del
  * recorrido, no como red de ese fallo: un test que documenta un bug y pasa igual es un test que
- * miente (`docs/testplans/README.md`).
+ * miente.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

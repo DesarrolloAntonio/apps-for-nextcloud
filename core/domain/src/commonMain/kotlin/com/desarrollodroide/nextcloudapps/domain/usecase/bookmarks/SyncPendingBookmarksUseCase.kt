@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Business-layer wrapper over [BookmarksSyncManagerContract] (mirrors SyncNotesUseCase): drains
  * queued offline bookmark mutations and refreshes from the server, and exposes the reactive
- * pending-sync count for the UI badge. F3 of docs/OFFLINE_FIRST_WRITES_PLAN.md.
+ * pending-sync count for the UI badge.
  *
  * Distinct from [SyncBookmarksUseCase], which is the older folder-hash diff helper.
  */

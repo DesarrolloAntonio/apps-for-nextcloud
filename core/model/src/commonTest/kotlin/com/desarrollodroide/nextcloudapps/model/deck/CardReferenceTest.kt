@@ -64,7 +64,7 @@ class CardReferenceTest {
     fun `una tarjeta que enlaza a otra tarjeta de Deck enseña su titulo y no la URL`() {
         // Autopass 2026-10-07, medido contra el NAS (Nextcloud 35): para `deck-card` el servidor
         // NO rellena `openGraphObject.name` con el título: pone la propia URL. El título está en
-        // `richObject.card.title`. Se veía la URL pelada (TESTING_PENDING, CARD-10).
+        // `richObject.card.title`. Se veía la URL pelada (CARD-10).
         val ref = cardReferenceOf(
             """
             {"richObjectType":"deck-card",

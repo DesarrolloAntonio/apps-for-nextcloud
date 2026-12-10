@@ -492,7 +492,7 @@ fun SettingsContent(
                         )
                     }
                     // Valorar y recomendar: las valoraciones son lo que más pesa en el ranking de
-                    // Play, y hasta ahora la app no lo pedía en ningún sitio (PROMOTION_PLAN §4, 0.5).
+                    // Play, y hasta ahora la app no lo pedía en ningún sitio.
                     SettingsRow(
                         icon = Icons.Default.Star,
                         title = "Rate on Google Play",
@@ -513,7 +513,7 @@ fun SettingsContent(
                     )
                 }
                 // La guía de marca de Nextcloud pide dejar claro que no es su app; hasta ahora el
-                // aviso sólo estaba en la ficha de Play (PROMOTION_PLAN §2 D1). Mismo texto que iOS.
+                // aviso sólo estaba en la ficha de Play. Mismo texto que iOS.
                 Text(
                     text = APP_DISCLAIMER,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),

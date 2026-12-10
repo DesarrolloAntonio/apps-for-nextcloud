@@ -63,7 +63,7 @@ class NotesRepositoryImpl(
     }
 
     /**
-     * Anti-clobber (offline-first, plan §5): never let a server fetch overwrite a row that has
+     * Anti-clobber (offline-first): never let a server fetch overwrite a row that has
      * unsynced local changes (PENDING_* / CONFLICT). Returns the ids to exclude from the cache write.
      */
     private suspend fun protectedIds(accountId: String): Set<Int> =

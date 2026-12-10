@@ -16,9 +16,9 @@ import org.junit.runner.RunWith
  *
  * Estas filas del plan estaban **bloqueadas sin saberlo**: los identificadores de los diálogos se
  * pusieron en la fase 0 pero no eran alcanzables, porque un `Dialog` abre su propia raíz de
- * composición y no heredaba `testTagsAsResourceId` (ver `docs/testplans/README.md §1.3`). Con eso
- * arreglado, esto ya se puede probar — y el segundo test es la prueba de que el arreglo sirve en
- * una ruta real de producto, no sólo en el canario.
+ * composición y no heredaba `testTagsAsResourceId`. Con eso arreglado, esto ya se puede probar — y
+ * el segundo test es la prueba de que el arreglo sirve en una ruta real de producto, no sólo en el
+ * canario.
  *
  * Todo por identificador: ni una cadena en inglés, ni una coordenada.
  */
@@ -119,7 +119,7 @@ class BookmarkActionsMenuE2ETest : BaseE2ETest() {
 
         assertTrue(
             "El diálogo de editar no expone $faltan. Si faltan TODOS y en la captura el diálogo " +
-                "se ve bien, es la trampa del Popup (README §1.3).",
+                "se ve bien, al diálogo le falta `Modifier.exposeTestTags()`.",
             faltan.isEmpty()
         )
 

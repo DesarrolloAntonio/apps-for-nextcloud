@@ -19,8 +19,7 @@ import org.koin.compose.koinInject
 /**
  * El favicon de un marcador, el que guarda el propio Nextcloud Bookmarks
  * (`GET …/bookmark/{id}/favicon`, el mismo que pinta la web). Hasta ahora las tarjetas sólo
- * dibujaban la inicial del dominio: la API y el repositorio ya lo pedían, pero nadie lo usaba
- * (BOOKMARKS_STATUS, «Preview de página + favicon»).
+ * dibujaban la inicial del dominio: la API y el repositorio ya lo pedían, pero nadie lo usaba.
  *
  * Mientras carga, si el servidor no tiene favicon o sin red y sin caché, se queda [fallback] (la
  * inicial de siempre). Sólo se quita cuando la imagen ha llegado, así que un favicon transparente

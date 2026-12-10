@@ -24,23 +24,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /**
- * Sync of Bookmarks offline changes with the server. Mirrors [NotesSyncManager]'s contract;
- * F3 of docs/OFFLINE_FIRST_WRITES_PLAN.md.
+ * Sync of Bookmarks offline changes with the server. Mirrors [NotesSyncManager]'s contract.
  *
- * - **Push** is *blind* last-write-wins (plan §5) — bookmarks/folders carry no If-Match etag, so
+ * - **Push** is *blind* last-write-wins — bookmarks/folders carry no If-Match etag, so
  *   there is no deferred 412/CONFLICT like Notes. Order is **folders → bookmarks** (a bookmark can
  *   live inside a folder created offline), mirroring Deck's board→stack→card dependency order.
  *   - CREATE dedups bookmarks by url (no server idempotency key) so a create that reached the
  *     server before a crash is ADOPTED, not duplicated.
  *   - When a folder's temporary id is reconciled to the real one, the **logical FKs** that pointed
- *     at it are rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders
- *     (gotcha Bookmarks, plan §4 point 4).
+ *     at it are rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders.
  *   - A bookmark CREATE whose `folders` CSV still references an unsynced temp folder id is
- *     deferred to a later round (plan §4 point 2).
+ *     deferred to a later round.
  *   - DELETE of a bookmark detaches it from every parent folder (server-side trash), reading the
  *     folder ids from the LOCAL `folders` CSV (no online GET).
  * - **Pull**: refresh from the server, never overwriting rows with unsynced local changes
- *   (anti-clobber, plan §5).
+ *   (anti-clobber).
  *
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate.

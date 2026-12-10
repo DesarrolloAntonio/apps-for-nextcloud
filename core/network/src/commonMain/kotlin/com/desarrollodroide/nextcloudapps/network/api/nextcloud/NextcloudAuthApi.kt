@@ -76,10 +76,10 @@ interface NextcloudAuthApi {
      *
      * Used after `POST /login/v2` to verify that the `poll.endpoint` URL the
      * server returned is actually reachable from this device *before* we
-     * enter the polling loop. This catches the `overwrite.cli.url`
-     * misconfiguration documented in
-     * `docs/SERVER_SETUP_TROUBLESHOOTING.md` — otherwise the app hangs
-     * silently polling a hostname it can't resolve.
+     * enter the polling loop. This catches a misconfigured `overwrite.cli.url`:
+     * the server builds the poll URL from that setting, not from the host the
+     * client used — otherwise the app hangs silently polling a hostname it
+     * can't resolve.
      *
      * The probe uses HEAD/GET with a short timeout and treats **any response
      * code** (including 4xx / 5xx) as "reachable" — we only care that the

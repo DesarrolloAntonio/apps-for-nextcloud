@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Offline-first behaviour of the Bookmarks repo (F3.1 of OFFLINE_FIRST_WRITES_PLAN.md):
+ * Offline-first behaviour of the Bookmarks repo (F3.1):
  * optimistic create/update/delete via [BookmarksSyncStatus], temp negative ids that never collide
  * with -1 (root), soft-delete by detaching from every parent folder, and anti-clobber on cache.
  */

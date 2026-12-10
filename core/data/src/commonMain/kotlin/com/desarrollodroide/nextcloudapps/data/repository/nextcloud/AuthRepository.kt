@@ -57,8 +57,9 @@ interface AuthRepository {
     /**
      * Post-`/login/v2` reachability probe on the poll endpoint returned by
      * the server. Guards against the `overwrite.cli.url` misconfiguration
-     * (see `docs/SERVER_SETUP_TROUBLESHOOTING.md`) — otherwise the app can
-     * hang silently polling a hostname it cannot resolve.
+     * (the server builds the poll URL from that setting, not from the host
+     * the client used) — otherwise the app can hang silently polling a
+     * hostname it cannot resolve.
      */
     suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult
 

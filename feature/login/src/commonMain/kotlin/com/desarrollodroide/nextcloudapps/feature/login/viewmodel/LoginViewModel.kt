@@ -290,8 +290,8 @@ class LoginViewModel(
                         logger.d { "Login Flow started successfully" }
                         logger.d { "Poll endpoint: ${result.pollData.endpoint}" }
 
-                        // Guard against the `overwrite.cli.url` trap documented
-                        // in docs/SERVER_SETUP_TROUBLESHOOTING.md: probe the poll
+                        // Guard against the `overwrite.cli.url` trap (the server builds
+                        // the poll URL from that setting, not from the host we used): probe the poll
                         // endpoint the server just gave us before entering the
                         // polling loop. If it's unreachable we'd otherwise hang
                         // silently for minutes showing the webview.

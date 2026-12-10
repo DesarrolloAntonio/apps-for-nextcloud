@@ -565,7 +565,7 @@ private fun SidebarFilterItem(
     // Identificador estable para los tests. Va como parámetro y no puesto en cada llamada para que
     // no se pueda olvidar: si mañana se añade un filtro, el compilador obliga a nombrarlo.
     // El nombre NO se traduce, al revés que `title` — que es justo el problema de seleccionar por
-    // texto visible. Ver docs/testplans/BOOKMARKS.md §Fase 0.
+    // texto visible.
     testTag: String
 ) {
     Surface(

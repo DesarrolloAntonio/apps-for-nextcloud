@@ -21,9 +21,9 @@ import kotlinx.coroutines.sync.Mutex
  *
  * - **Push**: drain queued create/update/delete mutations. A deferred 412 (the note changed
  *   elsewhere) is NOT propagated — the note is parked in CONFLICT with the server's version
- *   stashed for the user to resolve (plan §5).
+ *   stashed for the user to resolve.
  * - **Pull**: refresh from the server, never overwriting rows with unsynced local changes
- *   (anti-clobber, plan §5).
+ *   (anti-clobber).
  *
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate note.
@@ -70,7 +70,7 @@ class NotesSyncManager(
         }
         var synced = 0
 
-        // CREATE: temp-id rows that never reached the server. Idempotency (plan §4/§5): a create
+        // CREATE: temp-id rows that never reached the server. Idempotency: a create
         // that already reached the server before a crash must be ADOPTED, not re-POSTed — notes
         // have no server idempotency key, so a blind re-POST silently duplicates. Adopt a server
         // note matching the natural key (title+content+category) that isn't already a local row.

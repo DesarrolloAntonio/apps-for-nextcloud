@@ -11,7 +11,7 @@ import XCTest
 /// 2. **Que el ⋯ abra menú.** iOS no tenía ninguno; Android pintaba uno muerto.
 ///
 /// *Move/copy card* no se exige: en iOS todavía no está (necesita selector de tablero y pila) y se
-/// ha preferido no ofrecerla a ofrecerla muerta. Hueco anotado en `docs/testplans/DECK.md`.
+/// ha preferido no ofrecerla a ofrecerla muerta. Queda como hueco de paridad.
 final class UpcomingCardsMenuUITest: BaseUITest {
 
     private func openUpcoming() {

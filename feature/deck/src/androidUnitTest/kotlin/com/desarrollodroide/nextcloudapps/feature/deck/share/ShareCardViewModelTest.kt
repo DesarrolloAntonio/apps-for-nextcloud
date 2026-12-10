@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
  * La hoja «Add to Deck» que se abre al compartir desde otra app.
  *
  * Vive en `androidUnitTest` y no en `commonTest` porque [ShareCardViewModel] es de `androidMain`:
- * iOS comparte con su propia extensión (ver «Dónde va cada clase» en CLAUDE.md). Los fakes son los
+ * iOS comparte con su propia extensión, y en commonMain sólo va lo que usa iOS. Los fakes son los
  * de `commonTest` del módulo, que este source set ve.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -18,8 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  * De los 443 adjuntos de imagen del emulador, 30 MiB deja pasar los de ≤28 MB y bloquea 4 (tres
  * PNG de NASA y un JPG de 64 MB). Sin tope, Webb y Hubble acaban saliendo tras 20–40 s de spinner
  * (las otras dos no se han probado); con él no salen: la fila de la lista se queda sin miniatura y
- * el artículo ofrece «Open Image». Decidido el 2026-11-19. Ver `NEWS-IMG-1` en
- * `docs/NEWS_STATUS.md`.
+ * el artículo ofrece «Open Image». Decidido el 2026-11-19 (`NEWS-IMG-1`).
  *
  * Vive en `feature/ui` y no en `composeApp` para que las filas de News distingan este fallo de los
  * demás ([isImageTooLarge]); `composeApp` depende de `feature/ui`, al revés no.

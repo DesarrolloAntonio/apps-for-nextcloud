@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
  * La hoja «Save to Bookmarks» que se abre al compartir un enlace desde otra app.
  *
  * Vive en `androidUnitTest` y no en `commonTest` porque [ShareBookmarkViewModel] es de
- * `androidMain`: iOS comparte con su propia extensión (ver «Dónde va cada clase» en CLAUDE.md). Los
+ * `androidMain`: iOS comparte con su propia extensión, y en commonMain sólo va lo que usa iOS. Los
  * fakes son los de `commonTest` del módulo, que este source set ve.
  *
  * Ojo con el fake: al abrir, el ViewModel pide el árbol al servidor y el fake lo vuelca en

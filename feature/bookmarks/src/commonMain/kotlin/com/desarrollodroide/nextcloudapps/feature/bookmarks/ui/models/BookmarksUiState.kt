@@ -108,8 +108,8 @@ enum class BookmarkFilter {
      * Toda la pila existía desde hacía tiempo (`BookmarksApi(untagged=…)` → repositorio →
      * `GetBookmarksUseCase.getUntaggedBookmarks()`) y **no la llamaba nadie**: el caso de uso
      * estaba escrito y muerto. Faltaba sólo la entrada en la barra lateral. Salió comparando con
-     * la web, no leyendo el código — que es justo el punto ciego que describe
-     * `docs/testplans/README.md §1.1`.
+     * la web, no leyendo el código — que es justo el punto ciego: el código enseña lo que la app
+     * tiene, no lo que le falta.
      */
     UNTAGGED,
     TRASH;

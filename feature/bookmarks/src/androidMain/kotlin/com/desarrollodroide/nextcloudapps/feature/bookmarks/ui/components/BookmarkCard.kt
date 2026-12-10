@@ -62,7 +62,7 @@ fun BookmarkCard(
         modifier = modifier
             .fillMaxWidth()
             // `bm_row_{id}` — el id, no el titulo: el titulo lo escribe el usuario, puede repetirse
-            // y cambia al editarlo. Ver docs/testplans/BOOKMARKS.md §Fase 0.
+            // y cambia al editarlo.
             .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,

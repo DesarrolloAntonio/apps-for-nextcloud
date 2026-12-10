@@ -25,8 +25,6 @@ import java.util.Properties
  * [B] y [C] son opcionales. Si faltan en `e2e.properties`, [hasSharingAccounts] es `false` y los
  * tests de compartir deben saltarse (`Assume.assumeTrue(...)`) en vez de fallar, para que el resto
  * de la suite siga corriendo en una máquina con una sola cuenta configurada.
- *
- * Plan de test: `docs/testplans/README.md` §6.
  */
 object E2ETestConfig {
 

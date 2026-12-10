@@ -156,7 +156,7 @@ class NotesSyncManagerTest {
 
     @Test
     fun `un 412 sin poder leer la version del servidor no se presenta como conflicto`() = runTest {
-        // Autopass 2026-10-07 (TESTING_PENDING, Notes: «412 + red cortada no deja "Se…" en
+        // Autopass 2026-10-07 (Notes: «412 + red cortada no deja "Se…" en
         // conflictos»): si el GET de la nota falla justo después del 412, se aparcaba en CONFLICT
         // con el lado del servidor VACÍO — la bandeja enseñaba un conflicto contra nada, y «Keep
         // theirs» habría dejado la nota en blanco. Sin la versión remota no hay nada que decidir:

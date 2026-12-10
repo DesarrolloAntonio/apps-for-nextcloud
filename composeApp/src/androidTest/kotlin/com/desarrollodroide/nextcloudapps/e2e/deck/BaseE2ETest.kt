@@ -397,7 +397,7 @@ abstract class BaseE2ETest {
      *
      * @param account cuál de las cuentas de test. Por defecto la **A** (dueña). Los tests de
      *   carpetas compartidas pasan [E2ETestConfig.accountB] / [E2ETestConfig.accountC], pero como
-     *   la app sólo guarda una sesión, un device = una cuenta: ver `docs/testplans/README.md` §6.
+     *   la app sólo guarda una sesión, un device = una cuenta.
      */
     protected fun launchAppAuthenticated(
         account: E2ETestConfig.Account = E2ETestConfig.accountA
@@ -506,7 +506,8 @@ abstract class BaseE2ETest {
 
     /**
      * La versión general de [findBoardScrolling]: vale para tarjetas, secciones y cualquier cosa
-     * dentro de una lista perezosa. Ver `docs/testplans/README.md` §1.4.
+     * dentro de una lista perezosa, que no compone lo que queda fuera de pantalla: antes de dar algo
+     * por ausente hay que bajar a buscarlo.
      */
     protected fun findScrolling(
         selector: androidx.test.uiautomator.BySelector,
@@ -537,7 +538,7 @@ abstract class BaseE2ETest {
      * Desde el rediseño (2026-09) los borrados que no se deshacen preguntan antes —«Delete card» en
      * el tablero, «Delete permanently?» en la papelera de Bookmarks—. Un test escrito antes pulsaba
      * la entrada del menú y seguía: el diálogo se quedaba abierto, la aserción fallaba y la basura se
-     * quedaba en el servidor (y empujaba los tableros de fixture por debajo del borde, README §1.4).
+     * quedaba en el servidor (y empujaba los tableros de fixture por debajo del borde de la pantalla).
      * Se busca por texto **exacto**: el título del diálogo también contiene «Delete».
      */
     protected fun confirmDialog(button: String = "Delete", timeoutMs: Long = 5_000): Boolean {

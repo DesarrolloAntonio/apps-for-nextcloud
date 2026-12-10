@@ -23,9 +23,8 @@ import kotlin.test.assertTrue
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 
 /**
- * Regression suite for the Notes ETag/conflict fixes (C5/C6/C7 from
- * ANALISIS_OPUS_4_8.md) plus the cache-clear coupling (N3 from
- * REPO_AUDIT_2026-06-10.md). First tests of the Notes module (A25).
+ * Regression suite for the Notes ETag/conflict fixes (C5/C6/C7) plus the cache-clear coupling
+ * (N3). First tests of the Notes module (A25).
  */
 class NotesRepositoryImplTest {
 

@@ -19,7 +19,8 @@ import org.junit.runner.RunWith
  * cuyo handler es un `TODO` no tiene método que enumerar.
  *
  * Qué debía hacer lo dijo **la web**, no yo: en `/index.php/apps/deck/upcoming` cada tarjeta tiene
- * menú con 8 acciones activas. Es la regla de `docs/testplans/README.md §1.1.1`.
+ * menú con 8 acciones activas. Es la regla del proyecto: ante la duda sobre qué debe hacer la app,
+ * manda la web de Nextcloud.
  *
  * ## Qué comprueba
  *
@@ -28,7 +29,7 @@ import org.junit.runner.RunWith
  * entrada sin cablear, así que se exige la lista completa.
  *
  * *Change card color* no se pide: no existe en la app en ningún sitio, ni en tableros. Es
- * `DECK-COLOR-01` en `docs/testplans/DECK.md`, y va aparte.
+ * `DECK-COLOR-01`, y va aparte.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

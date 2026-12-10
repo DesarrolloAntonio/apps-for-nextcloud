@@ -83,7 +83,7 @@ enum BookmarkFilterOption: String, CaseIterable {
     ///
     /// **Tiene que coincidir carácter a carácter con el `testTag` de Compose** (Android usa estos
     /// mismos nombres en `BookmarksSidebarPaneContent.kt`), para que un caso del plan de test se
-    /// escriba una vez y valga en las dos plataformas. Ver `docs/testplans/BOOKMARKS.md` §Fase 0.
+    /// escriba una vez y valga en las dos plataformas.
     ///
     /// Se deriva del enum a posta: un filtro nuevo obliga al compilador a nombrarlo aquí, en vez de
     /// quedarse sin identificador y dejar ciego al test sin que nadie se entere.
