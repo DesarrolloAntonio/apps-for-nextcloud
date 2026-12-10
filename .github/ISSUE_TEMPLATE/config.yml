@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/DesarrolloAntonio/apps-for-nextcloud/discussions
+    about: Usage questions, setup help or ideas go here rather than in an issue.
+  - name: Report a security vulnerability
+    url: https://github.com/DesarrolloAntonio/apps-for-nextcloud/security/advisories/new
+    about: Please report security issues privately, never in a public issue.

@@ -1,0 +1,81 @@
+name: 🐛 Bug report
+description: Report a problem with the app
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug! Please search existing issues first.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did you install it from?
+      description: The Google Play and F-Droid builds differ only in the in-app review prompt, but it helps to know.
+      options:
+        - Google Play
+        - F-Droid / IzzyOnDroid
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - Deck
+        - Notes
+        - Bookmarks
+        - News
+        - Login / Account
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug, including steps to reproduce, what you expected, and what actually happened.
+      placeholder: |
+        1. Go to …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      placeholder: e.g. 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & OS version
+      placeholder: e.g. Pixel 6a / Android 15, or iPhone 15 / iOS 18
+  - type: input
+    id: nextcloud-version
+    attributes:
+      label: Nextcloud server version
+      placeholder: e.g. 30.0.2
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: Logcat / Xcode console output and screenshots help a lot.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmation
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

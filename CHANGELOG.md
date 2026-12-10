@@ -8,26 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Offline-first **writes** for Bookmarks: optimistic create/update/delete for bookmarks and folders, with logical-FK reconciliation and a sync-pending badge.
-- Translation scaffolding (Crowdin) and a contributor guide for localizing the app (es/de/fr).
-- Open-source community files: README, contributing guide, code of conduct, security policy, issue/PR templates, funding config.
+- The code is open source under the GNU GPL v3.
+- An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
+  `play` variant keeps the Google Play in-app review prompt.
 
-### Changed
-- Sidebar counts now reflect optimistic offline edits.
+### Fixed
+- Links inside a News article now open through the same http/https-only check as the rest of the
+  app, instead of handing any scheme from the feed to the system.
+- The share sheet for Bookmarks and Notes remembers the last folder or category even when the local
+  cache is still empty when it opens.
 
-## [1.0.0] - Unreleased
+### Removed
+- Unused code: the unfinished Maps module, the old login screen, and dead Kotlin and Swift helpers.
 
-> First public release (target). Replace the date when tagging `v1.0.0`.
+## [1.0.0] - 2026-11-24
+
+First release, on Google Play (Android). The iOS app is in this repository but not published yet.
 
 ### Added
-- Initial release of the **NextcloudApps** client suite for Nextcloud, native on **Android** (Compose Multiplatform) and **iOS** (SwiftUI) over a shared Kotlin Multiplatform core.
-- **Deck**: Kanban boards, stacks and cards with drag-and-drop, labels, assignees, comments, attachments, due dates and board sharing.
-- **Notes**: Markdown notes with categories and favorites, plus deferred conflict resolution.
-- **Bookmarks**: nested folders, tags, search, trash, and an Android share-sheet integration.
-- **News**: RSS folders and feeds with mark-as-read and starred items.
-- **Offline-first writes** across Deck/Notes/Bookmarks (optimistic Room cache + per-entity `syncStatus` + SyncManagers).
-- Adaptive phone / tablet / iPad layouts and Material 3 theming with dark mode.
-- Authentication via Nextcloud Login Flow v2 + app passwords, with multi-account support.
+- **Deck**: boards, lists and cards with drag and drop, labels, assignees, comments, attachments,
+  due dates and board sharing.
+- **Notes**: Markdown notes with categories and favorites, and conflict resolution.
+- **Bookmarks**: nested folders, tags, search, trash, and saving links from the Android share menu.
+- **News**: RSS folders and feeds, unread and starred items.
+- Offline-first writes in Deck, Notes and Bookmarks: changes are saved locally and synced later.
+- Phone and tablet layouts, Material 3 theming and dark mode.
+- Sign-in with Nextcloud Login Flow v2, app passwords or a QR code.
 
-[Unreleased]: https://github.com/DesarrolloAntonio/NextcloudApps/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/DesarrolloAntonio/NextcloudApps/releases/tag/v1.0.0
+[Unreleased]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/DesarrolloAntonio/apps-for-nextcloud/releases/tag/v1.0.0

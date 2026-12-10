@@ -1,0 +1,14 @@
+# Code owners — automatically requested for review on matching paths.
+# Last matching pattern wins. See https://docs.github.com/articles/about-code-owners
+
+# Default owner for everything
+*                       @DesarrolloAntonio
+
+# Platform entry points
+/composeApp/            @DesarrolloAntonio
+/iosApp/                @DesarrolloAntonio
+
+# Build & CI
+/gradle/                @DesarrolloAntonio
+/build-logic/           @DesarrolloAntonio
+/.github/               @DesarrolloAntonio
