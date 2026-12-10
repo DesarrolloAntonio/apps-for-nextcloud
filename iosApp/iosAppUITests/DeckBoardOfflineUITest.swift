@@ -148,6 +148,7 @@ final class DeckBoardOfflineUITest: BaseUITest {
         openBoardMenu(boardName)
         if app.buttons["Delete board"].waitForExistence(timeout: 3) {
             app.buttons["Delete board"].tap()
+            confirmBoardDeletion()
             waitFor(longWait)
         }
     }
@@ -514,6 +515,7 @@ final class DeckBoardOfflineUITest: BaseUITest {
         // ===== DELETE BOARD OFFLINE =====
         openBoardMenu(boardName)
         tapMenuItem("Delete board")
+        confirmBoardDeletion()
         waitFor(longWait)
         takeScreenshot("delete_04_deleted_offline")
 
@@ -652,6 +654,7 @@ final class DeckBoardOfflineUITest: BaseUITest {
 
         openBoardMenu(renamedName)
         tapMenuItem("Delete board")
+        confirmBoardDeletion()
         waitFor(longWait)
         takeScreenshot("crud_06_deleted_offline")
 
