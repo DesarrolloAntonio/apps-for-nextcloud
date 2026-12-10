@@ -1,4 +1,4 @@
-# https://editorconfig.org — lo mínimo que piden las reglas del proyecto (CLAUDE.md: 4 espacios,
+# https://editorconfig.org — lo mínimo que piden las reglas del proyecto (CONTRIBUTING.md: 4 espacios,
 # líneas de 120 como mucho, estilo oficial de Kotlin).
 root = true
 

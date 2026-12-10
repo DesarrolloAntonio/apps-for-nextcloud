@@ -14,7 +14,7 @@ Qué hace, para cada base con migración:
 4. Compara el resultado con `2.json`: columnas, índices y claves ajenas, y que no
    se haya perdido ni una fila.
 
-Lo que NO cubre y hay que hacer en un device (ver `docs/TESTING_PENDING.md`):
+Lo que NO cubre y hay que probar en un dispositivo:
 
 - Que Room **reviente** al subir de versión sin `Migration`. Comprobado a mano el
   2026-09-03 subiendo Notes a v2 sin migración: `IllegalStateException: A migration

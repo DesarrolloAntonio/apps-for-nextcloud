@@ -25,7 +25,7 @@
 # contraseña real, y funcionan aunque la cuenta tenga 2FA — con 2FA, la contraseña de la cuenta
 # devuelve 401 por Basic Auth.
 #
-# Ver docs/testplans/README.md §6.
+# Cómo preparar el servidor: composeApp/src/androidTest/…/e2e/deck/E2E_SERVER_SETUP.md.
 
 # OJO: `set -e` NO se pone aquí. Este fichero se usa con `source`, así que corre en la shell del
 # usuario: un `set -e` le cerraría el terminal entero al primer fallo.
@@ -47,7 +47,7 @@ PROPS="$REPO_ROOT/e2e.properties"
 
 if [[ ! -f "$PROPS" ]]; then
   echo "e2e-env: no existe $PROPS" >&2
-  echo "         copia la plantilla de docs/testplans/BOOKMARKS.md §Cuentas y rellénala." >&2
+  echo "         copia e2e.properties.example a e2e.properties y rellénalo." >&2
   return 1 2>/dev/null || exit 1
 fi
 
