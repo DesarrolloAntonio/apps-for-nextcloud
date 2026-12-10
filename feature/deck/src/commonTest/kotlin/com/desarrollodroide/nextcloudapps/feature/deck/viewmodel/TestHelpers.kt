@@ -342,11 +342,22 @@ class FakeCardRepository : CardRepository {
 
     override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) =
         Result.success(allCardsFlow.value.firstOrNull { it.id == cardId } ?: testCard(id = cardId))
-    override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = createCardResult
+    /** Cada `createCard`: (boardId, stackId, request). Lo que se manda, no lo que se contesta. */
+    val createCardCalls = mutableListOf<Triple<Int, Int, CreateCardRequest>>()
+    /** Si está puesto, `createCard` no contesta hasta que se complete: una red lenta. */
+    var createCardGate: CompletableDeferred<Unit>? = null
+    override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest): Result<Card> {
+        createCardCalls.add(Triple(boardId, stackId, request))
+        createCardGate?.await()
+        return createCardResult
+    }
     override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = createCardResult
     val updateCardRequests = mutableListOf<UpdateCardRequest>()
+    /** (boardId, stackId, cardId) de cada `updateCard`, en el mismo orden que [updateCardRequests]. */
+    val updateCardTargets = mutableListOf<Triple<Int, Int, Int>>()
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest): Result<Card> {
         updateCardRequests.add(request)
+        updateCardTargets.add(Triple(boardId, stackId, cardId))
         return updateCardResult
     }
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = deleteCardResult

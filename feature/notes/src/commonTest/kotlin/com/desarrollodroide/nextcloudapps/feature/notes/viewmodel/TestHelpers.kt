@@ -77,6 +77,7 @@ class FakeNotesRepository : NotesRepository {
 
     val getNotesCalls = mutableListOf<String?>() // category param
     val createNoteCalls = mutableListOf<String>() // title
+    val createNoteArgs = mutableListOf<Triple<String, String, String>>() // title, content, category
     val updateNoteCalls = mutableListOf<UpdateNoteCall>()
     val deleteNoteCalls = mutableListOf<Int>()
     var clearLocalCacheCalls = 0
@@ -101,8 +102,17 @@ class FakeNotesRepository : NotesRepository {
         return getNotesResult
     }
 
-    override suspend fun getNote(account: NextcloudAccount, noteId: Int): Result<Note> =
-        Result.success(notesFlow.value.firstOrNull { it.id == noteId } ?: testNote(id = noteId))
+    /** Ids pedidos a [getNote], en orden. */
+    val getNoteCalls = mutableListOf<Int>()
+
+    /** Si está puesto, [getNote] contesta esto (la versión del servidor) en vez de la de la caché. */
+    var getNoteResult: Result<Note>? = null
+
+    override suspend fun getNote(account: NextcloudAccount, noteId: Int): Result<Note> {
+        getNoteCalls.add(noteId)
+        return getNoteResult
+            ?: Result.success(notesFlow.value.firstOrNull { it.id == noteId } ?: testNote(id = noteId))
+    }
 
     override suspend fun createNote(
         account: NextcloudAccount,
@@ -112,6 +122,7 @@ class FakeNotesRepository : NotesRepository {
         favorite: Boolean
     ): Result<Note> {
         createNoteCalls.add(title)
+        createNoteArgs.add(Triple(title, content, category))
         return createNoteResult ?: Result.success(
             testNote(id = 100, title = title, content = content, category = category, favorite = favorite)
         )
