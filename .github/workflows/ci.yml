@@ -13,9 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Tests and lint run on separate runners: one after the other on the same machine, the Gradle and
-  # Kotlin daemons left by the tests plus lint ran out of memory and GitHub cancelled the step
-  # (2026-12-10, on the 7 GB runners of private repositories).
+  # Tests and lint run on separate runners, in parallel; each needs a full machine's memory.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -28,6 +26,17 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # The project's gradle.properties asks for 8 GB for Gradle and another 8 GB for the Kotlin
+      # daemon; the runners of private repositories have ~7 GB and the build got killed (exit 143)
+      # when it reached composeApp. A gradle.properties in the Gradle user home takes precedence.
+      - name: Fit Gradle into the runner
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
+            'kotlin.compiler.execution.strategy=in-process' \
+            'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
 
       - name: Unit tests (all modules)
         run: ./gradlew test --continue
@@ -52,6 +61,17 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # The project's gradle.properties asks for 8 GB for Gradle and another 8 GB for the Kotlin
+      # daemon; the runners of private repositories have ~7 GB and the build got killed (exit 143)
+      # when it reached composeApp. A gradle.properties in the Gradle user home takes precedence.
+      - name: Fit Gradle into the runner
+        run: |
+          mkdir -p ~/.gradle
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' \
+            'kotlin.compiler.execution.strategy=in-process' \
+            'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
 
       # Blocking: the only errors (RestrictedApi in Theme.android.kt) are suppressed with a reason,
       # so a new lint error fails the build. Debug variants only: `lintDebug` covers every library
