@@ -178,6 +178,14 @@ class BaseUITest: XCTestCase {
         }
     }
 
+    /// Taps "Delete" in the "Delete board?" alert the app shows since 2026-11-14. Without it the
+    /// board stays, and so does the test data on the server.
+    func confirmBoardDeletion() {
+        let confirm = app.alerts.buttons["Delete"]
+        XCTAssert(confirm.waitForExistence(timeout: 5), "The 'Delete board?' alert should appear")
+        confirm.tap()
+    }
+
     // MARK: - Wait Helpers
 
     /// Simple wait for a number of seconds.

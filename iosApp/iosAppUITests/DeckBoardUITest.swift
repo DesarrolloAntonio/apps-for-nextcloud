@@ -119,6 +119,7 @@ final class DeckBoardUITest: BaseUITest {
         openBoardMenu(boardName)
         if app.buttons["Delete board"].waitForExistence(timeout: 3) {
             app.buttons["Delete board"].tap()
+            confirmBoardDeletion()
             waitFor(longWait)
         }
     }
@@ -132,6 +133,14 @@ final class DeckBoardUITest: BaseUITest {
             if app.staticTexts[boardName].exists { return true }
         }
         return app.staticTexts[boardName].exists
+    }
+
+    /// Scrolls the board list to its end.
+    private func scrollToEnd(swipes: Int = 3) {
+        for _ in 0..<swipes {
+            app.swipeUp()
+            waitFor(0.5)
+        }
     }
 
     /// Closes any open sheet by tapping Cancel, Close, or the back chevron.
@@ -334,18 +343,26 @@ final class DeckBoardUITest: BaseUITest {
         )
         takeScreenshot("crud_06_clone_archived")
 
-        // Expand "Archived" section to find the archived clone
-        let archivedSection = app.staticTexts["Archived"]
-        if archivedSection.waitForExistence(timeout: timeout) {
-            archivedSection.tap()
+        // Expand the archived boards. Since the Mist redesign the header reads "Archived (N)" and
+        // has a Show/Hide button; there's no "Archived" text to tap any more.
+        // The header is the last thing in the list and starts out under the floating search bar,
+        // which takes the tap: scroll to the end first, and again after expanding.
+        let archivedToggle = app.buttons["deck_archived_toggle"]
+        XCTAssert(
+            archivedToggle.waitForExistence(timeout: timeout),
+            "Archived section should appear after archiving the clone"
+        )
+        scrollToEnd()
+        if !app.staticTexts[cloneBoardName].exists {
+            archivedToggle.tap()
             waitFor(mediumWait)
         }
+        scrollToEnd()
         takeScreenshot("crud_07_archived_expanded")
 
         // ===== 6. UNARCHIVE THE CLONE =====
-        // The clone should be visible in the archived section
         XCTAssert(
-            app.staticTexts[cloneBoardName].waitForExistence(timeout: timeout),
+            findBoardWithScroll(cloneBoardName),
             "Clone should be visible in archived section"
         )
 
