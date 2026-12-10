@@ -266,7 +266,6 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Dos scrolls a mano no bastan: la sección *Archived* vive al FINAL de la lista de
         // tableros y la cuenta de pruebas acumula unos cuantos. `findScrolling` baja hasta
         // encontrarla (o hasta agotar la lista) en vez de rendirse a la segunda.
-        // Ver `docs/testplans/README.md` §1.4.
         val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
         archivedSection.click()
         waitFor(1500)

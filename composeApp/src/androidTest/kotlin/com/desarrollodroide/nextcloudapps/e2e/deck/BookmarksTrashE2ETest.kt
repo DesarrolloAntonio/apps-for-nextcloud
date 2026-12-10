@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
  *    Delete permanently (the regular Edit / Open in browser / Move to
  *    folder / Delete entries are hidden because `inTrash = true`).
  *  - Restore actually brings the bookmark back into All bookmarks (runtime
- *    exercised in verified session; see `docs/BOOKMARKS_PRE_RELEASE_STATUS.md`).
+ *    exercised in verified session).
  *  - Permanent delete removes the bookmark from Trash *and* the server
  *    (so a subsequent `GET /folder/{id}/bookmarks/{id}` returns 404).
  *
@@ -160,7 +160,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
      */
     private fun openBookmarkMenu(bookmarkTitle: String): Boolean {
         // Bajando la lista: el marcador recién creado puede caer por debajo del borde y un
-        // `LazyColumn` no compone lo que no se ve. Ver README §1.4.
+        // `LazyColumn` no compone lo que no se ve.
         //
         // Y si aun así no está, es que no estamos en la lista: crear un marcador desde el «+» de
         // la barra lateral deja la pantalla en la propia barra, no en la lista de marcadores. Se

@@ -63,7 +63,7 @@ class BookmarksRepositoryImpl(
     }
 
     /**
-     * Anti-clobber (plan §5): never let a server fetch overwrite a row with unsynced local changes.
+     * Anti-clobber: never let a server fetch overwrite a row with unsynced local changes.
      * Returns the bookmark ids to exclude from a cache write.
      */
     private suspend fun protectedIds(accountId: String): Set<Int> =

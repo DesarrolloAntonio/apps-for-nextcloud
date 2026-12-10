@@ -18,10 +18,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Tests for the Bookmarks DTO↔Domain network mappers. Pure functions, untested until now
- * (DECK_UNIT_TESTS_PENDING "Network Mappers" gap). The interesting case is [FolderDTO.toDomain]
- * coalescing a missing/null `parent_folder` to -1 (root) — trashed folders come back without it
- * and a required field would crash the Trash filter (P0-11).
+ * Tests for the Bookmarks DTO↔Domain network mappers. Pure functions, untested until now. The
+ * interesting case is [FolderDTO.toDomain] coalescing a missing/null `parent_folder` to -1 (root) —
+ * trashed folders come back without it and a required field would crash the Trash filter (P0-11).
  */
 class BookmarksMappersTest {
 

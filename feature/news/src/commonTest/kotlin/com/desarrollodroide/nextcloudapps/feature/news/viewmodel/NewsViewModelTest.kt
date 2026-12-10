@@ -465,8 +465,8 @@ class NewsViewModelTest {
     @Test
     fun `en la pantalla de feeds, All no carga la cuenta entera`() = runTest {
         // La pareja negativa: la pantalla de entrada sólo enseña feeds, y cargar todos los
-        // artículos —con su cuerpo— para no pintarlos es tirar memoria (el aviso S10 del
-        // inventario: 9.470 artículos y ~50 MB de cuerpos en la cuenta real).
+        // artículos —con su cuerpo— para no pintarlos es tirar memoria (el aviso S10: 9.470
+        // artículos y ~50 MB de cuerpos en la cuenta real).
         setupSession()
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
         val viewModel = createViewModel()

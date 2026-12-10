@@ -119,7 +119,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         repeat(intentos) { intento ->
             try {
                 // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta
-                // por debajo del borde no existe en el árbol. Ver README §1.4.
+                // por debajo del borde no existe en el árbol.
                 var cardTitle = findInColumn(By.text(cardName))
                     ?: throw AssertionError("Could not find card: $cardName ni bajando la columna")
 
@@ -242,7 +242,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
      *
      * Hace falta un plazo, y no un `sleep` fijo, para las escrituras **sin red**: el repositorio
      * intenta el PUT primero y sólo escribe en local cuando la llamada se rinde, así que el valor
-     * nuevo tarda unos seis segundos en salir en pantalla (medido: 6,03 s). Ver TESTING_PENDING.
+     * nuevo tarda unos seis segundos en salir en pantalla (medido: 6,03 s).
      *
      * Mira SIN desplazarse, a propósito: una versión anterior bajaba en cada vuelta y en veinte
      * segundos se iba al final de la descripción, dejando fuera de pantalla justo la fila que

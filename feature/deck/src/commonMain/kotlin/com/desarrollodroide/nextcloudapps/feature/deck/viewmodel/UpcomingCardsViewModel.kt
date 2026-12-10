@@ -128,8 +128,8 @@ class UpcomingCardsViewModel(
      * además marca el tablero como disponible sin conexión — apuntar los 7 tableros a sincronización
      * offline porque el usuario abrió una lista sería un efecto secundario que no ha pedido.
      *
-     * Es de red y en serie a posta: son N peticiones, y lanzarlas a la vez contra un Nextcloud
-     * doméstico es justo lo que provocó el 429 del 2026-08-13 (ver `SERVER_SETUP_TROUBLESHOOTING`).
+     * Es de red y en serie a posta: son N peticiones, y no hace falta lanzarlas a la vez contra un
+     * Nextcloud doméstico, que suele ir justo de recursos.
      * La lista no espera a que termine: lo que ya esté en Room se pinta desde el primer momento y
      * el resto va apareciendo.
      */
@@ -195,7 +195,7 @@ class UpcomingCardsViewModel(
     // La web tiene menú ⋮ en *Upcoming cards* con las MISMAS acciones que en un tablero
     // (comprobado en `/index.php/apps/deck/upcoming` el 2026-08-14: cambiar color, detalles,
     // editar título, asignarme, marcar hecha, mover/copiar, archivar, borrar). La app pintaba ahí
-    // un ⋮ que no abría nada — ver `ABS-05` en `docs/testplans/README.md §1.1`.
+    // un ⋮ que no abría nada (`ABS-05`).
     //
     // Lo que faltaba para cablearlo era el **tablero**: todas las operaciones de `ManageCardsUseCase`
     // piden `boardId` + `stackId`, y una `Card` sólo lleva `stackId`. Se resuelve con

@@ -27,8 +27,7 @@ internal data class ReviewState(
 }
 
 /**
- * **Cuándo** pedir la valoración de Play (PROMOTION_PLAN §4, 0.6). Pura, para poder probarla sin
- * dispositivo.
+ * **Cuándo** pedir la valoración de Play. Pura, para poder probarla sin dispositivo.
  *
  * La regla: quien lleva al menos [MIN_DAYS_SINCE_FIRST_USE] días con la app y la ha abierto en
  * [MIN_USAGE_DAYS] días distintos ya sabe si le sirve; a quien la acaba de instalar no se le

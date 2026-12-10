@@ -13,8 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Los 10 filtros del sidebar de Bookmarks — `FIL-01`..`FIL-13` de
- * `docs/testplans/BOOKMARKS.md`.
+ * Los 10 filtros del sidebar de Bookmarks — filas `FIL-01`..`FIL-13` del plan de test.
  *
  * ## Qué demuestra, y por qué así
  *
@@ -339,7 +338,7 @@ class BookmarksFilterE2ETest : BaseE2ETest() {
             "hay que volver atrás, así que los toques NO se solapan y la carrera que persigue no " +
             "puede darse. Medido 2026-08-14: 6 ejecuciones, el fallo salta entre " +
             "'No se pudo pulsar bm_filter_frequent' y la aserción final — flaky, no determinista. " +
-            "Reactivar cuando corra en AT/IT (regla de la matriz, testplans/README §4)."
+            "Reactivar cuando la suite corra en una tablet."
     )
     @Test
     fun filtrosRapidosSeguidos_ganaElUltimo() {

@@ -218,7 +218,7 @@ struct UpcomingCardsView: View {
     ///
     /// *Move/copy card* no está: necesita un selector de tablero y pila, y **antes que una entrada
     /// que no hace nada, ninguna** — es la misma regla que cerró `ABS-04` y `ABS-05`. Queda
-    /// anotado como hueco de paridad en `docs/testplans/DECK.md`.
+    /// como hueco de paridad.
     private func menu(for card: Card) -> UpcomingCardMenu {
         UpcomingCardMenu(
             isAssignedToMe: isAssignedToMe(card),

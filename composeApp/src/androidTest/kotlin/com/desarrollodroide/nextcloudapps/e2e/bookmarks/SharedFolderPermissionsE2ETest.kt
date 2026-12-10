@@ -34,7 +34,7 @@ import java.util.Base64
  *
  * Esto no se puede probar con una sola: hace falta que **A** comparta y que **B** sea quien mira.
  * Con la cuenta A todas las carpetas son propias y el camino nuevo no se ejercita nunca — que es
- * justo por qué el fallo llegó hasta el usuario. Ver `E2ETestConfig` y `README.md` §6.
+ * justo por qué el fallo llegó hasta el usuario. Ver `E2ETestConfig`.
  *
  * El montaje va por API a posta: hacerlo por UI metería el flujo de compartir (otro camino, otros
  * fallos) dentro de un test que va de permisos.

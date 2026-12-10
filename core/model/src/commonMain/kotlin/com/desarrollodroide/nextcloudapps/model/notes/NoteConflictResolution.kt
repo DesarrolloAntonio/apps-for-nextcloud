@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.model.notes
 
 /**
- * How the user chooses to resolve a deferred 412 conflict on a note (plan §5).
+ * How the user chooses to resolve a deferred 412 conflict on a note.
  *
  * - [KEEP_LOCAL]  — overwrite the server with the local edit (using the server's current ETag).
  * - [KEEP_REMOTE] — discard the local edit and adopt the server's version.

@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 /**
  * [BookmarksSyncManager] drain behaviour (F3.1): CREATE always POSTs (the server upserts by url),
  * UPDATE is a blind last-write-wins push, DELETE detaches from every parent folder, and the pull
- * never overwrites rows with unsynced local changes (anti-clobber, plan §5).
+ * never overwrites rows with unsynced local changes (anti-clobber).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksSyncManagerTest {

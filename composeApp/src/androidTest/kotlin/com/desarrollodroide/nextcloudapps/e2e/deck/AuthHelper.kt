@@ -27,7 +27,7 @@ object AuthHelper {
      *   lo que quieren todos los tests que no van de compartir. Para los shares se pasa
      *   [E2ETestConfig.accountB] o [E2ETestConfig.accountC] — pero ojo: la app **sólo guarda una
      *   sesión**, así que inyectar B **sustituye** a A en ese device. Dos cuentas a la vez exige
-     *   dos devices (ver `docs/testplans/README.md` §6).
+     *   dos devices.
      */
     fun injectAuthenticatedSession(
         account: E2ETestConfig.Account = E2ETestConfig.accountA,

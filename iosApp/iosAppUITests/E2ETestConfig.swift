@@ -25,8 +25,6 @@ import Foundation
 /// cada uno. La cuenta C no recibe nada y existe como control negativo — sin ella, «B ve la
 /// carpeta compartida» pasaría igual con un bug que se la enseñara a todo el mundo.
 ///
-/// Plan de test: `docs/testplans/README.md` §6.
-///
 /// NOTE: Earlier revisions of this file shipped a real server URL, username
 /// and app-password as defaults. Those were removed on 2026-04-18 (P0-8).
 /// If you cloned before that date, revoke the app-password on the server and

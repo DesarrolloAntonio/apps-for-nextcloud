@@ -80,7 +80,7 @@ interface BookmarkDao {
     }
 
     /**
-     * Mark a pushed bookmark SYNCED (plan §5 — bookmarks carry no If-Match etag).
+     * Mark a pushed bookmark SYNCED (bookmarks carry no If-Match etag).
      *
      * QA17-07-02: `pendingFields` se limpia aquí; ya subió, así que lo apuntado deja de valer.
      */

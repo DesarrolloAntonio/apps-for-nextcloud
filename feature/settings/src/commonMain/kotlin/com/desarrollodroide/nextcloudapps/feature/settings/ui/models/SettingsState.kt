@@ -7,7 +7,7 @@ import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
  *
  * Vive en commonMain y NO en androidMain con el resto de la pantalla porque **Swift lo consume**
  * (`iosApp/Core/Auth/AuthManager.swift`). La carpeta se llama `ui/` pero aquí no hay Compose: es
- * del cierre compartido. Ver «Dónde va cada clase» en CLAUDE.md.
+ * de lo que comparten las dos plataformas.
  */
 data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.AUTO,

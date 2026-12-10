@@ -26,7 +26,7 @@ import java.util.regex.Pattern
  * La hoja del Login Flow v2 es un `ModalBottomSheet` con un `WebView` dentro. Con los gestos de la
  * hoja activos, el arrastre vertical se lo quedaba la hoja: la página del NAS casi no se desplazaba
  * (en horizontal «Log in» quedaba fuera de alcance) y **arrastrar hacia abajo cerraba la hoja y
- * cancelaba el login** a mitad. Medido en el emulador el 2026-09-17 (campaña `docs/qa/2026-09-17`).
+ * cancelaba el login** a mitad. Medido en el emulador el 2026-09-17.
  *
  * ## El oráculo
  *

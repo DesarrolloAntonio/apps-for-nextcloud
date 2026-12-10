@@ -16,14 +16,14 @@ import org.junit.runner.RunWith
  *
  * ## Por qué existe
  *
- * Lo encontró el usuario mirando su Pixel, no el catálogo de tests: la sección *Account* era
- * **sólo** el botón de cerrar sesión, y la app no decía por ningún lado con qué cuenta trabajaba —
- * ni en Android ni en iOS. Los 295 escenarios de los cuatro planes no lo cubrían porque estaban
- * derivados **del código**, y eso enumera lo que la app tiene: una funcionalidad ausente no deja
- * nada que enumerar. El eje que sí lo caza está en `docs/testplans/README.md §1.1`.
+ * Lo encontró el usuario mirando su Pixel, no el catálogo de tests: en Android la sección *Account*
+ * era **sólo** el botón de cerrar sesión, y la app no decía por ningún lado con qué cuenta trabajaba.
+ * iOS sí lo enseñaba, así que era un fallo de paridad. Los 295 escenarios de los cuatro planes no lo
+ * cubrían porque ninguno tocaba Settings; con un plan de Settings, comparar Android con iOS lo habría
+ * cazado solo.
  *
- * Este test es la fila `ABS-01` de `docs/testplans/SETTINGS_LOGIN_HOME.md`, y por convención del
- * arnés **nació en rojo**: antes del arreglo no existía nada que aseverar.
+ * Este test es la fila `ABS-01` del plan de test, y por convención del arnés **nació en rojo**:
+ * antes del arreglo no existía nada que aseverar.
  *
  * ## El oráculo
  *

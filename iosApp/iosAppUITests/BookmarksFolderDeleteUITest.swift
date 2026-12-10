@@ -9,8 +9,8 @@ import XCTest
 /// el mismo día: `DELETE /folder/{id}` sale y la carpeta desaparece del servidor—, así que el fallo,
 /// si lo hay, es de iOS.
 ///
-/// Ningún test cubría esto. `FLD-05` estaba en `docs/testplans/BOOKMARKS.md` marcado ⬜, como otros
-/// 347 escenarios de los cinco planes.
+/// Ningún test cubría esto. `FLD-05` estaba en el plan de test marcado ⬜, como otros 347 escenarios
+/// de los cinco planes.
 ///
 /// ## Qué mira, y por qué así
 ///
@@ -28,7 +28,7 @@ import XCTest
 /// repetir y no depende de que nadie deje datos preparados en la cuenta.
 final class BookmarksFolderDeleteUITest: BaseUITest {
 
-    /// Carpeta padre de la cuenta de pruebas. Ver `docs/testplans/BOOKMARKS.md` §fixture.
+    /// Carpeta padre de la cuenta de pruebas.
     private let parentFolderId = 6
     private var childFolderId: Int?
     private var childTitle = ""

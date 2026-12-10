@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
  * `settings put system user_rotation` que no llega a rotar deja el test en verde sin haber probado
  * nada, que es exactamente como este fallo se había estado escapando.
  *
- * Filas `ROT-01` y `ROT-03` de `docs/testplans/SETTINGS_LOGIN_HOME.md §4.1.1`.
+ * Filas `ROT-01` y `ROT-03` del plan de test.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
