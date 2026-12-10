@@ -147,13 +147,19 @@ class BaseUITest: XCTestCase {
     }
 
     /// Open a board by name from the board list.
+    ///
+    /// En el iPad el nombre sale dos veces (la fila de la barra lateral y el título del detalle), y
+    /// tocar `app.staticTexts[nombre]` falla por ambiguo: se toca el que está más a la izquierda, que
+    /// es la fila de la lista.
     func openBoard(_ boardName: String) {
-        let board = app.staticTexts[boardName]
+        let board = app.staticTexts[boardName].firstMatch
         XCTAssert(
             board.waitForExistence(timeout: timeout),
             "Board '\(boardName)' should be visible"
         )
-        board.tap()
+        let rows = app.staticTexts.matching(identifier: boardName).allElementsBoundByIndex
+            .filter { $0.exists && $0.isHittable }
+        (rows.min { $0.frame.minX < $1.frame.minX } ?? board).tap()
         waitFor(longWait)
     }
 
@@ -191,6 +197,41 @@ class BaseUITest: XCTestCase {
     func waitForButton(_ label: String, timeout: TimeInterval? = nil) -> Bool {
         let t = timeout ?? self.timeout
         return app.buttons[label].waitForExistence(timeout: t)
+    }
+
+    // MARK: - Board Scroll Helpers
+
+    /// ¿Está el centro del elemento dentro de la pantalla? En el tablero del iPhone no caben todas
+    /// las columnas: una que se sale `exists`, pero tocarla falla con «Activation point invalid».
+    func isOnScreen(_ element: XCUIElement) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        return app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    /// Desliza el tablero hasta que `element` quede en pantalla. Su `frame` dice hacia dónde: si está
+    /// a la derecha se desliza a la izquierda, y al revés; si está por debajo, hacia arriba.
+    ///
+    /// Antes los tests suponían que su columna se veía, y bastaba una columna de más delante (una
+    /// `QA_E2E_*` de Android, restos de una pasada fallida) para que fallaran en el iPhone.
+    @discardableResult
+    func scrollBoardUntilOnScreen(_ element: XCUIElement, maxSwipes: Int = 8) -> Bool {
+        for _ in 0..<maxSwipes {
+            if isOnScreen(element) { return true }
+            guard element.exists else { return false }
+            let frame = element.frame
+            if frame.midX > app.frame.maxX {
+                app.swipeLeft()
+            } else if frame.midX < app.frame.minX {
+                app.swipeRight()
+            } else if frame.midY > app.frame.maxY {
+                app.swipeUp()
+            } else {
+                app.swipeDown()
+            }
+            waitFor(0.5)
+        }
+        return isOnScreen(element)
     }
 
     // MARK: - Scroll Helpers
@@ -279,9 +320,11 @@ extension XCUIElement {
             typeText(text)
             return
         }
-        // Select all and delete
-        tap(withNumberOfTaps: 3, numberOfTouches: 1)
-        typeText(XCUIKeyboardKey.delete.rawValue)
+        // Cursor al final y se borra carácter a carácter. El triple toque de antes no vale: en iOS 27
+        // selecciona sólo la «palabra», y en «UITEST_STK_845229» se llevaba el final y dejaba
+        // «UITEST_STK_» delante del nombre nuevo (2026-12-09).
+        coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentValue.count))
         typeText(text)
     }
 }

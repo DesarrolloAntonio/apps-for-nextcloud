@@ -124,6 +124,7 @@ final class DeckStackUITest: BaseUITest {
         // Use the unique accessibilityIdentifier for the stack menu
         let menuButton = app.buttons["stack_menu_\(stackName)"]
         if menuButton.waitForExistence(timeout: timeout) {
+            scrollBoardUntilOnScreen(menuButton)
             menuButton.tap()
         } else {
             // Fallback: long-press on the stack text

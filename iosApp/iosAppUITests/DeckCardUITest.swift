@@ -47,7 +47,11 @@ final class DeckCardUITest: BaseUITest {
         let addCardButton = app.buttons["add_card_\(stackName)"]
         XCTAssert(
             addCardButton.waitForExistence(timeout: timeout),
-            "Add Card button for '\(stackName)' should be visible"
+            "Add Card button for '\(stackName)' should exist"
+        )
+        XCTAssert(
+            scrollBoardUntilOnScreen(addCardButton),
+            "Add Card button for '\(stackName)' should be on screen"
         )
         addCardButton.tap()
         waitFor(shortWait)
@@ -102,6 +106,12 @@ final class DeckCardUITest: BaseUITest {
         let screenBounds = app.frame
         let screenCenterX = screenBounds.midX
 
+        // La tarjeta puede estar en una columna fuera de pantalla: primero se lleva a la vista.
+        let anyMatch = app.staticTexts[cardName].firstMatch
+        if anyMatch.waitForExistence(timeout: timeout) {
+            scrollBoardUntilOnScreen(anyMatch)
+        }
+
         // Find all matching card texts and select the one closest to screen center
         let predicate = NSPredicate(format: "label == %@", cardName)
         let allCards = app.staticTexts.matching(predicate).allElementsBoundByIndex
@@ -147,17 +157,19 @@ final class DeckCardUITest: BaseUITest {
 
         for button in cardMenuButtons {
             let btnFrame = button.frame
-            // Only consider buttons within screen bounds
-            guard screenBounds.contains(CGPoint(x: btnFrame.midX, y: btnFrame.midY)) else { continue }
-            // Check if button is near the card's Y position
+            // El botón de la misma tarjeta: a su altura y en su misma columna. NO se exige que esté en
+            // pantalla: en el iPhone, con la tarjeta en `stack2`, el botón (borde derecho) se queda
+            // fuera aunque el título se vea, y descartarlo mandaba al long-press, que no abre menú.
             let yDist = abs(btnFrame.midY - cardFrame.midY)
-            if yDist < 50 && yDist < bestButtonDistance {
+            let sameColumn = btnFrame.minX > cardFrame.minX && btnFrame.minX - cardFrame.maxX < 300
+            if yDist < 50 && sameColumn && yDist < bestButtonDistance {
                 bestButtonDistance = yDist
                 bestButton = button
             }
         }
 
         if let menuButton = bestButton {
+            scrollBoardUntilOnScreen(menuButton)
             menuButton.tap()
         } else {
             // Fallback: long-press on the card to open context menu
@@ -180,12 +192,19 @@ final class DeckCardUITest: BaseUITest {
     /// Deletes a card via its menu.
     private func deleteCard(_ cardName: String) {
         guard cardExists(cardName) else { return }
+        let before = app.staticTexts.matching(identifier: cardName).count
 
         openCardMenu(cardName)
         if app.buttons["Delete card"].waitForExistence(timeout: 3) {
             app.buttons["Delete card"].tap()
             waitFor(longWait)
         }
+        // Una limpieza que falla en silencio deja basura en `card_tests`, y esa basura rompe la
+        // pasada siguiente (2026-12-09: una columna de más empujaba `stack1` fuera de la pantalla).
+        XCTAssert(
+            app.staticTexts.matching(identifier: cardName).count < before,
+            "Cleanup: card '\(cardName)' should have been deleted"
+        )
     }
 
     /// Toggles "Show Archived" via the View options menu.
@@ -517,9 +536,7 @@ final class DeckCardUITest: BaseUITest {
         XCTAssert(verifyNoErrors(), "Should not show errors")
 
         // ===== CLEANUP =====
-        // Card is in stack2, swipe left to make it fully visible
-        app.swipeLeft()
-        waitFor(shortWait)
+        // Card is in stack2: openCardMenu scrolls the board to it
         deleteCard(cardName)
     }
 
@@ -575,9 +592,7 @@ final class DeckCardUITest: BaseUITest {
         deleteCard(cardName)
         waitFor(shortWait)
 
-        // Delete copy in stack2
-        app.swipeLeft()
-        waitFor(shortWait)
+        // Delete copy in stack2 (openCardMenu scrolls the board to it)
         deleteCard(cardName)
     }
 
