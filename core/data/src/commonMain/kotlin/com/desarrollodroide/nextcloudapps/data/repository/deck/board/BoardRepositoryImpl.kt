@@ -104,47 +104,6 @@ class BoardRepositoryImpl(
         }
     }
     
-    // TODO: IMPLEMENT FULL SYNC OF RELATED ENTITIES
-    //
-    // ✅ Already implemented with details=true:
-    //    - Boards (main structure)
-    //    - Labels (each board's labels)
-    //    - ACL (permission rules)
-    //    - Stacks (columns/lists) ← CONFIRMED in source code and real response
-    //    - Users (users with access)
-    //    - Settings (notification settings)
-    //    - ActiveSessions (active sessions)
-    //
-    // ❌ Pending implementation:
-    //    1. Cards (cards inside stacks)
-    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards
-    //       - Needs: CardDao, CardEntity, Card model, mappers
-    //
-    //    2. Assignments (user assignments to cards)
-    //       - Already included in Card if we use details on cards
-    //       - Needs: AssignmentDao, AssignmentEntity, Assignment model
-    //
-    //    3. Comments (comments on cards)
-    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/comments
-    //       - Needs: CommentDao, CommentEntity, Comment model
-    //
-    //    4. Attachments (files attached to cards)
-    //       - Endpoint: GET /boards/{boardId}/stacks/{stackId}/cards/{cardId}/attachments
-    //       - Needs: AttachmentDao, AttachmentEntity, Attachment model
-    //
-    // 📋 Next steps:
-    //    1. Create database entities (CardEntity, AssignmentEntity, etc.)
-    //    2. Create DAOs with CRUD operations
-    //    3. Implement bidirectional mappers (Entity ↔ Domain)
-    //    4. Add merge logic with conflict resolution
-    //    5. Implement cascade delete (board → stacks → cards → comments/attachments)
-    //    6. Add appropriate indexes and foreign keys
-    //
-    // 🔍 Note on Stacks:
-    //    - Stacks ALREADY come in the GET /boards?details=true response
-    //    - Each board includes a "stacks" array with all its columns
-    //    - Only StackEntity, StackDao, and processing the array in mergeAndSaveBoards() remain
-    
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
             val response = deckApi.getBoards(

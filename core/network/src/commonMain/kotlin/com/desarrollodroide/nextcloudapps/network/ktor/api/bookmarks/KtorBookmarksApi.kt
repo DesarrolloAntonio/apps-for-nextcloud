@@ -573,13 +573,6 @@ internal class KtorBookmarksApi(
         return json.decodeFromString(responseText)
     }
     
-    override suspend fun importBookmarksToFolder(folderId: Int, htmlContent: String): FolderContentsResponseDTO {
-        // TODO: Import functionality is better handled through the web interface
-        // This endpoint requires multipart/form-data upload of HTML files which is complex
-        // and the web interface already provides a good user experience for this
-        throw NotImplementedError("Bookmark import is recommended to be done through the Nextcloud web interface")
-    }
-
     override suspend fun getSharedFolders(): SharedFoldersResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/shared"

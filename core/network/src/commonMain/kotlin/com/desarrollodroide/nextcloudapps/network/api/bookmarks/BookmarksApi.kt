@@ -93,11 +93,6 @@ interface BookmarksApi {
         folderId: Int,
         fields: List<String> = listOf("title", "url")
     ): FolderHashResponseDTO
-    
-    suspend fun importBookmarksToFolder(
-        folderId: Int,
-        htmlContent: String
-    ): FolderContentsResponseDTO
 
     /**
      * Returns the IDs of folders that other users have shared with the current user.

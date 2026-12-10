@@ -151,14 +151,6 @@ fun NextcloudNavHost(
     }
 
     val bookmarksNavigator = object : BookmarksNavigator {
-        override fun navigateToAdd() {
-            navController.navegarUnaVez(NavigationRoutes.Bookmarks.add)
-        }
-
-        override fun navigateToEdit(bookmarkId: Long) {
-            navController.navegarUnaVez(NavigationRoutes.Bookmarks.createEditRoute(bookmarkId))
-        }
-
         override fun navigateUp() {
             navController.navigateUp()
         }
