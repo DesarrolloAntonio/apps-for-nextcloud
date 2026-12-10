@@ -25,6 +25,9 @@ The Android app comes in two variants that differ in a single thing: `play` incl
 in-app review prompt, and `fdroid` has nothing proprietary (it's the one F-Droid and IzzyOnDroid
 build). Everything else is shared.
 
+If Gradle stops with "SDK location not found" from the command line, set `ANDROID_HOME` to your
+Android SDK: `compose-reorderable` is an included build and doesn't read the root `local.properties`.
+
 For iOS, open `iosApp/iosApp.xcodeproj` in Xcode and run. Xcode builds the shared Kotlin framework
 through Gradle.
 
