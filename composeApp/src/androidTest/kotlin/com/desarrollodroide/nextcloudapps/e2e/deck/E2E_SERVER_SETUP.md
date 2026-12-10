@@ -1,5 +1,21 @@
 # Nextcloud Server Setup for E2E Tests
 
+The end-to-end tests run against a real Nextcloud server, so they don't run in CI. Use a server and
+accounts meant for testing: the tests create and delete boards, cards, notes and bookmarks.
+
+## Running them
+
+1. Copy `e2e.properties.example` (repository root) to `e2e.properties` and fill in the server and
+   app passwords. The second and third accounts are only for the sharing tests; without them those
+   tests are skipped.
+2. Android: `./gradlew :composeApp:connectedPlayDebugAndroidTest` with a device or emulator
+   connected. Add `-Pandroid.testInstrumentationRunnerArguments.class=<fully.qualified.TestClass>`
+   to run one class.
+3. iOS: `scripts/e2e-env.sh xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp
+   -destination 'id=<simulator UDID>' -only-testing:iosAppUITests/<TestClass> -parallel-testing-enabled NO`.
+   The script passes the credentials to the test runner without writing them into the Xcode scheme.
+   Run the UI tests one at a time (`-parallel-testing-enabled NO`): in parallel they hang.
+
 ## Required Boards
 
 The following boards must exist on the Nextcloud server before running E2E tests.

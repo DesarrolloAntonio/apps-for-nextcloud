@@ -32,7 +32,9 @@ For iOS, open `iosApp/iosApp.xcodeproj` in Xcode and run. Xcode builds the share
 through Gradle.
 
 The end-to-end tests (`composeApp/src/androidTest`, `iosApp/iosAppUITests`) need your own Nextcloud
-server and test accounts, so they don't run in CI. The unit tests do, on every push.
+server and test accounts, so they don't run in CI; `E2E_SERVER_SETUP.md` in
+`composeApp/src/androidTest/…/e2e/deck/` explains how to set them up. The unit tests do run in CI, on
+every push.
 
 ## How the code is organised
 

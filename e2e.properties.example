@@ -1,0 +1,14 @@
+# Credentials for the end-to-end tests. Copy this file to `e2e.properties` (gitignored) and fill it in.
+# Android reads it through Gradle; iOS through `scripts/e2e-env.sh`.
+#
+# Use a Nextcloud server and accounts meant for testing: the tests create and delete boards, cards,
+# notes and bookmarks. Use app passwords (Settings → Security → Devices & sessions), not the account
+# password; they also work with 2FA.
+E2E_SERVER_URL=https://nextcloud.example.com
+E2E_USERNAME=
+E2E_APP_PASSWORD=
+# Two more accounts for the sharing tests. Leave them empty and those tests are skipped.
+E2E_B_USERNAME=
+E2E_B_APP_PASSWORD=
+E2E_C_USERNAME=
+E2E_C_APP_PASSWORD=
