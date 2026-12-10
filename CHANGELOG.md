@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `play` variant keeps the Google Play in-app review prompt.
 
 ### Fixed
+- On iOS, changes made without a connection show up straight away instead of after about ten
+  seconds: "not connected to the internet" is no longer retried, the same as a DNS failure on
+  Android.
 - Links inside a News article now open through the same http/https-only check as the rest of the
   app, instead of handing any scheme from the feed to the system.
 - The share sheet for Bookmarks and Notes remembers the last folder or category even when the local

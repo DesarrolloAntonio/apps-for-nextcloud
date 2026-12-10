@@ -78,33 +78,7 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
             if (request.method !in idempotentMethods) return@retryIf false
             response.status.value in 500..599 || response.status.value == 429
         }
-        retryOnExceptionIf(maxRetries = MAX_RETRIES) { _, cause ->
-            // Don't retry on cancellation or client-side programming errors.
-            if (cause is kotlinx.coroutines.CancellationException) return@retryOnExceptionIf false
-            if (cause is IllegalArgumentException) return@retryOnExceptionIf false
-            if (cause is IllegalStateException) return@retryOnExceptionIf false
-
-            // Don't retry deterministic, non-transient failures — they won't
-            // resolve by waiting and just delay the user-facing error. DNS
-            // lookups and TLS handshakes are checked by class-name substring
-            // to avoid pulling platform-specific Darwin/JVM types into
-            // commonMain (identical pattern to `classifyException` in
-            // `KtorNextcloudAuthApi`).
-            val name = cause::class.simpleName.orEmpty()
-            val msg = cause.message.orEmpty()
-            val isDnsFailure = name.contains("UnknownHost") ||
-                msg.contains("No address associated with hostname", true) ||
-                msg.contains("hostname could not be found", true)
-            val isTlsFailure = name.contains("SSL") ||
-                name.contains("Certificate") ||
-                name.contains("Handshake")
-            // "Failed to connect" / "Connection refused" usually means the
-            // service isn't listening on that port — retrying won't help.
-            val isConnectionRefused = name.contains("ConnectException") ||
-                msg.contains("Failed to connect", true) ||
-                msg.contains("Connection refused", true)
-            !(isDnsFailure || isTlsFailure || isConnectionRefused)
-        }
+        retryOnExceptionIf(maxRetries = MAX_RETRIES) { _, cause -> isRetryableNetworkException(cause) }
         exponentialDelay()
     }
 
@@ -201,4 +175,42 @@ val networkModule = module {
             json = get()
         )
     }
+}
+
+/**
+ * Whether [HttpRequestRetry] should repeat a request that failed with [cause].
+ *
+ * Deterministic failures aren't retried: waiting won't fix them and it only delays the error. Offline
+ * that delay is worse than it looks, because the offline-first fallback (queue the change, update the
+ * screen) only runs once the last retry fails: three retries with exponential delay are about 10 s
+ * of a deleted board still on screen.
+ */
+internal fun isRetryableNetworkException(cause: Throwable): Boolean {
+    // Don't retry on cancellation or client-side programming errors.
+    if (cause is kotlinx.coroutines.CancellationException) return false
+    if (cause is IllegalArgumentException) return false
+    if (cause is IllegalStateException) return false
+
+    // DNS lookups and TLS handshakes are checked by class-name substring to avoid pulling
+    // platform-specific Darwin/JVM types into commonMain (identical pattern to `classifyException`
+    // in `KtorNextcloudAuthApi`).
+    val name = cause::class.simpleName.orEmpty()
+    val msg = cause.message.orEmpty()
+    val isDnsFailure = name.contains("UnknownHost") ||
+        msg.contains("No address associated with hostname", true) ||
+        msg.contains("hostname could not be found", true)
+    val isTlsFailure = name.contains("SSL") ||
+        name.contains("Certificate") ||
+        name.contains("Handshake")
+    // "Failed to connect" / "Connection refused" usually means the service isn't listening on that
+    // port — retrying won't help.
+    val isConnectionRefused = name.contains("ConnectException") ||
+        msg.contains("Failed to connect", true) ||
+        msg.contains("Connection refused", true)
+    // iOS with no connection at all (airplane mode, Wi-Fi off): NSURLErrorNotConnectedToInternet,
+    // -1009, which Ktor's Darwin engine passes on in the message. Android fails with a DNS error in
+    // the same situation, already covered above.
+    val isOffline = msg.contains("Code=-1009") ||
+        msg.contains("appears to be offline", true)
+    return !(isDnsFailure || isTlsFailure || isConnectionRefused || isOffline)
 }
