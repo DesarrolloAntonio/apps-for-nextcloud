@@ -157,6 +157,30 @@ class ShareBookmarkViewModelTest {
         assertEquals(ROOT_FOLDER_ID, createViewModel(lastFolderId = 99).ready().selectedFolderId)
     }
 
+    @Test
+    fun `con la cache vacia al abrir la carpeta de la ultima vez se elige cuando llegan las carpetas`() = runTest {
+        // La primera vez en el dispositivo la caché está vacía: la hoja sale en la raíz y las carpetas
+        // llegan después, con la respuesta del servidor. Antes la de la última vez sólo se miraba en
+        // la primera emisión y se perdía (2026-12-09).
+        bookmarksRepo.foldersFlow.value = emptyList()
+        bookmarksRepo.getFolderHierarchyResult = Result.success(tree)
+
+        assertEquals(2, createViewModel(lastFolderId = 2).ready().selectedFolderId)
+    }
+
+    @Test
+    fun `la carpeta que elige el usuario no la pisa la de la ultima vez al llegar mas carpetas`() = runTest {
+        // La pareja del anterior: una vez que el usuario ha elegido, manda él.
+        val casa = listOf(testFolder(id = 3, title = "Casa"))
+        seedFolders(casa)
+        val viewModel = createViewModel(lastFolderId = 2)
+        viewModel.onFolderSelected(3)
+
+        bookmarksRepo.foldersFlow.value = tree
+
+        assertEquals(3, viewModel.ready().selectedFolderId)
+    }
+
     // MARK: - Ya guardado
 
     @Test

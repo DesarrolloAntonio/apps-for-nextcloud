@@ -85,6 +85,9 @@ class ShareNoteViewModel(
     /** Si el usuario ya ha tocado el título: el que llegue de la web no lo pisa. */
     private var titleEdited = false
 
+    /** Si el usuario ya ha elegido categoría: desde ese momento la de la última vez no la pisa. */
+    private var categoryPicked = false
+
     init {
         viewModelScope.launch { start() }
     }
@@ -110,7 +113,14 @@ class ShareNoteViewModel(
                     // cancelaba el cierre de la hoja, que se quedaba abierta con todo por hacer
                     // (medido en el emulador el 2026-10-18).
                     is ShareNoteState.Saved -> current
-                    is ShareNoteState.Ready -> current.copy(categories = categories)
+                    // Hasta que el usuario elige se vuelve a intentar la de la última vez: si Room
+                    // arranca vacío, las notas (y su categoría) llegan después y antes se quedaba
+                    // «sin categoría» (2026-12-09).
+                    is ShareNoteState.Ready -> current.copy(
+                        categories = categories,
+                        selectedCategory = if (categoryPicked) current.selectedCategory
+                        else lastCategory?.takeIf { it in categories } ?: current.selectedCategory
+                    )
                     else -> ShareNoteState.Ready(
                         title = content.suggestedTitle(),
                         content = content.text,
@@ -160,6 +170,7 @@ class ShareNoteViewModel(
     fun onContentChange(content: String) = updateReady { it.copy(content = content, error = null) }
 
     fun onCategorySelected(category: String) = updateReady {
+        categoryPicked = true
         it.copy(selectedCategory = category, selectedNoteId = null, error = null).withNotes()
     }
 
