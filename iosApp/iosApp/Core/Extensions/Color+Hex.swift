@@ -26,19 +26,6 @@ extension Color {
         )
     }
 
-    /// Convert Color to hex string
-    func toHex() -> String? {
-        guard let components = UIColor(self).cgColor.components else { return nil }
-
-        let r = Float(components[0])
-        let g = Float(components.count >= 3 ? components[1] : components[0])
-        let b = Float(components.count >= 3 ? components[2] : components[0])
-
-        return String(format: "%02lX%02lX%02lX",
-                      lroundf(r * 255),
-                      lroundf(g * 255),
-                      lroundf(b * 255))
-    }
 }
 
 // MARK: - Nextcloud Brand Colors

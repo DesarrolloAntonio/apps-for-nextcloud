@@ -27,12 +27,6 @@ struct BoardWorkspaceView: View {
     /// Texto del buscador. Vive aquí y no en el ViewModel: ver el `.searchable`.
     @State private var searchText = ""
 
-    /// Grid columns for iPad: 2 columns like Android's StaggeredGridCells.Fixed(2)
-    private let iPadColumns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
-
     init(board: Board) {
         self.board = board
         _viewModel = StateObject(wrappedValue: BoardWorkspaceViewModelWrapper(boardId: board.id))

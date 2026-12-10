@@ -50,24 +50,6 @@ struct UserAvatarView: View {
     }
 }
 
-struct StatusBadge: View {
-    let text: String
-    let color: Color
-
-    var body: some View {
-        Text(text)
-            .font(.caption2)
-            .fontWeight(.medium)
-            .foregroundStyle(color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(color.opacity(0.15))
-            )
-    }
-}
-
 // MARK: - Card Flow Layout (for wrapping labels)
 
 struct CardFlowLayout: Layout {

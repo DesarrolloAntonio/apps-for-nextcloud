@@ -128,13 +128,6 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
         }
     }
 
-    static var availableApps: [NextcloudApp] {
-        allCases.filter { $0.isAvailable }
-    }
-
-    static var comingSoonApps: [NextcloudApp] {
-        allCases.filter { $0.isComingSoon }
-    }
 }
 
 enum AppCategory: String, CaseIterable {
