@@ -6,17 +6,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.fromHtml
@@ -51,6 +53,19 @@ fun HtmlText(
         lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.5f
     )
 
+    // Cada enlace lleva este listener propio y no el que pone Compose por defecto, que abre con
+    // `LocalUriHandler` cualquier esquema que traiga el feed (`javascript:`, `intent:`…) y revienta si
+    // no hay quien lo atienda. Así el toque va a [onLinkClick], que es `openUrl` con su lista blanca
+    // http/https (O5-P0-3). Con el `ClickableText` de antes el enlace se comía el toque y
+    // [onLinkClick] no llegaba a llamarse: medido en el emulador el 2026-12-10, el navegador se
+    // abría sin el `FLAG_ACTIVITY_NEW_TASK` que pone `openUrl`. Sin [onLinkClick], el enlace no abre.
+    val currentOnLinkClick by rememberUpdatedState(onLinkClick)
+    val linkListener = remember {
+        LinkInteractionListener { link ->
+            (link as? LinkAnnotation.Url)?.let { currentOnLinkClick?.invoke(it.url) }
+        }
+    }
+
     // Parse HTML into segments (text and images), removing duplicate featured image
     val segments = remember(html, featuredImageUrls) {
         parseHtmlSegments(html).filterDuplicateFeaturedImage(featuredImageUrls)
@@ -66,31 +81,16 @@ fun HtmlText(
                                 htmlString = segment.html,
                                 linkStyles = TextLinkStyles(
                                     style = SpanStyle(color = linkColor)
-                                )
+                                ),
+                                linkInteractionListener = linkListener
                             )
                         }
 
                         if (annotatedString.text.isNotBlank()) {
-                            if (onLinkClick != null) {
-                                ClickableText(
-                                    text = annotatedString,
-                                    style = textStyle,
-                                    onClick = { offset ->
-                                        annotatedString.getLinkAnnotations(offset, offset)
-                                            .firstOrNull()?.let { range ->
-                                                val link = range.item
-                                                if (link is LinkAnnotation.Url) {
-                                                    onLinkClick(link.url)
-                                                }
-                                            }
-                                    }
-                                )
-                            } else {
-                                Text(
-                                    text = annotatedString,
-                                    style = textStyle
-                                )
-                            }
+                            Text(
+                                text = annotatedString,
+                                style = textStyle
+                            )
                         }
                     }
                 }
