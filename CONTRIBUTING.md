@@ -18,7 +18,7 @@ or News installed is handy for trying things out.
 ./gradlew :composeApp:installPlayDebug       # install on a device or emulator
 ./gradlew test                               # all unit tests
 ./gradlew :feature:deck:testDebugUnitTest    # one module
-./gradlew lintDebug
+./gradlew lint
 ```
 
 The Android app comes in two variants that differ in a single thing: `play` includes the Google Play
@@ -67,7 +67,7 @@ or `fix(bookmarks): resolve sync conflict`.
 
 1. Fork, and create a branch from `main`.
 2. Make the change, with tests where it makes sense.
-3. Check that `./gradlew assembleDebug test lintDebug` passes, and that the iOS app builds if you
+3. Check that `./gradlew assembleDebug test lint` passes, and that the iOS app builds if you
    touched Swift or shared code.
 4. Open the pull request against `main` and link the issue.
 
