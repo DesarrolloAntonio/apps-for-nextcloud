@@ -196,6 +196,11 @@
 -keep class com.google.crypto.tink.** { *; }
 -keep class androidx.security.crypto.** { *; }
 -dontwarn com.google.errorprone.annotations.**
+# Tink también anota con javax.annotation (JSR-305), que sólo existe al compilar. En la variante
+# `play` llegaba de rebote con Play Core; en la `fdroid` no, y R8 se paraba (2026-12-10).
+-dontwarn javax.annotation.Nullable
+-dontwarn javax.annotation.concurrent.GuardedBy
+-dontwarn javax.annotation.concurrent.ThreadSafe
 
 # Tink's KeysDownloader references Google HTTP Client + JodaTime for its
 # remote-key-fetch feature. We never use that path (all keys stay on-device
