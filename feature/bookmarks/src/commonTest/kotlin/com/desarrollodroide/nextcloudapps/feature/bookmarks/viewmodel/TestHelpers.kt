@@ -142,6 +142,10 @@ class FakeBookmarksRepository : BookmarksRepository {
     val getBookmarksCalls = mutableListOf<String>() // track sortBy param
     val createBookmarkCalls = mutableListOf<String>() // track url
     val createBookmarkFolders = mutableListOf<List<Int>>()
+    /** El título que llega al repositorio en cada `createBookmark` (`null` = que lo ponga el servidor). */
+    val createBookmarkTitles = mutableListOf<String?>()
+    /** Si está puesto, `createBookmark` no contesta hasta que se complete: una red lenta. */
+    var createBookmarkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val deleteBookmarkCalls = mutableListOf<Int>()
     val clickBookmarkCalls = mutableListOf<String>()
     val updateBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateBookmarkRequest>>()
@@ -191,6 +195,8 @@ class FakeBookmarksRepository : BookmarksRepository {
     ): Result<Bookmark> {
         createBookmarkCalls.add(url)
         createBookmarkFolders.add(folders)
+        createBookmarkTitles.add(title)
+        createBookmarkGate?.await()
         return createBookmarkResult
     }
 
