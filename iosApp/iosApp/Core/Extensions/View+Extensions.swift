@@ -26,63 +26,6 @@ extension View {
         }
     }
 
-    /// Apply modifier only on iPad
-    @ViewBuilder
-    func iPadOnly<Content: View>(_ transform: (Self) -> Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            transform(self)
-        } else {
-            self
-        }
-    }
-
-    /// Apply modifier only on iPhone
-    @ViewBuilder
-    func iPhoneOnly<Content: View>(_ transform: (Self) -> Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            transform(self)
-        } else {
-            self
-        }
-    }
-}
-
-// MARK: - Loading Overlay
-
-struct LoadingOverlay: ViewModifier {
-    let isLoading: Bool
-    let message: String?
-
-    func body(content: Content) -> some View {
-        ZStack {
-            content
-                .disabled(isLoading)
-
-            if isLoading {
-                Color.black.opacity(0.3)
-                    .ignoresSafeArea()
-
-                VStack(spacing: 16) {
-                    ProgressView()
-                        .scaleEffect(1.5)
-                    if let message = message {
-                        Text(message)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(24)
-                .background(.regularMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-            }
-        }
-    }
-}
-
-extension View {
-    func loadingOverlay(isLoading: Bool, message: String? = nil) -> some View {
-        modifier(LoadingOverlay(isLoading: isLoading, message: message))
-    }
 }
 
 // MARK: - Error Alert

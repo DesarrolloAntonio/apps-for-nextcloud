@@ -78,8 +78,6 @@ struct CardItemView: View {
     }
 
     // Per-card colour (Deck 1.18.0+). Kept in sync with the Android `CardItem`.
-    private static let colorTintAlpha: Double = 0.10
-    private static let colorStripWidth: CGFloat = 8
 
     private var cardColor: Color? {
         guard let hex = card.color, !hex.isEmpty else { return nil }

@@ -106,14 +106,6 @@ enum DateUtils {
         return formatter
     }()
 
-    /// Short date formatter for "Jan 15" style
-    private static let shortDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .none
-        return formatter
-    }()
-
     /// Parses an ISO 8601 date string
     static func parseISO8601(_ dateString: String) -> Date? {
         iso8601Formatter.date(from: dateString) ??
@@ -129,18 +121,6 @@ enum DateUtils {
     static func formatRelative(timestamp: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(timestamp))
         return formatRelative(date)
-    }
-
-    /// Formats a date string (first 10 characters for YYYY-MM-DD)
-    ///
-    /// ⚠️ Corta la cadena **sin mirar el desfase**, así que en las horas de madrugada da el día
-    /// equivocado: el servidor manda UTC y un comentario de las 00:30 en Madrid llega como las
-    /// 22:30 del día anterior. Para cualquier cosa que se enseñe al usuario, [formatDateTime].
-    static func formatShort(_ dateString: String) -> String {
-        if dateString.count >= 10 {
-            return String(dateString.prefix(10))
-        }
-        return dateString
     }
 
     /// Fecha y hora de una marca ISO-8601 del servidor, **en la zona del dispositivo**.
@@ -195,66 +175,4 @@ enum DateUtils {
         return false
     }
 
-    /// Checks if a date is today
-    static func isToday(_ date: Date) -> Bool {
-        Calendar.current.isDateInToday(date)
-    }
-
-    /// Checks if a date is tomorrow
-    static func isTomorrow(_ date: Date) -> Bool {
-        Calendar.current.isDateInTomorrow(date)
-    }
-
-    /// Checks if a date is within the next 7 days
-    static func isWithinNextWeek(_ date: Date) -> Bool {
-        let now = Date()
-        let weekFromNow = Calendar.current.date(byAdding: .day, value: 7, to: now)!
-        return date > now && date <= weekFromNow
-    }
-}
-
-// MARK: - HTML Utilities
-
-/// Centralized HTML processing utilities
-enum HTMLUtils {
-    /// Strips HTML tags from a string
-    static func stripTags(_ html: String) -> String {
-        html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Extracts the first image URL from HTML content
-    static func extractFirstImageURL(from html: String) -> String? {
-        let pattern = "<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
-        }
-
-        let nsString = html as NSString
-        let range = NSRange(location: 0, length: nsString.length)
-
-        guard let match = regex.firstMatch(in: html, options: [], range: range),
-              match.numberOfRanges > 1 else {
-            return nil
-        }
-
-        let urlRange = match.range(at: 1)
-        let imageUrl = nsString.substring(with: urlRange)
-
-        // Skip data URLs and tracking pixels
-        if imageUrl.hasPrefix("data:") ||
-           imageUrl.contains("1x1") ||
-           imageUrl.contains("pixel") ||
-           imageUrl.contains("spacer") {
-            return nil
-        }
-
-        return imageUrl
-    }
 }

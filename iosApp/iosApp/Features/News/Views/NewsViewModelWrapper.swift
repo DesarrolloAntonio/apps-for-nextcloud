@@ -247,13 +247,6 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsOnScreenResumed()
     }
 
-    /// Auto-selects the first feed with unread articles (folders first, then root feeds).
-    /// Returns the selected feed, or nil if none found.
-    @discardableResult
-    func autoSelectFirstUnreadFeed() -> NewsFeed? {
-        return helper.newsAutoSelectFirstUnreadFeed()
-    }
-
     func markAllRead() {
         guard let newestId = items.map({ $0.id }).max() else { return }
         helper.newsMarkAllRead(newestItemId: newestId)

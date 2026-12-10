@@ -81,25 +81,6 @@ struct FaviconAsyncImage: View {
     }
 }
 
-// MARK: - Feed Icon Placeholder
-
-/// Simple placeholder icon for feeds (when FaviconAsyncImage is overkill)
-struct FeedIconPlaceholder: View {
-    var icon: String = "globe"
-    var size: CGFloat = AppDimensions.iconSizeLarge
-    /// IOS-63: `nil` = el acento del tema.
-    var color: Color? = nil
-
-    @Environment(\.appAccent) private var accent
-
-    var body: some View {
-        Image(systemName: icon)
-            .font(.title2)
-            .foregroundStyle(color ?? accent)
-            .frame(width: size)
-    }
-}
-
 // MARK: - Previews
 
 #Preview("With URL") {
@@ -126,4 +107,3 @@ struct FeedIconPlaceholder: View {
         accentColor: .orange
     )
 }
-

@@ -1,68 +1,6 @@
 import SwiftUI
 import ComposeApp
 
-// MARK: - Search Scope
-
-/// Search scope options for News
-enum NewsSearchScope: String, CaseIterable {
-    case articles = "Articles"
-    case feeds = "Feeds"
-
-    var icon: String {
-        switch self {
-        case .articles: return "doc.text"
-        case .feeds: return "list.bullet"
-        }
-    }
-
-    var prompt: String {
-        switch self {
-        case .articles: return "Search articles"
-        case .feeds: return "Search feeds"
-        }
-    }
-}
-
-// MARK: - Search Filtering Helper
-
-/// Helper struct for filtering feeds and folders based on search
-/// Data is passed in to avoid @MainActor isolation issues
-struct NewsSearchFilter {
-    let searchText: String
-    let searchScope: NewsSearchScope
-    let folders: [NewsFolder]
-    let feeds: [NewsFeed]
-    let feedsWithoutFolder: [NewsFeed]
-    let feedsInFolder: (Int64) -> [NewsFeed]
-
-    var isFilteringFeeds: Bool {
-        !searchText.isEmpty && searchScope == .feeds
-    }
-
-    private var query: String {
-        searchText.lowercased()
-    }
-
-    var filteredFolders: [NewsFolder] {
-        guard isFilteringFeeds else { return folders }
-        return folders.filter { folder in
-            folder.name.lowercased().contains(query) ||
-            feedsInFolder(folder.id).contains { $0.title.lowercased().contains(query) }
-        }
-    }
-
-    var filteredFeedsWithoutFolder: [NewsFeed] {
-        guard isFilteringFeeds else { return feedsWithoutFolder }
-        return feedsWithoutFolder.filter { $0.title.lowercased().contains(query) }
-    }
-
-    func filteredFeeds(inFolder folderId: Int64) -> [NewsFeed] {
-        let folderFeeds = feedsInFolder(folderId)
-        guard isFilteringFeeds else { return folderFeeds }
-        return folderFeeds.filter { $0.title.lowercased().contains(query) }
-    }
-}
-
 // NewsFilterRow has been replaced by AppHeroFilterCard in Core/Components.
 // NewsQuickFiltersSection (below) now wraps AppHeroFilterCard so all modules share
 // the same hero-card visual.
@@ -157,7 +95,6 @@ struct NewsEmptyStateView: View {
     }
 }
 
-// MARK: - Background Gradient
 // MARK: - Quick Filters Section
 
 /// Section containing Unread and Starred filters
