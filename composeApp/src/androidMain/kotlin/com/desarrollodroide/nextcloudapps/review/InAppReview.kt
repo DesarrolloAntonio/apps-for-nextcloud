@@ -3,12 +3,7 @@ package com.desarrollodroide.nextcloudapps.review
 import android.app.Activity
 import android.content.Context
 import androidx.core.content.edit
-import com.google.android.gms.tasks.Task
-import com.google.android.play.core.review.ReviewManagerFactory
 import java.time.LocalDate
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Lo que hace falta recordar para decidir si se pide la valoración. Los días son *epoch days*
@@ -65,10 +60,11 @@ internal object ReviewPolicy {
 
 /**
  * La parte con Android: guarda [ReviewState] en unas `SharedPreferences` propias y lanza el
- * diálogo de Play ([ReviewManagerFactory]). No manda nada al desarrollador: el diálogo es de Google
- * y la valoración va a la ficha de Play.
+ * diálogo de la tienda ([StoreReview]). No manda nada al desarrollador: el diálogo es de Google y
+ * la valoración va a la ficha de Play.
  *
- * Fuera de una instalación desde Play (debug, sideload) el diálogo simplemente no sale.
+ * Fuera de una instalación desde Play (debug, sideload) el diálogo simplemente no sale, y en la
+ * variante `fdroid` [StoreReview] no hace nada.
  */
 class InAppReviewPrompter(context: Context) {
 
@@ -89,24 +85,7 @@ class InAppReviewPrompter(context: Context) {
         val state = load()
         if (!ReviewPolicy.shouldAsk(state, today, version)) return
         save(state.copy(lastAskedVersion = version))
-        try {
-            val manager = ReviewManagerFactory.create(activity)
-            val info = manager.requestReviewFlow().await()
-            manager.launchReviewFlow(activity, info).await()
-        } catch (e: Exception) {
-            // Sin Play Store, sin red o con la cuota de Google agotada: no pasa nada, no se insiste.
-        }
-    }
-
-    /**
-     * El `Task` de Play como `suspend`. Sin la librería `review-ktx` ni `kotlinx-coroutines-play-services`
-     * para dos llamadas.
-     */
-    private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
-        addOnCompleteListener { task ->
-            val error = task.exception
-            if (error != null) cont.resumeWithException(error) else cont.resume(task.result)
-        }
+        StoreReview.launch(activity)
     }
 
     private fun versionName(): String? = try {

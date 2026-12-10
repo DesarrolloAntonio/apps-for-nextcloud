@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
  * **limpia al final**, así que no sirve para esto.
  *
  * ```
- * ANDROID_SERIAL=<device> ./gradlew :composeApp:connectedDebugAndroidTest \
+ * ANDROID_SERIAL=<device> ./gradlew :composeApp:connectedPlayDebugAndroidTest \
  *   -Pandroid.testInstrumentationRunnerArguments.class=…QaLoginE2ETest
  * ```
  *

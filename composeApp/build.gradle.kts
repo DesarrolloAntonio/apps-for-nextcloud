@@ -82,8 +82,6 @@ kotlin {
             implementation(libs.androidx.material) // For Material color utilities (Scheme class)
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.lifecycle.process)
-            // El diálogo de valoración de Play, sin salir de la app (`review/InAppReview.kt`).
-            implementation(libs.play.review)
         }
         // La política de cuándo pedir la valoración es Android puro: su test no cabe en commonTest.
         androidUnitTest.dependencies {
@@ -231,6 +229,21 @@ android {
             resValue("string", "app_name", "Apps for Nextcloud")
         }
     }
+
+    // Dos variantes que sólo se diferencian en lo que depende de Google Play. `play` lleva el
+    // diálogo de valoración (Play Core, en `src/androidPlay`); `fdroid` no lleva nada propietario,
+    // que es lo que exigen F-Droid e IzzyOnDroid (en `src/androidFdroid`, la misma API sin hacer
+    // nada). El resto del código es común.
+    flavorDimensions += "store"
+    productFlavors {
+        create("play") {
+            dimension = "store"
+            isDefault = true
+        }
+        create("fdroid") {
+            dimension = "store"
+        }
+    }
     
     buildFeatures {
         compose = true
@@ -244,6 +257,9 @@ android {
     
     dependencies {
         debugImplementation(compose.uiTooling)
+
+        // El diálogo de valoración de Play (`review/StoreReview.kt` de la variante play).
+        "playImplementation"(libs.play.review)
 
         // E2E / Instrumented Test dependencies
         androidTestImplementation(libs.androidx.test.junit)
@@ -266,7 +282,8 @@ android {
 // unnoticed.
 gradle.taskGraph.whenReady {
     val releasePackaging = allTasks.any {
-        it.project == project && (it.name == "packageRelease" || it.name == "packageReleaseBundle")
+        // Con las variantes play/fdroid las tareas son packagePlayRelease, packageFdroidRelease…
+        it.project == project && Regex("package\\w*Release(Bundle)?").matches(it.name)
     }
     if (releasePackaging && !releaseSigningReady) {
         logger.error(

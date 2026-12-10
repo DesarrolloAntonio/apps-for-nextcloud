@@ -32,7 +32,9 @@ jobs:
       # Blocking since 2026-12-10: the only errors (RestrictedApi in Theme.android.kt) are
       # suppressed with a reason, so a new lint error now fails the build.
       - name: Android lint
-        run: ./gradlew lintDebug --continue
+        # `lint` y no `lintDebug`: con las variantes play/fdroid, la app sólo tiene lintPlayDebug y
+        # lintFdroidDebug, y `lintDebug` se la saltaba en silencio.
+        run: ./gradlew lint --continue
 
       - name: Upload reports
         if: always()
