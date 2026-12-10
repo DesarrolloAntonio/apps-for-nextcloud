@@ -24,8 +24,7 @@ import androidx.compose.ui.unit.sp
  * a 10sp (11sp). Cambiarlos aligeraría media app de golpe; toca cuando se rediseñe cada
  * pantalla, no ahora.
  *
- * Los .ttf de Quicksand y Lugrasimo siguen en `core/common/composeResources/font/` y ya no
- * los usa nadie: candidatos a borrar si no vuelven.
+ * Los .ttf de Quicksand y Lugrasimo se borraron el 2026-12-10: ya no los usaba nadie.
  */
 @Composable
 fun getAppTypography(): Typography {
