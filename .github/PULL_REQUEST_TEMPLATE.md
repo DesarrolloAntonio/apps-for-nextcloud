@@ -16,6 +16,6 @@
 
 ## Checklist
 
-- [ ] `./gradlew assembleDebug test lintDebug` passes, and the iOS app builds if I touched Swift or shared code.
+- [ ] `./gradlew assembleDebug test lint` passes, and the iOS app builds if I touched Swift or shared code.
 - [ ] New logic has tests (kotlin.test with hand-written fakes, like the existing ones).
 - [ ] I signed the CLA (the bot asks on your first pull request).
