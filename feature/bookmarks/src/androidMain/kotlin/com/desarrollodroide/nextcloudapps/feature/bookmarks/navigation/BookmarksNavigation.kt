@@ -1,10 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation
 
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksScreen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
@@ -12,8 +10,6 @@ import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.viewmodel.koinViewModel
 
 interface BookmarksNavigator {
-    fun navigateToAdd()
-    fun navigateToEdit(bookmarkId: Long)
     fun navigateUp()
 }
 
@@ -38,22 +34,6 @@ fun NavGraphBuilder.bookmarksNavGraph(
                 },
                 onBackClick = navigator::navigateUp
             )
-        }
-
-        composable(route = NavigationRoutes.Bookmarks.add) {
-            // TODO: Implement AddEditBookmarkScreen
-        }
-
-        composable(
-            route = NavigationRoutes.Bookmarks.edit,
-            arguments = listOf(
-                navArgument("bookmarkId") {
-                    type = NavType.LongType
-                }
-            )
-        ) { navBackStackEntry ->
-            val bookmarkId = navBackStackEntry.savedStateHandle.get<Long>("bookmarkId") ?: 0L
-            // TODO: Implement AddEditBookmarkScreen with bookmarkId
         }
     }
 }

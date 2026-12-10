@@ -458,14 +458,6 @@ class FakeBookmarksApi : BookmarksApi {
         folderHashResponse
     }
 
-    override suspend fun importBookmarksToFolder(
-        folderId: Int,
-        htmlContent: String
-    ): FolderContentsResponseDTO = checkFail {
-        calledMethods.add("importBookmarksToFolder")
-        folderContentsResponse
-    }
-
     override suspend fun getTags(): List<String> = checkFail {
         calledMethods.add("getTags")
         tagsResponse
