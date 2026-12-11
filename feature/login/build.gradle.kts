@@ -10,7 +10,6 @@ kotlin {
             implementation(projects.core.model)
             api(projects.core.domain)
             implementation(projects.feature.ui)
-            implementation(projects.feature.home)
             
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)

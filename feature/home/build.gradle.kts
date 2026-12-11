@@ -11,7 +11,6 @@ kotlin {
             api(projects.core.domain)
             implementation(projects.feature.settings)
             implementation(projects.feature.ui)
-            implementation(projects.feature.deck)
             
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
