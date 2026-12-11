@@ -39,7 +39,7 @@ class LoginViewModelTest {
         boardRepo = MinimalFakeBoardRepository()
         newsRepo = MinimalFakeNewsRepository()
         loginUseCase = LoginUseCase(authRepo)
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
     }
 
     @AfterTest

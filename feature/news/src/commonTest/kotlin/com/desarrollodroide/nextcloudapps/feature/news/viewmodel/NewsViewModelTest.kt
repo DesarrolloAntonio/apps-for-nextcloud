@@ -58,7 +58,7 @@ class NewsViewModelTest {
      * for tests that need an active account.
      */
     private fun createViewModel(): NewsViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
         val getNewsItemsUseCase = GetNewsItemsUseCase(newsRepo)
         val manageNewsItemsUseCase = ManageNewsItemsUseCase(newsRepo)
         val manageNewsFeedsUseCase = ManageNewsFeedsUseCase(newsRepo)

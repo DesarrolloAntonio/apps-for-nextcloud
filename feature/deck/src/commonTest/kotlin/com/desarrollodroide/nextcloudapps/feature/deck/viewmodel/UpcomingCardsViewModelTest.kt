@@ -40,7 +40,7 @@ class UpcomingCardsViewModelTest {
         val stackRepo = FakeStackRepository()
         viewModel = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         )
@@ -179,7 +179,7 @@ class UpcomingCardsViewModelTest {
         val boardRepo = FakeBoardRepository()
         fun nuevo() = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, FakeStackRepository()),
             settingsRepository = ajustes
@@ -257,7 +257,7 @@ class UpcomingCardsViewModelTest {
         val stackRepo = FakeStackRepository()
         val vm = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         )

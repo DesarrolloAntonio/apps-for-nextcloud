@@ -62,7 +62,7 @@ class BookmarksViewModelTest {
             manageTagsUseCase = ManageTagsUseCase(bookmarksRepo),
             manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
             syncPendingBookmarksUseCase = SyncPendingBookmarksUseCase(syncManager),
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
         )
     }
 
