@@ -94,7 +94,7 @@ private fun loginBackgroundBrush(): Brush {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoginScreenV2Route(
+fun LoginScreenRoute(
     navigator: LoginNavigator,
     viewModel: LoginViewModel = koinViewModel()
 ) {
@@ -102,7 +102,7 @@ fun LoginScreenV2Route(
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
     val manualLoginState by viewModel.manualLoginState.collectAsStateWithLifecycle()
 
-    LoginScreenV2(
+    LoginScreen(
         loginUiState = loginUiState,
         loginFormState = loginFormState,
         manualLoginState = manualLoginState,
@@ -122,7 +122,7 @@ fun LoginScreenV2Route(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LoginScreenV2(
+internal fun LoginScreen(
     loginUiState: LoginUiState,
     loginFormState: LoginFormState,
     manualLoginState: ManualLoginState,
@@ -212,12 +212,12 @@ internal fun LoginScreenV2(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Logo section
-                LogoSectionV2()
+                LogoSection()
 
                 Spacer(modifier = Modifier.height(32.dp))
 
                 // Login card
-                LoginCardV2(
+                LoginCard(
                     loginFormState = loginFormState,
                     loginUiState = loginUiState,
                     onServerUrlChange = onServerUrlChange,
@@ -233,7 +233,7 @@ internal fun LoginScreenV2(
             Spacer(modifier = Modifier.weight(1f))
 
             // Footer
-            FooterSectionV2()
+            FooterSection()
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -362,7 +362,7 @@ private fun FloatingCloudsDecoration() {
 }
 
 @Composable
-private fun LogoSectionV2() {
+private fun LogoSection() {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -421,7 +421,7 @@ private fun LogoSectionV2() {
 }
 
 @Composable
-private fun LoginCardV2(
+private fun LoginCard(
     loginFormState: LoginFormState,
     loginUiState: LoginUiState,
     onServerUrlChange: (String) -> Unit,
@@ -478,7 +478,7 @@ private fun LoginCardV2(
             }
 
             // Server URL field
-            StyledTextFieldV2(
+            StyledTextField(
                 value = loginFormState.serverUrl,
                 onValueChange = onServerUrlChange,
                 placeholder = "e.g. cloud.yourdomain.com",
@@ -712,7 +712,7 @@ private fun CredentialsBottomSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Username field
-            StyledTextFieldV2(
+            StyledTextField(
                 value = manualLoginState.username,
                 onValueChange = onManualUsernameChange,
                 placeholder = "Username",
@@ -731,7 +731,7 @@ private fun CredentialsBottomSheet(
             )
 
             // Password field
-            StyledTextFieldV2(
+            StyledTextField(
                 value = manualLoginState.password,
                 onValueChange = onManualPasswordChange,
                 placeholder = "Password",
@@ -850,7 +850,7 @@ private fun CredentialsBottomSheet(
 }
 
 @Composable
-private fun StyledTextFieldV2(
+private fun StyledTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -1014,7 +1014,7 @@ private fun StyledTextFieldV2(
 }
 
 @Composable
-private fun FooterSectionV2() {
+private fun FooterSection() {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1088,9 +1088,9 @@ private fun FooterSectionV2() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
-private fun LoginScreenV2PreviewEmpty() {
+private fun LoginScreenPreviewEmpty() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(),
             manualLoginState = ManualLoginState(),
@@ -1112,9 +1112,9 @@ private fun LoginScreenV2PreviewEmpty() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
-private fun LoginScreenV2PreviewWithUrl() {
+private fun LoginScreenPreviewWithUrl() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -1136,9 +1136,9 @@ private fun LoginScreenV2PreviewWithUrl() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
-private fun LoginScreenV2PreviewManualLogin() {
+private fun LoginScreenPreviewManualLogin() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(
@@ -1164,9 +1164,9 @@ private fun LoginScreenV2PreviewManualLogin() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
-private fun LoginScreenV2PreviewLoading() {
+private fun LoginScreenPreviewLoading() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Loading,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -1188,9 +1188,9 @@ private fun LoginScreenV2PreviewLoading() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview
 @Composable
-private fun LoginScreenV2PreviewError() {
+private fun LoginScreenPreviewError() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "invalid", urlError = true),
             manualLoginState = ManualLoginState(),
