@@ -233,7 +233,7 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun `con red, renombrar una tarjeta que aun no ha subido la guarda para el CREATE`() = runTest {
+    fun `con red - renombrar una tarjeta que aun no ha subido la guarda para el CREATE`() = runTest {
         // QA17-07b-08, medido en el device: creada sin red y renombrada con red antes de drenar. La
         // llamada con el id temporal volvía con 403, DATA-5 lo tomaba por un rechazo y el cambio se
         // tiraba con «Failed to update card: 403 Forbidden».
@@ -249,7 +249,7 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun `con red, etiquetar una tarjeta que aun no ha subido la deja en cola`() = runTest {
+    fun `con red - etiquetar una tarjeta que aun no ha subido la deja en cola`() = runTest {
         // QA17-07b-08, lo mismo con las etiquetas. La pareja es `un 403 al poner la etiqueta NO la
         // encola`: sobre una tarjeta que sí existe, el 403 sigue siendo un rechazo.
         fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Sin subir")
@@ -276,7 +276,7 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun `sin red, borrar la tarjeta la esconde y la deja en cola`() = runTest {
+    fun `sin red - borrar la tarjeta la esconde y la deja en cola`() = runTest {
         // La pareja: sin esto, «no se esconde» pasaría igual con un código que no borrara nunca nada
         // sin conexión, que es justo lo que esta app promete.
         fakeCardDao.cards[6] = createTestCardEntity(id = 6, stackId = 1, title = "Mía")
@@ -734,7 +734,7 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun `con algo pendiente, lo que no se toco sigue viniendo del servidor`() = runTest {
+    fun `con algo pendiente - lo que no se toco sigue viniendo del servidor`() = runTest {
         // La pareja: poner lo pendiente encima no puede volver a mandar la copia local entera, que es
         // lo que pisaba lo escrito en la web (QA17-03-01).
         fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Titulo sin red")

@@ -321,7 +321,7 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `sin nada pendiente, marcar favorita manda solo la favorita`() = runTest {
+    fun `sin nada pendiente - marcar favorita manda solo la favorita`() = runTest {
         // La pareja: el arreglo no puede convertir cada PUT en la fila entera, que es justo lo que
         // pisaba lo que otro hubiera cambiado en la web (la familia de QA17-07-01/02).
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e5"))
@@ -338,7 +338,7 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 401 al guardar NO marca la nota de solo lectura, la deja en cola`() = runTest {
+    fun `un 401 al guardar NO marca la nota de solo lectura - la deja en cola`() = runTest {
         // QA17-07b-10, medido contra el servidor falso: con la sesión revocada, guardar una nota
         // propia la marcaba de SÓLO LECTURA —para siempre: el listado no puede desmarcarla— y tiraba
         // lo escrito. Un 401 es la sesión, no la nota. La pareja es el test del 403 de abajo.
@@ -355,7 +355,7 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 403 al guardar la nota NO se encola, la marca de solo lectura`() = runTest {
+    fun `un 403 al guardar la nota NO se encola - la marca de solo lectura`() = runTest {
         // QA-A13-09, encontrado con la cuenta B como destinataria de un share de sólo lectura.
         // Antes esto caía en la rama de «no hemos podido llegar al servidor»: devolvía ÉXITO, el
         // editor se cerraba, el usuario leía «Note updated» y la fila se quedaba PENDING_UPDATE
@@ -571,7 +571,7 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `tras crear una nota, el siguiente pull NO va condicionado`() = runTest {
+    fun `tras crear una nota - el siguiente pull NO va condicionado`() = runTest {
         // QA-A11-01. El ETag de la lista es un hash del contenido, así que vuelve a un valor
         // anterior cuando el servidor vuelve a un estado anterior (medido contra el NAS: crear una
         // nota lo cambia y borrarla lo devuelve al de antes). Si la app cambia la lista por su
@@ -590,7 +590,7 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `sin tocar nada, el pull sí va condicionado`() = runTest {
+    fun `sin tocar nada - el pull sí va condicionado`() = runTest {
         // La pareja negativa: la petición condicional es lo que ahorra la descarga entera, y no se
         // puede perder por el camino.
         fakeApi.etagToReturn = "etag-1"

@@ -105,7 +105,7 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `QA-A1-03 manual login without network blames the network, not the server`() = runTest {
+    fun `QA-A1-03 manual login without network blames the network - not the server`() = runTest {
         // Sin red, `loginDirect` sólo sabe que «no es un servidor» y la app decía «Not a valid
         // Nextcloud server» (medido en el emulador en modo avión, 2026-09-11).
         authRepo.currentSession = null

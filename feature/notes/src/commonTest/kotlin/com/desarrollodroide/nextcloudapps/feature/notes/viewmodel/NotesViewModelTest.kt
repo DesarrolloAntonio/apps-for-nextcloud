@@ -302,7 +302,7 @@ class NotesViewModelTest {
     // ── QA-A2-01: una versión que llega del servidor con el editor abierto no se pisa ──
 
     @Test
-    fun `abrir una nota y salir sin tocarla no la escribe, aunque llegue una version nueva`() = runTest {
+    fun `abrir una nota y salir sin tocarla no la escribe - aunque llegue una version nueva`() = runTest {
         // El pull trae v2 mientras la nota está abierta. Antes, «¿hay cambios?» comparaba el búfer
         // (v1) con la fila de Room (ya v2) y al salir subía v1 encima: sin conflicto y sin avisar.
         setupSession()
@@ -321,7 +321,7 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun `si el usuario SI escribe, salir guarda lo suyo`() = runTest {
+    fun `si el usuario SI escribe - salir guarda lo suyo`() = runTest {
         // La pareja negativa: sin ella, «no escribe» pasaría igual con un editor que no guarda nunca.
         setupSession()
         val v1 = testNote(id = 5, title = "QA", content = "v1", category = "QA_Cat")
@@ -627,7 +627,7 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun `salir del editor GUARDA lo escrito, no lo descarta`() = runTest {
+    fun `salir del editor GUARDA lo escrito - no lo descarta`() = runTest {
         // La pareja negativa del test de arriba, y el que de verdad importa: sin esto, «el editor
         // se cierra» pasaría igual con la vieja implementación que tiraba el borrador.
         //

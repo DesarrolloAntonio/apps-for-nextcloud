@@ -1190,7 +1190,7 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `changing filter, tag or going to root also clears it`() = runTest {
+    fun `changing filter - tag or going to root also clears it`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 

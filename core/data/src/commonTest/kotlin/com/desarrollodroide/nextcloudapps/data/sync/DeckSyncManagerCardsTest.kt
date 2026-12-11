@@ -113,7 +113,7 @@ class DeckSyncManagerCardsTest {
     }
 
     @Test
-    fun `sin saber que campos se tocaron, se sube la tarjeta local`() = runTest {
+    fun `sin saber que campos se tocaron - se sube la tarjeta local`() = runTest {
         // La pareja: las filas encoladas por una versión anterior no traen esa información, y quedarse
         // sin subir nada sería peor que subir lo que hay.
         fakeCardRepository.boardIdByStackId[1] = 1

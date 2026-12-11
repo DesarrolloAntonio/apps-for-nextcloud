@@ -323,7 +323,7 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `a star or read change is pushed to the server shortly after, in one batch`() = runTest {
+    fun `a star or read change is pushed to the server shortly after - in one batch`() = runTest {
         // F4 (QA 2026-11-13): leído y destacado sólo quedaban en Room hasta la siguiente
         // sincronización; el otro dispositivo no veía la estrella (más de 30 s, medido).
         setupSession()
@@ -420,7 +420,7 @@ class NewsViewModelTest {
     // MARK: - MarkItemsRead (QA-A4-01)
 
     @Test
-    fun `marcar leidos en Starred toca SOLO esos articulos, nunca la cuenta entera`() = runTest {
+    fun `marcar leidos en Starred toca SOLO esos articulos - nunca la cuenta entera`() = runTest {
         // QA-A4-01. En *Starred* (y con una búsqueda puesta) no hay feed ni carpeta, así que la
         // pantalla caía en `MarkAllRead`, que es `unread = 1 AND id <= :newest` sobre TODA la
         // cuenta —mientras el diálogo prometía «every article in "Starred"»—. No se puede deshacer.
@@ -448,7 +448,7 @@ class NewsViewModelTest {
     // MARK: - Filtro ALL global (QA-A4-05)
 
     @Test
-    fun `con la lista abierta, el filtro All ensena articulos`() = runTest {
+    fun `con la lista abierta - el filtro All ensena articulos`() = runTest {
         // QA-A4-05: sin feed ni carpeta, «All» caía en la rama de «no hay nada que observar» y la
         // lista se quedaba VACÍA: la pantalla decía «No articles yet» con «2001 unread» en la
         // cabecera (medido en el emulador el 2026-09-12).
@@ -463,7 +463,7 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `en la pantalla de feeds, All no carga la cuenta entera`() = runTest {
+    fun `en la pantalla de feeds - All no carga la cuenta entera`() = runTest {
         // La pareja negativa: la pantalla de entrada sólo enseña feeds, y cargar todos los
         // artículos —con su cuerpo— para no pintarlos es tirar memoria (el aviso S10: 9.470
         // artículos y ~50 MB de cuerpos en la cuenta real).
@@ -493,7 +493,7 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `si la excepcion no trae el prefijo, se le pone`() = runTest {
+    fun `si la excepcion no trae el prefijo - se le pone`() = runTest {
         // La pareja negativa: quitar el prefijo a secas dejaría avisos sin contexto («404»).
         setupSession()
         newsRepo.createFeedResult = Result.failure(IllegalStateException("404 Not Found"))
@@ -984,7 +984,7 @@ class NewsViewModelTest {
      * dedo**. Ahora se repone en memoria, marcado como leído.
      */
     @Test
-    fun `con el filtro sin leer, un articulo que se lee sigue en la lista`() = runTest {
+    fun `con el filtro sin leer - un articulo que se lee sigue en la lista`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         newsRepo.unreadItemsFlow.value = listOf(
@@ -1014,7 +1014,7 @@ class NewsViewModelTest {
      * nada nunca. Lo repuesto dura la sesión de lectura, no más.
      */
     @Test
-    fun `al refrescar, los articulos ya leidos se sueltan`() = runTest {
+    fun `al refrescar - los articulos ya leidos se sueltan`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         newsRepo.unreadItemsFlow.value = listOf(

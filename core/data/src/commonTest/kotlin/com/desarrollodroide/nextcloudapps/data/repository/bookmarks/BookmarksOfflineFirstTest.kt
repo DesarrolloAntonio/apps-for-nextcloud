@@ -176,7 +176,7 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
-    fun `sin nada pendiente, la edicion en linea manda solo lo editado`() = runTest {
+    fun `sin nada pendiente - la edicion en linea manda solo lo editado`() = runTest {
         // La pareja: mandar la fila entera pisaría lo que otro cambió en la web (QA17-07-02).
         dao.stored.add(bookmarkEntity(id = 5, accountId = accId, title = "Igual", description = "de la web"))
 

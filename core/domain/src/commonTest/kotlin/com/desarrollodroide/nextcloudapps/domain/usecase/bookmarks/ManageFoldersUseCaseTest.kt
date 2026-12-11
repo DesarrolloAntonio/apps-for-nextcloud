@@ -235,7 +235,7 @@ class ManageFoldersUseCaseTest {
     }
 
     @Test
-    fun `la huella incluye descripcion y etiquetas, no solo titulo y url`() = runTest {
+    fun `la huella incluye descripcion y etiquetas - no solo titulo y url`() = runTest {
         // QA-A3-07. La huella decide si hace falta descargar. Con sólo `title,url`, editar la
         // descripción o las etiquetas desde la web NO la movía —comprobado contra el NAS el
         // 2026-09-12— y la app se saltaba la descarga: Room se quedaba con lo viejo hasta que
