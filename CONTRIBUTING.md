@@ -18,6 +18,7 @@ or News installed is handy for trying things out.
 ./gradlew :composeApp:installPlayDebug       # install on a device or emulator
 ./gradlew test                               # all unit tests
 ./gradlew :feature:deck:testDebugUnitTest    # one module
+./gradlew iosSimulatorArm64Test              # the shared tests on iOS (macOS only)
 ./gradlew lint
 ```
 
@@ -67,8 +68,9 @@ or `fix(bookmarks): resolve sync conflict`.
 
 1. Fork, and create a branch from `main`.
 2. Make the change, with tests where it makes sense.
-3. Check that `./gradlew assembleDebug test lint` passes, and that the iOS app builds if you
-   touched Swift or shared code.
+3. Check that `./gradlew assembleDebug test lint` passes. If you touched shared code, run
+   `./gradlew iosSimulatorArm64Test` too (on a Mac), and check that the iOS app builds if you touched
+   Swift.
 4. Open the pull request against `main` and link the issue.
 
 ## License and CLA
