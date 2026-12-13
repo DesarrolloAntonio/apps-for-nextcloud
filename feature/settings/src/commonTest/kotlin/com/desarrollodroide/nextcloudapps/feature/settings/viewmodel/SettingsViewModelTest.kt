@@ -58,7 +58,7 @@ class SettingsViewModelTest {
 
     private fun createViewModel() = SettingsViewModel(
         settingsRepository = settingsRepo,
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo),
+        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {}),
         observePendingOfflineChangesUseCase = ObservePendingOfflineChangesUseCase(
             deckSyncManager = deckSync,
             notesSyncManager = notesSync,

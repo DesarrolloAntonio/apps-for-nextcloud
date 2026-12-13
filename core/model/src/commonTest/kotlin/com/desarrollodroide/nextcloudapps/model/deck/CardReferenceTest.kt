@@ -203,7 +203,7 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `sin resolver, el enlace sale del propio titulo`() {
+    fun `sin resolver - el enlace sale del propio titulo`() {
         // Importa: en el tablero de Antonio la web marca con el iconito tarjetas cuyo título sigue
         // siendo la URL pelada, así que el icono NO puede depender de que se haya resuelto.
         assertEquals("https://github.com/x", cardLinkOf(card("https://github.com/x")))

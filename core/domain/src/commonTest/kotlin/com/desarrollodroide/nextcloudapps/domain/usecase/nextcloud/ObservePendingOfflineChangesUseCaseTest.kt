@@ -37,7 +37,7 @@ class ObservePendingOfflineChangesUseCaseTest {
     }
 
     @Test
-    fun `News is left out when asked, the other three still count`() = runTest {
+    fun `News is left out when asked - the other three still count`() = runTest {
         assertEquals(0, useCase(news = 5)(account, includeNews = false).first())
         assertEquals(6, useCase(deck = 1, notes = 2, bookmarks = 3, news = 5)(account, includeNews = false).first())
     }

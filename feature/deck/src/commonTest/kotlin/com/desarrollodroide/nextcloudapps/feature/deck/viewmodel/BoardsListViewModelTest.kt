@@ -357,7 +357,7 @@ class BoardsListViewModelTest {
     // MARK: - selectBoard
 
     @Test
-    fun `selectBoard shows the local board before the network answers, then the refreshed one`() = runTest {
+    fun `selectBoard shows the local board before the network answers - then the refreshed one`() = runTest {
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)

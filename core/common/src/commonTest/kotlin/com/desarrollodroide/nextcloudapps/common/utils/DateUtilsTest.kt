@@ -21,7 +21,7 @@ import kotlin.time.ExperimentalTime
 class DateUtilsTest {
 
     @Test
-    fun `convierte a la zona del dispositivo, no copia la hora de la cadena`() {
+    fun `convierte a la zona del dispositivo - no copia la hora de la cadena`() {
         val iso = "2026-09-03T05:48:58+00:00"
 
         val formateado = DateUtils.formatServerDateTime(iso)

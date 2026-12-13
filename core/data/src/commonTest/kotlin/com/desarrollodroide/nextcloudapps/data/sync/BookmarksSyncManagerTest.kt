@@ -165,7 +165,7 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `sin saber que campos se tocaron, se manda la fila entera`() = runTest {
+    fun `sin saber que campos se tocaron - se manda la fila entera`() = runTest {
         // La pareja: lo encolado por una versión anterior no trae esa información y hay que subirlo.
         dao.stored.add(
             bookmarkEntity(id = 6, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
@@ -247,7 +247,7 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `una pagina corta cierra el pull, no se pide una de mas`() = runTest {
+    fun `una pagina corta cierra el pull - no se pide una de mas`() = runTest {
         // La pareja negativa: sin esto, «pagina» pasaría igual con un código que pidiera páginas
         // eternamente (o que se quedara en la primera y perdiera marcadores).
         fakeApi.bookmarkPages = listOf(
@@ -287,7 +287,7 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `sin POST en marcha, la carpeta pendiente se crea como siempre`() = runTest {
+    fun `sin POST en marcha - la carpeta pendiente se crea como siempre`() = runTest {
         // La pareja negativa: sin ella, la anterior pasaría con un drenaje que no subiese carpetas.
         folderDao.stored.add(
             folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)

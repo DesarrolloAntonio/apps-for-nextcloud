@@ -62,7 +62,7 @@ class BookmarksViewModelTest {
             manageTagsUseCase = ManageTagsUseCase(bookmarksRepo),
             manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
             syncPendingBookmarksUseCase = SyncPendingBookmarksUseCase(syncManager),
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
         )
     }
 
@@ -1190,7 +1190,7 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `changing filter, tag or going to root also clears it`() = runTest {
+    fun `changing filter - tag or going to root also clears it`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 

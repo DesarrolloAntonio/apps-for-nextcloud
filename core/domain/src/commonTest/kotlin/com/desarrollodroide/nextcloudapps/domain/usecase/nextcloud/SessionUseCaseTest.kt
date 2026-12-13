@@ -17,13 +17,17 @@ class SessionUseCaseTest {
     private lateinit var boardRepository: FakeBoardRepository
     private lateinit var newsRepository: FakeNewsRepository
     private lateinit var useCase: SessionUseCase
+    private var webViewClears = 0
 
     @BeforeTest
     fun setup() {
         authRepository = FakeAuthRepository()
         boardRepository = FakeBoardRepository()
         newsRepository = FakeNewsRepository()
-        useCase = SessionUseCase(authRepository, boardRepository, newsRepository)
+        useCase = SessionUseCase(
+            authRepository, boardRepository, newsRepository,
+            clearWebViewCookies = { webViewClears++ }
+        )
     }
 
     // MARK: - getCurrentSession
@@ -78,6 +82,7 @@ class SessionUseCaseTest {
         assertEquals(1, boardRepository.clearLocalCacheCalls.size)
         assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(1, webViewClears)
     }
 
     // MARK: - signInAgain (QA17-01-11)
@@ -155,7 +160,8 @@ class SessionUseCaseTest {
         val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
         val useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
-            stackRepository = stackRepository
+            stackRepository = stackRepository,
+            clearWebViewCookies = {}
         )
 
         useCase.logout()

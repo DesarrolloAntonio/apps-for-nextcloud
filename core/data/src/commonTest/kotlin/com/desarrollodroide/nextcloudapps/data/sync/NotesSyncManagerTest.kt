@@ -35,7 +35,7 @@ class NotesSyncManagerTest {
     private val syncManager = NotesSyncManager(api, dao)
 
     @Test
-    fun `una nota borrada en el servidor y editada aqui se RECREA, no se pierde`() = runTest {
+    fun `una nota borrada en el servidor y editada aqui se RECREA - no se pierde`() = runTest {
         // El caso: alguien borra la nota desde la web mientras tú la editabas en el móvil. El PUT
         // se lleva un 404. Antes la fila se quedaba en PENDING_UPDATE **para siempre** —un
         // pendiente zombi que nunca drenaba, que inflaba el badge y del que nadie avisaba
@@ -54,7 +54,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `si la recreacion tambien falla, el pendiente se queda para reintentar`() = runTest {
+    fun `si la recreacion tambien falla - el pendiente se queda para reintentar`() = runTest {
         // La pareja negativa: sin esto, «se recrea» pasaría igual con un código que borrase la fila
         // pase lo que pase. Si el servidor no está, lo escrito NO se toca.
         dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
@@ -92,7 +92,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `F51 pareja negativa - si ademas cambio el texto, se recrea`() = runTest {
+    fun `F51 pareja negativa - si ademas cambio el texto - se recrea`() = runTest {
         dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content,favorite"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
@@ -119,7 +119,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `una nota compartida sin permiso de escritura se marca de solo lectura, no como conflicto`() = runTest {
+    fun `una nota compartida sin permiso de escritura se marca de solo lectura - no como conflicto`() = runTest {
         // QA-A2-04. Una nota compartida con permiso de lectura contesta al PUT con el MISMO 412 que
         // un conflicto de verdad, y acababa parada en CONFLICT: una hoja «Keep mine / Keep server»
         // cuyo «Keep mine» no puede funcionar nunca —el servidor va a rechazar el PUT siempre— y que
@@ -195,7 +195,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `con los campos apuntados, un conflicto de contenido sigue parando en CONFLICT`() = runTest {
+    fun `con los campos apuntados - un conflicto de contenido sigue parando en CONFLICT`() = runTest {
         // La pareja: el reenvío es sólo para lo que no es el texto. Si lo que chocó es el contenido,
         // no se reenvía nada —pisaría lo que escribió el otro— y lo decide el usuario.
         dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content"))
@@ -253,7 +253,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `si el servidor no tiene ninguna nota con ese titulo, se crea de verdad`() = runTest {
+    fun `si el servidor no tiene ninguna nota con ese titulo - se crea de verdad`() = runTest {
         // La pareja negativa: sin esto, «no se duplica» pasaría igual con un código que no crease
         // nunca nada y perdiera en silencio todas las notas escritas sin red.
         dao.upsertNote(pendiente(id = -7, texto = "nota nueva").copy(
@@ -305,7 +305,7 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `sin POST en marcha, la nota pendiente se sube como siempre`() = runTest {
+    fun `sin POST en marcha - la nota pendiente se sube como siempre`() = runTest {
         // La pareja negativa: sin esto, la anterior pasaría con un drenaje que no subiese nada.
         dao.upsertNote(pendiente(id = -50, texto = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
 

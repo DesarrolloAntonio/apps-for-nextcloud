@@ -195,7 +195,7 @@ class BoardRepositoryImplTest {
     }
 
     @Test
-    fun `si el servidor lo rechaza, el traspaso NO dice que ha ido bien`() = runTest {
+    fun `si el servidor lo rechaza - el traspaso NO dice que ha ido bien`() = runTest {
         // La pareja negativa: sin esto, «llama al endpoint» pasaría igual con el `Result.success`
         // incondicional de antes. El 401 de verdad es «no eres el propietario».
         api.transferOwnerError = IllegalStateException("Only the board owner can transfer ownership")
@@ -225,7 +225,7 @@ class BoardRepositoryImplTest {
     }
 
     @Test
-    fun `sin red, editar el tablero SÍ se encola`() = runTest {
+    fun `sin red - editar el tablero SÍ se encola`() = runTest {
         // La pareja negativa: el modo offline sigue funcionando igual.
         db.store.boards[7] = deckBoard(7, title = "Original")
         api.updateBoardError = RuntimeException("sin red")

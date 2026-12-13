@@ -24,7 +24,10 @@ class SessionUseCase(
     private val notesRepository: NotesRepository? = null,
     private val bookmarksRepository: BookmarksRepository? = null,
     private val stackRepository: StackRepository? = null,
-    private val networkSession: NextcloudNetworkSession? = null
+    private val networkSession: NextcloudNetworkSession? = null,
+    // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
+    // Kotlin/Native test binary, and the logout would never finish.
+    private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
 ) {
     private val logger = Logger.withTag("SessionUseCase")
 
@@ -52,7 +55,7 @@ class SessionUseCase(
     suspend fun signInAgain() {
         logger.d { "Signing in again after the server rejected the session; local data kept" }
         try {
-            clearWebViewSession()
+            clearWebViewCookies()
         } catch (e: Exception) {
             logger.e(e) { "signInAgain: no se pudieron limpiar las cookies del WebView; se sigue" }
         }
@@ -103,7 +106,7 @@ class SessionUseCase(
 
         // COMMON-16: sin esto la cookie de sesión del WebView sobrevivía, y al volver a "Añadir
         // cuenta" la página de login salía YA autenticada como el usuario anterior.
-        step("WebView cookies") { clearWebViewSession() }
+        step("WebView cookies") { clearWebViewCookies() }
 
         // La sesión, la última: cualquier limpieza de arriba puede necesitarla.
         step("session") { authRepository.clearSession() }

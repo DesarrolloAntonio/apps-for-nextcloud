@@ -70,7 +70,7 @@ class BoardContentViewModelTest {
     }
 
     private fun createViewModel(): BoardContentViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo)
+        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
         val preferencesUseCase = DeckPreferencesUseCase(prefsRepo)
         val observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         val loadBoardUseCase = LoadBoardUseCase(authRepo, prefsRepo, stackRepo)
