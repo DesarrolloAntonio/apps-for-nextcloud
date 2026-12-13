@@ -14,9 +14,9 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Tablet 7\"", device = "spec:width=600dp,height=1024dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewTablet7() {
+private fun LoginScreenPreviewTablet7() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -38,9 +38,9 @@ private fun LoginScreenV2PreviewTablet7() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Tablet 10\"", device = "spec:width=800dp,height=1280dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewTablet10() {
+private fun LoginScreenPreviewTablet10() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -62,9 +62,9 @@ private fun LoginScreenV2PreviewTablet10() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Tablet 10\" Landscape", device = "spec:width=1280dp,height=800dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewTablet10Landscape() {
+private fun LoginScreenPreviewTablet10Landscape() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -86,9 +86,9 @@ private fun LoginScreenV2PreviewTablet10Landscape() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Tablet 7\" Manual Login", device = "spec:width=600dp,height=1024dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewTablet7ManualLogin() {
+private fun LoginScreenPreviewTablet7ManualLogin() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(
@@ -114,9 +114,9 @@ private fun LoginScreenV2PreviewTablet7ManualLogin() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Pixel Tablet", device = Devices.PIXEL_TABLET)
 @Composable
-private fun LoginScreenV2PreviewPixelTablet() {
+private fun LoginScreenPreviewPixelTablet() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -140,9 +140,9 @@ private fun LoginScreenV2PreviewPixelTablet() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Small Phone", device = "spec:width=320dp,height=480dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewSmallPhone() {
+private fun LoginScreenPreviewSmallPhone() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(),
@@ -164,9 +164,9 @@ private fun LoginScreenV2PreviewSmallPhone() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Small Phone Manual Login", device = "spec:width=320dp,height=480dp,dpi=160")
 @Composable
-private fun LoginScreenV2PreviewSmallPhoneManualLogin() {
+private fun LoginScreenPreviewSmallPhoneManualLogin() {
     MaterialTheme {
-        LoginScreenV2(
+        LoginScreen(
             loginUiState = LoginUiState.Empty,
             loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
             manualLoginState = ManualLoginState(
