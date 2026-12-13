@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.AttachmentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao

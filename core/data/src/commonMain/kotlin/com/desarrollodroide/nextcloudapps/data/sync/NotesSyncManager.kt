@@ -7,10 +7,11 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.CamposNota
 import com.desarrollodroide.nextcloudapps.data.repository.notes.Desenlace412
 import com.desarrollodroide.nextcloudapps.data.repository.notes.desenlace412
 import com.desarrollodroide.nextcloudapps.data.repository.notes.subirTocados
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,15 +29,6 @@ import kotlinx.coroutines.sync.Mutex
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate note.
  */
-interface NotesSyncManagerContract {
-    suspend fun pushPending(account: NextcloudAccount): Result<Int>
-    suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
-    suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
-    fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
-    fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>>
-    fun observeConflictCount(account: NextcloudAccount): Flow<Int>
-}
-
 class NotesSyncManager(
     private val notesApi: NotesApi,
     private val noteDao: NoteDao

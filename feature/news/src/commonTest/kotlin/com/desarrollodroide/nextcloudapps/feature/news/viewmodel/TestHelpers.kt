@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,6 +104,9 @@ fun testNewsFolder(
 class FakeAuthRepository : AuthRepository {
     private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
     override val sessionState: StateFlow<NextcloudAccount?> = _sessionState
+
+    override val sessionRejected = MutableStateFlow(false)
+    override fun currentSessionInfo(): SessionInfo? = null
 
     var currentSession: NextcloudAccount? = null
     var validateSessionResult: Boolean = true

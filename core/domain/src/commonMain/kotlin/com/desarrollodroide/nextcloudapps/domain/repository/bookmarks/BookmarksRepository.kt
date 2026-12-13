@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
+package com.desarrollodroide.nextcloudapps.domain.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*

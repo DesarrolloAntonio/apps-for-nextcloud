@@ -1,8 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import kotlinx.coroutines.flow.Flow

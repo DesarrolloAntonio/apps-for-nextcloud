@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsState

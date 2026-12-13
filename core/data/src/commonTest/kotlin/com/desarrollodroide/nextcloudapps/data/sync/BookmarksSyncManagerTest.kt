@@ -196,7 +196,7 @@ class BookmarksSyncManagerTest {
         dao.stored.add(
             bookmarkEntity(id = 790, accountId = accId, folders = "167", syncStatus = BookmarksSyncStatus.PENDING_DELETE)
         )
-        fakeApi.failWith = com.desarrollodroide.nextcloudapps.network.ktor.HttpException(400, "Not found")
+        fakeApi.failWith = com.desarrollodroide.nextcloudapps.model.HttpException(400, "Not found")
 
         manager.pushPending(account)
 

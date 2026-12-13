@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.network.api.NetworkError
 import com.desarrollodroide.nextcloudapps.network.api.NetworkErrorClassifier
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -16,11 +17,11 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSettings
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
-import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
+import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

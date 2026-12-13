@@ -2,8 +2,8 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
-import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
+import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
 import io.ktor.client.HttpClient

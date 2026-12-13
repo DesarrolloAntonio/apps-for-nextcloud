@@ -226,7 +226,7 @@ class BoardContentViewModelTest {
         // lists», así que el aviso se prueba aquí con el 403 que da el servidor de verdad.
         val viewModel = givenBoardWithStacks()
         stackRepo.updateStackResult = Result.failure(
-            com.desarrollodroide.nextcloudapps.network.ktor.HttpException(403, "Permission denied")
+            com.desarrollodroide.nextcloudapps.model.HttpException(403, "Permission denied")
         )
 
         runWithSubscription(viewModel) {

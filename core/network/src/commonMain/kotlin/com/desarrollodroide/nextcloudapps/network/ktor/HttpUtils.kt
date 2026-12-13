@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.headers
 import io.ktor.http.ContentType

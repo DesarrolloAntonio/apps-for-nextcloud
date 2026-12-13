@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
+package com.desarrollodroide.nextcloudapps.domain.repository.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode

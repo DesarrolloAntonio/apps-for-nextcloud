@@ -6,7 +6,7 @@ import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher

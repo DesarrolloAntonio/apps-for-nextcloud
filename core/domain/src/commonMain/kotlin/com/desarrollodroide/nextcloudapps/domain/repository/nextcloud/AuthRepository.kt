@@ -1,10 +1,11 @@
-package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
+package com.desarrollodroide.nextcloudapps.domain.repository.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
@@ -14,6 +15,14 @@ interface AuthRepository {
      * ViewModels should observe this to react to login/logout events.
      */
     val sessionState: StateFlow<NextcloudAccount?>
+
+    /**
+     * `true` once the server has answered 401 to a request signed with the stored session: the
+     * app password was revoked or expired and the user has to sign in again. Back to `false` when
+     * a session starts or is cleared.
+     */
+    val sessionRejected: StateFlow<Boolean>
+
     /**
      * Canjea la contraseña de un solo uso de un QR `nc://onetime-login/` por una contraseña de
      * aplicación permanente. Devuelve la contraseña nueva, o un fallo si el código ya se usó.
@@ -64,6 +73,12 @@ interface AuthRepository {
     suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult
 
     suspend fun getCurrentSession(): NextcloudAccount?
+
+    /**
+     * Snapshot of the signed-in session, for callers that sign their own requests (authenticated
+     * images). Synchronous, unlike [getCurrentSession]; `null` when nobody is signed in.
+     */
+    fun currentSessionInfo(): SessionInfo?
     
     /**
      * DATA-44: devuelve `Result` porque **guardar la sesión puede fallar**.

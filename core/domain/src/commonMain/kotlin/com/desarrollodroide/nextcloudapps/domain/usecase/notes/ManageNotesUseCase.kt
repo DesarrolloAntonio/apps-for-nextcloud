@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.notes
 
-import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 

@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi

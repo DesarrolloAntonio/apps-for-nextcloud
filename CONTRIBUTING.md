@@ -44,6 +44,10 @@ one `feature/*` module per Nextcloud app. A few rules that keep it working:
 
 - **`commonMain` holds only what iOS uses**: ViewModels, UI state, use cases, repositories, models.
   The iOS app is native SwiftUI and never draws Compose, so every Compose file goes in `androidMain`.
+- **Dependencies point one way**: `feature/*` modules only talk to `core/domain`, which owns the
+  repository interfaces and the use cases; `core/data` implements those interfaces on top of Room
+  and `core/network`. If a screen or a ViewModel needs something from `core/data` or `core/network`,
+  add it to a repository interface or a use case instead of importing it.
 - No business logic in Composables or SwiftUI views; it lives in ViewModels and use cases.
 - UI state is a `StateFlow`; use cases return `Result<T>`.
 - Offline first: writes go to Room and are synced later. Follow the existing `syncStatus` and

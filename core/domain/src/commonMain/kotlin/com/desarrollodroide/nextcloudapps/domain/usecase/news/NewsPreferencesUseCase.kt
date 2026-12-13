@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.news
 
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsPreferencesRepository
 import kotlinx.coroutines.flow.StateFlow
 
 class NewsPreferencesUseCase(

@@ -8,7 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO

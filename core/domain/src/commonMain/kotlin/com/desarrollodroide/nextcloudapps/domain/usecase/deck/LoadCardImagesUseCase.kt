@@ -1,8 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 

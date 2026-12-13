@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -99,16 +100,22 @@ class SessionUseCaseTest {
     }
 
     @Test
-    fun `sessionRejected follows the network session`() = runTest {
-        val network = com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession().apply {
-            initializeSession("https://cloud.example.org", "qa", "app-pw")
-        }
-        val useCase = SessionUseCase(authRepository, boardRepository, newsRepository, networkSession = network)
+    fun `sessionRejected follows the repository`() = runTest {
         assertFalse(useCase.sessionRejected.value)
 
-        network.reportUnauthorized(network.getAuthHeader())
+        authRepository.sessionRejected.value = true
 
         assertTrue(useCase.sessionRejected.value)
+    }
+
+    @Test
+    fun `currentSessionInfo mirrors the repository`() = runTest {
+        assertNull(useCase.currentSessionInfo())
+
+        val info = SessionInfo("https://cloud.example.org", "qa", "app-pw", "Basic cWE6YXBwLXB3")
+        authRepository.currentSessionInfoResult = info
+
+        assertEquals(info, useCase.currentSessionInfo())
     }
 
     // MARK: - clearPersistedSession

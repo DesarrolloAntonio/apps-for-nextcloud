@@ -6,7 +6,8 @@ import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
@@ -19,7 +20,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
-import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
+import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
 import kotlinx.coroutines.flow.Flow

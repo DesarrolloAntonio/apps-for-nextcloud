@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
-import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
 

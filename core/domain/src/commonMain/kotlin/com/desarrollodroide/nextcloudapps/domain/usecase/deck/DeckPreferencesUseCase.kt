@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 

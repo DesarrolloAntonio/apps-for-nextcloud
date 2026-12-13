@@ -1,15 +1,16 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.attachment.AttachmentRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.deck.*
@@ -486,6 +487,9 @@ class FakeAuthRepository : AuthRepository {
     private val _sessionState = MutableStateFlow(currentSession)
     override val sessionState: StateFlow<NextcloudAccount?> get() = _sessionState
 
+    override val sessionRejected = MutableStateFlow(false)
+    override fun currentSessionInfo(): SessionInfo? = null
+
     override suspend fun getCurrentSession() = currentSession
     override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
         Result.failure<String>(NotImplementedError())
@@ -497,12 +501,12 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun verifyServer(serverUrl: String) = false
     override suspend fun validateServer(
         serverUrl: String,
-    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
-        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Unknown(cause = "test-fake")
+    ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Unknown(cause = "test-fake")
     override suspend fun probeLoginEndpoint(
         pollEndpointUrl: String,
-    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
-        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+    ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
             version = "",
             versionString = "",
             productName = "",

@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.news
 
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder

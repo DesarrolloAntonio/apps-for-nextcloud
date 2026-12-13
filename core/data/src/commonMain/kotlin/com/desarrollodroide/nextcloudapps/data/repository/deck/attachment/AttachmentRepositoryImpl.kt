@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.attachment
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi

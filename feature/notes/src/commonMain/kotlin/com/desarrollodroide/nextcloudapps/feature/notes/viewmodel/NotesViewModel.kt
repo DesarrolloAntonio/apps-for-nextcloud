@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase

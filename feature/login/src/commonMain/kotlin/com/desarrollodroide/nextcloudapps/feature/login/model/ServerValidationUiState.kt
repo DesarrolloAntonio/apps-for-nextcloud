@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.model
 
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 
 /**
  * Inline validation state shown on the `ServerUrlTextField`, driven by the

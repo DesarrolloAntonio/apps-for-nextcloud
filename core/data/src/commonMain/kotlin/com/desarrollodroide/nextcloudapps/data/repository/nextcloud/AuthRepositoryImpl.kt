@@ -2,10 +2,11 @@ package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,10 @@ class AuthRepositoryImpl(
 
     private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
     override val sessionState: StateFlow<NextcloudAccount?> = _sessionState.asStateFlow()
+    override val sessionRejected: StateFlow<Boolean> get() = networkSession.rejected
+
+    override fun currentSessionInfo(): SessionInfo? =
+        networkSession.getSessionInfo().takeIf { networkSession.hasSession() }
 
     init {
         loadSessionFromSettings()

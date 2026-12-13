@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.network.api.nextcloud
 import com.desarrollodroide.nextcloudapps.model.AppPasswordResponse
 import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.serialization.Serializable
 
 interface NextcloudAuthApi {

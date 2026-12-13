@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
-import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
-import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -207,6 +207,9 @@ class FakeAuthRepository : AuthRepository {
     private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
     override val sessionState: StateFlow<NextcloudAccount?> = _sessionState
 
+    override val sessionRejected = MutableStateFlow(false)
+    override fun currentSessionInfo(): SessionInfo? = null
+
     var currentSession: NextcloudAccount? = null
     var validateSessionResult: Boolean = true
     var savedCredentials: SavedCredentials? = null
@@ -221,16 +224,16 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun verifyServer(serverUrl: String) = true
     override suspend fun validateServer(
         serverUrl: String,
-    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
-        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+    ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
             version = "33.0.2.2",
             versionString = "33.0.2",
             productName = "Nextcloud",
         )
     override suspend fun probeLoginEndpoint(
         pollEndpointUrl: String,
-    ): com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult =
-        com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.Valid(
+    ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
+        com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
             version = "",
             versionString = "",
             productName = "",

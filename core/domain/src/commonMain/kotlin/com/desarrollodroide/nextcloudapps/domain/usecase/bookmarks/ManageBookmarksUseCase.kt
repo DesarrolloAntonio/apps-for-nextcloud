@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
-import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest

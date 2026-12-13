@@ -1,9 +1,9 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 
 class LoadBoardUseCase(
     private val authRepository: AuthRepository,

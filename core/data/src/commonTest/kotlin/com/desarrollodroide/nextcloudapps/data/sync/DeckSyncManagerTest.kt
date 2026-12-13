@@ -1,9 +1,9 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount

@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import org.koin.compose.koinInject
 
 /**
@@ -37,16 +37,16 @@ internal fun BookmarkFavicon(
     fallback: @Composable () -> Unit
 ) {
     // En los @Preview no hay Koin. No cambia en ejecución, así que la llamada condicional es estable.
-    val session: NextcloudNetworkSession? = if (LocalInspectionMode.current) null else koinInject()
-    val url = remember(session, bookmarkId) {
-        val baseUrl = session?.getSessionInfo()?.baseUrl?.trimEnd('/').orEmpty()
+    val sessionUseCase: SessionUseCase? = if (LocalInspectionMode.current) null else koinInject()
+    val url = remember(sessionUseCase, bookmarkId) {
+        val baseUrl = sessionUseCase?.currentSessionInfo()?.baseUrl?.trimEnd('/').orEmpty()
         if (bookmarkId <= 0 || baseUrl.isBlank()) {
             null
         } else {
             "$baseUrl/index.php/apps/bookmarks/public/rest/v2/bookmark/$bookmarkId/favicon"
         }
     }
-    val authHeader = remember(session) { session?.getAuthHeader().orEmpty() }
+    val authHeader = remember(sessionUseCase) { sessionUseCase?.currentSessionInfo()?.authHeader.orEmpty() }
     var loaded by remember(url) { mutableStateOf(false) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {

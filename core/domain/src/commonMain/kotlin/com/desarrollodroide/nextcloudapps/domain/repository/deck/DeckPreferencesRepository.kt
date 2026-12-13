@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.deck
+package com.desarrollodroide.nextcloudapps.domain.repository.deck
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow

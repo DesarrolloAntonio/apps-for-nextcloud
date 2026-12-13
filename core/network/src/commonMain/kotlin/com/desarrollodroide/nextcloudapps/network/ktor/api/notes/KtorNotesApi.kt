@@ -2,9 +2,9 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.notes
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
-import com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException
-import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
+import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.NotModifiedException
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSettingsDTO

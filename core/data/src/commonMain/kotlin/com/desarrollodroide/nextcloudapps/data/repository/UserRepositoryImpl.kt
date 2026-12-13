@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.domain.repository.UserRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi

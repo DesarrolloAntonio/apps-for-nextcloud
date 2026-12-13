@@ -16,7 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.feature.ui.components.LocalBackdropBlurEnabled
 import org.koin.compose.koinInject
 

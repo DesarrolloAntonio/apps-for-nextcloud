@@ -5,22 +5,13 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-/**
- * Interface for News sync operations, decoupled from concrete implementation.
- */
-interface NewsSyncManagerContract {
-    suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean = false): Result<Int>
-    suspend fun pullUpdates(accountId: String): Result<Unit>
-    suspend fun performFullSync(accountId: String): Result<Unit>
-    fun observePendingSyncCount(accountId: String): Flow<Int>
-}
 
 /**
  * Manages synchronization of News offline changes with the server.

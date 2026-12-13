@@ -16,6 +16,7 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
             api(projects.core.network)
+            api(projects.core.domain)
 
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.datastore.preferences)

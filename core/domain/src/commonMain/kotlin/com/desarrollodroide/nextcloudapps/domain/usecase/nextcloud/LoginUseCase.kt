@@ -2,12 +2,12 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.utils.normalizeServerUrl
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 
 class LoginUseCase(
     private val authRepository: AuthRepository

@@ -1,17 +1,16 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.common.utils.clearWebViewSession
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.StateFlow
 
 class SessionUseCase(
@@ -24,7 +23,6 @@ class SessionUseCase(
     private val notesRepository: NotesRepository? = null,
     private val bookmarksRepository: BookmarksRepository? = null,
     private val stackRepository: StackRepository? = null,
-    private val networkSession: NextcloudNetworkSession? = null,
     // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
     // Kotlin/Native test binary, and the logout would never finish.
     private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
@@ -40,9 +38,9 @@ class SessionUseCase(
 
     /**
      * `true` cuando el servidor rechaza la sesión guardada (401 a una petición firmada con ella):
-     * hay que volver a entrar. Ver [NextcloudNetworkSession.rejected] y [signInAgain].
+     * hay que volver a entrar. Ver [signInAgain].
      */
-    val sessionRejected: StateFlow<Boolean> = networkSession?.rejected ?: MutableStateFlow(false)
+    val sessionRejected: StateFlow<Boolean> = authRepository.sessionRejected
 
     /**
      * Salida de una sesión rechazada (QA17-01-11): tira **sólo la sesión** y deja las bases locales.
@@ -65,6 +63,9 @@ class SessionUseCase(
     suspend fun getCurrentSession(): NextcloudAccount? {
         return authRepository.getCurrentSession()
     }
+
+    /** See [AuthRepository.currentSessionInfo]. */
+    fun currentSessionInfo(): SessionInfo? = authRepository.currentSessionInfo()
 
     suspend fun validateSession(): Boolean {
         val isValid = authRepository.validateSession()

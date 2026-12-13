@@ -55,9 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,8 +68,9 @@ fun UpcomingCardsScreen(
     onCardClick: (boardId: Int, cardId: Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val networkSession: NextcloudNetworkSession = koinInject()
-    val sessionInfo = remember { networkSession.getSessionInfo() }
+    val sessionUseCase: SessionUseCase = koinInject()
+    val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
+    val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
     val coroutineScope = rememberCoroutineScope()
 
     val handleCardClick: (Card) -> Unit = { card ->
@@ -160,8 +161,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.OVERDUE),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.OVERDUE) },
                                     cards = uiState.overdueCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }
@@ -178,8 +179,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.TODAY),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.TODAY) },
                                     cards = uiState.todayCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }
@@ -196,8 +197,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.TOMORROW),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.TOMORROW) },
                                     cards = uiState.tomorrowCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }
@@ -214,8 +215,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.NEXT_7_DAYS),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.NEXT_7_DAYS) },
                                     cards = uiState.next7DaysCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }
@@ -232,8 +233,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.LATER),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.LATER) },
                                     cards = uiState.laterCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }
@@ -250,8 +251,8 @@ fun UpcomingCardsScreen(
                                     isExpanded = uiState.expandedSections.contains(DateUtils.UpcomingCategory.NO_DUE_DATE),
                                     onToggle = { viewModel.toggleSection(DateUtils.UpcomingCategory.NO_DUE_DATE) },
                                     cards = uiState.noDueDateCards,
-                                    authHeader = networkSession.getAuthHeader(),
-                                    serverUrl = sessionInfo.baseUrl,
+                                    authHeader = authHeader,
+                                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                                     onCardClick = handleCardClick
                                 )
                             }

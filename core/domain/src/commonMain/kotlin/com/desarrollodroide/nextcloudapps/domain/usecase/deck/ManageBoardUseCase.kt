@@ -1,10 +1,10 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.data.repository.deck.DeckPreferencesRepository
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -71,7 +71,7 @@ class ManageBoardUseCase(
 
             val initialBoards = boardRepository.fetchBoardsFromServer(account)
                 .getOrElse { error ->
-                    if (error is com.desarrollodroide.nextcloudapps.network.ktor.NotModifiedException) {
+                    if (error is com.desarrollodroide.nextcloudapps.model.NotModifiedException) {
                         // Check if we actually have cached data
                         if (boardRepository.hasCachedBoards()) {
                             logger.d { "📦 Boards not modified (304) - using cached data" }

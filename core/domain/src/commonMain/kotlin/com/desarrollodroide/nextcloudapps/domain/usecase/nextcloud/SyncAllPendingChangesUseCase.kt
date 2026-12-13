@@ -1,10 +1,10 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import kotlinx.coroutines.flow.first
 
 /** Lo que dejó [SyncAllPendingChangesUseCase]: cuántos cambios subió y qué módulos fallaron. */

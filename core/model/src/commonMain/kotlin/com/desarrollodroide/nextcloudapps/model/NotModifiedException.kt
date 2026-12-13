@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.network.ktor
+package com.desarrollodroide.nextcloudapps.model
 
 /**
  * Exception thrown when server returns 304 Not Modified

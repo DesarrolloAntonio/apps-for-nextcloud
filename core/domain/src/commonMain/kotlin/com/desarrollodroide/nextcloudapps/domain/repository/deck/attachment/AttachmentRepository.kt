@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.deck.attachment
+package com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment

@@ -169,7 +169,7 @@ class UpcomingCardsViewModelTest {
     fun `una seccion plegada sigue plegada al volver a Upcoming`() = runTest {
         // Autopass 2026-10-07: el plegado vivía sólo en el ViewModel; salir y volver o matar el
         // proceso (el VM se crea de nuevo) desplegaba OVERDUE otra vez.
-        val ajustes = object : com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository by
+        val ajustes = object : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository by
             NoSettings() {
             var guardadas: Set<String> = emptySet()
             override fun getCollapsedUpcomingSections() = guardadas
@@ -279,7 +279,7 @@ class UpcomingCardsViewModelTest {
 }
 
 /** Un SettingsRepository que no hace nada: sólo para delegar en él lo que el test no mira. */
-private class NoSettings : com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository {
+private class NoSettings : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository {
     private val f = kotlinx.coroutines.flow.MutableStateFlow(false)
     override fun getThemeMode() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.common.constants.ThemeMode.AUTO)
     override suspend fun setThemeMode(themeMode: com.desarrollodroide.nextcloudapps.common.constants.ThemeMode) {}

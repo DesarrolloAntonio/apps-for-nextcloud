@@ -47,10 +47,10 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import org.koin.compose.koinInject
 
 /**
@@ -76,8 +76,9 @@ fun BoardWorkspacePaneContent(
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle() // AND-754
     val pendingSyncItems by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
-    val networkSession: NextcloudNetworkSession = koinInject()
-    val sessionInfo = remember { networkSession.getSessionInfo() }
+    val sessionUseCase: SessionUseCase = koinInject()
+    val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
+    val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
 
     // QA17-06b-01: girar cerraba el diálogo y se llevaba lo tecleado. Lo mismo que en Bookmarks
     // (QA17-05-02): los interruptores y los **ids** se guardan con `rememberSaveable`; la tarjeta o
@@ -503,9 +504,9 @@ fun BoardWorkspacePaneContent(
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
                     bottomPadding = paddingValues.calculateBottomPadding(),
                     stacks = uiState.stacks,
-                    authHeader = networkSession.getAuthHeader(),
-                    serverUrl = sessionInfo.baseUrl,
-                    currentUserId = sessionInfo.username,
+                    authHeader = authHeader,
+                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
+                    currentUserId = sessionInfo?.username.orEmpty(),
                     isLoading = uiState.isLoading,
                     initialLoadComplete = uiState.initialLoadComplete,
                     isCompactMode = uiState.isCompactMode,

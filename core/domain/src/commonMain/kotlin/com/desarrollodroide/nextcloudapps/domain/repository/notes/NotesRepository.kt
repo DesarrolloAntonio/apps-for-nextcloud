@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.notes
+package com.desarrollodroide.nextcloudapps.domain.repository.notes
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note

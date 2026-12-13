@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.model
 
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck
 
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set

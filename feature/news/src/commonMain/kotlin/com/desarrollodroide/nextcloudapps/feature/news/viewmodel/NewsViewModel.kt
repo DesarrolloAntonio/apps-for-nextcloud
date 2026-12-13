@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.*
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior

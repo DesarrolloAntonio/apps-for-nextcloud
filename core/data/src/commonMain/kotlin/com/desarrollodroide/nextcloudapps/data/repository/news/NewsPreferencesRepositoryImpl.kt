@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.news
 
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsPreferencesRepository
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set

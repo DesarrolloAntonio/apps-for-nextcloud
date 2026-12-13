@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.deck.board
+package com.desarrollodroide.nextcloudapps.domain.repository.deck.board
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Activity

@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.share
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase

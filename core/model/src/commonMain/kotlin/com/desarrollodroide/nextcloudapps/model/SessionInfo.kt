@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.network.ktor
+package com.desarrollodroide.nextcloudapps.model
 
 /**
  * Session information for Nextcloud API calls

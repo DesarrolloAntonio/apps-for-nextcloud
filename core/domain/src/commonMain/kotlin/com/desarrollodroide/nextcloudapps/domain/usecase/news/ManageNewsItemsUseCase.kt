@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.news
 
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 
 class ManageNewsItemsUseCase(

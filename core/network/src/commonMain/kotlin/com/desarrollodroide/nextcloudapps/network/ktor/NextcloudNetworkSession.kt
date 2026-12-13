@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

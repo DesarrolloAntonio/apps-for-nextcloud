@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
@@ -15,7 +16,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.peticionConLoPendiente
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
@@ -48,24 +49,6 @@ import kotlinx.coroutines.sync.Mutex
  * `pendingOldName`) and DELETE (PENDING_DELETE) replay — after bookmarks, so an offline-created
  * bookmark carrying the tag reaches the server before the rename/delete fires.
  */
-interface BookmarksSyncManagerContract {
-    suspend fun pushPending(account: NextcloudAccount): Result<Int>
-
-    /**
-     * Motivos de los envíos que el servidor RECHAZÓ en el último push, para que la UI pueda
-     * contarlo. `pushPending` devuelve cuántos elementos subieron, y hasta ahora los que fallaban
-     * solo dejaban un `logger.e`: el usuario veía «todo bien» mientras su carpeta se quedaba en la
-     * cola reintentándose para siempre. Vacía = el push fue limpio.
-     */
-    val lastPushErrors: List<String>
-    suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
-    suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
-    fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
-    /** F22 (QA 2026-11-13): qué marcadores esperan a subir, para marcarlos en la lista como Notes. */
-    fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> =
-        kotlinx.coroutines.flow.flowOf(emptySet())
-}
-
 class BookmarksSyncManager(
     private val bookmarksApi: BookmarksApi,
     private val bookmarkDao: BookmarkDao,

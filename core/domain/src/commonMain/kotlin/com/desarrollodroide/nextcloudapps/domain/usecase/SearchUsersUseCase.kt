@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase
 
-import com.desarrollodroide.nextcloudapps.data.repository.UserRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.UserRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.User
 

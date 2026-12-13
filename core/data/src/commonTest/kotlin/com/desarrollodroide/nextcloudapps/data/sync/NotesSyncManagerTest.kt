@@ -5,7 +5,7 @@ import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNotesApi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.network.ktor.HttpException
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

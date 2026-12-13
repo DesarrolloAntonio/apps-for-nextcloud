@@ -68,7 +68,7 @@ object AuthHelper {
     private fun syncInMemorySession(account: E2ETestConfig.Account, serverUrl: String) {
         val repo = runCatching {
             org.koin.core.context.GlobalContext.get()
-                .get<com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository>()
+                .get<com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository>()
         }.getOrNull() ?: return
         val actual = repo.sessionState.value
         if (actual?.username == account.username && actual.serverUrl == serverUrl &&

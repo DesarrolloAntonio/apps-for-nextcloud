@@ -48,8 +48,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsVi
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -123,8 +123,9 @@ private fun UpcomingCardsListContent(
     onCardClick: (boardId: Int, cardId: Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val networkSession: NextcloudNetworkSession = koinInject()
-    val sessionInfo = remember { networkSession.getSessionInfo() }
+    val sessionUseCase: SessionUseCase = koinInject()
+    val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
+    val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
     val coroutineScope = rememberCoroutineScope()
 
     val backdropBlur = rememberBackdropBlurState()
@@ -223,8 +224,8 @@ private fun UpcomingCardsListContent(
             ) {
                 UpcomingCardsContent(
                     uiState = uiState,
-                    authHeader = networkSession.getAuthHeader(),
-                    serverUrl = sessionInfo.baseUrl,
+                    authHeader = authHeader,
+                    serverUrl = sessionInfo?.baseUrl.orEmpty(),
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
                     onCardClick = { card ->
                         coroutineScope.launch {
@@ -236,7 +237,7 @@ private fun UpcomingCardsListContent(
                         viewModel.toggleSection(category)
                     },
                     cardMenuActions = cardMenuActions,
-                    currentUserId = sessionInfo.username
+                    currentUserId = sessionInfo?.username.orEmpty()
                 )
                 // F19 (QA 2026-11-13): los tableros llegan de uno en uno y la lista crecía (4 → 32)
                 // sin señal de que faltaban. Una barra fina arriba mientras tanto.

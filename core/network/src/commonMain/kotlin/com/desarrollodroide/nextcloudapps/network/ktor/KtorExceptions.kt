@@ -1,12 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
-/**
- * Exception thrown when an HTTP request fails
- */
-class HttpException(
-    val statusCode: Int,
-    override val message: String
-) : Exception(message)
+import com.desarrollodroide.nextcloudapps.model.HttpException
 
 /**
  * Thrown when a write is rejected because the server's copy changed since the

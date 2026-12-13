@@ -1,9 +1,9 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
-import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

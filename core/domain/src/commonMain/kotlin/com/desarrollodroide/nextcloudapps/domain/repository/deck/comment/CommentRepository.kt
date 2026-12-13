@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
+package com.desarrollodroide.nextcloudapps.domain.repository.deck.comment
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Comment

@@ -7,7 +7,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -294,7 +294,7 @@ class LoginViewModelTest {
         // gates the flow. Use a concrete failure case from the structured
         // validator so the Error branch runs.
         authRepo.validateServerResult =
-            com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult.UnknownHost
+            com.desarrollodroide.nextcloudapps.model.ServerValidationResult.UnknownHost
         val viewModel = createViewModel()
         viewModel.updateServerUrl("https://not-nextcloud.com")
 

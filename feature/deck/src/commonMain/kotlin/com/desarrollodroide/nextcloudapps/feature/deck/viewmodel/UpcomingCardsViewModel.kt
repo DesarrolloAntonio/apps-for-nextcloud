@@ -54,7 +54,7 @@ class UpcomingCardsViewModel(
     private val manageCardsUseCase: ManageCardsUseCase,
     private val observeBoardsUseCase: ObserveBoardsUseCase,
     /** Dónde se recuerda qué secciones están plegadas. Null = sólo en memoria (tests antiguos). */
-    private val settingsRepository: com.desarrollodroide.nextcloudapps.data.repository.nextcloud.SettingsRepository? = null
+    private val settingsRepository: com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository? = null
 ) : ViewModel() {
 
     private val logger = Logger.withTag("UpcomingCardsViewModel")

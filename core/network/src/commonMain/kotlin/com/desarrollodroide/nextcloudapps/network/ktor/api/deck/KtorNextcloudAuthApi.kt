@@ -9,7 +9,7 @@ import com.desarrollodroide.nextcloudapps.network.api.NetworkErrorClassifier
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerStatus
-import com.desarrollodroide.nextcloudapps.network.api.nextcloud.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body

@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.notes
 
-import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
 

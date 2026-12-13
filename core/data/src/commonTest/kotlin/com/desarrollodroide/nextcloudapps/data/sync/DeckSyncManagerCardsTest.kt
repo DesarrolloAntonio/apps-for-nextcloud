@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.model.deck.Comment

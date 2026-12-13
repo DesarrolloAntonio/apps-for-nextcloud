@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.di
 
-import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.toJson
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import com.desarrollodroide.nextcloudapps.network.ktor.SessionInfo
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState

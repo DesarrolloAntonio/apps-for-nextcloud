@@ -25,7 +25,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
-import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -53,11 +53,11 @@ fun CardDetailsPaneContent(
     val availableUsers = viewModel.getAvailableBoardUsers()
     val coroutineScope = rememberCoroutineScope()
 
-    // Network session for image loading
-    val networkSession: NextcloudNetworkSession = koinInject()
-    val sessionInfo = remember { networkSession.getSessionInfo() }
-    val authHeader = remember { networkSession.getAuthHeader() }
-    val serverUrl = sessionInfo.baseUrl
+    // Session for image loading
+    val sessionUseCase: SessionUseCase = koinInject()
+    val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
+    val authHeader = remember { sessionInfo?.authHeader.orEmpty() }
+    val serverUrl = sessionInfo?.baseUrl.orEmpty()
     val boardId = uiState.board?.id ?: 0
 
     // Activity state
@@ -182,7 +182,7 @@ SelectionContainer {
                         attachmentsLoadFailed = attachmentsLoadFailed,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
-                        currentUserId = sessionInfo.username,
+                        currentUserId = sessionInfo?.username.orEmpty(),
                         boardId = boardId,
                         description = description,
                         onDescriptionChange = { newDescription ->

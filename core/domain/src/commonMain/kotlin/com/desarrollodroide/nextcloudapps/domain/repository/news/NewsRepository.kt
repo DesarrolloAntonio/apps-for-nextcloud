@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository.news
+package com.desarrollodroide.nextcloudapps.domain.repository.news
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.news.*

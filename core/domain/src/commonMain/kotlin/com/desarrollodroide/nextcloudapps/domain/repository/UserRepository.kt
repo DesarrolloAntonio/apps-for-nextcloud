@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.repository
+package com.desarrollodroide.nextcloudapps.domain.repository
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.User

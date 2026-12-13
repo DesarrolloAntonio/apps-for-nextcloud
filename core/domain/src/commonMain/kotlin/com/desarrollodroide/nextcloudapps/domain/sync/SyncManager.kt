@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.data.sync
+package com.desarrollodroide.nextcloudapps.domain.sync
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board

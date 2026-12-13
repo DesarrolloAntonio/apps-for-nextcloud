@@ -1,11 +1,11 @@
-package com.desarrollodroide.nextcloudapps.network.api.nextcloud
+package com.desarrollodroide.nextcloudapps.model
 
 /**
  * Structured result of pre-OAuth server validation.
  *
- * Returned by [NextcloudAuthApi.validateServer] and
- * [NextcloudAuthApi.probeLoginEndpoint]. Callers are expected to surface each
- * case with a tailored, user-facing message (see `LoginViewModel`).
+ * Returned by the server validation of the login flow (`AuthRepository.validateServer` and
+ * `AuthRepository.probeLoginEndpoint`). Callers are expected to surface each case with a
+ * tailored, user-facing message (see `LoginViewModel`).
  *
  * This sealed class is the single channel through which network/server
  * failures flow into the login UI, so every new failure mode the app wants
