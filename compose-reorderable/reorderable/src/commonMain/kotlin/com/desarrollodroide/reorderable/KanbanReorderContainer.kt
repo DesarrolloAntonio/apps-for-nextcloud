@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 /**
  * Container that owns gesture detection for the entire kanban board.
  *
- * Following KanOne's architecture exactly:
+ * Architecture:
  * - ONE gesture handler wrapping the entire board (LazyRow + all columns)
  * - Supports both card drag (long press on card) and column drag (long press on header)
  * - Renders the appropriate drag overlay on top of everything

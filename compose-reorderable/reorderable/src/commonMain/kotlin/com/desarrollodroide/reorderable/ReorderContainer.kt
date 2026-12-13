@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 /**
  * Container that owns gesture detection for reorder operations.
  *
- * Following KanOne's architecture exactly:
+ * Architecture:
  * 1. Detects long-press drag gestures at the container level (not on items)
  * 2. Passes pointer POSITION (change.position) to state, not delta
  * 3. Renders overlay using translationX/Y with itemBeingDraggedOffset
@@ -65,7 +65,7 @@ fun <T> ReorderContainer(
             .pointerInput(state) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
-                        // KanOne pattern: just start the drag.
+                        // just start the drag.
                         // Auto-scroll loops are NOT started here.
                         // They are started on-demand from onDrag() when
                         // the overlay actually reaches the edges.
@@ -73,7 +73,7 @@ fun <T> ReorderContainer(
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        // KanOne pattern: pass change.position (absolute position
+                        // pass change.position (absolute position
                         // relative to container), NOT dragAmount delta
                         state.onDrag(change.position)
                     },
@@ -89,7 +89,7 @@ fun <T> ReorderContainer(
         // Main content (LazyColumn with reorderableItem modifiers)
         content()
 
-        // Drag overlay — KanOne pattern: use translationX/Y directly
+        // Drag overlay: use translationX/Y directly
         // with itemBeingDraggedOffset
         val item = state.draggedItem
         if (state.isDragging && item != null) {
@@ -98,7 +98,7 @@ fun <T> ReorderContainer(
                     .width(with(density) { state.draggedItemSize.width.toDp() })
                     .height(with(density) { state.draggedItemSize.height.toDp() })
                     .graphicsLayer {
-                        // KanOne's DraggingCard/DraggingColumn pattern:
+                        // The dragged item is drawn as an overlay:
                         // translationX/Y = itemBeingDraggedOffset directly
                         translationX = state.itemBeingDraggedOffset.x
                         translationY = state.itemBeingDraggedOffset.y

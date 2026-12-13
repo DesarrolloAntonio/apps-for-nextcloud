@@ -64,7 +64,7 @@ enum class KanbanDragMode {
 /**
  * Central state for kanban board reorder operations.
  *
- * Follows KanOne's architecture exactly:
+ * Architecture:
  * - ONE gesture on the board container (not per-column)
  * - Columns and cards register their coordinates via modifiers
  * - Supports within-column reorder, cross-column card transfer,
@@ -160,7 +160,7 @@ class KanbanReorderState<T> internal constructor(
      */
     private var pendingColumnSwapSettled: Boolean = false
 
-    // ---- Auto-scroll State (KanOne pattern: on-demand) ----
+    // ---- Auto-scroll State (on-demand) ----
 
     internal var coroutineScope: CoroutineScope? = null
     private var verticalScrollJob: Job? = null
@@ -208,7 +208,7 @@ class KanbanReorderState<T> internal constructor(
     internal fun onDragStart(pressPositionInContainer: Offset) {
         val pressInRoot = containerPositionInRoot + pressPositionInContainer
 
-        // KanOne pattern: first check if header was pressed → column drag
+        // first check if header was pressed → column drag
         val hitColumn = findColumnWithHeaderAtPosition(pressInRoot)
         if (hitColumn != null) {
             startColumnDrag(hitColumn, pressPositionInContainer)
@@ -242,7 +242,7 @@ class KanbanReorderState<T> internal constructor(
             hitColumn.boundsInRoot.width.toInt(),
             hitColumn.boundsInRoot.height.toInt()
         )
-        // KanOne: store header height for getNewHeaderCenter/getCenter calculations
+        // store header height for getNewHeaderCenter/getCenter calculations
         draggedColumnHeaderHeight = hitColumn.headerBoundsInRoot.height
 
         val columnTopLeftInContainer = Offset(
@@ -318,7 +318,7 @@ class KanbanReorderState<T> internal constructor(
     }
 
     /**
-     * KanOne's isHeaderPressed: check if press lands on any column header.
+     * Check if press lands on any column header.
      */
     private fun findColumnWithHeaderAtPosition(position: Offset): ColumnInfo? {
         return columnRegistry.values.find { col ->
@@ -447,12 +447,12 @@ class KanbanReorderState<T> internal constructor(
         }
     }
 
-    // ---- Column Swap Logic (KanOne's dragColumn + shouldSwapColumns pattern) ----
+    // ---- Column Swap Logic ----
     //
     // KEY DIFFERENCE from card swap: uses LazyRow's layoutInfo.visibleItemsInfo
     // for column positions instead of the async registry (onGloballyPositioned).
     //
-    // KanOne is synchronous (_uiState.update {} with coordinates in the state).
+    // A synchronous approach (coordinates kept in the UI state) is the alternative.
     // Our registry is async — after a swap, positions are stale for several frames.
     // BUT: LazyRow's layoutInfo IS consistent with the current composition.
     // visibleItemsInfo[i].offset gives the ACTUAL pixel offset of item at visual
@@ -462,7 +462,7 @@ class KanbanReorderState<T> internal constructor(
     // and only use the registry for column key ↔ index mapping and sub-bounds.
 
     /**
-     * KanOne's shouldSwapColumns: directional check comparing header centers.
+     * Directional check comparing header centers.
      *
      * For horizontal layout:
      * - shouldMoveRight = isCurrentColumnAfterTarget && isCurrentIndexLessThanTargetIndex
@@ -487,8 +487,8 @@ class KanbanReorderState<T> internal constructor(
     }
 
     /**
-     * KanOne's dragColumn logic, replicated exactly:
-     * 1. Compute overlay center (= KanOne's getNewHeaderCenter)
+     * Column drag:
+     * 1. Compute overlay center
      * 2. Use visibleItemsInfo ONLY to get the set of visible indices
      * 3. Use columnRegistry (onGloballyPositioned) for actual column positions
      * 4. Find which column the overlay center falls into (by registry bounds)
@@ -498,15 +498,15 @@ class KanbanReorderState<T> internal constructor(
     private fun checkForColumnSwap() {
         val currentColumnIndex = draggedColumnIndex
 
-        // KanOne's getNewHeaderCenter: overlay center in root coordinates
+        // Overlay center in root coordinates
         val overlayCenterXInRoot = containerPositionInRoot.x +
             itemBeingDraggedOffset.x + draggedColumnSize.width / 2f
 
-        // KanOne: visibleItemsInfo only used as a filter for which columns are on screen
+        // visibleItemsInfo only used as a filter for which columns are on screen
         val visibleColumnIndices = boardListState.layoutInfo.visibleItemsInfo
             .map { it.index }.toSet()
 
-        // KanOne's findColumnWithIndex: find which column the overlay center falls into
+        // Find which column the overlay center falls into
         // using registry bounds (onGloballyPositioned coordinates), filtered by visibility
         val targetColumn = columnRegistry.values
             .filter { it.index in visibleColumnIndices }
@@ -517,10 +517,10 @@ class KanbanReorderState<T> internal constructor(
 
         if (targetColumn.index == currentColumnIndex) return
 
-        // KanOne's getCenter: target column center from registry
+        // Target column center from registry
         val targetCenterXInRoot = targetColumn.centerX
 
-        // KanOne's shouldSwapColumns directional check
+        // Directional check
         if (shouldSwapColumns(
                 currentColumnCenterX = overlayCenterXInRoot,
                 targetColumnCenterX = targetCenterXInRoot,
@@ -535,7 +535,7 @@ class KanbanReorderState<T> internal constructor(
         }
     }
 
-    // ---- Auto-Scroll (KanOne pattern: on-demand loops) ----
+    // ---- Auto-Scroll (on-demand loops) ----
 
     private fun handleColumnAutoScroll() {
         // Only applies to card drag

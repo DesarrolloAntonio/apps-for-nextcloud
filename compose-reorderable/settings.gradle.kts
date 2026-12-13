@@ -28,4 +28,3 @@ dependencyResolutionManagement {
 }
 
 include(":reorderable")
-include(":sample-compose-reorderable")

@@ -17,7 +17,7 @@ import androidx.compose.ui.layout.positionInRoot
  * Apply this to the column's root composable (the Surface/Card that wraps
  * header + card list). It reports the column's full bounds.
  *
- * Following KanOne's SetCoordinatesModifier pattern:
+ * Each piece only reports its coordinates:
  * - setColumnCoordinates for the full column bounds
  * - The listBounds are registered separately via [kanbanColumnList]
  * - The headerBounds are registered separately via [kanbanColumnHeader]
@@ -69,8 +69,6 @@ fun <T> Modifier.kanbanColumn(
  * Apply this to the header composable inside each column.
  * Long press on the header will initiate column drag.
  *
- * KanOne's setColumnHeaderCoordinates + isHeaderPressed equivalent.
- *
  * @param state The shared kanban reorder state.
  * @param columnKey Key of the column this header belongs to.
  */
@@ -105,7 +103,6 @@ fun <T> Modifier.kanbanColumnHeader(
  * Apply this to the LazyColumn inside each column. It reports the list's
  * bounds for accurate vertical auto-scroll edge detection.
  *
- * KanOne's setColumnListCoordinates equivalent.
  */
 fun <T> Modifier.kanbanColumnList(
     state: KanbanReorderState<T>,
@@ -137,8 +134,6 @@ fun <T> Modifier.kanbanColumnList(
  *
  * Apply this to each card composable. ONLY does coordinate tracking.
  * No gesture detection — the gesture is on [KanbanReorderContainer].
- *
- * KanOne's setCardCoordinates equivalent.
  *
  * @param state The shared kanban reorder state.
  * @param key Unique key for this card (must match LazyColumn item key).

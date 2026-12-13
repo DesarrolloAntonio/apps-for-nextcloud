@@ -51,7 +51,7 @@ data class AutoScrollConfig(
 /**
  * Central state for reorder operations within a single LazyList.
  *
- * Architecture (following KanOne pattern):
+ * Architecture:
  * - Gesture detection happens at the CONTAINER level ([ReorderContainer]),
  *   NOT on individual items.
  * - Items only register their coordinates via [reorderableItem] modifier.
@@ -61,7 +61,6 @@ data class AutoScrollConfig(
  * Key difference from previous implementation:
  * - [itemBeingDraggedOffset] is the TOP-LEFT position of the floating overlay,
  *   adjusted so the item center aligns with the finger position.
- *   This follows KanOne's `adjustOffsetToCenter` pattern exactly.
  * - [onDrag] receives pointer position (relative to container), NOT delta.
  * - Passing null to [onDrag] re-evaluates swaps without moving the overlay
  *   (used after auto-scroll).
@@ -110,7 +109,7 @@ class ReorderState<T> internal constructor(
     /**
      * Offset from pointer to item top-left, captured at drag start.
      * Kept constant during drag so the overlay doesn't jump —
-     * it "sticks" to where you touched, unlike KanOne's adjustOffsetToCenter
+     * it "sticks" to where you touched, instead of jumping to centre the item on the finger
      * which always centers the item on the finger.
      */
     private var pointerToItemOffset: Offset = Offset.Zero
@@ -119,7 +118,7 @@ class ReorderState<T> internal constructor(
     var draggedIndex: Int by mutableStateOf(-1)
         internal set
 
-    // ---- Auto-scroll State (KanOne pattern: on-demand) ----
+    // ---- Auto-scroll State (on-demand) ----
 
     internal var coroutineScope: CoroutineScope? = null
     private var autoScrollJob: Job? = null
@@ -160,7 +159,7 @@ class ReorderState<T> internal constructor(
     /**
      * Called by [ReorderContainer] on every drag movement.
      *
-     * Following KanOne pattern exactly:
+     * How it works:
      * - [pointerPosition] is the ABSOLUTE pointer position relative to container
      *   (from change.position), NOT a delta.
      * - If null, re-evaluate swaps without moving the overlay (after auto-scroll).
@@ -178,7 +177,7 @@ class ReorderState<T> internal constructor(
 
         checkForSwap()
 
-        // KanOne pattern: evaluate auto-scroll on EVERY drag event
+        // evaluate auto-scroll on EVERY drag event
         handleAutoScroll()
     }
 
@@ -217,7 +216,7 @@ class ReorderState<T> internal constructor(
     /**
      * Check if the dragged item should swap with another item.
      *
-     * KanOne pattern: uses the CENTER of the dragged item (overlay position + half size)
+     * Uses the CENTER of the dragged item (overlay position + half size)
      * to determine which target item it overlaps, then applies directional swap logic.
      */
     internal fun checkForSwap() {
@@ -243,7 +242,7 @@ class ReorderState<T> internal constructor(
                 val movingDown = targetIndex > draggedIndex
                 val movingUp = targetIndex < draggedIndex
 
-                // KanOne directional check: only swap if past target's center
+                // Directional check: only swap if past target's center
                 val targetCenterY = info.centerY
                 val pastCenter = when {
                     movingDown -> overlayCenterY > targetCenterY
@@ -261,10 +260,10 @@ class ReorderState<T> internal constructor(
         }
     }
 
-    // ---- Auto-Scroll (KanOne pattern: on-demand loops) ----
+    // ---- Auto-Scroll (on-demand loops) ----
 
     /**
-     * KanOne's handleColumnAutoScroll pattern:
+     * Auto-scroll:
      * Called from onDrag() on every drag event. Evaluates whether the overlay
      * is outside the container bounds. If so, starts a scroll loop.
      * If not, cancels any running scroll loop.
@@ -296,7 +295,7 @@ class ReorderState<T> internal constructor(
         }
 
         if (shouldScrollUp || shouldScrollDown) {
-            // Only start the loop if not already running (KanOne's guard)
+            // Only start the loop if not already running
             if (!isAutoScrolling) {
                 isAutoScrolling = true
                 autoScrollJob = scope.launch {
@@ -305,7 +304,7 @@ class ReorderState<T> internal constructor(
                             delay(autoScrollConfig.tickMs)
                             val speed = autoScrollSpeed
                             lazyListState.scrollBy(speed)
-                            // KanOne: re-evaluate swaps after scroll
+                            // re-evaluate swaps after scroll
                             onDrag(null)
                         } catch (_: Exception) {
                             isAutoScrolling = false
