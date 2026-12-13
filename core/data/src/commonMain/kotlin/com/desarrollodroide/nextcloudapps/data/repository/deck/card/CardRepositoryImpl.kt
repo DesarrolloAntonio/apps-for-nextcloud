@@ -903,7 +903,7 @@ class CardRepositoryImpl(
      * hecho se tiraba (medido). Esto hace que esas operaciones tomen su camino sin red —guardar
      * aquí y encolar—, que es lo que son: el drenaje las sube detrás de la tarjeta.
      */
-    private class TarjetaSinSubir(cardId: Int) : Exception("La tarjeta $cardId aún no está en el servidor")
+    private class TarjetaSinSubir(cardId: Int) : Exception("Card $cardId isn't on the server yet")
 
     private fun exigeQueEsteEnElServidor(cardId: Int) {
         if (cardId < 0) throw TarjetaSinSubir(cardId)

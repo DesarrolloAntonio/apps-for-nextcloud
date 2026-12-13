@@ -78,14 +78,14 @@ class AuthRepositoryImpl(
                 Result.success(result.response.apppassword)
             }
             AppPasswordResult.InvalidCredentials ->
-                Result.failure(IllegalStateException("El servidor no reconoce ese código (401)."))
+                Result.failure(IllegalStateException("The server doesn't recognise that code (401)."))
             AppPasswordResult.TwoFactorRequired ->
                 // 403 aquí NO es 2FA: el servidor dice que la sesión no viene de un token de un
                 // solo uso, o sea que ese código ya se gastó.
                 Result.failure(OneTimeCodeAlreadyUsedException())
             is AppPasswordResult.Error -> {
                 val detail = result.cause ?: result.statusCode?.let { "HTTP $it" } ?: "unknown error"
-                Result.failure(IllegalStateException("No se pudo canjear el código ($detail)."))
+                Result.failure(IllegalStateException("Couldn't redeem the code ($detail)."))
             }
         }
     }
